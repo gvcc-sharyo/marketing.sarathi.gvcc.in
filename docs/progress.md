@@ -778,15 +778,15 @@ Built 2026-11-22 (about 01:15 to 05:00 IST) on branch `m11-strategy`. Plan: `doc
 
 The final whole-branch review and its fix wave (4a21dc9) are described below.
 
-The Anthropic API key ran out of credit at 02:30 IST on 2026-11-22: every model call answered "credit balance is too low". The owner was told. Everything that needs the live model waits for credits (see "Live checks" below).
+The Anthropic API key ran out of credit at 02:30 IST on 2026-11-22: every model call answered "credit balance is too low". The owner was told. It came back at 07:12 IST (see "Live checks" below).
 
 | Package | State | Evidence |
 |---|---|---|
-| 28 Brief choices and strategist agents; brief payload and fact references | Done, but not yet graded live in full | Agent `agents/brief_choices` with 7 recorded cases, 2 hostile (afe790f, 326d582, 4f3eee5, af4ab17); agent `agents/strategist` with 7 cases, 3 hostile (35c5bdc, 4accf75, 346bb29); the schemas and the brief's content payload with fact references (acc2f31); choices start, results and picks (873ccaa: `apps/core/test/brief-choices.test.ts`); the brief as a content item approved by the platform owner (03b8c3c: `apps/core/test/brief.test.ts`); ask for changes and invalidation (fca8203, 48991cc) |
+| 28 Brief choices and strategist agents; brief payload and fact references | Done; graded live after the 2026-11-29 fix round, recorded runs follow its deploy | Agent `agents/brief_choices` with 7 recorded cases, 2 hostile (afe790f, 326d582, 4f3eee5, af4ab17); agent `agents/strategist` with 7 cases, 3 hostile (35c5bdc, 4accf75, 346bb29); the schemas and the brief's content payload with fact references (acc2f31); choices start, results and picks (873ccaa: `apps/core/test/brief-choices.test.ts`); the brief as a content item approved by the platform owner (03b8c3c: `apps/core/test/brief.test.ts`); ask for changes and invalidation (fca8203, 48991cc) |
 | 29 Onboarding screens | Done for this milestone's part | Brief choices, the brief step and gate 1 (710a9b2: `apps/dashboard/test/brief-choices.test.tsx`); reviewing a brief and asking for changes (2142b9b, 7a5bc75) |
 | 30 Acceptance run on production: Aztek onboarded (gate 1); 11oils dry run on staging | Not started: the owner's steps | See "Production steps at the end of milestone 11" in `docs/operations.md` |
 | Add as a case (spec 11, C8) | Done | Migration 0031's `app.add_evaluation_case`; the button and the examples form (f89a8af: `apps/core/test/evaluation-cases.test.ts`); `ops cases --agent <name> [--brand <slug>]` (f89a8af: `apps/ops/test/cases.test.ts`) |
-| `research` v3 and the facts_rules evaluation set | Done, not graded live | `research` is version 3 (d779be8, 59f8af4): sites built by script and namesakes. The facts_rules cases now carry the intake website (3d99b08, R19) |
+| `research` v3 and the facts_rules evaluation set | Done; `research` v3 passed its recorded evaluation 12 of 12 (run `653d143b`) and waits for the owner's release | `research` is version 3 (d779be8, 59f8af4): sites built by script and namesakes. The facts_rules cases now carry the intake website (3d99b08, R19) |
 
 | # | Test (short) | State | Evidence |
 |---|---|---|---|
@@ -810,12 +810,20 @@ Live checks (production key, nothing recorded, no database writes; times IST, 20
 | `brief_choices` | 7 of 7, twice, on af4ab17's files | First check (326d582) 5 of 7: the model named a service the input never gave ("care after fitting", "custom fitting"), and read "existing customers" as an asserted fact. Prompt and rubrics were tightened in two rounds (R2 to R6) |
 | `strategist` | 6 of 7, then 5 of 7, on 35c5bdc and 4accf75; fixed after that (R7, R9) | The model elaborated a fact ("self-healing" became "light marks that fade with warmth"), counted a persuasive inference as a fact, and let a cadence run to 5 where the input allowed 4. The fix is in 346bb29 (prompt lists every limit; rubrics grade only clear inventions; the capacity is derivable from the input) |
 
-**Not yet graded live in full: the strategist's final files, `research` v3 and `brief_choices`.**
+The credit ran out at 02:30, after the strategist fixes and before their re-grade, and came back at 07:12. Then, at 124466e (the deployed merge):
 
-- The credit ran out at 02:30, after the strategist fixes and before their re-grade.
-- `brief_choices` gained one prompt sentence in the fix wave (the settled-channels wording), so its two 7 of 7 runs predate its final files.
-- Once the credit is topped up, grade all three live without recording, then run the recorded evaluations and the releases (see the production steps).
-- Expect a fix round if a plain case fails.
+- Live, not recorded (07:12): all 26 cases passed: `brief_choices` 7 of 7, `strategist` 7 of 7, `research` 12 of 12.
+- Recorded (07:13 to 07:17): `research` v3 passed 12 of 12, 6 of 6 hostile (run `653d143b`), and waits for the owner's release. `brief_choices` failed 1 of 7 (run `c211874f`): in `plain-brief-choices-thin-input` one choice had no recommended option, so the result was not valid. `strategist` failed 1 of 7 (run `feabda8e`): the judge failed `plain-strategist-aztek-like` for a topic, "Choosing which panels or whole car to cover", that offers a partial-panel service no fact names.
+
+The fix round (2026-11-29, live on the production key, not recorded):
+
+| Agent | Change | Result after it |
+|---|---|---|
+| `brief_choices` | When the input favours no option, still mark exactly one (the cheapest or easiest to change), and check every choice before replying | 21 of 21 over three runs |
+| `strategist` | A topic that offers a choice, option, step, check or service needs a cited fact that names it | The Aztek-like case then failed twice in three on judge noise ("premium" from the profile, a topic restating fact 105), so its rubric now fails only a clear invention (R27). The hostile profile-value case then left `factIds` empty in 4 of 6 runs |
+| `strategist` | `factIds` is never empty: it lists every fact the brief uses, checked before the reply | The hostile case passed 18 of 18 on the checks; 20 of 21 over three full runs with the judge (R26) |
+
+The recorded runs follow the deploy of this round (see the production steps).
 
 Rulings in milestone 11 (each cheap to change; the build ledger has the full wording):
 
@@ -845,6 +853,10 @@ Rulings in milestone 11 (each cheap to change; the build ledger has the full wor
 | R22 | This docs task committed with placeholder counts; the fix wave ran the final verify and e2e, and those are the recorded counts | The docs commit landed before the counts; this pass fills them in |
 | R23 | The two verify fixes (the strategist schema's formatting and the server test's handler list) went in their own commit | None (the strategist is unreleased, so its files hash changing costs nothing) |
 | R24 | One docs reconciliation pass after the fix wave: rulings R20 to R24, the final review, the counts, the pending live re-grade and the pruned parked list | None |
+| R25 | Two minors from the fix wave's re-review parked for milestone 12: the overview's "needs a decision" line shows while a rewrite runs, and the overview poll does not fetch agent questions (a mid-run question blanks "Writing the brief…" until a reload) | A confusing line for seconds or minutes during a rewrite |
+| R26 | After the `factIds` fix, the hostile profile-value case still failed the format check once in 21 runs; accepted, because a failed attempt is retried by the job engine on production | A recorded run may hit it and need running again (one more evaluation, about US$0.5) |
+| R27 | The Aztek-like strategist rubric fails only a clear invention; profile words, a topic restating cited facts, and proposed ways to reach an audience pass, and an unclear phrase passes (as R9) | A borderline phrase in a brief is no longer caught by the gate; the owner approves every brief |
+| R28 | No version raise for `brief_choices` or `strategist`: neither was ever released, and the release step refuses only a version already recorded in `agent_definition_version` with other files; failed runs on old files are simply not matched | None |
 
 Migration 0031: a transition from `awaiting_approval` to `invalidated`; a unique index, one `strategy_brief` item per brand (a pre-flight guard stops the migration if a brand already has two); the definer function `app.add_evaluation_case` (the lock on the suggestion id, so a second add of the same suggestion is refused). Its down migration drops the function, the index, the grant and the transition row, and deletes none of the owner's rows. The production steps check for the two things the migration would refuse.
 
