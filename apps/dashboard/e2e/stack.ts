@@ -390,6 +390,14 @@ export async function startStack(env: Record<string, string | undefined> = proce
       if (left < 3_000) await new Promise((resolve) => setTimeout(resolve, left + 100))
       return { code: totp(secret) }
     },
+    // Closes a brand the way tools/load/cleanup.sql does on a real host (there is no product action for it).
+    'POST /close-brand': async (body) => {
+      const { rowCount } = await db.admin.query(
+        `update app.brand set status = 'closed', updated_at = now() where id = $1`,
+        [String(body.brandId)],
+      )
+      return { closed: rowCount }
+    },
     // Ends every session of a person on the server, as the idle timeout does.
     'POST /expire-sessions': async (body) => {
       const { rowCount } = await db.admin.query(

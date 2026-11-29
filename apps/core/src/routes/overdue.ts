@@ -73,6 +73,9 @@ export function registerOverdueRoutes(table: RouteTable, deps: OverdueRouteDeps)
   // brands where the caller may approve are looked at (a member with approve_content; the platform owner for
   // every brand), and only those with something overdue are listed. Each brand is read inside withBrand with
   // that brand's own rule, so one brand's items can never appear under another.
+  //
+  // A closed brand is left out: it publishes nothing, so its items need nobody's answer, and this read drives
+  // the pop-up and the overdue bars on every screen. Its inbox still lists them.
   table.add({
     method: 'get',
     path: '/overdue',
@@ -83,6 +86,7 @@ export function registerOverdueRoutes(table: RouteTable, deps: OverdueRouteDeps)
         const principal = principalOf(res)
         const brands: Array<Record<string, unknown>> = []
         for (const brand of await visibleBrands(deps.pool, principal)) {
+          if (brand.status === 'closed') continue
           if (!grantFor(brand.role as Actor, 'approve_content')) continue
           const rows = await withBrand(deps.pool, brand.id, (client) =>
             overdueFor(

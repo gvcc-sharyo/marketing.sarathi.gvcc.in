@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test'
-import { advanceClock, makeBrand, makeItem, makeUser, signIn, unique } from './control.ts'
+import {
+  advanceClock,
+  closeBrand,
+  makeBrand,
+  makeItem,
+  makeUser,
+  pollOverdueNow,
+  signIn,
+  unique,
+} from './control.ts'
 
 // Acceptance test 22: an item nobody answers for 96 hours opens the pop-up over whatever screen the approver
 // is on; only "Later" and "Review now" close it; the banner stays until someone decides.
@@ -81,4 +90,54 @@ test('the overdue pop-up opens over the current screen, cannot be dismissed, and
   await expect(third.locator('#overdue-popup')).toHaveCount(0)
   await expect(third.locator('.banner', { hasText: 'overdue for approval' })).toHaveCount(0)
   await last.close()
+})
+
+// A list taller than the window scrolls inside the pop-up, so its two answers stay on screen. On 2026-11-29 a
+// pop-up of 240 load-test items ran past both edges of a desktop window and left no way out. Closing the brand
+// then takes its items out of the overdue bar and pop-up (and keeps them out of every later spec: the stack
+// has one clock, and a platform owner sees every brand).
+test('a long overdue list scrolls inside the pop-up, and a closed brand raises neither pop-up nor bar', async ({
+  page,
+}) => {
+  const brandId = await makeBrand(unique('overdue-long'))
+  try {
+    const approver = await makeUser({
+      email: `${unique('approver')}@e2e.test`,
+      role: 'approver',
+      brandId,
+      enrolled: true,
+    })
+    for (let i = 1; i <= 30; i += 1) await makeItem(brandId, `Long list item ${i}`)
+    const popup = page.locator('#overdue-popup')
+    const bar = page.locator('.banner', { hasText: '30 items overdue for approval' })
+
+    await signIn(page, approver)
+    await page.goto(`/b/${brandId}/inbox`)
+    await expect(page.getByRole('link', { name: 'Long list item 1', exact: true })).toBeVisible()
+    await advanceClock(96)
+    await expect(popup).toBeVisible({ timeout: 75_000 })
+
+    await expect(
+      page.getByRole('heading', { name: '30 items overdue for approval', level: 2 }),
+    ).toBeInViewport()
+    await expect(popup.getByRole('button', { name: 'Later' })).toBeInViewport()
+    await expect(popup.getByRole('button', { name: 'Review now' })).toBeInViewport()
+    // The list's order among items overdue at the same moment is not fixed, so the last row is taken by place.
+    const last = popup.locator('li').last()
+    await expect(popup.locator('li')).toHaveCount(30)
+    await expect(last).not.toBeInViewport()
+    await last.scrollIntoViewIfNeeded()
+    await expect(last).toBeInViewport()
+    await expect(popup.getByRole('button', { name: 'Later' })).toBeInViewport()
+
+    await popup.getByRole('button', { name: 'Later' }).click()
+    await expect(popup).toHaveCount(0)
+    await expect(bar).toBeVisible()
+
+    await closeBrand(brandId)
+    await pollOverdueNow(page)
+    await expect(bar).toHaveCount(0)
+  } finally {
+    await closeBrand(brandId)
+  }
 })

@@ -52,6 +52,8 @@ export const advanceClock = (hours: number) => call('POST', '/clock', { hours })
 
 export const expireSessions = (email: string) => call('POST', '/expire-sessions', { email })
 
+export const closeBrand = (brandId: string) => call('POST', '/close-brand', { brandId })
+
 export async function codeFor(secret: string): Promise<string> {
   return (await call<{ code: string }>('POST', '/code', { secret })).code
 }

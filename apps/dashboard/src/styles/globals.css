@@ -1262,12 +1262,22 @@ svg.spark {
 .scrim.open {
   display: grid;
 }
+/* The modal never grows past the window (less the scrim's 20px padding): its header and its buttons stay on
+   screen, and only the body scrolls. A long overdue list once pushed both answers off a desktop window. */
 .modal {
   background: var(--surface);
   border-radius: var(--radius-l);
   width: min(560px, 100%);
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  display: flex;
+  flex-direction: column;
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
   overflow: hidden;
+}
+.modal .mh,
+.modal .mf {
+  flex-shrink: 0;
 }
 .modal .mh {
   padding: 20px 24px 6px;
@@ -1278,6 +1288,8 @@ svg.spark {
 }
 .modal .mb {
   padding: 8px 24px 18px;
+  min-height: 0;
+  overflow-y: auto;
 }
 .modal .mf {
   padding: 14px 24px;
@@ -1509,6 +1521,7 @@ html.modal-open body {
   .scrim .modal {
     width: 100%;
     height: 100%;
+    max-height: none;
     border-radius: 0;
     display: flex;
     flex-direction: column;
