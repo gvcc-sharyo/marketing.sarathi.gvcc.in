@@ -153,6 +153,22 @@ describe('GET /overdue: overdue items across the brands the caller may approve i
     expect(ids).toEqual(expect.arrayContaining([brandA, brandB]))
   })
 
+  it('leaves out a closed brand, so its old items raise no pop-up and no bar', async () => {
+    const open = await addBrand(stack, 'oc-open')
+    const closed = await addBrand(stack, 'oc-closed')
+    await waiting(open, 'Still open')
+    await waiting(closed, 'In a closed brand')
+    await addUser(stack, { email: 'oc-owner@example.test', password: PASSWORD, platformOwner: true })
+    const owner = await enrolledClient(stack, 'oc-owner@example.test', PASSWORD)
+    const approver = await person('approver', closed)
+    await makeOverdue()
+    await stack.db.admin.query(`update app.brand set status = 'closed' where id = $1`, [closed])
+    const ids = (await all(owner.client)).json.brands.map((b: { brandId: string }) => b.brandId)
+    expect(ids).toContain(open)
+    expect(ids).not.toContain(closed)
+    expect((await all(approver.client)).json).toEqual({ brands: [] })
+  })
+
   it('lists an overdue strategy brief to the platform owner only, never to its admins and approvers', async () => {
     const brand = await addBrand(stack, 'oa-brief')
     await waiting(brand, 'Article A')

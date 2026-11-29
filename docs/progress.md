@@ -889,3 +889,11 @@ Parked for later (every "minor, deferred" line of the build; none blocks the dep
 - Task 12 leftovers: `registrableDomain` is copied by hand into the dashboard with no drift test; the facts screen's diff has re-indent noise; the screen fails open when its overview read fails; the domain is computed twice.
 - CI (PR #29): the first e2e run failed two tests in `infra/prod/test/proxy.test.mjs` and the re-run passed. The likely cause is that `freePort()` handed both test proxies the same port and the proxy's port reuse split requests between them. Fix: make the second port differ from the first.
 - From milestone 10 and still open: see "For milestone 11" above; items not listed in this milestone's table (a `pagehide` flush for a typed answer, the lock deadlock between a job start and a kill-switch release, a live `pause_turn` check) remain open.
+- Reminders in closed brands (found 2026-11-29): the reminder tick does not look at the brand's status. After the load-test brands were closed on 2026-11-19, it still sent 1,440 reminder emails about their 480 open requests to the platform owner (20 to 22 Nov), until every request was overdue. Nothing is sent now. Fix idea: the tick skips closed brands, or closing a brand closes its open approval requests.
+
+### Fix on 2026-11-29: the overdue pop-up blocked the dashboard
+
+The owner could not use the dashboard after signing in. The overdue pop-up (milestone 5: no close control; only "Later" and "Review now" end it, and the page behind is inert) listed the 240 open items of each closed load-test brand. On a desktop window the modal had no height limit and its list did not scroll (only the phone layout scrolled), so it was 10,469 px tall in a 690 px window and both answers were off screen. It is due again at every sign-in while any item is overdue, and the load-test items became overdue after the owner's last visit on 22 Nov.
+
+- The modal is capped at the window, less the scrim's padding. Its body scrolls, so the heading and both answers stay on screen; a browser test with 30 items covers it.
+- `GET /overdue`, which drives the pop-up and the overdue bars, leaves out closed brands (owner's choice, 2026-11-29). A closed brand's inbox still lists its items.
