@@ -719,7 +719,7 @@ Done on 2026-11-22: the backup (set `mkt-20261122T005724Z`, checksums OK, copied
   - **Deploy core and worker together, and check no `facts_rules` job is open first.** Core now sends `website` in the `facts_rules` job input, and an older worker's strict input schema would refuse it. Before the deploy, confirm no `facts_rules` job is open (the dashboard's Jobs list, or the queue as in "Jobs").
 - [x] **Deploy the fix round** (prompt changes to `brief_choices` and `strategist` only: no migration, core unchanged) and run the recorded evaluations of `brief_choices` and `strategist` again. Done 2026-11-29: db41145 deployed at 10:35 (only the worker was recreated; the core and dashboard images were unchanged; smoke 8 passed, 2 skipped; the firewall check passed). Recorded passes: `brief_choices` 7 of 7 (run `93e64251`, US$0.17) and `strategist` 7 of 7 (run `590ad418`, US$0.24).
 - [x] **Top up the Anthropic API credit before the evaluations, if it is still out** (the owner; back at 07:12 on 2026-11-22).
-- [ ] **Release** `brief_choices`, `strategist` and `research` v3 (above), in that order, with the owner's own sign-in email as `<owner email>`. `research_merge`, `questionnaire` and `facts_rules` need no re-release.
+- [x] **Release** `brief_choices`, `strategist` and `research` v3 (above), in that order, with the owner's own sign-in email as `<owner email>`. `research_merge`, `questionnaire` and `facts_rules` need no re-release. Done by the owner on 2026-11-29 at 12:20: `brief_choices` v1, `strategist` v1 and `research` v3 are live.
 - [ ] **Gate 1 for Aztek (test 54), the owner's steps, in order:**
   1. Finish the profile review.
   2. Answer the questionnaire.
