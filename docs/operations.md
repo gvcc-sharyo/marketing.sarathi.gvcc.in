@@ -707,15 +707,18 @@ It only reads. It prints one JSON line per candidate, oldest first: `id`, `agent
 
 ## Production steps at the end of milestone 11
 
-For the owner to approve. The owner pre-approved this milestone's deploy ("build, test and deploy", 2026-11-22), but **nothing in this list has been run yet.** Times are IST.
+For the owner to approve. The owner pre-approved this milestone's deploy ("build, test and deploy", 2026-11-22). Times are IST.
 
-- [ ] **Back up** first, then check the backup set (see "Backups"). This deploy adds only migration 0031.
-- [ ] **Read-only checks before the deploy.** Run each query with `psql` in the postgres container as in "First deployment". They only read, and each must return 0. If one does not, stop and tell the developer: the migration would be refused.
+Done on 2026-11-22: the backup (set `mkt-20261122T005724Z`, checksums OK, copied offsite), both read-only checks (0 and 0), and the deploy of 124466e at about 06:35 (migration 0031; smoke 8 passed, 2 skipped by design; the firewall check passed). The Anthropic credit was out from 02:30 to 07:12. `research` v3 then passed its recorded evaluation 12 of 12 (run `653d143b`); `brief_choices` and `strategist` each failed one case and were fixed on 2026-11-29 (see milestone 11 in `docs/progress.md`). They need the fix round deployed and recorded again before their release.
+
+- [x] **Back up** first, then check the backup set (see "Backups"). This deploy adds only migration 0031.
+- [x] **Read-only checks before the deploy.** Run each query with `psql` in the postgres container as in "First deployment". They only read, and each must return 0. If one does not, stop and tell the developer: the migration would be refused.
   - `select count(*) from pgmigrations where name like '0031%'`
   - `select count(*) from (select 1 from app.content_item where kind = 'strategy_brief' group by brand_id having count(*) > 1) d`
-- [ ] **Deploy** the milestone's release to production (the usual "First deployment" update path). It applies migration 0031 and ships core, worker, dashboard and ops together. Research cannot run between this deploy and the `research` v3 release below: the deployed `research` files no longer match the live release, so a job started in between ends with `agent_files_mismatch` after its attempts (no model calls are made) and can only be cancelled. Start no research until the release, and keep the gap short.
+- [x] **Deploy** the milestone's release to production (the usual "First deployment" update path). It applies migration 0031 and ships core, worker, dashboard and ops together. Research cannot run between this deploy and the `research` v3 release below: the deployed `research` files no longer match the live release, so a job started in between ends with `agent_files_mismatch` after its attempts (no model calls are made) and can only be cancelled. Start no research until the release, and keep the gap short.
   - **Deploy core and worker together, and check no `facts_rules` job is open first.** Core now sends `website` in the `facts_rules` job input, and an older worker's strict input schema would refuse it. Before the deploy, confirm no `facts_rules` job is open (the dashboard's Jobs list, or the queue as in "Jobs").
-- [ ] **Top up the Anthropic API credit before the evaluations, if it is still out** (the owner). Then evaluate and release `brief_choices`, `strategist` and `research` v3 (above), in that order, with the owner's own sign-in email as `<owner email>`. `research_merge`, `questionnaire` and `facts_rules` need no re-release.
+- [ ] **Deploy the fix round** (prompt changes to `brief_choices` and `strategist` only: no migration, core unchanged) and run the recorded evaluations of `brief_choices` and `strategist` again.
+- [x] **Top up the Anthropic API credit before the evaluations, if it is still out** (the owner; back at 07:12 on 2026-11-22). Then evaluate and release `brief_choices`, `strategist` and `research` v3 (above), in that order, with the owner's own sign-in email as `<owner email>`. `research_merge`, `questionnaire` and `facts_rules` need no re-release.
 - [ ] **Gate 1 for Aztek (test 54), the owner's steps, in order:**
   1. Finish the profile review.
   2. Answer the questionnaire.
