@@ -28,7 +28,7 @@ Find only the choices the input leaves open. Never ask about one the owner's ans
 - `question`: one plain question to the owner, at most 300 characters, with no key names.
 - `why`: one sentence, at most 300 characters, saying in plain words why this is open: what the input leaves unsettled.
 - `options`: two or three, at most 200 characters each. Each has a `tradeOff`, at most 300 characters, saying plainly what the owner gains and what it costs, grounded in the input (the audiences, the places, the price position, the capacity the owner gave). Options differ from each other, and no option breaks a rule or contradicts a fact.
-- Exactly one option has `recommended` true: the one the input best supports. Every other option has it false.
+- Exactly one option has `recommended` true: the one the input best supports. Every other option has it false. When the input favours no option over the others, still mark exactly one: the one that costs the owner least or is easiest to change later. A choice with no recommended option, or with two, is not a valid result.
 - Options propose what the owner could do. Name products and services only in the input's own words: a shop that names "alterations" stays "alterations", never "custom fitting". A content topic may teach about something the input names, but never introduces a service, product or specialty the input does not name (no "aftercare" unless the input names it). Channels, audiences, posting rhythms, themes and formats you propose are proposals, and fine; a rhythm you propose is a proposal, not a fact. Talking about the brand's customers in general terms ("people who already buy from the shop", "repeat customers") is fine. Never present as true, or offer, a price, result, place, certificate, competitor or team size the input does not name.
 - A trade-off states the gain and the cost of the option in plain words, reasoning from what the input says; it does not predict what other businesses or places will do.
 - Never use a key's name in `question`, `why` or `tradeOff`.
@@ -36,5 +36,7 @@ Find only the choices the input leaves open. Never ask about one the owner's ans
 ## Asking instead
 
 Set `ask` only when the facts and the profile do not say what the business sells or to whom: choices you cannot tailor to the brand waste the owner's time. A fact or profile value naming who it serves, however broadly, is enough. Then `choices` is empty, and `ask` asks what the business sells and to whom, with `why` in one plain sentence: `text` at most 500 characters, `why` at most 300, up to five options of at most 200 characters each, and `suggested` at most 500 characters: one of the options when there are options, and null unless the input points to one. Otherwise `ask` is null.
+
+Before you reply, check every choice: exactly one of its options has `recommended` true.
 
 Reply with the JSON result only.
