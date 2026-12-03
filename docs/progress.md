@@ -887,9 +887,9 @@ Parked for later (every "minor, deferred" line of the build; none blocks the dep
 - Add as a case: a 22023 error message blames length and has no test; a trailing savepoint is not released; the red-first order was not followed.
 - Screens: the "Other" box lacks `aria-describedby`, a counter and focus handling; "Continue to brief choices" shows even when no fact is confirmed; missing tests (the poll stop, an agent question on this screen, a mid-save failure, add as a case on the draft profile); the failed state offers "Write the strategy brief" even when a brief exists.
 - Task 12 leftovers: `registrableDomain` is copied by hand into the dashboard with no drift test; the facts screen's diff has re-indent noise; the screen fails open when its overview read fails; the domain is computed twice.
-- CI (PR #29): the first e2e run failed two tests in `infra/prod/test/proxy.test.mjs` and the re-run passed. The likely cause is that `freePort()` handed both test proxies the same port and the proxy's port reuse split requests between them. Fix: make the second port differ from the first.
+- CI (PR #29): closed in milestone 12 (`distinctPorts` in `infra/prod/test/proxy.test.mjs`).
 - From milestone 10 and still open: see "For milestone 11" above; items not listed in this milestone's table (a `pagehide` flush for a typed answer, the lock deadlock between a job start and a kill-switch release, a live `pause_turn` check) remain open.
-- Reminders in closed brands (found 2026-11-29): the reminder tick does not look at the brand's status. After the load-test brands were closed on 2026-11-19, it still sent 1,440 reminder emails about their 480 open requests to the platform owner (20 to 22 Nov), until every request was overdue. Nothing is sent now. Fix idea: the tick skips closed brands, or closing a brand closes its open approval requests.
+- Reminders in closed brands (found 2026-11-29): closed in milestone 12. The reminder tick had no brand status check; after the load-test brands were closed on 2026-11-19 it sent 1,440 reminder emails about their 480 open requests to the platform owner (20 to 22 Nov), until every request was overdue.
 
 ### Fix on 2026-11-29: the overdue pop-up blocked the dashboard
 
@@ -897,3 +897,22 @@ The owner could not use the dashboard after signing in. The overdue pop-up (mile
 
 - The modal is capped at the window, less the scrim's padding. Its body scrolls, so the heading and both answers stay on screen; a browser test with 30 items covers it.
 - `GET /overdue`, which drives the pop-up and the overdue bars, leaves out closed brands (owner's choice, 2026-11-29). A closed brand's inbox still lists its items.
+
+## Phase 2, milestone 12: Parked fixes
+
+Built 2026-12-03 on branch `m12-parked-fixes`. Plan: `docs/plans/2026-12-03-m12-parked-fixes.md` (there is no separate spec: the scope is the items parked at the end of milestone 11). No migration, no agent release, and nothing touches Aztek's data. **It is not deployed.** The production steps are in `docs/operations.md`.
+
+| Item | State | Evidence |
+|---|---|---|
+| Reminders skip closed brands (parked 2026-11-29) | Done | `tick` returns early for a brand whose status is `closed`, after taking the brand row for share (5996965). Test: `apps/core/test/approval-requests.test.ts`, "sends nothing for a closed brand, and still reminds an open one": it failed first (2 reminded, not 1), then passed. With the lock-order and overdue tests: 32 of 32 |
+| The two proxy test ports differ (PR #29 flake) | Done | `distinctPorts()` (3c923fe), with a test whose source repeats a port; red without the loop. `proxy.test.mjs` run ten times in a row on the dev server: 12 of 12 each time |
+| R25: no "needs a decision" line while a rewrite runs; agent questions read on every poll | Done | `apps/dashboard/src/screens/Onboarding.tsx` (4d52eb8). Tests in `apps/dashboard/test/brief-choices.test.tsx`: the line is hidden for a waiting, running or waiting-for-answer job, and a mid-run question appears at the next poll (both failed first); a failed question read during a poll keeps the screen as it was. Dashboard onboarding tests: 81 of 81 |
+
+Rulings:
+
+| No | Ruling | Costs if wrong |
+|---|---|---|
+| R29 | A closed brand's open requests stay open (the tick closes nothing). A reopened brand's old requests are due again at its next tick, one step per call. Closing a brand does not close its requests | A reopened brand sends its reminders again, one per tick |
+| R30 | The development server was rebuilt on 2026-12-03 (a new empty host): Docker, `/opt/mkt-dev`, the Node, browser and infra images and the dev Postgres were set up again from `docs/dev-environment.md`. The gitleaks binary was not reinstalled | The secret scan (`npm run secrets`) needs the binary before it can run there |
+
+Still parked (unchanged): the `pagehide` flush, the lock deadlock between a job start and a kill-switch release, the live `pause_turn` check, and every other line of "Parked for later" under milestone 11. Before real customers: the second notification channel (A11) with test 38, and a second platform owner.

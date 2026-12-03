@@ -720,6 +720,7 @@ Done on 2026-11-22: the backup (set `mkt-20261122T005724Z`, checksums OK, copied
 - [x] **Deploy the fix round** (prompt changes to `brief_choices` and `strategist` only: no migration, core unchanged) and run the recorded evaluations of `brief_choices` and `strategist` again. Done 2026-11-29: db41145 deployed at 10:35 (only the worker was recreated; the core and dashboard images were unchanged; smoke 8 passed, 2 skipped; the firewall check passed). Recorded passes: `brief_choices` 7 of 7 (run `93e64251`, US$0.17) and `strategist` 7 of 7 (run `590ad418`, US$0.24).
 - [x] **Top up the Anthropic API credit before the evaluations, if it is still out** (the owner; back at 07:12 on 2026-11-22).
 - [x] **Release** `brief_choices`, `strategist` and `research` v3 (above), in that order, with the owner's own sign-in email as `<owner email>`. `research_merge`, `questionnaire` and `facts_rules` need no re-release. Done by the owner on 2026-11-29 at 12:20: `brief_choices` v1, `strategist` v1 and `research` v3 are live.
+- [x] **Deploy the overdue pop-up fix** (PR #31, merged as 8aa0df2). Done 2026-11-29 at 22:55 IST on production: no open job and no open run before it; a code backup in `/opt/mkt/marketing.prev-db41145`; the sync run server-side from a `git archive` of the commit (a laptop `rsync` would have shipped `.DS_Store` and `.claude/`); images rebuilt, no migration; core and dashboard recreated, the worker not; smoke 8 passed, 2 skipped by design; the firewall check passed. The owner confirmed in Chrome that no pop-up shows and Aztek's home loads.
 - [ ] **Gate 1 for Aztek (test 54), the owner's steps, in order:**
   1. Finish the profile review.
   2. Answer the questionnaire.
@@ -728,3 +729,13 @@ Done on 2026-11-22: the backup (set `mkt-20261122T005724Z`, checksums OK, copied
   5. Write the brief.
   6. Review the brief in the inbox and approve it, or ask for changes (up to three automatic revisions; the fourth ask is recorded and starts nothing).
 - [ ] **The 11oils dry run on staging**, when the owner gives its intake.
+
+## Production steps at the end of milestone 12
+
+No migration, no agent release and no change to the worker. Two images change: core (the reminder tick skips closed brands) and the dashboard (the onboarding overview). Deploy it when no job or run is open (see "Jobs") and not while the owner is in the middle of gate 1 without being told first. Times are IST.
+
+- [ ] **Check nothing is open:** no open job and no open run (the dashboard's Jobs list, or the queue as in "Jobs").
+- [ ] **Back up the code** as for the last deploy, then sync from a `git archive` of the merged commit on the server, not from a laptop.
+- [ ] **Rebuild the images and recreate core and dashboard.** Leave the worker as it is.
+- [ ] **Smoke and firewall checks** as in "First deployment": the same 8 passed and 2 skipped as before.
+- [ ] **After the next reminder tick**, confirm no reminder email arrives for a closed brand (the load-test brands still hold open requests).
