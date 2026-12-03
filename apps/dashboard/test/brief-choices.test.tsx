@@ -389,6 +389,20 @@ describe('the overview, brief and examples', () => {
     expect(dom.buttons('Write the brief again')).toHaveLength(0)
   })
 
+  it('does not say the brief needs a decision while a rewrite is running', async () => {
+    for (const state of ['waiting', 'running', 'waiting_for_answer']) {
+      dom.stop()
+      dom.start()
+      await show({
+        step: 'brief',
+        brief: brief({ state: 'rejected', revision: 3, needsDecision: true }),
+        briefJob: { state },
+      })
+      expect(dom.text(), state).not.toContain('The brief was revised three times')
+      expect(dom.buttons('Write the brief again'), state).toHaveLength(0)
+    }
+  })
+
   it('shows the revision limit, offers Write the brief again, and Continue leads to the brief in the inbox', async () => {
     await show({ step: 'brief', brief: brief({ state: 'rejected', revision: 3, needsDecision: true }) })
     expect(dom.text()).toContain('The brief was revised three times. Write it again from onboarding.')
@@ -447,7 +461,9 @@ describe('the overview, brief and examples', () => {
         { status: 200, body: overview({ step: 'brief', briefJob: { state: 'running' } }) },
         { status: 200, body: { questions: [] } },
         { status: 200, body: overview({ step: 'brief', briefJob: { state: 'running' } }) },
+        { status: 200, body: { questions: [] } },
         { status: 200, body: overview({ step: 'brief', brief: brief(), briefJob: { state: 'done' } }) },
+        { status: 200, body: { questions: [] } },
       )
       await dom.mount(<OnboardingScreen brandId={brandId} />, sessionAs('owner'))
       expect(dom.text()).toContain('Writing the brief…')
@@ -492,6 +508,7 @@ describe('the overview, brief and examples', () => {
             briefJob: { state: 'failed' },
           }),
         },
+        { status: 200, body: { questions: [] } },
       )
       await dom.click('Write the brief again')
       expect(overviewReads()).toBe(2)
@@ -503,6 +520,50 @@ describe('the overview, brief and examples', () => {
       await tick(20_000)
       expect(overviewReads()).toBe(3)
       expect(typed()).toBe('Half typed')
+    })
+
+    const asking = {
+      id: 'q1',
+      jobId: 'j1',
+      runId: 'r1',
+      agent: 'strategist',
+      question: 'Which city should the brief name?',
+      why: 'The facts name two cities.',
+      options: ['Pune', 'Mumbai'],
+      suggested: 'Pune',
+      createdAt: T,
+      answer: null,
+      answeredAt: null,
+    }
+
+    it('shows a question the strategist asks mid-run, without a reload', async () => {
+      dom.replies.push(
+        { status: 200, body: overview({ step: 'brief', briefJob: { state: 'running' } }) },
+        { status: 200, body: { questions: [] } },
+        { status: 200, body: overview({ step: 'brief', briefJob: { state: 'waiting_for_answer' } }) },
+        { status: 200, body: { questions: [asking] } },
+      )
+      await dom.mount(<OnboardingScreen brandId={brandId} />, sessionAs('owner'))
+      expect(dom.text()).not.toContain('Which city should the brief name?')
+      await tick(5000)
+      expect(dom.text()).toContain('Which city should the brief name?')
+      expect(dom.text()).toContain('1 question waits for your answer.')
+    })
+
+    it('keeps what is shown when the question read fails during a poll', async () => {
+      dom.replies.push(
+        { status: 200, body: overview({ step: 'brief', briefJob: { state: 'running' } }) },
+        { status: 200, body: { questions: [asking] } },
+        { status: 200, body: overview({ step: 'brief', briefJob: { state: 'running' } }) },
+        { status: 500, body: { error: 'down' } },
+      )
+      await dom.mount(<OnboardingScreen brandId={brandId} />, sessionAs('owner'))
+      expect(dom.text()).toContain('Which city should the brief name?')
+      await tick(5000)
+      expect(overviewReads()).toBe(2)
+      expect(dom.text()).toContain('Which city should the brief name?')
+      expect(dom.text()).toContain('Writing the brief…')
+      expect(dom.text()).not.toContain('could not be read')
     })
 
     it('stops when the overview is left', async () => {

@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { z } from 'zod'
 import { api } from '../api/client'
 import { agentQuestionsReply, briefStartedReply, caseAddedReply, onboardingReply } from '../api/schemas'
@@ -122,7 +122,7 @@ function BriefStatus({
           The brief needs re-approval: a fact it cites changed.
         </p>
       ) : null}
-      {brief?.needsDecision ? (
+      {brief?.needsDecision && !jobOpen ? (
         <p className="callout warn" role="status">
           {BRIEF_REVISED_THRICE}
         </p>
@@ -271,6 +271,16 @@ export function OnboardingScreen({ brandId }: { brandId: string }) {
       on = false
     }
   }, [brandId])
+  // Read again on every poll (below): a strategist that asks a question mid-run would otherwise show nothing
+  // until a reload. A failed read keeps the list already shown and says nothing: the first read reports a failure.
+  const readAsked = useCallback(
+    () =>
+      api(agentQuestionsReply, 'GET', `/brands/${brandId}/onboarding/agent-questions`).then(
+        (list) => setAsked(list.questions.filter((q) => q.answer === null)),
+        () => undefined,
+      ),
+    [brandId],
+  )
   const data = load.data
   const { refresh } = load
   // While the strategist job is going, the overview is read again every POLL_MS, in place: what is shown (and a
@@ -281,15 +291,17 @@ export function OnboardingScreen({ brandId }: { brandId: string }) {
     if (!briefOpen) return
     let on = true
     const timer = setTimeout(() => {
-      void refresh().finally(() => {
-        if (on) setPolls((n) => n + 1)
-      })
+      void refresh()
+        .then(() => (on ? readAsked() : undefined))
+        .finally(() => {
+          if (on) setPolls((n) => n + 1)
+        })
     }, POLL_MS)
     return () => {
       on = false
       clearTimeout(timer)
     }
-  }, [briefOpen, polls, refresh])
+  }, [briefOpen, polls, refresh, readAsked])
   if (isForbidden(load.error)) return <OwnerOnly />
   return (
     <main id="content" className="page">
