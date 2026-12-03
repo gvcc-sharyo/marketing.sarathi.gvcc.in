@@ -900,7 +900,7 @@ The owner could not use the dashboard after signing in. The overdue pop-up (mile
 
 ## Phase 2, milestone 12: Parked fixes
 
-Built 2026-12-03 on branch `m12-parked-fixes`. Plan: `docs/plans/2026-12-03-m12-parked-fixes.md` (there is no separate spec: the scope is the items parked at the end of milestone 11). No migration, no agent release, and nothing touches Aztek's data. **It is not deployed.** The production steps are in `docs/operations.md`.
+Built 2026-12-03 on branch `m12-parked-fixes`. Plan: `docs/plans/2026-12-03-m12-parked-fixes.md` (there is no separate spec: the scope is the items parked at the end of milestone 11). No migration, no agent release, and nothing touches Aztek's data. **Deployed to production on 2026-12-04 at 00:15 IST** (merge commit d569943; core and dashboard recreated, the worker untouched; smoke 8 passed and 2 skipped, firewall check ok). The closed brands' 480 open requests were identical before and after the worker's next ticks. The steps and results are in `docs/operations.md`; the code before the deploy is in `/opt/mkt/marketing.prev-8aa0df2` on the server.
 
 | Item | State | Evidence |
 |---|---|---|
@@ -914,6 +914,7 @@ Rulings:
 |---|---|---|
 | R29 | A closed brand's open requests stay open (the tick closes nothing). A reopened brand's old requests are due again at its next tick, one step per call. Closing a brand does not close its requests | A reopened brand sends its reminders again, one per tick |
 | R30 | The development server was rebuilt on 2026-12-03 (a new empty host): Docker, `/opt/mkt-dev`, the Node, browser and infra images and the dev Postgres were set up again from `docs/dev-environment.md`. The gitleaks binary was not reinstalled | The secret scan (`npm run secrets`) needs the binary before it can run there |
+| R31 | The development environment was also installed on PROD-C (2026-12-04, at the owner's request), in `/opt/mkt-dev` with the Node and browser runners, the dev Postgres and gitleaks 8.30.1, and the runners get a lower CPU share than production. The infra-test runner and `mkt-dev-infra:2` were left out: they mount the Docker socket and start a test stack on 127.0.0.1 ports 4100 and 3100, which are the live marketing ports there. The browser suite passed there, 9 of 9 in 4.5 minutes, with marketing and n8n answering 200 throughout | A heavy test run can slow n8n and marketing on a shared host; the infra tests still need the other development server |
 
 The final whole-branch review (a fresh reviewer, read-only) found no Critical item and three Important ones, all fixed with tests: the proxy-port fix covered only the two proxies (a fake origin could still land on a proxy port, so the test now chooses again until neither origin holds one, `clashes`); a "could not be read" warning stayed up after a later poll read the questions; and the production check for closed brands waited for an email that would never have come (the load-test requests are already overdue), so it now compares the closed brands' request rows before and after a tick. Full `npm run verify` before those fixes: 2,101 tests passed, no leaks.
 
