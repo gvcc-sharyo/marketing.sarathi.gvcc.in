@@ -415,6 +415,36 @@ describe('one failing brand', () => {
   })
 })
 
+describe('a closed brand', () => {
+  it('sends nothing for a closed brand, and still reminds an open one', async () => {
+    const closed = await makeBrand()
+    const open = await makeBrand()
+    const wClosed = await waiting(closed.brandId)
+    const wOpen = await waiting(open.brandId)
+    await stack.db.admin.query(`update app.brand set status = 'closed' where id = $1`, [closed.brandId])
+    clock.advance(24 * H)
+    const out = await runTick()
+    expect(out).toEqual({ failedBrands: 0, reminded: 1, overdue: 0, escalated: 0 })
+    expect((await notified(wOpen.versionId, 'approval_reminder')).sort()).toEqual(
+      [open.approverId, open.adminId].sort(),
+    )
+    // Even a long silence later: the closed brand's request is never reminded, marked overdue or escalated.
+    clock.advance(100 * H)
+    await runTick()
+    const row = await requestRow(wClosed.requestId)
+    expect(row.reminders_sent).toBe(0)
+    expect(row.overdue).toBe(false)
+    expect(row.escalated_at).toBeNull()
+    // The request stays open (and in its inbox): the tick closes nothing.
+    expect(row.closed_at).toBeNull()
+    expect(await notified(wClosed.versionId, 'approval_reminder')).toEqual([])
+    expect(await notified(wClosed.versionId, 'approval_overdue')).toEqual([])
+    expect(auditActions(wClosed.versionId)).not.toEqual(
+      expect.arrayContaining(['approval.overdue', 'approval.escalated']),
+    )
+  })
+})
+
 describe('approval settings (test 23)', () => {
   const settingsPath = (brandId: string) => `/api/v1/brands/${brandId}/approval-settings`
 

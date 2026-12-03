@@ -89,6 +89,19 @@ const freePort = () =>
     })
   })
 
+// freePort() closes its probe before it answers, so two calls in a row can get the same port. Both proxies listen
+// on the host network, and a shared port splits their requests between them: the flake of PR #29. This asks again
+// until the second port differs. `next` is the source of ports (the real one by default).
+async function distinctPorts(next = freePort) {
+  const direct = await next()
+  let viaCloudflare = await next()
+  while (viaCloudflare === direct) viaCloudflare = await next()
+  return { direct, viaCloudflare }
+}
+
+// Whether any of the `used` ports is one of the proxies' ports.
+const clashes = (ports, ...used) => used.some((port) => Object.values(ports).includes(port))
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // The Caddyfile reaches the container in its environment, not a bind mount: this test may itself run in a
@@ -144,10 +157,20 @@ before(async () => {
   chmodSync(dir, 0o700)
   secretFile = join(dir, 'trigger-secret')
   writeFileSync(secretFile, triggerSecret, { mode: 0o600 })
-  const ports = { direct: await freePort(), viaCloudflare: await freePort() }
-  const origins = Object.values(ports).map((port) => `http://proxy.example.test:${port}`)
-  core = await startFakeOrigin({ role: 'core', clientAddress: 'core', triggerSecret, origin: origins })
-  dashboard = await startFakeOrigin({ role: 'dashboard', origin: origins })
+  // The probe ports are free only until their probes close, so a fake origin (which asks the system for any
+  // port) can land on one. Caddy could not then bind it, and the readiness check would be answered by the origin
+  // itself. Choose again until neither origin holds a proxy port.
+  let ports
+  for (let attempt = 1; ; attempt += 1) {
+    ports = await distinctPorts()
+    const origins = Object.values(ports).map((port) => `http://proxy.example.test:${port}`)
+    core = await startFakeOrigin({ role: 'core', clientAddress: 'core', triggerSecret, origin: origins })
+    dashboard = await startFakeOrigin({ role: 'dashboard', origin: origins })
+    if (!clashes(ports, core.port, dashboard.port)) break
+    await core.close()
+    await dashboard.close()
+    if (attempt === 5) throw new Error('could not find proxy ports that no fake origin holds')
+  }
   proxies.direct = await startProxy('direct', ports.direct, cloudflareRanges())
   proxies.viaCloudflare = await startProxy('via-cloudflare', ports.viaCloudflare, [
     ...cloudflareRanges(),
@@ -179,6 +202,18 @@ function runSmoke(args) {
     child.on('close', (code) => resolve({ code, out }))
   })
 }
+
+test('distinctPorts never hands both proxies the same port', async () => {
+  const answers = [5000, 5000, 5000, 5001]
+  assert.deepEqual(await distinctPorts(async () => answers.shift()), { direct: 5000, viaCloudflare: 5001 })
+})
+
+test('a proxy port that an origin already holds is a clash', () => {
+  const ports = { direct: 5000, viaCloudflare: 5001 }
+  assert.equal(clashes(ports, 4000, 4001), false)
+  assert.equal(clashes(ports, 4000, 5001), true)
+  assert.equal(clashes(ports, 5000, 4001), true)
+})
 
 test('the rendered template is accepted by caddy validate', () => {
   const out = spawnSync(
