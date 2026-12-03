@@ -276,7 +276,10 @@ export function OnboardingScreen({ brandId }: { brandId: string }) {
   const readAsked = useCallback(
     () =>
       api(agentQuestionsReply, 'GET', `/brands/${brandId}/onboarding/agent-questions`).then(
-        (list) => setAsked(list.questions.filter((q) => q.answer === null)),
+        (list) => {
+          setAsked(list.questions.filter((q) => q.answer === null))
+          setAskedFailed(false)
+        },
         () => undefined,
       ),
     [brandId],

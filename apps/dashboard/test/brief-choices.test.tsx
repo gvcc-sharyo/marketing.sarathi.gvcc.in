@@ -566,6 +566,20 @@ describe('the overview, brief and examples', () => {
       expect(dom.text()).not.toContain('could not be read')
     })
 
+    it('drops the could-not-be-read warning once a later poll reads the questions', async () => {
+      dom.replies.push(
+        { status: 200, body: overview({ step: 'brief', briefJob: { state: 'running' } }) },
+        { status: 500, body: { error: 'down' } },
+        { status: 200, body: overview({ step: 'brief', briefJob: { state: 'waiting_for_answer' } }) },
+        { status: 200, body: { questions: [asking] } },
+      )
+      await dom.mount(<OnboardingScreen brandId={brandId} />, sessionAs('owner'))
+      expect(dom.text()).toContain('Questions from the agents could not be read.')
+      await tick(5000)
+      expect(dom.text()).toContain('Which city should the brief name?')
+      expect(dom.text()).not.toContain('could not be read')
+    })
+
     it('stops when the overview is left', async () => {
       dom.replies.push(
         { status: 200, body: overview({ step: 'brief', briefJob: { state: 'running' } }) },

@@ -738,4 +738,4 @@ No migration, no agent release and no change to the worker. Two images change: c
 - [ ] **Back up the code** as for the last deploy, then sync from a `git archive` of the merged commit on the server, not from a laptop.
 - [ ] **Rebuild the images and recreate core and dashboard.** Leave the worker as it is.
 - [ ] **Smoke and firewall checks** as in "First deployment": the same 8 passed and 2 skipped as before.
-- [ ] **After the next reminder tick**, confirm no reminder email arrives for a closed brand (the load-test brands still hold open requests).
+- [ ] **Check the tick leaves closed brands alone.** The load-test brands' requests are all overdue already, so no email would arrive even without the fix: an email check proves nothing. Instead, before the deploy, read `reminders_sent`, `overdue`, `escalated_at` and `last_reminder_at` of the closed brands' open `approval_request` rows (a read-only query, as in "First deployment"), and read them again after the next worker tick (the worker's timer, a few minutes). They must be unchanged.
