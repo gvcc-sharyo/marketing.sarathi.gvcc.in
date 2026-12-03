@@ -89,6 +89,16 @@ const freePort = () =>
     })
   })
 
+// freePort() closes its probe before it answers, so two calls in a row can get the same port. Both proxies listen
+// on the host network, and a shared port splits their requests between them: the flake of PR #29. This asks again
+// until the second port differs. `next` is the source of ports (the real one by default).
+async function distinctPorts(next = freePort) {
+  const direct = await next()
+  let viaCloudflare = await next()
+  while (viaCloudflare === direct) viaCloudflare = await next()
+  return { direct, viaCloudflare }
+}
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // The Caddyfile reaches the container in its environment, not a bind mount: this test may itself run in a
@@ -144,7 +154,7 @@ before(async () => {
   chmodSync(dir, 0o700)
   secretFile = join(dir, 'trigger-secret')
   writeFileSync(secretFile, triggerSecret, { mode: 0o600 })
-  const ports = { direct: await freePort(), viaCloudflare: await freePort() }
+  const ports = await distinctPorts()
   const origins = Object.values(ports).map((port) => `http://proxy.example.test:${port}`)
   core = await startFakeOrigin({ role: 'core', clientAddress: 'core', triggerSecret, origin: origins })
   dashboard = await startFakeOrigin({ role: 'dashboard', origin: origins })
@@ -179,6 +189,11 @@ function runSmoke(args) {
     child.on('close', (code) => resolve({ code, out }))
   })
 }
+
+test('distinctPorts never hands both proxies the same port', async () => {
+  const answers = [5000, 5000, 5000, 5001]
+  assert.deepEqual(await distinctPorts(async () => answers.shift()), { direct: 5000, viaCloudflare: 5001 })
+})
 
 test('the rendered template is accepted by caddy validate', () => {
   const out = spawnSync(
