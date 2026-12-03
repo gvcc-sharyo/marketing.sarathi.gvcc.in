@@ -88,6 +88,10 @@ interface OpenRow {
 // The time is the injected clock's, passed to the database as a value (never now()), and the settings are read
 // in the same statement, so a change made a moment ago is used. Each request row is locked (skip locked) for its
 // step, so two overlapping calls never send the same reminder.
+//
+// A closed brand is skipped whole: it publishes nothing, so its open requests need nobody's answer (its inbox
+// still lists them, and a reopened brand picks up where it was, one step per call). Before this, 1,440 reminders
+// about 480 requests of two closed test brands went to the platform owner on 20 to 22 Nov 2026.
 export async function tick(
   pool: Pool,
   deps: Pick<NotifyDeps, 'clock' | 'audit' | 'logger'>,
@@ -103,6 +107,10 @@ export async function tick(
         // Lock order, step 1: the brand row, shared like job creation takes it, so a release (FOR UPDATE)
         // finishes first and this brand's tick never holds a later lock while waiting for it.
         await shareBrandRow(client, brandId)
+        const brand = await client.query<{ status: string }>('select status from app.brand where id = $1', [
+          brandId,
+        ])
+        if (brand.rows[0]?.status === 'closed') return
         // The item's kind is read with the request (the item and version are not locked: neither changes).
         const open = await client.query<OpenRow>(
           `select r.id, r.content_version_id, r.escalated_to, i.kind,
