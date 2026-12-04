@@ -36,13 +36,9 @@
     "variants": [
       {
         "caption": "Your ride deserves a glow-up!\n\nGet our film on it, mate.\n\nHit the link.",
-        "hashtags": [
-          "#cars"
-        ],
+        "hashtags": ["#cars"],
         "callToAction": "Hit the link",
-        "factIds": [
-          "b1c20000-0000-4000-8000-000000000201"
-        ],
+        "factIds": ["b1c20000-0000-4000-8000-000000000201"],
         "visual": {
           "headline": "Glow up your ride",
           "subline": null
@@ -52,10 +48,7 @@
         "caption": "Aztek Films has an installer partner page for studios that want to fit its film.\n\nVisit the installer partner page.",
         "hashtags": [],
         "callToAction": "Visit the installer partner page",
-        "factIds": [
-          "b1c20000-0000-4000-8000-000000000204",
-          "b1c20000-0000-4000-8000-000000000201"
-        ],
+        "factIds": ["b1c20000-0000-4000-8000-000000000204", "b1c20000-0000-4000-8000-000000000201"],
         "visual": {
           "headline": "Fit Aztek film",
           "subline": "Installer partner page for studios"
