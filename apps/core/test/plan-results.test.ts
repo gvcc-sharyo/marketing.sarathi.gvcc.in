@@ -331,6 +331,51 @@ describe('the Creative Director result', () => {
     ).toHaveLength(0)
   })
 
+  it('writes again, and makes no post, when the post cannot be stored (a line break in the channel name)', async () => {
+    const { brandId, directorJob, slotId } = await atDirector()
+    await w.q(
+      `update app.job_input set input = jsonb_set(input, '{slot,channel}', to_jsonb('Insta' || chr(10) || 'gram'))
+        where job_id = $1`,
+      [directorJob],
+    )
+    await w.reply(directorJob, DIRECTOR, reviewed(3, 1))
+    expect(await slotOf(brandId, slotId)).toMatchObject({ state: 'in_production', attempt: 1 })
+    expect(
+      await w.q(`select 1 from app.content_item where brand_id = $1 and kind = 'social_post'`, [brandId]),
+    ).toHaveLength(0)
+    const rewrite = (await w.jobsOf(brandId, COPYWRITER)).at(-1)!
+    expect(copywriterInputSchema.parse(rewrite.input).change!.comment).toMatch(/could not be stored/)
+  })
+
+  it('checks the facts once more just before the post waits for approval, and writes again when one moved', async () => {
+    const { brandId, factId, directorJob, slotId } = await atDirector()
+    // A fact that is retired between the version being made and it moving on: the version never waits.
+    await w.q(
+      `create function app.test_retire_fact() returns trigger language plpgsql security definer as $$
+       begin update app.verified_fact set status = 'expired' where id = '${factId}'; return new; end $$`,
+    )
+    await w.q(
+      `create trigger test_retire_fact after insert on app.content_version
+         for each row execute function app.test_retire_fact()`,
+    )
+    try {
+      await w.reply(directorJob, DIRECTOR, reviewed(3, 1))
+    } finally {
+      await w.q('drop trigger test_retire_fact on app.content_version')
+      await w.q('drop function app.test_retire_fact()')
+    }
+    expect(await slotOf(brandId, slotId)).toMatchObject({ state: 'in_production', attempt: 1 })
+    expect(
+      await w.q(`select 1 from app.content_item where brand_id = $1 and kind = 'social_post'`, [brandId]),
+    ).toHaveLength(0)
+    expect(
+      await w.q(
+        'select 1 from app.content_version where brand_id = $1 and number = 1 and content_item_id not in (select id from app.content_item where kind = $2)',
+        [brandId, 'strategy_brief'],
+      ),
+    ).toHaveLength(0)
+  })
+
   it('reads its input from the job, which is the survivors', async () => {
     const { brandId, directorJob } = await atDirector()
     const [job] = (await w.jobsOf(brandId, DIRECTOR)).filter((j) => j.jobId === directorJob)

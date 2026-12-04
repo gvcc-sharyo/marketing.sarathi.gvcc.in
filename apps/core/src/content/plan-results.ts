@@ -1,3 +1,4 @@
+import { PayloadRejected } from '@mkt/canonical'
 import type { PoolClient } from '@mkt/db'
 import {
   captionLimit,
@@ -20,6 +21,7 @@ import type { ResultHandler } from '../jobs/results.ts'
 import type { SettledHook } from '../jobs/service.ts'
 import { clip } from '../onboarding/input-text.ts'
 import { refusalInSavepoint } from './change-handlers.ts'
+import { staleCitation } from './invalidate.ts'
 import {
   commentOf,
   previousOf,
@@ -294,9 +296,15 @@ export function creativeDirectorResultHandler(deps: ContentDeps): ResultHandler 
       return revise(
         `The best variant no longer passes the checks. ${failed.map((check) => check.reason).join(' ')}`,
       )
-    return makePost(deps, client, { ctx, slot, input, result, winnerIndex, checks })
+    const made = await makePost(deps, client, { ctx, slot, input, result, winnerIndex, checks })
+    return 'unusable' in made
+      ? revise(`The best variant could not be used as a post: ${made.unusable} ${reviewsText(result)}`)
+      : made
   }
 }
+
+// What stops a made post from being kept, in plain words, thrown inside makePost's savepoint.
+class Unusable extends Error {}
 
 async function makePost(
   deps: ContentDeps,
@@ -309,7 +317,32 @@ async function makePost(
     winnerIndex: number
     checks: CheckOutcome[]
   },
-): Promise<unknown> {
+): Promise<Record<string, unknown> | { unusable: string }> {
+  // The post is made inside a savepoint: when it cannot be kept (its text cannot be stored, or a fact it cites
+  // moved while it was being made) everything written for it is undone and the slot writes again.
+  await client.query('savepoint make_post')
+  try {
+    const made = await writePost(deps, client, args)
+    await client.query('release savepoint make_post')
+    return made
+  } catch (error) {
+    if (!(error instanceof PayloadRejected || error instanceof Unusable)) throw error
+    await client.query('rollback to savepoint make_post')
+    await client.query('release savepoint make_post')
+    return {
+      unusable:
+        error instanceof Unusable
+          ? error.message
+          : 'Its text could not be stored (a line break or a hidden character in a part that must be one line).',
+    }
+  }
+}
+
+async function writePost(
+  deps: ContentDeps,
+  client: PoolClient,
+  args: Parameters<typeof makePost>[2],
+): Promise<Record<string, unknown>> {
   const { ctx, slot, input, result, winnerIndex, checks } = args
   const winner = input.variants[winnerIndex]!
   const winnerReview = result.reviews.find((review) => review.index === winnerIndex)!
@@ -401,6 +434,10 @@ async function makePost(
         definition.rows[0]?.definition_version_id ?? null,
       ],
     )
+  // The facts are looked at once more, as an approval does for a brief: one that moved since the checks ran must
+  // not reach the inbox.
+  if ((await staleCitation(client, ctx.brandId, version.versionId)) !== null)
+    throw new Unusable('A fact it cites changed while it was being made.')
   await moveState(client, deps, version.versionId, 'awaiting_approval', actor, 'checks_passed')
   await client.query(
     `update app.content_plan_slot set state = 'awaiting_approval', reason = null, content_item_id = $3
