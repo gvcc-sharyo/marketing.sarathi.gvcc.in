@@ -169,11 +169,16 @@ export const creativeDirectorInputSchema = z.strictObject({
 })
 export type CreativeDirectorInput = z.infer<typeof creativeDirectorInputSchema>
 
+// The order of the keys is the order the model writes them. A text field is never the last key of an object:
+// with the model's constrained output, a text that is the last thing before a closing brace sometimes picks up a
+// stray `}` (seen in the live evaluation: a note ending in `}` and a review array cut after the first review).
+// So each review is index, note, scores, flags; and the reply is reviews, reason, winner.
 export const creativeDirectorResultSchema = z.strictObject({
   reviews: z
     .array(
       z.strictObject({
         index: z.int().min(0).max(2),
+        note: shown(300),
         scores: z.strictObject({
           brandVoice: score,
           clarity: score,
@@ -186,14 +191,13 @@ export const creativeDirectorResultSchema = z.strictObject({
         unsafe: z.boolean(),
         // True when the caption or the picture asks the reader for more than one thing.
         extraCallToAction: z.boolean(),
-        note: shown(300),
       }),
     )
     .min(2)
     .max(3),
+  reason: shown(300),
   // The index of the best variant; null when none is good enough.
   winner: z.int().min(0).max(2).nullable(),
-  reason: shown(300),
 })
 export type CreativeDirectorResult = z.infer<typeof creativeDirectorResultSchema>
 
