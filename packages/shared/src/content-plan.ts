@@ -28,7 +28,7 @@ function utcDay(date: string): number {
 //  - Days: a channel's posts are spread over Monday to Friday, the first on Tuesday.
 //  - Themes: taken in turn from the brief's themes, carrying on from week to week (the week number counts).
 //  - Topics: in turn inside the theme, each time the theme comes round.
-export function planWeek(brief: StrategyBrief, weekStart: string): PlanSlot[] {
+export function planWeek(brief: Pick<StrategyBrief, 'cadence' | 'themes'>, weekStart: string): PlanSlot[] {
   const start = utcDay(weekStart)
   // 1970-01-01 was a Thursday, so day numbers 4, 11, ... (mod 7) are Mondays.
   if (((start % 7) + 7) % 7 !== 4) throw new Error(`${weekStart} is not a Monday`)

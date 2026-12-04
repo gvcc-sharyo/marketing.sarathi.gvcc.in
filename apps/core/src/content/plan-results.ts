@@ -1,0 +1,367 @@
+import type { PoolClient } from '@mkt/db'
+import {
+  copywriterAgainstInput,
+  copywriterInputSchema,
+  copywriterResultSchema,
+  creativeDirectorAgainstInput,
+  creativeDirectorInputSchema,
+  creativeDirectorResultSchema,
+  renderPostSvg,
+  SCORE_KEYS,
+  socialPostPayload,
+  type CreativeDirectorResult,
+  type PostVariant,
+} from '@mkt/shared'
+import { createHash } from 'node:crypto'
+import { AppError } from '../errors.ts'
+import type { ResultHandler } from '../jobs/results.ts'
+import { clip } from '../onboarding/input-text.ts'
+import { refusalInSavepoint } from './change-handlers.ts'
+import {
+  commentOf,
+  previousOf,
+  REWRITE_LIMIT,
+  startCopywriterWithin,
+  startCreativeDirectorWithin,
+  type ContentDeps,
+  type SlotToWrite,
+} from './plan.ts'
+import { failedChecks, postChecks, type CheckOutcome } from './post-checks.ts'
+import { createVersion, moveState } from './versions.ts'
+
+// The copywriter's and the Creative Director's results (Phase 3 design 5.3 to 5.5). Variants live in the slot's
+// drafts until the director picks a winner: versions are immutable, so only the winner becomes one.
+
+const REASON_MAX = 500
+const SYSTEM = { kind: 'system' } as const
+
+interface SlotRow extends SlotToWrite {
+  state: string
+  attempt: number
+  content_item_id: string | null
+}
+
+// The slot a job belongs to (its current job), locked. A result for a job no slot waits on any more is ignored:
+// the job is finished and nothing is written.
+async function slotOfJob(client: PoolClient, brandId: string, jobId: string): Promise<SlotRow | null> {
+  const found = await client.query<SlotRow>(
+    `select id, channel, day::text as day, theme, topic, state, attempt, content_item_id
+       from app.content_plan_slot where brand_id = $1 and job_id = $2 for update`,
+    [brandId, jobId],
+  )
+  const slot = found.rows[0]
+  return slot && slot.state === 'in_production' ? slot : null
+}
+
+const storedInput = async (client: PoolClient, jobId: string): Promise<unknown> =>
+  (await client.query<{ input: unknown }>('select input from app.job_input where job_id = $1', [jobId]))
+    .rows[0]!.input
+
+// What the code checks need: the facts and the rules in force now.
+async function checkContext(client: PoolClient, brandId: string, factIds: readonly string[]) {
+  const facts = await client.query<{ id: string }>(
+    `select id from app.verified_fact where brand_id = $1 and status = 'active' and id = any($2::uuid[])`,
+    [brandId, [...factIds]],
+  )
+  const rules = await client.query<{ kind: string; text: string }>(
+    'select kind, text from app.safety_rule where brand_id = $1 and active',
+    [brandId],
+  )
+  return { activeFactIds: new Set(facts.rows.map((row) => row.id)), rules: rules.rows }
+}
+
+async function audit(
+  deps: ContentDeps,
+  client: PoolClient,
+  action: string,
+  brandId: string,
+  slotId: string,
+  outcome: 'success' | 'failure',
+  detail: Record<string, unknown>,
+): Promise<void> {
+  await deps.audit.record(
+    { action, actor: null, actorKind: 'agent', brandId, subject: slotId, outcome, detail },
+    client,
+  )
+}
+
+// The slot cannot produce a post: it says why, in plain words, and waits for the owner's decision.
+async function needsDecision(
+  deps: ContentDeps,
+  client: PoolClient,
+  brandId: string,
+  slotId: string,
+  reason: string,
+): Promise<unknown> {
+  const text = clip(reason, REASON_MAX) ?? 'No post could be made for this slot.'
+  await client.query(
+    `update app.content_plan_slot set state = 'needs_decision', reason = $3 where brand_id = $1 and id = $2`,
+    [brandId, slotId, text],
+  )
+  await audit(deps, client, 'content.slot_failed', brandId, slotId, 'failure', { reason: text })
+  return { slotId, state: 'needs_decision' }
+}
+
+// Writes the slot again with the reasons, or, after the second rewrite, gives it to the owner.
+async function reviseOrGiveUp(
+  deps: ContentDeps,
+  client: PoolClient,
+  ctx: { brandId: string; slot: SlotRow; previous: PostVariant[]; why: string },
+): Promise<unknown> {
+  const { brandId, slot } = ctx
+  if (slot.attempt >= REWRITE_LIMIT) return needsDecision(deps, client, brandId, slot.id, ctx.why)
+  await client.query(
+    `update app.content_plan_slot set attempt = attempt + 1 where brand_id = $1 and id = $2`,
+    [brandId, slot.id],
+  )
+  const outcome = await refusalInSavepoint(client, () =>
+    startCopywriterWithin(client, deps, {
+      brandId,
+      slot,
+      actor: SYSTEM,
+      change: { comment: commentOf(ctx.why), previous: previousOf(ctx.previous) },
+      rewrite: true,
+    }),
+  )
+  if ('refused' in outcome) return needsDecision(deps, client, brandId, slot.id, outcome.refused.message)
+  return { slotId: slot.id, state: 'in_production', attempt: slot.attempt + 1 }
+}
+
+const invalid = () => new AppError(422, 'result_invalid', 'The result is not a valid set of post variants.')
+const unknownFact = () =>
+  new AppError(
+    422,
+    'unknown_fact',
+    "A variant cites a fact that is not one of the brand's facts in force. Cite only the facts the job was given.",
+  )
+
+// ---- copywriter.v1 ----
+
+// Checked again here (the worker's check is not trusted). A result that asks is not a set of variants. A variant
+// that fails a code check is dropped; those left (two at least, for the director to compare) go to the Creative
+// Director. With fewer, the copywriter writes again with the reasons, twice at most, then the slot waits for the
+// owner.
+export function copywriterResultHandler(deps: ContentDeps): ResultHandler {
+  return async (client, ctx) => {
+    const parsed = copywriterResultSchema.safeParse(ctx.result)
+    if (!parsed.success || parsed.data.ask !== null) throw invalid()
+    const input = copywriterInputSchema.parse(await storedInput(client, ctx.jobId))
+    // A forbidden word is a reason to drop that variant (below), not to refuse the whole reply.
+    const issues = copywriterAgainstInput(parsed.data, input).filter((i) => !i.message.includes('forbid'))
+    if (issues.some((issue) => issue.path.includes('factIds'))) throw unknownFact()
+    if (issues.length > 0) throw invalid()
+
+    const slot = await slotOfJob(client, ctx.brandId, ctx.jobId)
+    if (!slot) return { ignored: 'slot_not_waiting' }
+    const variants = parsed.data.variants
+    const context = await checkContext(
+      client,
+      ctx.brandId,
+      variants.flatMap((variant) => variant.factIds),
+    )
+    const survivors: PostVariant[] = []
+    const reasons: string[] = []
+    variants.forEach((variant, i) => {
+      const failed = failedChecks(postChecks(variant, context))
+      if (failed.length === 0) survivors.push(variant)
+      else reasons.push(`Variant ${i + 1}: ${failed.map((check) => check.reason).join(' ')}`)
+    })
+    await client.query(
+      `update app.content_plan_slot set drafts = $3::jsonb where brand_id = $1 and id = $2`,
+      [ctx.brandId, slot.id, JSON.stringify(survivors)],
+    )
+
+    if (survivors.length >= 2) {
+      const started = await refusalInSavepoint(client, () =>
+        startCreativeDirectorWithin(client, deps, {
+          brandId: ctx.brandId,
+          slotId: slot.id,
+          copywriterInput: input,
+          variants: survivors,
+        }),
+      )
+      if ('refused' in started)
+        return needsDecision(deps, client, ctx.brandId, slot.id, started.refused.message)
+      return { slotId: slot.id, state: 'in_production', variants: survivors.length }
+    }
+    if (survivors.length === 1)
+      reasons.push('Only one variant passed the checks: write two or three that do.')
+    return reviseOrGiveUp(deps, client, {
+      brandId: ctx.brandId,
+      slot,
+      previous: variants,
+      why: `Nothing could be used. ${reasons.join(' ')}`,
+    })
+  }
+}
+
+// ---- creative_director.v1 ----
+
+const SCORE_NAMES: Record<(typeof SCORE_KEYS)[number], string> = {
+  brandVoice: 'brand_voice',
+  clarity: 'clarity',
+  originality: 'originality',
+  fitForPlatform: 'fit_for_platform',
+  callToAction: 'call_to_action',
+  visualQuality: 'visual_quality',
+}
+
+// The asset id of a picture is made from its content: the same picture always has the same id.
+function assetIdOf(sha256: string): string {
+  const hex = sha256.slice(0, 32)
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+}
+
+const reviewsText = (result: CreativeDirectorResult): string =>
+  result.reviews.map((review) => `Variant ${review.index + 1}: ${review.note}`).join(' ')
+
+// Checked again here. With no winner, or a winner that no longer passes the code checks (a fact retired since), the
+// copywriter writes again with the director's notes. With a winner: one social_post item for the slot, its version
+// (the winner, with its alternatives and scores kept), the check results, and the version waits for approval.
+export function creativeDirectorResultHandler(deps: ContentDeps): ResultHandler {
+  return async (client, ctx) => {
+    const parsed = creativeDirectorResultSchema.safeParse(ctx.result)
+    if (!parsed.success) throw new AppError(422, 'result_invalid', 'The result is not a valid review.')
+    const result = parsed.data
+    const input = creativeDirectorInputSchema.parse(await storedInput(client, ctx.jobId))
+    if (creativeDirectorAgainstInput(result, input).length > 0)
+      throw new AppError(422, 'result_invalid', 'The result is not a valid review.')
+
+    const slot = await slotOfJob(client, ctx.brandId, ctx.jobId)
+    if (!slot) return { ignored: 'slot_not_waiting' }
+    const revise = (why: string) =>
+      reviseOrGiveUp(deps, client, {
+        brandId: ctx.brandId,
+        slot,
+        previous: input.variants,
+        why,
+      })
+
+    const winnerIndex = result.winner
+    if (winnerIndex === null)
+      return revise(`The reviewer found no variant good enough: ${result.reason} ${reviewsText(result)}`)
+    const winner = input.variants[winnerIndex]!
+    const context = await checkContext(client, ctx.brandId, winner.factIds)
+    const checks = postChecks(winner, context)
+    const failed = failedChecks(checks)
+    if (failed.length > 0)
+      return revise(
+        `The best variant no longer passes the checks. ${failed.map((check) => check.reason).join(' ')}`,
+      )
+    return makePost(deps, client, { ctx, slot, input, result, winnerIndex, checks })
+  }
+}
+
+async function makePost(
+  deps: ContentDeps,
+  client: PoolClient,
+  args: {
+    ctx: { brandId: string; runId: string; jobId: string }
+    slot: SlotRow
+    input: ReturnType<typeof creativeDirectorInputSchema.parse>
+    result: CreativeDirectorResult
+    winnerIndex: number
+    checks: CheckOutcome[]
+  },
+): Promise<unknown> {
+  const { ctx, slot, input, result, winnerIndex, checks } = args
+  const winner = input.variants[winnerIndex]!
+  const winnerReview = result.reviews.find((review) => review.index === winnerIndex)!
+  const facts = await client.query<{ id: string; statement: string; fact_hash: string }>(
+    `select id, statement, fact_hash from app.verified_fact
+      where brand_id = $1 and status = 'active' and id = any($2::uuid[])`,
+    [ctx.brandId, winner.factIds],
+  )
+
+  let itemId = slot.content_item_id
+  if (itemId === null) {
+    const made = await client.query<{ id: string }>(
+      `insert into app.content_item (brand_id, kind) values ($1, 'social_post') returning id`,
+      [ctx.brandId],
+    )
+    itemId = made.rows[0]!.id
+  }
+  // The picture is built by code from the headline and the brand's name: no AI picture, nothing fetched. M15 turns
+  // it into a stored PNG; until then the SVG text is kept with the version and the asset id comes from its hash.
+  const svg = renderPostSvg({
+    headline: winner.visual.headline,
+    subline: winner.visual.subline,
+    brandName: input.brandName,
+  })
+  const sha256 = createHash('sha256').update(svg).digest('hex')
+  const payload = socialPostPayload(winner, {
+    brandId: ctx.brandId,
+    contentItemId: itemId,
+    channel: input.slot.channel,
+    brandName: input.brandName,
+    facts: facts.rows.map((row) => ({ id: row.id, statement: row.statement, factHash: row.fact_hash })),
+    visualAssetRef: {
+      assetId: assetIdOf(sha256),
+      sha256,
+      byteLength: Buffer.byteLength(svg),
+      mediaType: 'image/svg+xml',
+    },
+  })
+  const actor = { kind: 'agent' as const, runId: ctx.runId }
+  const version = await createVersion(client, deps, {
+    brandId: ctx.brandId,
+    contentItemId: itemId,
+    payload,
+    createdBy: actor,
+    provenance: {
+      source: 'copywriter',
+      alternatives: input.variants.flatMap((variant, index) => {
+        const review = result.reviews.find((r) => r.index === index)!
+        return index === winnerIndex
+          ? []
+          : [
+              {
+                variant,
+                scores: review.scores,
+                unsupportedWording: review.unsupportedWording,
+                unsafe: review.unsafe,
+                note: review.note,
+              },
+            ]
+      }),
+      scores: winnerReview.scores,
+      reason: result.reason,
+      visual_svg: svg,
+    },
+  })
+  await moveState(client, deps, version.versionId, 'in_checks', actor)
+  for (const check of checks)
+    await client.query(
+      `insert into app.check_result (brand_id, content_version_id, check_name, kind, passed, detail)
+       values ($1, $2, $3, 'blocking', $4, $5::jsonb)`,
+      [ctx.brandId, version.versionId, check.name, check.passed, JSON.stringify({ reason: check.reason })],
+    )
+  const definition = await client.query<{ definition_version_id: string }>(
+    'select definition_version_id from app.run where id = $1',
+    [ctx.runId],
+  )
+  for (const key of SCORE_KEYS)
+    await client.query(
+      `insert into app.check_result (brand_id, content_version_id, check_name, kind, score, definition_version_id)
+       values ($1, $2, $3, 'score', $4, $5)`,
+      [
+        ctx.brandId,
+        version.versionId,
+        SCORE_NAMES[key],
+        winnerReview.scores[key],
+        definition.rows[0]?.definition_version_id ?? null,
+      ],
+    )
+  await moveState(client, deps, version.versionId, 'awaiting_approval', actor, 'checks_passed')
+  await client.query(
+    `update app.content_plan_slot set state = 'awaiting_approval', reason = null, content_item_id = $3
+      where brand_id = $1 and id = $2`,
+    [ctx.brandId, slot.id, itemId],
+  )
+  await audit(deps, client, 'content.post_ready', ctx.brandId, slot.id, 'success', {
+    contentItemId: itemId,
+    versionId: version.versionId,
+    variants: input.variants.length,
+  })
+  return { slotId: slot.id, contentItemId: itemId, versionId: version.versionId, number: version.number }
+}

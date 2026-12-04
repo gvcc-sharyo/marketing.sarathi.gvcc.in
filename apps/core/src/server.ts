@@ -9,6 +9,7 @@ import { buildCore } from './core.ts'
 import type { AuditSink, Mailer } from './ports.ts'
 import {
   registerBriefChoicesHandlers,
+  registerContentHandlers,
   registerFactsRulesHandlers,
   registerQuestionnaireHandlers,
   registerResearchHandlers,
@@ -72,6 +73,12 @@ export async function startServer(
   registerFactsRulesHandlers(results, { audit: deps.audit })
   registerBriefChoicesHandlers(results, { audit: deps.audit })
   registerStrategistHandlers(results, { audit: deps.audit })
+  registerContentHandlers(results, {
+    audit: deps.audit,
+    queue,
+    backlogLimit: config.queueBacklogLimit,
+    now: () => new Date(),
+  })
   // Ask for changes on a strategy brief starts the strategist again (app flow 5.6).
   const changeHandlers: ChangeHandlers = new Map()
   registerBriefChangeHandler(changeHandlers, {

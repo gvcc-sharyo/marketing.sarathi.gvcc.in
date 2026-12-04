@@ -113,6 +113,8 @@ describe('startServer', () => {
       expect(registered).toHaveLength(1)
       expect([...registered[0]!.keys()].sort()).toEqual([
         'brief_choices.v1',
+        'copywriter.v1',
+        'creative_director.v1',
         'facts_rules.v1',
         'placeholder_check.v1',
         'questionnaire.v1',
