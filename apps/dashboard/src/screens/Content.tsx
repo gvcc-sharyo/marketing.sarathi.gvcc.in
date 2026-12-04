@@ -117,7 +117,7 @@ export function ContentScreen({ brandId }: { brandId: string }) {
         <>
           <div className="panel pad mb-4">
             {isOwner ? (
-              <label className="switch" htmlFor="auto-plan">
+              <label className="auto-switch" htmlFor="auto-plan">
                 <input
                   id="auto-plan"
                   type="checkbox"
