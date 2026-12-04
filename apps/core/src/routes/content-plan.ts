@@ -5,6 +5,7 @@ import type { RouteTable } from '../access/routes.ts'
 import { principalOf } from '../auth/session.ts'
 import { comingMondayIst } from '../content/plan-due.ts'
 import { planWeekFor } from '../content/plan.ts'
+import { WRITER_CANCELLED } from '../content/plan-results.ts'
 import type { JobsDeps } from '../jobs/service.ts'
 import type { AuditSink } from '../ports.ts'
 import { inputOf, validate } from '../validate.ts'
@@ -39,6 +40,8 @@ interface SlotRow {
   content_item_id: string | null
   version_state: string | null
   dead: boolean | null
+  cancelled: boolean | null
+  held: boolean | null
 }
 
 // What the screen shows. The pipeline writes planned, in_production, awaiting_approval, needs_decision and stopped
@@ -66,6 +69,13 @@ export function viewOf(row: SlotRow): { state: SlotView; reason: string | null }
   }
   if (row.state === 'in_production' && row.dead === true) {
     return { state: 'needs_decision', reason: WRITER_STOPPED }
+  }
+  if (row.state === 'in_production' && row.cancelled === true) {
+    return { state: 'needs_decision', reason: `${WRITER_CANCELLED} Plan the week again.` }
+  }
+  // A job born held by a kill switch (or held by one set since) waits; the screen says why.
+  if (row.state === 'in_production' && row.held === true) {
+    return { state: 'stopped', reason: 'Stopped by the kill switch.' }
   }
   return { state: row.state as SlotView, reason: row.reason }
 }
@@ -117,7 +127,7 @@ export function registerContentPlanRoutes(table: RouteTable, deps: ContentPlanRo
             )
             const slots = await client.query<SlotRow>(
               `select s.id, s.plan_id, s.channel, s.day::text as day, s.theme, s.topic, s.state, s.reason,
-                      s.content_item_id, vs.state::text as version_state, (c.dead_at is not null) as dead
+                      s.content_item_id, vs.state::text as version_state, (c.dead_at is not null) as dead, c.cancel_requested as cancelled, c.held
                  from app.content_plan_slot s
                  left join app.content_item i on i.brand_id = s.brand_id and i.id = s.content_item_id
                  left join app.content_version_state vs

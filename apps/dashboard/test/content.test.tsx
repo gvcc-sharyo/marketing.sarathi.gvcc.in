@@ -106,6 +106,8 @@ describe('the Content screen, driven', () => {
     [409, 'no_brief', 'The strategy brief is not approved yet.'],
     [409, 'brand_stopped', 'This brand is stopped, so nothing can be planned.'],
     [409, 'facts_needed', 'No fact is confirmed yet. Confirm facts first.'],
+    [409, 'brand_not_active', 'This brand is not active.'],
+    [400, 'week_start_invalid', 'That week has already started.'],
     [503, 'agent_unavailable', 'The writers are not available right now.'],
     [503, 'queue_busy', 'Too much work is waiting. Try again in a few minutes.'],
   ])('shows the refusal %s %s in its own plain words', async (status, code, message) => {

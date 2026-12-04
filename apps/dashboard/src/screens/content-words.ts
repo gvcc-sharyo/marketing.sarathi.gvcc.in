@@ -69,6 +69,7 @@ export function plannedMessage(slots: number, already: boolean, restarted = 0): 
 const SHOWN_AS_SENT = new Set([
   'no_brief',
   'brand_stopped',
+  'brand_not_active',
   'facts_needed',
   'agent_unavailable',
   'queue_busy',

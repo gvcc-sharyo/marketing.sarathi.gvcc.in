@@ -94,6 +94,15 @@ export function briefPlanOf(payload: {
 
 const isoDay = (date: Date): string => date.toISOString().slice(0, 10)
 
+// The Monday of the week that holds this moment in India (UTC+5:30), as YYYY-MM-DD.
+const IST_OFFSET_MS = 5.5 * 3_600_000
+const DAY_MS = 86_400_000
+export function currentMondayIst(now: Date): string {
+  const today = new Date(Math.floor((now.getTime() + IST_OFFSET_MS) / DAY_MS) * DAY_MS)
+  const sinceMonday = (today.getUTCDay() + 6) % 7
+  return isoDay(new Date(today.getTime() - sinceMonday * DAY_MS))
+}
+
 export async function planWeekFor(
   pool: Pool,
   deps: ContentDeps,
@@ -105,6 +114,10 @@ export async function planWeekFor(
   } catch {
     throw new AppError(400, 'week_start_invalid', 'A week starts on a Monday. Pick a Monday.')
   }
+  // The current week may still be planned; an earlier one has started and passed.
+  if (input.weekStart < currentMondayIst(deps.now())) {
+    throw new AppError(400, 'week_start_invalid', 'That week has already started.')
+  }
   return withBrand(pool, input.brandId, (client) => planWeekWithin(client, deps, input))
 }
 
@@ -115,6 +128,15 @@ async function planWeekWithin(
 ): Promise<PlannedWeek> {
   const { brandId, weekStart, actor } = input
   await shareBrandRow(client, brandId)
+  const status = await client.query<{ status: string }>(
+    'select status::text as status from app.brand where id = $1',
+    [brandId],
+  )
+  // A brand still onboarding may be planned (its approved brief is what ends onboarding); one that is paused,
+  // being offboarded or closed may not.
+  if (['closed', 'paused', 'offboarding'].includes(status.rows[0]?.status ?? '')) {
+    throw new AppError(409, 'brand_not_active', 'This brand is not active.')
+  }
   const existing = await existingPlan(client, brandId, weekStart)
   if (existing) {
     // Only a person pressing the button writes a stuck slot again; the weekly tick never does.

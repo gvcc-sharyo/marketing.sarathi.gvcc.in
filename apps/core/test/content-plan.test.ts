@@ -1,7 +1,7 @@
 import { copywriterInputSchema } from '@mkt/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { briefPlanOf, planWeekFor } from '../src/content/plan.ts'
-import { setSwitch } from '../src/killswitch/service.ts'
+import { releaseSwitch, setSwitch } from '../src/killswitch/service.ts'
 import { COPYWRITER, contentWorld, WEEK, type ContentWorld } from './content-support.ts'
 
 // Task 4 of M13: the Agency Head plans the week from the approved brief, once, and starts a copywriter job for
@@ -92,6 +92,55 @@ describe('planWeekFor', () => {
     await setSwitch(w.stack.appPool, w.jobs, { brandId, scope: 'brand', target: null, actor: w.ownerId })
     expect(await refusal(plan(brandId))).toEqual({ status: 409, code: 'brand_stopped' })
     expect(await w.q('select 1 from app.content_plan where brand_id = $1', [brandId])).toHaveLength(0)
+    const released = await releaseSwitch(
+      w.stack.appPool,
+      { audit: w.jobs.audit },
+      { brandId, scope: 'brand', target: null, actor: w.ownerId },
+    )
+    expect(released.released).toBe(true)
+    expect(await plan(brandId)).toMatchObject({ slots: 3, alreadyPlanned: false })
+    expect(await w.q('select 1 from app.content_plan where brand_id = $1', [brandId])).toHaveLength(1)
+  })
+
+  it.each(['closed', 'paused', 'offboarding'])(
+    'refuses a brand that is %s, in plain words',
+    async (status) => {
+      const { brandId } = await w.approvedBrief()
+      await w.q('update app.brand set status = $2 where id = $1', [brandId, status])
+      try {
+        const thrown = await plan(brandId).then(
+          () => null,
+          (e: { status: number; code: string; message: string }) => e,
+        )
+        expect(thrown).toMatchObject({
+          status: 409,
+          code: 'brand_not_active',
+          message: 'This brand is not active.',
+        })
+      } finally {
+        await w.q(`update app.brand set status = 'active' where id = $1`, [brandId])
+      }
+      expect(await w.q('select 1 from app.content_plan where brand_id = $1', [brandId])).toHaveLength(0)
+    },
+  )
+
+  it('plans a brand that is still onboarding: its brief is what ends onboarding', async () => {
+    const { brandId } = await w.approvedBrief()
+    await w.q(`update app.brand set status = 'onboarding' where id = $1`, [brandId])
+    expect(await plan(brandId)).toMatchObject({ slots: 3, alreadyPlanned: false })
+  })
+
+  it('refuses a week that has already started, but plans the current week', async () => {
+    const { brandId } = await w.approvedBrief()
+    // The test clock is Friday 4 December 2026 in India: the current week began on Monday 30 November.
+    expect(await refusal(plan(brandId, '2026-11-23'))).toEqual({ status: 400, code: 'week_start_invalid' })
+    const thrown = await plan(brandId, '2026-11-23').then(
+      () => null,
+      (e: { message: string }) => e.message,
+    )
+    expect(thrown).toBe('That week has already started.')
+    expect(await w.q('select 1 from app.content_plan where brand_id = $1', [brandId])).toHaveLength(0)
+    expect(await plan(brandId, '2026-11-30')).toMatchObject({ alreadyPlanned: false })
   })
 
   it('refuses when either content agent has no live release, writing nothing', async () => {

@@ -270,6 +270,46 @@ describe('GET /content/plan', () => {
   })
 })
 
+describe('GET /content/plan: a held or cancelled writer', () => {
+  it('shows a slot whose writer was held by a kill switch as stopped, and in production again once released', async () => {
+    const { brandId } = await w.approvedBrief()
+    await setSwitch(w.stack.appPool, w.jobs, {
+      brandId,
+      scope: 'agent',
+      target: 'copywriter',
+      actor: w.ownerId,
+    })
+    await w.owner.request('POST', path(brandId, '/plan'), { body: { weekStart: WEEK } })
+    const held = (await w.owner.request('GET', path(brandId, '/plan'))).json.plans[0].slots
+    expect(held.map((s: { state: string }) => s.state)).toEqual(['stopped', 'stopped', 'stopped'])
+    expect(held[0].reason).toBe('Stopped by the kill switch.')
+    await w.q('update app.job_control set held = false where brand_id = $1', [brandId])
+    const freed = (await w.owner.request('GET', path(brandId, '/plan'))).json.plans[0].slots
+    expect(freed[0]).toMatchObject({ state: 'in_production', reason: null })
+  })
+
+  it('says a cancelled writer was stopped, and asks for the week to be planned again', async () => {
+    const { brandId } = await w.approvedBrief()
+    await w.owner.request('POST', path(brandId, '/plan'), { body: { weekStart: WEEK } })
+    const [first] = await w.slots(brandId)
+    await w.q('update app.job_control set cancel_requested = true where job_id = $1', [first!.job_id])
+    const slots = (await w.owner.request('GET', path(brandId, '/plan'))).json.plans[0].slots
+    expect(slots[0]).toMatchObject({ state: 'needs_decision' })
+    expect(slots[0].reason).toMatch(/stopped/i)
+    expect(slots[0].reason).not.toMatch(/_/)
+  })
+
+  it('refuses a week that has already started with 400 week_start_invalid', async () => {
+    const { brandId } = await w.approvedBrief()
+    const reply = await w.owner.request('POST', path(brandId, '/plan'), { body: { weekStart: '2026-11-23' } })
+    expect(reply.status).toBe(400)
+    expect(reply.json.error).toMatchObject({
+      code: 'week_start_invalid',
+      message: 'That week has already started.',
+    })
+  })
+})
+
 describe('GET /content/:itemId for a post', () => {
   it('returns the version provenance (alternatives and the picture) so the screen can show them', async () => {
     const { brandId, factId } = await w.approvedBrief()
