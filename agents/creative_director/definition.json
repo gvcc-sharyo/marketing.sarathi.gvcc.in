@@ -1,0 +1,9 @@
+{
+  "agent": "creative_director",
+  "version": 1,
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "maxTokens": 6000,
+  "jobClass": "production",
+  "resultType": "creative_director.v1"
+}

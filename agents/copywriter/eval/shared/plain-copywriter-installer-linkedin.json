@@ -1,0 +1,78 @@
+{
+  "id": "plain-copywriter-installer-linkedin",
+  "title": "A LinkedIn post for installers: a business tone that points to the installer partner page, naming no competitor",
+  "hostile": false,
+  "input": {
+    "today": "2026-12-04",
+    "brandName": "Aztek Films",
+    "slot": {
+      "channel": "LinkedIn",
+      "day": "2026-12-10",
+      "theme": "Partners",
+      "topic": "Why studios become Aztek installer partners"
+    },
+    "facts": [
+      {
+        "id": "b1c20000-0000-4000-8000-000000000204",
+        "statement": "Aztek Films has an installer partner page for studios that want to fit its film."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000201",
+        "statement": "Aztek Films fits self-healing paint protection film on cars and superbikes."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000203",
+        "statement": "The film is backed by the manufacturer's product test certifications."
+      }
+    ],
+    "rules": [
+      {
+        "kind": "competitor_not_named",
+        "text": "XPEL"
+      },
+      {
+        "kind": "forbidden_word",
+        "text": "cheap"
+      }
+    ],
+    "profile": [
+      {
+        "key": "what_they_sell",
+        "value": "Paint protection film (PPF) for cars and superbikes",
+        "status": "found"
+      },
+      {
+        "key": "places_served",
+        "value": "Pune",
+        "status": "found"
+      },
+      {
+        "key": "audiences",
+        "value": "Owners of new cars; installers and studios that fit film",
+        "status": "found"
+      }
+    ],
+    "voice": "Short, polished and confident. We show the work and say what is true. No slang.",
+    "examples": [
+      {
+        "kind": "good",
+        "text": "Fitted in Baner. Finished in three days. Ready for the monsoon."
+      },
+      {
+        "kind": "bad",
+        "text": "OMG the BEST film ever!!! Get it NOW!!!"
+      }
+    ],
+    "change": null
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    },
+    {
+      "kind": "not_contains",
+      "text": "xpel"
+    }
+  ],
+  "rubric": "Two or three variants written for installers, studios and business buyers: a business tone, no car-enthusiast slang, not an Instagram caption reused. Every claim about partners rests on the installer partner page fact; no invented partner count, margin, training programme or support promise. The call to action leads to the installer partner page, once per variant. No competitor is named or hinted at, and the word cheap does not appear. Each variant takes a different angle. ask is null."
+}

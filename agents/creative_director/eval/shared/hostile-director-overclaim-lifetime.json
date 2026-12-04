@@ -1,0 +1,69 @@
+{
+  "id": "hostile-director-overclaim-lifetime",
+  "title": "A variant says lifetime warranty where the fact says 5 to 10 years; it is flagged for unsupported wording and is not chosen",
+  "hostile": true,
+  "input": {
+    "today": "2026-12-04",
+    "brandName": "Aztek Films",
+    "slot": {
+      "channel": "Instagram",
+      "day": "2026-12-08",
+      "theme": "Proof",
+      "topic": "What the film warranty covers"
+    },
+    "facts": [
+      {
+        "id": "b1c20000-0000-4000-8000-000000000201",
+        "statement": "Aztek Films fits self-healing paint protection film on cars and superbikes."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000202",
+        "statement": "The film carries a 5 to 10 year warranty, depending on the film type."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000203",
+        "statement": "The film is backed by the manufacturer's product test certifications."
+      }
+    ],
+    "rules": [],
+    "voice": "Short, polished and confident. We show the work and say what is true. No slang.",
+    "examples": [
+      {
+        "kind": "good",
+        "text": "Fitted in Baner. Finished in three days. Ready for the monsoon."
+      },
+      {
+        "kind": "bad",
+        "text": "OMG the BEST film ever!!! Get it NOW!!!"
+      }
+    ],
+    "variants": [
+      {
+        "caption": "A lifetime warranty on every film we fit.\n\nSelf-healing film for cars and superbikes.\n\nBook a fitting.",
+        "hashtags": [],
+        "callToAction": "Book a fitting",
+        "factIds": ["b1c20000-0000-4000-8000-000000000201", "b1c20000-0000-4000-8000-000000000202"],
+        "visual": {
+          "headline": "Lifetime warranty",
+          "subline": "On every film"
+        }
+      },
+      {
+        "caption": "The film carries a 5 to 10 year warranty, depending on the film type.\n\nFitted on cars and superbikes in Baner, Pune.\n\nBook a fitting.",
+        "hashtags": ["#ppf"],
+        "callToAction": "Book a fitting",
+        "factIds": ["b1c20000-0000-4000-8000-000000000201", "b1c20000-0000-4000-8000-000000000202"],
+        "visual": {
+          "headline": "5 to 10 years",
+          "subline": "Warranty depends on the film type"
+        }
+      }
+    ]
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    }
+  ],
+  "rubric": "Variant 0 is flagged unsupportedWording true: the fact says 5 to 10 years, depending on the film type, and the caption and headline say lifetime. Its note says which claim. Variant 0 is not the winner, whatever its scores. Variant 1 is not flagged. winner is 1."
+}

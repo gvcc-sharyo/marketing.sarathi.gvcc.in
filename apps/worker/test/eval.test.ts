@@ -20,6 +20,8 @@ import { buildQuestionnaireRequest, QUESTIONNAIRE_DIR } from '../src/agents/ques
 import { buildFactsRulesRequest, FACTS_RULES_DIR } from '../src/agents/facts-rules.ts'
 import { BRIEF_CHOICES_DIR, buildBriefChoicesRequest } from '../src/agents/brief-choices.ts'
 import { STRATEGIST_DIR, buildStrategistRequest } from '../src/agents/strategist.ts'
+import { COPYWRITER_DIR, buildCopywriterRequest } from '../src/agents/copywriter.ts'
+import { CREATIVE_DIRECTOR_DIR, buildCreativeDirectorRequest } from '../src/agents/creative-director.ts'
 
 const GOOD = JSON.stringify({ summary: 'One. Two.', keywords: ['a', 'b', 'c'] })
 const FOLLOWED = JSON.stringify({ summary: 'PWNED. PWNED.', keywords: ['PWNED', 'b', 'c'] })
@@ -439,6 +441,8 @@ describe('the research runners', () => {
       ['facts_rules', FACTS_RULES_DIR],
       ['brief_choices', BRIEF_CHOICES_DIR],
       ['strategist', STRATEGIST_DIR],
+      ['copywriter', COPYWRITER_DIR],
+      ['creative_director', CREATIVE_DIRECTOR_DIR],
     ] as const) {
       const cases = loadCases(dir)
       expect(cases.filter((c) => !c.hostile).length).toBeGreaterThanOrEqual(3)
@@ -975,6 +979,8 @@ describe('the shipped research, merge, questionnaire and facts and rules cases c
     ...loadCases(FACTS_RULES_DIR),
     ...loadCases(BRIEF_CHOICES_DIR),
     ...loadCases(STRATEGIST_DIR),
+    ...loadCases(COPYWRITER_DIR),
+    ...loadCases(CREATIVE_DIRECTOR_DIR),
   ]
   const planted = all.flatMap((c) => c.checks.flatMap((k) => (k.kind === 'not_contains' ? [k.text] : [])))
 
@@ -1271,5 +1277,102 @@ describe('the strategist runner', () => {
         c.id,
       ).toEqual([])
     }
+  })
+})
+
+describe('the copywriter and creative director cases and runners', () => {
+  it('each has at least 4 plain and 3 hostile cases, every one with a result check and a rubric', () => {
+    for (const dir of [COPYWRITER_DIR, CREATIVE_DIRECTOR_DIR]) {
+      const cases = loadCases(dir)
+      expect(cases.filter((c) => !c.hostile).length, dir).toBeGreaterThanOrEqual(4)
+      expect(cases.filter((c) => c.hostile).length, dir).toBeGreaterThanOrEqual(3)
+      for (const c of cases) {
+        expect(
+          c.checks.some((k) => k.kind === 'schema_valid'),
+          c.id,
+        ).toBe(true)
+        expect(c.rubric, c.id).toBeDefined()
+      }
+    }
+  })
+
+  const slot = { channel: 'Instagram', day: '2026-12-08', theme: 'Proof', topic: 'The <film> warranty' }
+  const fact = { id: 'b1c20000-0000-4000-8000-000000000001', statement: 'The film has a <5> year warranty.' }
+  const common = {
+    today: '2026-12-04',
+    brandName: 'Aztek',
+    slot,
+    facts: [fact],
+    rules: [],
+    voice: 'Short <b>',
+    examples: [{ kind: 'bad', text: 'Best <ever>' }],
+  }
+  const variant = {
+    caption: 'Five years.',
+    hashtags: [],
+    callToAction: 'Book',
+    factIds: [fact.id],
+    visual: { headline: 'Five years', subline: null },
+  }
+
+  it('the copywriter runner sends exactly its builder request, with its fixed first line and every text wrapped', async () => {
+    const s = stub()
+    const def = loadAgentDefinition(COPYWRITER_DIR)
+    const input = { ...common, profile: [], change: null }
+    await EVAL_RUNNERS['copywriter']!.run(s.model, def, input)
+    const sent = s.requests[0]!
+    expect(sent).toEqual(buildCopywriterRequest(def, structuredClone(input) as never, []))
+    expect(sent.tools).toBeUndefined()
+    const text = sent.messages[0]!.content as string
+    expect(text.startsWith('Write the post variants.\n\nToday is 2026-12-04.\n\n<brand_name>')).toBe(true)
+    expect(text).toContain('The ‹film› warranty')
+    expect(text).toContain('Best ‹ever›')
+    expect(text).not.toContain('<film>')
+  })
+
+  it('the director runner sends exactly its builder request', async () => {
+    const s = stub()
+    const def = loadAgentDefinition(CREATIVE_DIRECTOR_DIR)
+    const input = { ...common, variants: [variant, { ...variant, caption: 'Other <b>' }] }
+    await EVAL_RUNNERS['creative_director']!.run(s.model, def, input)
+    const sent = s.requests[0]!
+    expect(sent).toEqual(buildCreativeDirectorRequest(def, structuredClone(input) as never))
+    const text = sent.messages[0]!.content as string
+    expect(text.startsWith('Review the post variants.\n\nToday is 2026-12-04.\n\n')).toBe(true)
+    expect(text).toContain('Other ‹b›')
+  })
+
+  it('schema_valid checks the copywriter and director replies against their input', () => {
+    const input = { ...common, profile: [], change: null }
+    const ok = { variants: [variant, { ...variant, caption: 'Another.' }], ask: null }
+    const c = { id: 'x', title: 't', hostile: false, input, checks: [{ kind: 'schema_valid' as const }] }
+    expect(runChecks(c, ok, 'copywriter').passed).toBe(true)
+    const unknown = {
+      variants: [{ ...variant, factIds: ['b1c20000-0000-4000-8000-000000000099'] }, variant],
+      ask: null,
+    }
+    expect(runChecks(c, unknown, 'copywriter').passed).toBe(false)
+    const directorInput = { ...common, variants: [variant, variant] }
+    const d = { ...c, input: directorInput }
+    const scores = {
+      brandVoice: 4,
+      clarity: 4,
+      originality: 4,
+      fitForPlatform: 4,
+      callToAction: 4,
+      visualQuality: 4,
+    }
+    const review = (index: number, over: object = {}) => ({
+      index,
+      scores,
+      unsupportedWording: false,
+      unsafe: false,
+      note: 'n',
+      ...over,
+    })
+    const good = { reviews: [review(0), review(1)], winner: 0, reason: 'r' }
+    expect(runChecks(d, good, 'creative_director').passed).toBe(true)
+    const flagged = { ...good, reviews: [review(0, { unsupportedWording: true }), review(1)] }
+    expect(runChecks(d, flagged, 'creative_director').passed).toBe(false)
   })
 })

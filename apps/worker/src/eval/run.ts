@@ -9,11 +9,15 @@ import {
   researchGroupResultSchema,
   researchMergeInputSchema,
   strategistInputSchema,
+  copywriterInputSchema,
+  creativeDirectorInputSchema,
   type LoadedAgent,
 } from '@mkt/shared'
 import { buildFactsRulesRequest } from '../agents/facts-rules.ts'
 import { buildBriefChoicesRequest } from '../agents/brief-choices.ts'
 import { buildStrategistRequest } from '../agents/strategist.ts'
+import { buildCopywriterRequest } from '../agents/copywriter.ts'
+import { buildCreativeDirectorRequest } from '../agents/creative-director.ts'
 import { buildQuestionnaireRequest, withoutLoneOptions } from '../agents/questionnaire.ts'
 import { buildResearchGroupRequest, buildResearchMergeRequest } from '../agents/research.ts'
 import { buildSummaryRequest } from '../agents/summary.ts'
@@ -173,5 +177,15 @@ export const EVAL_RUNNERS: Record<string, { inputSchema: ZodType; run: EvalRunne
     inputSchema: strategistInputSchema,
     run: async (model, def, input) =>
       graded(await model.send(buildStrategistRequest(def, strategistInputSchema.parse(input), []))),
+  },
+  copywriter: {
+    inputSchema: copywriterInputSchema,
+    run: async (model, def, input) =>
+      graded(await model.send(buildCopywriterRequest(def, copywriterInputSchema.parse(input), []))),
+  },
+  creative_director: {
+    inputSchema: creativeDirectorInputSchema,
+    run: async (model, def, input) =>
+      graded(await model.send(buildCreativeDirectorRequest(def, creativeDirectorInputSchema.parse(input)))),
   },
 }

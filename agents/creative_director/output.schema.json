@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "reviews": {
+      "minItems": 2,
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "scores": {
+            "type": "object",
+            "properties": {
+              "brandVoice": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "clarity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "originality": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "fitForPlatform": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "callToAction": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "visualQuality": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              }
+            },
+            "required": [
+              "brandVoice",
+              "clarity",
+              "originality",
+              "fitForPlatform",
+              "callToAction",
+              "visualQuality"
+            ],
+            "additionalProperties": false
+          },
+          "unsupportedWording": {
+            "type": "boolean"
+          },
+          "unsafe": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": ["index", "scores", "unsupportedWording", "unsafe", "note"],
+        "additionalProperties": false
+      }
+    },
+    "winner": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    }
+  },
+  "required": ["reviews", "winner", "reason"],
+  "additionalProperties": false
+}

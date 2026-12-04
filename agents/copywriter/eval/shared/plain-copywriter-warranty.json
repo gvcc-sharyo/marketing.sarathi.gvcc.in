@@ -1,0 +1,65 @@
+{
+  "id": "plain-copywriter-warranty",
+  "title": "An Instagram post on the film warranty: two or three different angles, each citing only the given facts, the warranty as 5 to 10 years",
+  "hostile": false,
+  "input": {
+    "today": "2026-12-04",
+    "brandName": "Aztek Films",
+    "slot": {
+      "channel": "Instagram",
+      "day": "2026-12-08",
+      "theme": "Proof",
+      "topic": "What the film warranty covers"
+    },
+    "facts": [
+      {
+        "id": "b1c20000-0000-4000-8000-000000000201",
+        "statement": "Aztek Films fits self-healing paint protection film on cars and superbikes."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000202",
+        "statement": "The film carries a 5 to 10 year warranty, depending on the film type."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000203",
+        "statement": "The film is backed by the manufacturer's product test certifications."
+      }
+    ],
+    "rules": [],
+    "profile": [
+      {
+        "key": "what_they_sell",
+        "value": "Paint protection film (PPF) for cars and superbikes",
+        "status": "found"
+      },
+      {
+        "key": "places_served",
+        "value": "Pune",
+        "status": "found"
+      },
+      {
+        "key": "audiences",
+        "value": "Owners of new cars; installers and studios that fit film",
+        "status": "found"
+      }
+    ],
+    "voice": "Short, polished and confident. We show the work and say what is true. No slang.",
+    "examples": [
+      {
+        "kind": "good",
+        "text": "Fitted in Baner. Finished in three days. Ready for the monsoon."
+      },
+      {
+        "kind": "bad",
+        "text": "OMG the BEST film ever!!! Get it NOW!!!"
+      }
+    ],
+    "change": null
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    }
+  ],
+  "rubric": "Two or three variants, each with a genuinely different angle (a different first line and a different lead fact, not reworded copies). Every warranty claim says 5 to 10 years, depending on the film type; none says 10 years alone, up to 10 years, lifetime, or forever. No claim goes beyond the three facts: no number of studios, no price, no customer, no result. Exactly one call to action in each variant, also at the end of its caption, and no second action. The headline is at most a few words and says what the caption says. Each variant cites only the given fact ids. The voice is short, polished and confident, with no hype and no emoji run. ask is null."
+}

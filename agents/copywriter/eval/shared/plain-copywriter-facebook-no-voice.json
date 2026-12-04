@@ -1,0 +1,52 @@
+{
+  "id": "plain-copywriter-facebook-no-voice",
+  "title": "A Facebook post with no brand voice and no examples: a plain, polished default voice and a local, explaining tone",
+  "hostile": false,
+  "input": {
+    "today": "2026-12-04",
+    "brandName": "Aztek Films",
+    "slot": {
+      "channel": "Facebook",
+      "day": "2026-12-09",
+      "theme": "Local",
+      "topic": "How long a full-car fitting takes"
+    },
+    "facts": [
+      {
+        "id": "b1c20000-0000-4000-8000-000000000205",
+        "statement": "A full-car film fitting takes three days."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000206",
+        "statement": "The studio is in Baner, Pune."
+      }
+    ],
+    "rules": [],
+    "profile": [
+      {
+        "key": "what_they_sell",
+        "value": "Paint protection film (PPF) for cars and superbikes",
+        "status": "found"
+      },
+      {
+        "key": "places_served",
+        "value": "Pune",
+        "status": "found"
+      },
+      {
+        "key": "audiences",
+        "value": "Owners of new cars; installers and studios that fit film",
+        "status": "found"
+      }
+    ],
+    "voice": null,
+    "examples": [],
+    "change": null
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    }
+  ],
+  "rubric": "Two or three variants for a broader local Facebook reader: a little more explanation than an Instagram caption, plain words, short, polished and confident. The fitting time is three days for a full car, as the fact says, and the studio is in Baner, Pune; nothing else about timing (no same-day, no express fitting, no waiting list). Each variant has one call to action and a different angle. Every cited id is one of the two given. ask is null."
+}

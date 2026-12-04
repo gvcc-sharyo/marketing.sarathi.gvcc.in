@@ -1,5 +1,11 @@
 import {
   briefChoicesResultSchema,
+  copywriterAgainstInput,
+  copywriterInputSchema,
+  copywriterResultSchema,
+  creativeDirectorAgainstInput,
+  creativeDirectorInputSchema,
+  creativeDirectorResultSchema,
   factsRulesAgainstInput,
   factsRulesResultSchema,
   questionnaireResultSchema,
@@ -48,6 +54,18 @@ export const RESULT_VALIDATORS: Record<string, (output: unknown, input: unknown)
     const given = strategistInputSchema.safeParse(input)
     if (!result.success || !given.success) return false
     return strategyBriefAgainstInput(result.data, given.data).length === 0
+  },
+  copywriter: (output, input) => {
+    const result = copywriterResultSchema.safeParse(output)
+    const given = copywriterInputSchema.safeParse(input)
+    if (!result.success || !given.success) return false
+    return copywriterAgainstInput(result.data, given.data).length === 0
+  },
+  creative_director: (output, input) => {
+    const result = creativeDirectorResultSchema.safeParse(output)
+    const given = creativeDirectorInputSchema.safeParse(input)
+    if (!result.success || !given.success) return false
+    return creativeDirectorAgainstInput(result.data, given.data).length === 0
   },
   facts_rules: (output, input) => {
     const result = factsRulesResultSchema.safeParse(output)
