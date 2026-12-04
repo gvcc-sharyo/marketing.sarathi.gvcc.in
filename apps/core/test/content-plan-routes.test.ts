@@ -270,6 +270,22 @@ describe('GET /content/plan', () => {
   })
 })
 
+describe('GET /content/:itemId for a post', () => {
+  it('returns the version provenance (alternatives and the picture) so the screen can show them', async () => {
+    const { brandId, factId } = await w.approvedBrief()
+    await w.owner.request('POST', path(brandId, '/plan'), { body: { weekStart: WEEK } })
+    const post = await toApproval(brandId, factId, 0)
+    const reply = await w.owner.request('GET', path(brandId, `/${post.itemId}`))
+    expect(reply.status).toBe(200)
+    const provenance = reply.json.versions[0].provenance
+    expect(provenance.source).toBe('copywriter')
+    expect(provenance.alternatives).toHaveLength(1)
+    expect(provenance.visual_svg).toMatch(/^<svg/)
+    expect(provenance.facts).toHaveLength(1)
+    expect(provenance.facts[0]).toMatchObject({ id: factId, statement: expect.any(String) })
+  })
+})
+
 describe('PUT /content/auto-plan', () => {
   it('lets the owner switch it on and off, audited, and GET shows it', async () => {
     const { brandId } = await w.approvedBrief()

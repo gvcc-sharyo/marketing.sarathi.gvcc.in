@@ -12,6 +12,8 @@ export const ACTIONS: Record<string, string> = {
   'approval.escalated': 'Sent an overdue approval to someone else',
   'approval.invalidated': 'Withdrew an approval because a fact changed',
   'onboarding.brief_choices_started': 'Started finding the open strategic choices',
+  'content.week_planned': 'Planned a week of posts',
+  'content.auto_plan_set': 'Changed whether weeks are planned by itself',
   'onboarding.brief_started': 'Started writing the strategy brief',
   'onboarding.brief_revision_not_started': 'Could not start the next brief revision',
   'onboarding.gate_passed': 'Passed gate 1: the strategy brief is approved',

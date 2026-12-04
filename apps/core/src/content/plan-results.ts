@@ -325,6 +325,8 @@ async function makePost(
             ]
       }),
       scores: winnerReview.scores,
+      // The statements the post relies on, as they read when it was made (the payload keeps only ids and hashes).
+      facts: facts.rows.map((row) => ({ id: row.id, statement: row.statement })),
       reason: result.reason,
       visual_svg: svg,
     },

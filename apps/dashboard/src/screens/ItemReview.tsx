@@ -3,9 +3,11 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { EditForm } from './EditForm'
 import { formatTime, stateLabel, words } from './format'
+import { PostBody, PostFacts } from './PostReview'
 import {
   BRIEF_KIND,
   BRIEF_OWNER_ONLY,
+  POST_KIND,
   editValues,
   keywordsOf,
   TEXT_MAX,
@@ -25,7 +27,13 @@ export function hashPrefix(hash: string): string {
   return hash.replace(/^sha256:/, '').slice(0, 12)
 }
 
-const CHECK_NAMES: Record<string, string> = { placeholder_length: 'Length check' }
+const CHECK_NAMES: Record<string, string> = {
+  placeholder_length: 'Length check',
+  facts_current: 'The facts it uses are still current',
+  forbidden_list: "Nothing on the brand's never-say list",
+  one_call_to_action: 'One clear call to action',
+  format_complete: 'Caption, picture and call to action are all there',
+}
 
 function checkFigures(detail: unknown): string[] {
   if (!detail || typeof detail !== 'object' || Array.isArray(detail)) return []
@@ -168,6 +176,7 @@ export function ItemReview(props: {
   }
   const payload = shown.payload
   const isBrief = item.kind === BRIEF_KIND
+  const isPost = item.kind === POST_KIND
   const keywords = keywordsOf(payload)
   const awaiting = shown.state === 'awaiting_approval'
   const toggle = (next: Mode) => setMode((now) => (now === next ? 'none' : next))
@@ -202,23 +211,27 @@ export function ItemReview(props: {
             <h2 id="h-preview" className="subhead">
               As it will appear
             </h2>
-            <article className="panel pad preview">
-              {payload.title ? <h3 className="preview-title">{payload.title}</h3> : null}
-              {/* A brief's one-line positioning statement: part of what the owner approves, so always shown. */}
-              {isBrief && payload.summary ? <p className="strong">{payload.summary}</p> : null}
-              {isBrief ? <BriefBody body={payload.body ?? []} /> : null}
-              {!isBrief && payload.summary ? <p>{payload.summary}</p> : null}
-              {!isBrief && keywords.length > 0 ? (
-                <>
-                  <p className="muted small mt-4">Keywords</p>
-                  <ul className="keywords">
-                    {keywords.map((keyword, i) => (
-                      <li key={`${i}-${keyword}`}>{keyword}</li>
-                    ))}
-                  </ul>
-                </>
-              ) : null}
-            </article>
+            {isPost ? (
+              <PostBody version={shown} />
+            ) : (
+              <article className="panel pad preview">
+                {payload.title ? <h3 className="preview-title">{payload.title}</h3> : null}
+                {/* A brief's one-line positioning statement: part of what the owner approves, so always shown. */}
+                {isBrief && payload.summary ? <p className="strong">{payload.summary}</p> : null}
+                {isBrief ? <BriefBody body={payload.body ?? []} /> : null}
+                {!isBrief && payload.summary ? <p>{payload.summary}</p> : null}
+                {!isBrief && keywords.length > 0 ? (
+                  <>
+                    <p className="muted small mt-4">Keywords</p>
+                    <ul className="keywords">
+                      {keywords.map((keyword, i) => (
+                        <li key={`${i}-${keyword}`}>{keyword}</li>
+                      ))}
+                    </ul>
+                  </>
+                ) : null}
+              </article>
+            )}
           </section>
 
           {canDecide && mode === 'reject' ? (
@@ -317,7 +330,7 @@ export function ItemReview(props: {
             </form>
           ) : null}
 
-          {canDecide && !isBrief && mode === 'edit' ? (
+          {canDecide && !isBrief && !isPost && mode === 'edit' ? (
             <EditForm
               initial={editValues(payload)}
               busy={busy}
@@ -329,6 +342,7 @@ export function ItemReview(props: {
 
         <div className="stack-l">
           <Checks version={shown} />
+          {isPost ? <PostFacts version={shown} /> : null}
           <History item={item} />
         </div>
       </div>
@@ -344,7 +358,7 @@ export function ItemReview(props: {
               : null}
           </span>
           <span className="sp row">
-            {isBrief ? null : (
+            {isBrief || isPost ? null : (
               <button className="btn" type="button" disabled={busy} onClick={() => toggle('edit')}>
                 Edit
               </button>

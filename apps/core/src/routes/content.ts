@@ -100,7 +100,7 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
           )
           if (item.rowCount === 0) return null
           const versions = await client.query(
-            `select v.id, v.number, v.hash, v.hash_scheme, v.payload_canonical, v.created_by_kind,
+            `select v.id, v.number, v.hash, v.hash_scheme, v.payload_canonical, v.provenance, v.created_by_kind,
                     v.created_by_user, v.created_by_run, v.created_at, s.state, s.updated_at
                from app.content_version v
                join app.content_version_state s on s.content_version_id = v.id
@@ -142,6 +142,7 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
             hash: v.hash,
             hashScheme: v.hash_scheme,
             payload: JSON.parse(v.payload_canonical as string),
+            provenance: v.provenance ?? null,
             createdBy: { kind: v.created_by_kind, userId: v.created_by_user, runId: v.created_by_run },
             createdAt: v.created_at,
             checks: checksOf(v.id as string),

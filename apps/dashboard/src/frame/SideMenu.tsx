@@ -21,6 +21,13 @@ const MENU: Entry[] = [
   },
   { id: 'brands', label: 'All brands', path: () => '/brands', roles: ['owner'] },
   { id: 'inbox', label: 'Approval inbox', path: (b) => `/b/${b}/inbox`, roles: [...ADMIN, 'approver'] },
+  // Reading the plan needs view_content, which every role but the sales contact holds.
+  {
+    id: 'content',
+    label: 'Content',
+    path: (b) => `/b/${b}/content`,
+    roles: ['owner', 'brand_admin', 'approver', 'viewer'],
+  },
   { id: 'agents', label: 'Agents', path: (b) => `/b/${b}/agents`, roles: ADMIN },
   { id: 'alerts', label: 'Alerts and incidents', path: () => '/alerts', roles: ADMIN },
   { id: 'settings', label: 'Settings', path: (b) => `/b/${b}/settings`, roles: ADMIN },

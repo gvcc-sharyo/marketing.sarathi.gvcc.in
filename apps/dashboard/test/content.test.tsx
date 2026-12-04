@@ -1,0 +1,190 @@
+// @vitest-environment happy-dom
+import { act } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SLOT_STATES } from '../src/screens/content-words'
+import { ContentScreen } from '../src/screens/Content'
+import { SideMenu, menuFor } from '../src/frame/SideMenu'
+import { Dom, brandId, sessionAs } from './dom-support'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {} }),
+  usePathname: () => `/b/${brandId}/content`,
+}))
+
+const path = `/api/v1/brands/${brandId}/content`
+const itemId = 'a0000000-0000-4000-8000-0000000000aa'
+
+const slot = (over: Record<string, unknown> = {}) => ({
+  id: 's1',
+  channel: 'instagram',
+  day: '2026-12-07',
+  theme: 'Coatings',
+  topic: 'Why the film matters',
+  state: 'planned',
+  reason: null,
+  itemId: null,
+  ...over,
+})
+const plan = (slots: unknown[], autoPlan = false, weekStart = '2026-12-07') => ({
+  autoPlan,
+  plans: slots.length === 0 && weekStart === '' ? [] : [{ id: 'p1', weekStart, slots }],
+})
+const empty = { autoPlan: false, plans: [] }
+const refusal = (status: number, code: string, message: string) => ({
+  status,
+  body: { error: { code, message } },
+})
+
+describe('the Content screen, driven', () => {
+  const dom = new Dom()
+  beforeEach(() => dom.start())
+  afterEach(() => dom.stop())
+
+  const open = async (body: unknown, role: 'owner' | 'brand_admin' | 'approver' = 'owner') => {
+    dom.replies.unshift({ status: 200, body })
+    await dom.mount(<ContentScreen brandId={brandId} />, sessionAs(role))
+  }
+
+  it('says nothing is planned yet when there are no weeks', async () => {
+    await open(empty)
+    expect(dom.text()).toContain('Nothing is planned yet. Plan the week and the agents will write it.')
+    expect(dom.calls[0]).toMatchObject({ method: 'GET', url: `${path}/plan` })
+  })
+
+  it('says it could not load, and loads again on retry', async () => {
+    dom.replies.push(refusal(500, 'internal_error', 'x'), { status: 200, body: empty })
+    await dom.mount(<ContentScreen brandId={brandId} />, sessionAs('owner'))
+    expect(dom.text()).toContain('Could not load the content plan.')
+    await dom.click('Try again')
+    expect(dom.text()).toContain('Nothing is planned yet.')
+  })
+
+  it('plans the week, then shows the new plan', async () => {
+    await open(empty)
+    dom.replies.push(
+      { status: 201, body: { planId: 'p1', slots: 3, alreadyPlanned: false } },
+      { status: 200, body: plan([slot()]) },
+    )
+    await dom.click('Plan the week')
+    expect(dom.writes()).toEqual([{ url: `${path}/plan`, method: 'POST', body: {} }])
+    expect(dom.text()).toContain('The week is planned: 3 posts.')
+    expect(dom.text()).toContain('Why the film matters')
+  })
+
+  it('says so when the week was already planned', async () => {
+    await open(plan([slot()]))
+    dom.replies.push(
+      { status: 200, body: { planId: 'p1', slots: 3, alreadyPlanned: true } },
+      { status: 200, body: plan([slot()]) },
+    )
+    await dom.click('Plan the week')
+    expect(dom.text()).toContain('That week was already planned. Nothing new was added.')
+  })
+
+  it.each([
+    [409, 'no_brief', 'The strategy brief is not approved yet.'],
+    [409, 'brand_stopped', 'This brand is stopped, so nothing can be planned.'],
+    [409, 'facts_needed', 'No fact is confirmed yet. Confirm facts first.'],
+    [503, 'agent_unavailable', 'The writers are not available right now.'],
+    [503, 'queue_busy', 'Too much work is waiting. Try again in a few minutes.'],
+  ])('shows the refusal %s %s in its own plain words', async (status, code, message) => {
+    await open(empty)
+    dom.replies.push(refusal(status, code, message))
+    await dom.click('Plan the week')
+    expect(dom.text()).toContain(message)
+    expect(dom.host.querySelector('[role="alert"]')?.textContent).toContain(message)
+  })
+
+  it('turns the plan-by-itself switch on with a PUT, and shows its answer', async () => {
+    await open(empty)
+    dom.replies.push({ status: 200, body: { autoPlan: true } })
+    const toggle = dom.host.querySelector<HTMLInputElement>('input[role="switch"]')!
+    expect(toggle.checked).toBe(false)
+    act(() => toggle.click())
+    await dom.settle()
+    expect(dom.writes()).toEqual([{ url: `${path}/auto-plan`, method: 'PUT', body: { enabled: true } }])
+    expect(dom.host.querySelector<HTMLInputElement>('input[role="switch"]')!.checked).toBe(true)
+    expect(dom.text()).toContain('Plan every week by itself')
+  })
+
+  it('shows the switch back off and says why when the change is refused', async () => {
+    await open(empty)
+    dom.replies.push(refusal(403, 'forbidden', 'x'))
+    act(() => dom.host.querySelector<HTMLInputElement>('input[role="switch"]')!.click())
+    await dom.settle()
+    expect(dom.host.querySelector<HTMLInputElement>('input[role="switch"]')!.checked).toBe(false)
+    expect(dom.host.querySelector('[role="alert"]')).not.toBeNull()
+  })
+
+  it.each(['brand_admin', 'approver'] as const)(
+    'gives a %s the plan to read, with no plan button and a read-only switch state',
+    async (role) => {
+      await open(plan([slot()], true), role)
+      expect(dom.buttons('Plan the week')).toHaveLength(0)
+      expect(dom.host.querySelector('input[role="switch"]')).toBeNull()
+      expect(dom.text()).toContain('Planning every week by itself: on')
+      expect(dom.text()).toContain('Why the film matters')
+    },
+  )
+
+  it('shows a non-owner the off state read-only too', async () => {
+    await open(plan([slot()], false), 'approver')
+    expect(dom.text()).toContain('Planning every week by itself: off')
+  })
+
+  it('lists each week with day, channel, theme, topic and plain state words, never a code', async () => {
+    const slots = (Object.keys(SLOT_STATES) as string[]).map((state, i) =>
+      slot({
+        id: `s${i}`,
+        state,
+        topic: `Topic number ${i}`,
+        reason: state === 'needs_decision' ? 'The writers could not make a post that passed.' : null,
+      }),
+    )
+    await open(plan(slots))
+    const text = dom.text()
+    for (const word of [
+      'Planned',
+      'Being written',
+      'Waiting for you',
+      'Approved',
+      'Needs your decision',
+      'Stopped',
+      'Not approved',
+    ])
+      expect(text).toContain(word)
+    expect(text).toContain('The writers could not make a post that passed.')
+    expect(text).toContain('Instagram')
+    expect(text).toContain('Monday 7 December')
+    expect(text).toContain('Week of 7 December 2026')
+    expect(text).not.toMatch(/in_production|awaiting_approval|needs_decision|_/)
+  })
+
+  it('links a slot to its item in the inbox only when it has one', async () => {
+    await open(
+      plan([slot({ id: 'a', itemId, state: 'awaiting_approval' }), slot({ id: 'b', topic: 'Other' })]),
+    )
+    const links = [...dom.host.querySelectorAll('a')].filter((a) =>
+      a.getAttribute('href')?.includes('/inbox/'),
+    )
+    expect(links).toHaveLength(1)
+    expect(links[0]!.getAttribute('href')).toBe(`/b/${brandId}/inbox/${itemId}`)
+  })
+
+  it('has a Content entry after the Approval inbox for owner, admin, approver and viewer, not sales', () => {
+    const labels = (role: Parameters<typeof menuFor>[0]) => menuFor(role).map((e) => e.label)
+    for (const role of ['owner', 'brand_admin', 'approver', 'viewer'] as const) {
+      const all = labels(role)
+      expect(all).toContain('Content')
+      if (all.includes('Approval inbox'))
+        expect(all.indexOf('Content')).toBe(all.indexOf('Approval inbox') + 1)
+    }
+    expect(labels('sales_contact')).not.toContain('Content')
+    expect(
+      menuFor('owner')
+        .find((e) => e.id === 'content')
+        ?.path('b1'),
+    ).toBe('/b/b1/content')
+    expect(SideMenu).toBeTypeOf('function')
+  })
+})

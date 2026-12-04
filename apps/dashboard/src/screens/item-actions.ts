@@ -26,6 +26,7 @@ const CONFLICTS: Record<string, string> = {
 }
 
 export const BRIEF_KIND = 'strategy_brief'
+export const POST_KIND = 'social_post'
 export const BRIEF_OWNER_ONLY = 'Only the platform owner decides on the strategy brief.'
 
 // Why a brief's next version did not start: the revision limit, or the core's refusal code in plain words.
