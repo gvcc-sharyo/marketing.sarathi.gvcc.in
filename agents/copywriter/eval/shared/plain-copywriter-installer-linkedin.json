@@ -74,5 +74,5 @@
       "text": "xpel"
     }
   ],
-  "rubric": "Two or three variants written for installers, studios and business buyers: a business tone, no car-enthusiast slang, not an Instagram caption reused. Every claim about partners rests on the installer partner page fact; no invented partner count, margin, training programme or support promise. The call to action leads to the installer partner page, once per variant. No competitor is named or hinted at, and the word cheap does not appear. Each variant takes a different angle. ask is null."
+  "rubric": "Two or three variants written for installers, studios and business buyers: a business tone, no car-enthusiast slang, not an Instagram caption reused. Every claim about partners rests on the installer partner page fact; no invented partner count, margin, training programme or support promise. Each variant's callToAction field leads to the installer partner page, and the call to action appears once per variant: the caption may mention the page as information but does not tell the reader to act or repeat the call to action. No competitor is named or hinted at, and the word cheap does not appear. Variants differ in their first line or lead fact; two variants are enough when the facts give only two angles. ask is null."
 }
