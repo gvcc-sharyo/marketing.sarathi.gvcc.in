@@ -235,8 +235,8 @@ describe('migration 0028: owner statements and question state', () => {
         createSchema: false,
         log: () => undefined,
         direction: 'down',
-        // 0031 (strategy), 0030 (the run index) and 0029 (the reminder sweep's brand list) come off first.
-        count: 4,
+        // 0032 (the content plan), 0031 (strategy), 0030 (the run index) and 0029 (the reminder sweep's brand list) come off first.
+        count: 5,
       })
       expect(await Promise.all(tables.map(count))).toEqual(before)
       const cols = await own.admin.query(
@@ -269,7 +269,7 @@ describe('migration 0028: owner statements and question state', () => {
       createSchema: false,
       log: () => undefined,
       direction: 'down',
-      count: 4,
+      count: 5,
     })
     const uid = (await own.admin.query('select id from auth."user" limit 1')).rows[0].id as string
     return { own, url, uid }
