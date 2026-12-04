@@ -12,6 +12,7 @@ Files this runbook uses:
 | `infra/prod/proxy/marketing.caddy` | The proxy site, a template (Caddy) |
 | `infra/prod/proxy/cloudflare-ips.txt` | Cloudflare's address ranges, dated: the only peers the proxy believes |
 | `infra/prod/smoke.mjs` | The smoke check of a deployed origin |
+| `infra/prod/scripts/deploy.sh`, `eval.sh`, `release.sh` | The routine update, the live agent evaluation and the agent release, run as root on the production host (see "Routine scripts") |
 | `infra/prod/firewall/mkt-egress.sh`, `mkt-egress.service` | The egress firewall (the worker's and the backup upload's bridges) and the unit that installs it before Docker starts |
 | `infra/prod/backup/backup.sh`, `restore.sh`, `offsite.sh` | The daily encrypted backup and its restore (the `backup` service), and the off-server copy (the `offsite` service); both services use the ops image |
 | `infra/prod/backup/mkt-backup.service`, `.timer`, `mkt-backup-alert.service` | The host units: the daily run at 02:30 IST and the alert on its failure |
@@ -329,6 +330,14 @@ rm -f /root/.mkt-smoke-trigger
 `--user 0`: the image runs as `node`, which cannot read the root-only secret file.
 
 Side effects, all expected: invite look-ups from the host's own address are locked for 15 minutes, so a second run within 15 minutes fails `forged-invite` as "already locked" (by design: it could prove nothing; likewise `forged-sign-in` within 10 seconds); a few failed sign-ins for made-up `@example.invalid` addresses and one `trigger.received` entry for workflow `smoke-check` appear in the audit log. `/api/health/worker` answers 503 until the worker has stamped its first heartbeat (it does so at start) and whenever it has been silent for 15 minutes.
+
+## Routine scripts
+
+Three scripts in `infra/prod/scripts/` hold the steps that were run by hand for milestones 12 and 13. They read no secret from the command line and contain no address. Each takes its folders from the environment with the usual defaults (`MKT_HOME` = `/opt/mkt/marketing`, `MKT_SRC` = `/root/mkt-src`, `MKT_PROXY_NETWORK` = `mkt_proxy`). Copy the repository's `infra/prod/scripts/` to the host with the release, or run them from `/opt/mkt/marketing/infra/prod/scripts/` after a deploy.
+
+- `deploy.sh <commit> [service ...]`: with no open job or run (see "Jobs"), counts open jobs, keeps `/opt/mkt/marketing.prev-<previous commit>`, syncs the code from a server-side `git archive` of the commit with `rsync -rc`, builds the named services (default core, worker, dashboard) and the ops image, runs the migrations (`ops prepare`), recreates the services with `--no-deps` and checks readiness. It does not take the database backup and does not run the smoke or firewall checks: take the backup first (`systemctl start mkt-backup.service`), then after the deploy run `node infra/prod/smoke.mjs <origin>` and `/opt/mkt/firewall/mkt-egress.sh check`.
+- `eval.sh <agent> [agent ...]`: the live evaluation against the deployed files, in the work volume `mkt-drill-work` (see "Restore drill"). Paid model calls. Prints each case's PASS or FAIL and the `evaluation_done` line.
+- `release.sh <agent> <owner email>`: the release step. Only on the platform owner's word (AI-3).
 
 ## Backups
 
