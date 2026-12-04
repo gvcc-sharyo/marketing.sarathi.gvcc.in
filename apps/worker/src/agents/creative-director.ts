@@ -4,6 +4,7 @@ import {
   creativeDirectorInputSchema,
   creativeDirectorResultSchema,
   loadAgentDefinition,
+  tidyDirectorReply,
   wrapData,
   type CreativeDirectorInput,
   type LoadedAgent,
@@ -28,6 +29,8 @@ export function buildCreativeDirectorRequest(agent: LoadedAgent, input: Creative
     'Review the post variants.',
     `Today is ${input.today}.`,
     ...contentDataParts(input),
+    // The provider does not enforce the number of reviews: left alone, the model now and then adds a placeholder one.
+    `There are ${input.variants.length} variants, indexes 0 to ${input.variants.length - 1}. Reply with exactly ${input.variants.length} reviews, one for each index, and no other review.`,
     section(
       'The variants to review:',
       input.variants.map((variant, index) =>
@@ -50,23 +53,6 @@ const agent = loadAgentDefinition(CREATIVE_DIRECTOR_DIR)
 // One structured model call. The reply is also checked against the input: every variant reviewed once and a winner
 // that is one of them. A winner that is flagged or scores under the pass mark is not refused here: the core reads it
 // as "no winner" and has the post written again with the director's notes.
-// The model now and then ends a note with a stray closing brace or bracket (seen in the live evaluation). The note is
-// text the owner reads, so the characters are removed before the result is checked; nothing else is changed.
-const STRAY_END = /[}\]\s]+$/
-function tidyNotes(value: unknown): unknown {
-  if (typeof value !== 'object' || value === null) return value
-  const v = value as Record<string, unknown>
-  const tidy = (t: unknown): unknown => (typeof t === 'string' ? t.replace(STRAY_END, '') : t)
-  const reviews = Array.isArray(v.reviews)
-    ? v.reviews.map((r: unknown) =>
-        typeof r === 'object' && r !== null
-          ? { ...(r as Record<string, unknown>), note: tidy((r as Record<string, unknown>).note) }
-          : r,
-      )
-    : v.reviews
-  return { ...v, reviews, reason: tidy(v.reason) }
-}
-
 export const creativeDirectorHandler: JobHandler = async (ctx) => {
   const input = creativeDirectorInputSchema.parse(ctx.input)
   const request = { ...buildCreativeDirectorRequest(agent, input), timeoutMs: attemptTimeoutMs(ctx) }
@@ -79,7 +65,7 @@ export const creativeDirectorHandler: JobHandler = async (ctx) => {
   } catch {
     throw new DecisionReplyInvalid('creative director')
   }
-  const result = creativeDirectorResultSchema.safeParse(tidyNotes(parsed))
+  const result = creativeDirectorResultSchema.safeParse(tidyDirectorReply(parsed, input.variants.length))
   if (!result.success) throw new DecisionReplyInvalid('creative director')
   if (creativeDirectorReviewIssues(result.data, input).length > 0)
     throw new DecisionReplyInvalid('creative director')

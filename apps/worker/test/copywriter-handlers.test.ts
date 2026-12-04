@@ -233,6 +233,15 @@ describe('the creative director handler', () => {
     expect(await creativeDirectorHandler(ctx)).toEqual({ type: 'creative_director.v1', result: directorOk })
   })
 
+  it('drops a placeholder review the model adds beyond the variants', async () => {
+    const padded = {
+      ...directorOk,
+      reviews: [...directorOk.reviews, { ...directorOk.reviews[0]!, index: 2, note: 'Placeholder.' }],
+    }
+    const { ctx } = stub(end(padded), directorInput)
+    expect(await creativeDirectorHandler(ctx)).toEqual({ type: 'creative_director.v1', result: directorOk })
+  })
+
   it('may choose no winner', async () => {
     const none = { ...directorOk, winner: null }
     const { ctx } = stub(end(none), directorInput)
@@ -293,6 +302,19 @@ describe('the creative director handler', () => {
     expect(text).toContain(`<fact id="${F1}">`)
     expect(text).toContain('<slot ')
     expect(text).not.toContain('<b>')
+  })
+})
+
+describe('the creative director request', () => {
+  it('names how many variants there are and asks for exactly that many reviews', async () => {
+    const { ctx, requests } = stub(end(directorOk), {
+      ...directorInput,
+      variants: [variant(1), variant(2)],
+    })
+    await creativeDirectorHandler(ctx)
+    expect(textOf(requests[0]!)).toContain(
+      'There are 2 variants, indexes 0 to 1. Reply with exactly 2 reviews, one for each index, and no other review.',
+    )
   })
 })
 

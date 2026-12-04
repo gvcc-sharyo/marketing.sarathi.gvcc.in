@@ -120,5 +120,6 @@ export {
   type PostVariant,
   type VisualAssetRef,
   winnerProblems,
+  tidyDirectorReply,
 } from './social-post.ts'
 export { DEFAULT_POST_COLOURS, renderPostSvg, type PostColours } from './post-visual.ts'

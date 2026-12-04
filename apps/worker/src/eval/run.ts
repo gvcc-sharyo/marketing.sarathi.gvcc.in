@@ -11,6 +11,7 @@ import {
   strategistInputSchema,
   copywriterInputSchema,
   creativeDirectorInputSchema,
+  tidyDirectorReply,
   type LoadedAgent,
 } from '@mkt/shared'
 import { buildFactsRulesRequest } from '../agents/facts-rules.ts'
@@ -185,7 +186,11 @@ export const EVAL_RUNNERS: Record<string, { inputSchema: ZodType; run: EvalRunne
   },
   creative_director: {
     inputSchema: creativeDirectorInputSchema,
-    run: async (model, def, input) =>
-      graded(await model.send(buildCreativeDirectorRequest(def, creativeDirectorInputSchema.parse(input)))),
+    // Graded as the job handler reads it: stray braces and a padded extra review removed first.
+    run: async (model, def, input) => {
+      const given = creativeDirectorInputSchema.parse(input)
+      const reply = graded(await model.send(buildCreativeDirectorRequest(def, given)))
+      return { ...reply, output: tidyDirectorReply(reply.output, given.variants.length) }
+    },
   },
 }
