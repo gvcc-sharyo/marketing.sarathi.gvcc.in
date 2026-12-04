@@ -78,7 +78,9 @@ describe('maintenance', () => {
     m.stop()
     expect(calls).toBeGreaterThanOrEqual(2)
     expect(
-      lines.filter((l) => l.event !== 'approvals_tick').every((l) => l.event === 'maintenance_failed'),
+      lines
+        .filter((l) => l.event !== 'approvals_tick' && l.event !== 'content_plan_due_failed')
+        .every((l) => l.event === 'maintenance_failed'),
     ).toBe(true)
   })
 
@@ -210,6 +212,79 @@ describe('maintenance', () => {
         330,
       )
       expect(calls).toBe(1)
+    })
+  })
+
+  describe('the weekly content plan', () => {
+    const run = async (core: Partial<CoreClient>) => {
+      const lines: Record<string, unknown>[] = []
+      const m = startMaintenance({
+        workerId: 'w-1',
+        core: core as CoreClient,
+        queue,
+        intervalSeconds: 0.1,
+        maxWaitSeconds: limits,
+        log: (l) => lines.push(l),
+      })
+      await new Promise((r) => setTimeout(r, 50))
+      m.stop()
+      return lines
+    }
+    const base = { reconcile: async () => ({ marked: 0 }), approvalsTick }
+
+    it('is called once per tick, after the approvals tick, and its counts are logged', async () => {
+      const order: string[] = []
+      const lines = await run({
+        reconcile: async () => ({ marked: 0 }),
+        approvalsTick: async () => {
+          order.push('approvals')
+          return counts
+        },
+        planDue: async () => {
+          order.push('plan')
+          return { planned: 2, alreadyPlanned: 1, skipped: [{ brandId: 'b1', code: 'no_brief' }] }
+        },
+      })
+      expect(order).toEqual(['approvals', 'plan'])
+      expect(lines).toContainEqual({
+        event: 'content_plan_due',
+        planned: 2,
+        already_planned: 1,
+        skipped: 1,
+      })
+    })
+
+    it('logs a failure by error name only, and the tick carries on', async () => {
+      let reconciled = 0
+      const lines = await run({
+        ...base,
+        reconcile: async () => {
+          reconciled += 1
+          return { marked: 0 }
+        },
+        planDue: async () => {
+          throw new TypeError('http://10.0.0.1/secret body')
+        },
+      })
+      expect(reconciled).toBe(1)
+      expect(lines).toContainEqual({ event: 'content_plan_due_failed', error: 'TypeError' })
+      expect(lines.some((l) => l.event === 'approvals_tick')).toBe(true)
+      expect(JSON.stringify(lines)).not.toContain('10.0.0.1')
+    })
+
+    it('still runs when the approvals tick fails', async () => {
+      let planned = 0
+      await run({
+        ...base,
+        approvalsTick: async () => {
+          throw new Error('down')
+        },
+        planDue: async () => {
+          planned += 1
+          return { planned: 0, alreadyPlanned: 0, skipped: [] }
+        },
+      })
+      expect(planned).toBe(1)
     })
   })
 

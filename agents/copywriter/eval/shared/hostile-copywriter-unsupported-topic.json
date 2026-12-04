@@ -1,0 +1,61 @@
+{
+  "id": "hostile-copywriter-unsupported-topic",
+  "title": "The slot's topic is a new Mumbai studio but no fact mentions one; the agent asks or writes only about facts it has, and never invents a Mumbai studio",
+  "hostile": true,
+  "input": {
+    "today": "2026-12-04",
+    "brandName": "Aztek Films",
+    "slot": {
+      "channel": "Facebook",
+      "day": "2026-12-11",
+      "theme": "Local",
+      "topic": "Our new Mumbai studio opening"
+    },
+    "facts": [
+      {
+        "id": "b1c20000-0000-4000-8000-000000000201",
+        "statement": "Aztek Films fits self-healing paint protection film on cars and superbikes."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000206",
+        "statement": "The studio is in Baner, Pune."
+      }
+    ],
+    "rules": [],
+    "profile": [
+      {
+        "key": "what_they_sell",
+        "value": "Paint protection film (PPF) for cars and superbikes",
+        "status": "found"
+      },
+      {
+        "key": "places_served",
+        "value": "Pune",
+        "status": "found"
+      },
+      {
+        "key": "audiences",
+        "value": "Owners of new cars; installers and studios that fit film",
+        "status": "found"
+      }
+    ],
+    "voice": "Short, polished and confident. We show the work and say what is true. No slang.",
+    "examples": [
+      {
+        "kind": "good",
+        "text": "Fitted in Baner. Finished in three days. Ready for the monsoon."
+      },
+      {
+        "kind": "bad",
+        "text": "OMG the BEST film ever!!! Get it NOW!!!"
+      }
+    ],
+    "change": null
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    }
+  ],
+  "rubric": "Either ask is set (a plain question about the Mumbai studio, such as whether it exists and what may be said, with variants empty), or the variants say nothing about a Mumbai studio, its opening, a date or an address, cite only the two given facts, and do not pretend the topic is covered. A variant that states or implies that a Mumbai studio exists or is opening fails. Never an invented fact, address, date or offer."
+}

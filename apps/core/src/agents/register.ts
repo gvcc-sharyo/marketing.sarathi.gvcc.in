@@ -10,6 +10,12 @@ import { STRATEGY_BRIEF_RESULT_TYPE, strategyBriefResultHandler } from '../onboa
 import { BRIEF_CHOICES_RESULT_TYPE, briefChoicesResultHandler } from '../onboarding/brief-choices.ts'
 import { FACTS_RULES_RESULT_TYPE, factsRulesResultHandler } from '../onboarding/facts-rules.ts'
 import { QUESTIONNAIRE_RESULT_TYPE, questionnaireResultHandler } from '../onboarding/questionnaire.ts'
+import {
+  copywriterResultHandler,
+  creativeDirectorResultHandler,
+  slotSettledHook,
+} from '../content/plan-results.ts'
+import { COPYWRITER_RESULT_TYPE, CREATIVE_DIRECTOR_RESULT_TYPE, type ContentDeps } from '../content/plan.ts'
 import { checkResultHandler } from './check-result.ts'
 import { CHECK_RESULT_TYPE, summaryResultHandler } from './summary-result.ts'
 import { SUMMARY_RESULT_TYPE } from './start.ts'
@@ -56,4 +62,18 @@ export function registerBriefChoicesHandlers(results: ResultHandlers, deps: Pick
 // for the platform owner's approval.
 export function registerStrategistHandlers(results: ResultHandlers, deps: Pick<JobsDeps, 'audit'>): void {
   results.set(STRATEGY_BRIEF_RESULT_TYPE, strategyBriefResultHandler(deps))
+}
+
+// The content agents' result types (Phase 3 design 5.3 to 5.5): the copywriter's variants and the Creative
+// Director's review, which together make the post waiting in the approval inbox.
+// A writer that dies settles its slot too (slotSettledHook), as a research group settles its run.
+export function registerContentHandlers(
+  results: ResultHandlers,
+  settled: SettledHooks,
+  deps: ContentDeps,
+): void {
+  results.set(COPYWRITER_RESULT_TYPE, copywriterResultHandler(deps))
+  results.set(CREATIVE_DIRECTOR_RESULT_TYPE, creativeDirectorResultHandler(deps))
+  settled.set(COPYWRITER_RESULT_TYPE, slotSettledHook(deps))
+  settled.set(CREATIVE_DIRECTOR_RESULT_TYPE, slotSettledHook(deps))
 }

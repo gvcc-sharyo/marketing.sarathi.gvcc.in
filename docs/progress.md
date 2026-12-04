@@ -921,3 +921,33 @@ The final whole-branch review (a fresh reviewer, read-only) found no Critical it
 Deferred minors from that review: the "Sent. The job starts again with your answer." note now goes at the next poll, when the answered question leaves the list; `readAsked` has no `on` or brand guard of its own (the mount-time read has one); the closed-brand test's audit check uses `arrayContaining` where one `not.toContain` per action is stricter; there is no test for a brand closed after some reminders were already sent.
 
 Still parked (unchanged): the `pagehide` flush, the lock deadlock between a job start and a kill-switch release, the live `pause_turn` check, and every other line of "Parked for later" under milestone 11. Before real customers: the second notification channel (A11) with test 38, and a second platform owner.
+
+## Phase 3, milestone 13: The content engine
+
+Built 2026-12-04 on branch `m13-content-engine`. Design: `docs/specs/2026-12-04-phase-3-content-publishing.md`; plan: `docs/plans/2026-12-04-m13-content-engine.md` (8 tasks). The owner's go-ahead of the same day: build the whole product on Aztek alone, easy to use, as automatic as possible; direct platform routes tested on sandboxes; one spec per phase. **It is not deployed.** It adds migrations 0032 and 0033 and two new agents, `copywriter` v1 and `creative_director` v1, which are not released.
+
+| Item | State | Evidence |
+|---|---|---|
+| Plan tables (task 1) | Done | `0032_content_plan.sql` (`app.content_plan`, `app.content_plan_slot`, `app.brand.auto_plan`), forced row security; `packages/db/test/content-plan-schema.test.ts` |
+| Planner, post and review rules, the picture (task 2) | Done | `packages/shared`: `planWeek` (pure), copywriter and director schemas and checks, `socialPostPayload`, `renderPostSvg` (escaped, no external references) |
+| The two agents (task 3) | Done in code; not yet evaluated on the real model | `agents/copywriter`, `agents/creative_director` (4 plain and 5 hostile, 4 plain and 4 hostile cases), worker handlers |
+| The Agency Head and the checks (task 4) | Done | `apps/core/src/content/plan.ts`, `plan-results.ts`, `post-checks.ts`: one plan per brand and week, up to two rewrites, the winner becomes one `social_post` item with the others kept in its provenance |
+| Routes and the weekly tick (task 5) | Done | plan, read plan and auto-plan routes; `/worker/content/plan-due` (Thursday to Sunday IST, only brands with auto-plan on; off by default); migration 0033 (`app.brands_with_auto_plan`) |
+| The Content screen and the post preview (task 6) | Done | `/b/<brand>/content`, the post review with alternatives, scores and facts; the picture is shown only through an `<img>` data URL |
+| Browser proof (task 7) | Done | `content.spec.ts` and `content-phone.spec.ts`: plan, written, inbox, preview, ask for changes, approve, on desktop and phone; the browser suite is 12 of 12 |
+| Live evaluation, deploy, release, the first real week (task 8) | Not done | See "Production steps at the end of milestone 13" in `docs/operations.md` |
+
+A fresh whole-branch review found five Important items, all fixed with tests that failed first: a dead writer left its slot "being written" for ever and "Plan the week" did nothing (now a settled hook, and planning an existing week restarts stuck slots); one forbidden word wasted the whole reply in the worker (now the core drops just that variant); two calls to action went undetected (now a code check and a director flag, `extraCallToAction`); "Ask for changes" on a post did nothing (now a rewrite, up to three); the six quality scores showed as "Not applicable". Smaller fixes: a line break in a headline, closed or paused brands, the picture label, the stale-fact re-check, past weeks, a test that never did what it said.
+
+Rulings:
+
+| No | Ruling | Costs if wrong |
+|---|---|---|
+| R32 | Visuals are an SVG built by code from the variant's headline, subline and default colours; AI image and video providers wait for B5 and D7 behind a seam | Posts look plainer; the label says only "no AI image" because the brand's own colours are not passed yet |
+| R33 | The planner reads the brief's cadence and themes back from its body text (the structured brief is stored nowhere) | A change to the brief's headings makes planning refuse with "The strategy brief is not approved yet." until the parser is updated |
+| R34 | A post that cannot pass after two writes is "Needs your decision" on the Content screen, not in the inbox | The owner sees it only on the Content screen |
+| R35 | Auto-plan is off by default; planning by hand is owner-only | None |
+| R36 | Spec 5.5's compliance profiles and the accuracy, safety, disclosure and rights check rows are not in M13: four code checks plus the director's flags stand. They move to M15, before anything publishes | Nothing publishes in M13, so no content can go out unchecked |
+| R37 | No good or bad examples are stored yet (C8), so the copywriter works from the brief, facts, rules and voice | Posts may sound generic until examples exist |
+
+Known and deferred: brand colours are not passed to the picture; refusals of the weekly tick are logged but not shown to the owner; a week with six or more posts can drop two posts that share a day and topic; the migration takes a brief lock on `app.brand` (deploy when idle).

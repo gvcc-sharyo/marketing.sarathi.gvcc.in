@@ -100,7 +100,7 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
           )
           if (item.rowCount === 0) return null
           const versions = await client.query(
-            `select v.id, v.number, v.hash, v.hash_scheme, v.payload_canonical, v.created_by_kind,
+            `select v.id, v.number, v.hash, v.hash_scheme, v.payload_canonical, v.provenance, v.created_by_kind,
                     v.created_by_user, v.created_by_run, v.created_at, s.state, s.updated_at
                from app.content_version v
                join app.content_version_state s on s.content_version_id = v.id
@@ -109,7 +109,7 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
             [brandId, params.itemId],
           )
           const checks = await client.query(
-            `select c.content_version_id, c.check_name, c.kind, c.passed, c.detail, c.created_at
+            `select c.content_version_id, c.check_name, c.kind, c.passed, c.score, c.detail, c.created_at
                from app.check_result c
                join app.content_version v on v.id = c.content_version_id
               where c.brand_id = $1 and v.content_item_id = $2
@@ -126,6 +126,8 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
               name: c.check_name,
               kind: c.kind,
               passed: c.passed,
+              // A quality score is a whole number from 1 to 5; a blocking check has none.
+              score: c.score,
               detail: c.detail,
               at: c.created_at,
             }))
@@ -142,6 +144,7 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
             hash: v.hash,
             hashScheme: v.hash_scheme,
             payload: JSON.parse(v.payload_canonical as string),
+            provenance: v.provenance ?? null,
             createdBy: { kind: v.created_by_kind, userId: v.created_by_user, runId: v.created_by_run },
             createdAt: v.created_at,
             checks: checksOf(v.id as string),

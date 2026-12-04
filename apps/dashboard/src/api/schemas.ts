@@ -295,12 +295,18 @@ export const contentPayload = z.looseObject({
   summary: z.string().optional(),
   body: z.array(z.looseObject({ type: z.string() })).optional(),
   hashtags: z.array(z.string()).optional(),
+  // A social post's own fields.
+  caption: z.string().optional(),
+  call_to_action: z.string().optional(),
+  assets: z.array(z.looseObject({ role: z.string().optional(), alt: z.string().optional() })).optional(),
 })
 
 export const checkResult = z.strictObject({
   name: z.string(),
   kind: z.enum(['blocking', 'score']),
   passed: z.boolean().nullable(),
+  // The whole number from 1 to 5 of a score row; a blocking check has none.
+  score: z.number().int().min(1).max(5).nullable().optional(),
   detail: z.unknown(),
   at: iso,
 })
@@ -313,6 +319,8 @@ export const contentVersion = z.strictObject({
   hash: z.string(),
   hashScheme: z.string(),
   payload: contentPayload,
+  // Where the version came from; a social post's carries its alternatives and picture (read with postProvenance).
+  provenance: z.unknown().optional(),
   createdBy: z.strictObject({
     kind: z.enum(['user', 'agent', 'system', 'n8n']),
     userId: z.string().nullable(),
@@ -714,3 +722,69 @@ export const agentQuestionAnsweredReply = z.strictObject({
   questionId: z.string(),
   requeued: z.literal(true),
 })
+
+// What the copywriter and creative director left with a social post's version. Read leniently: anything else
+// (a strategy brief's provenance, an older post) simply shows no alternatives.
+const postScores = z.looseObject({
+  brandVoice: z.number(),
+  clarity: z.number(),
+  originality: z.number(),
+  fitForPlatform: z.number(),
+  callToAction: z.number(),
+  visualQuality: z.number(),
+})
+export const postProvenance = z.looseObject({
+  source: z.literal('copywriter'),
+  alternatives: z
+    .array(
+      z.looseObject({
+        variant: z.looseObject({
+          caption: z.string(),
+          hashtags: z.array(z.string()).optional(),
+          callToAction: z.string().optional(),
+        }),
+        scores: postScores,
+        unsupportedWording: z.boolean().optional(),
+        unsafe: z.boolean().optional(),
+        extraCallToAction: z.boolean().optional(),
+        note: z.string().optional(),
+      }),
+    )
+    .default([]),
+  scores: postScores.optional(),
+  facts: z.array(z.looseObject({ id: z.string(), statement: z.string() })).default([]),
+  reason: z.string().optional(),
+  visual_svg: z.string().optional(),
+})
+
+export const planState = z.enum([
+  'planned',
+  'in_production',
+  'awaiting_approval',
+  'approved',
+  'needs_decision',
+  'stopped',
+  'rejected',
+])
+export const planSlot = z.looseObject({
+  id: z.string(),
+  channel: z.string(),
+  day: z.string(),
+  theme: z.string(),
+  topic: z.string(),
+  state: planState,
+  reason: z.string().nullable(),
+  itemId: z.string().nullable(),
+})
+export const contentPlanReply = z.looseObject({
+  autoPlan: z.boolean(),
+  plans: z.array(z.looseObject({ id: z.string(), weekStart: z.string(), slots: z.array(planSlot) })),
+})
+export const planStartedReply = z.looseObject({
+  planId: z.string(),
+  slots: z.number().int(),
+  alreadyPlanned: z.boolean(),
+  // Slots of an existing plan that were written again; an older answer has none.
+  restarted: z.number().int().default(0),
+})
+export const autoPlanReply = z.looseObject({ autoPlan: z.boolean() })

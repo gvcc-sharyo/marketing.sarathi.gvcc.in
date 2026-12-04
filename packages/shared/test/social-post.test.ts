@@ -1,0 +1,251 @@
+import { describe, expect, it } from 'vitest'
+import { prepareVersion } from '@mkt/canonical'
+import {
+  contentPayloadSchema,
+  copywriterAgainstInput,
+  copywriterFactIssues,
+  copywriterInputSchema,
+  copywriterResultSchema,
+  creativeDirectorAgainstInput,
+  creativeDirectorReviewIssues,
+  creativeDirectorInputSchema,
+  creativeDirectorResultSchema,
+  PASS_MARK,
+  socialPostPayload,
+} from '../src/index.ts'
+
+const F1 = '00000000-0000-4000-8000-0000000000f1'
+const F2 = '00000000-0000-4000-8000-0000000000f2'
+const F9 = '00000000-0000-4000-8000-0000000000f9'
+const common = {
+  today: '2026-12-04',
+  brandName: 'Aztek',
+  slot: { channel: 'Instagram', day: '2026-12-08', theme: 'Trust', topic: 'Our warranty' },
+  facts: [
+    { id: F1, statement: 'We coat cars in Pune.' },
+    { id: F2, statement: 'Every coating carries a five year warranty.' },
+  ],
+  rules: [
+    { kind: 'forbidden_word', text: 'Cheap' },
+    { kind: 'competitor_not_named', text: 'Rival Coats' },
+    { kind: 'tone_limit', text: 'Shouty' },
+  ],
+  voice: null,
+  examples: [],
+}
+const input = copywriterInputSchema.parse({ ...common, profile: [], change: null })
+const variant = (over: Record<string, unknown> = {}) => ({
+  caption: 'Five years of warranty on every coating.',
+  hashtags: ['#paint'],
+  callToAction: 'Book a slot',
+  factIds: [F2],
+  visual: { headline: 'Five year warranty', subline: null },
+  ...over,
+})
+const result = (variants: unknown[]) => copywriterResultSchema.parse({ variants, ask: null })
+
+describe('copywriter result', () => {
+  it('wants two or three variants, or a question', () => {
+    expect(copywriterResultSchema.safeParse({ variants: [variant()], ask: null }).success).toBe(false)
+    expect(copywriterResultSchema.safeParse({ variants: [variant(), variant()], ask: null }).success).toBe(
+      true,
+    )
+    expect(
+      copywriterResultSchema.safeParse({
+        variants: [],
+        ask: { text: 'Q?', why: 'Because.', options: [], suggested: null },
+      }).success,
+    ).toBe(true)
+    expect(
+      copywriterResultSchema.safeParse({ variants: [variant(), variant()], ask: null, extra: 1 }).success,
+    ).toBe(false)
+  })
+})
+
+describe('copywriterAgainstInput', () => {
+  it('passes a clean result', () => {
+    expect(copywriterAgainstInput(result([variant(), variant()]), input)).toEqual([])
+  })
+  it('rejects an unknown fact id', () => {
+    const errors = copywriterAgainstInput(result([variant(), variant({ factIds: [F1, F9] })]), input)
+    expect(errors.map((e) => e.path)).toEqual(['variants.1.factIds.1'])
+  })
+  it('rejects a forbidden word in any case, whole word only', () => {
+    expect(
+      copywriterAgainstInput(result([variant({ caption: 'Not CHEAP, just fair.' }), variant()]), input),
+    ).toHaveLength(1)
+    expect(
+      copywriterAgainstInput(result([variant({ hashtags: ['#cheap'] }), variant()]), input),
+    ).toHaveLength(1)
+    expect(
+      copywriterAgainstInput(result([variant({ callToAction: 'Beat Rival  Coats' }), variant()]), input),
+    ).toHaveLength(1)
+    expect(
+      copywriterAgainstInput(
+        result([variant({ visual: { headline: 'Cheap thrills', subline: null } }), variant()]),
+        input,
+      ),
+    ).toHaveLength(1)
+    // Part of a longer word is not the word; a tone limit is not a banned word.
+    expect(
+      copywriterAgainstInput(
+        result([variant({ caption: 'Cheapskates and shouty fans.' }), variant()]),
+        input,
+      ),
+    ).toEqual([])
+  })
+  it('rejects an over-long caption', () => {
+    const long = { ...result([variant(), variant()]) }
+    long.variants[0]!.caption = 'a'.repeat(2201)
+    expect(copywriterAgainstInput(long, input).map((e) => e.path)).toContain('variants.0.caption')
+  })
+})
+
+const dirInput = creativeDirectorInputSchema.parse({ ...common, variants: [variant(), variant(), variant()] })
+const scores = (n = 4) => ({
+  brandVoice: n,
+  clarity: n,
+  originality: n,
+  fitForPlatform: n,
+  callToAction: n,
+  visualQuality: n,
+})
+const review = (index: number, over: Record<string, unknown> = {}) => ({
+  index,
+  scores: scores(),
+  unsupportedWording: false,
+  unsafe: false,
+  extraCallToAction: false,
+  note: 'Fine.',
+  ...over,
+})
+const direct = (reviews: unknown[], winner: number | null) =>
+  creativeDirectorResultSchema.parse({ reviews, winner, reason: 'Best fit.' })
+
+describe('the one-line parts of a variant', () => {
+  it.each([
+    ['headline', { visual: { headline: 'Five\nyears', subline: null } }],
+    ['subline', { visual: { headline: 'Five years', subline: 'Warranty\r\non all' } }],
+    ['callToAction', { callToAction: 'Book\na slot' }],
+    ['hashtag', { hashtags: ['#pa\nint'] }],
+  ])('refuses a line break in the %s, so it never reaches the version', (_part, over) => {
+    expect(
+      copywriterResultSchema.safeParse({ variants: [variant(over), variant()], ask: null }).success,
+    ).toBe(false)
+  })
+  it('lets the caption run over several lines', () => {
+    const caption = 'Five years.\n\nOn every coating.'
+    expect(
+      copywriterResultSchema.safeParse({ variants: [variant({ caption }), variant()], ask: null }).success,
+    ).toBe(true)
+  })
+})
+
+describe('what the worker refuses and what the core decides', () => {
+  it("copywriterFactIssues names only an unknown fact: a forbidden word is the core's to drop", () => {
+    const r = result([variant({ caption: 'Not CHEAP, just fair.' }), variant({ factIds: [F1, F9] })])
+    expect(copywriterFactIssues(r, input).map((e) => e.path)).toEqual(['variants.1.factIds.1'])
+    expect(copywriterAgainstInput(r, input).length).toBeGreaterThan(1)
+  })
+  it('creativeDirectorReviewIssues names only missing, duplicate or unknown reviews, not a bad winner', () => {
+    const flagged = direct([review(0, { unsafe: true }), review(1), review(2)], 0)
+    expect(creativeDirectorReviewIssues(flagged, dirInput)).toEqual([])
+    expect(creativeDirectorAgainstInput(flagged, dirInput)).toHaveLength(1)
+    expect(
+      creativeDirectorReviewIssues(direct([review(0), review(0), review(1)], null), dirInput).length,
+    ).toBeGreaterThan(0)
+  })
+})
+
+describe('creativeDirectorAgainstInput', () => {
+  it('rejects a winner that carries a second call to action', () => {
+    const r = direct([review(0, { extraCallToAction: true }), review(1), review(2)], 0)
+    expect(creativeDirectorAgainstInput(r, dirInput).map((e) => e.path)).toEqual(['winner'])
+    expect(
+      creativeDirectorAgainstInput(
+        direct([review(0, { extraCallToAction: true }), review(1), review(2)], 1),
+        dirInput,
+      ),
+    ).toEqual([])
+  })
+  it('wants the flag in every review', () => {
+    const without = { ...review(0), extraCallToAction: undefined }
+    expect(
+      creativeDirectorResultSchema.safeParse({ reviews: [without, review(1)], winner: null, reason: 'None.' })
+        .success,
+    ).toBe(false)
+  })
+  it('passes a complete review with a good winner, or none', () => {
+    expect(PASS_MARK).toBe(3)
+    expect(creativeDirectorAgainstInput(direct([review(0), review(1), review(2)], 1), dirInput)).toEqual([])
+    expect(creativeDirectorAgainstInput(direct([review(0), review(1), review(2)], null), dirInput)).toEqual(
+      [],
+    )
+    expect(
+      creativeDirectorAgainstInput(
+        direct([review(0, { scores: scores(3) }), review(1), review(2)], 0),
+        dirInput,
+      ),
+    ).toEqual([])
+  })
+  it('rejects a winner with a score of 2', () => {
+    const r = direct([review(0), review(1, { scores: { ...scores(), clarity: 2 } }), review(2)], 1)
+    expect(creativeDirectorAgainstInput(r, dirInput).map((e) => e.path)).toEqual(['winner.scores.clarity'])
+  })
+  it('rejects a winner flagged unsafe or unsupported', () => {
+    expect(
+      creativeDirectorAgainstInput(direct([review(0, { unsafe: true }), review(1), review(2)], 0), dirInput),
+    ).toHaveLength(1)
+    expect(
+      creativeDirectorAgainstInput(
+        direct([review(0, { unsupportedWording: true }), review(1), review(2)], 0),
+        dirInput,
+      ),
+    ).toHaveLength(1)
+  })
+  it('wants one review per variant, and a winner that exists', () => {
+    expect(creativeDirectorAgainstInput(direct([review(0), review(1)], null), dirInput)).toHaveLength(1)
+    expect(
+      creativeDirectorAgainstInput(direct([review(0), review(0), review(1)], null), dirInput).length,
+    ).toBeGreaterThan(0)
+    const two = creativeDirectorInputSchema.parse({ ...common, variants: [variant(), variant()] })
+    expect(creativeDirectorAgainstInput(direct([review(0), review(1)], 2), two).map((e) => e.path)).toEqual([
+      'winner',
+    ])
+  })
+})
+
+describe('socialPostPayload', () => {
+  const ctx = {
+    brandId: '00000000-0000-4000-8000-00000000000a',
+    contentItemId: '00000000-0000-4000-8000-0000000000c1',
+    channel: 'Instagram',
+    brandName: 'Aztek',
+    facts: [{ id: F2, statement: 'Warranty.', factHash: 'a'.repeat(64) }],
+    visualAssetRef: null,
+  }
+  const v = result([variant(), variant()]).variants[0]!
+  it('is a valid, deterministic payload', () => {
+    const payload = socialPostPayload(v, ctx)
+    expect(contentPayloadSchema.safeParse(payload).success).toBe(true)
+    expect(payload.kind).toBe('social_post')
+    expect(prepareVersion(payload).hash).toBe(prepareVersion(socialPostPayload(v, ctx)).hash)
+  })
+  it('carries the visual when there is one, and refuses an uncited fact', () => {
+    const asset = {
+      assetId: '00000000-0000-4000-8000-0000000000d1',
+      sha256: 'b'.repeat(64),
+      byteLength: 900,
+      mediaType: 'image/svg+xml',
+    }
+    const payload = socialPostPayload(v, { ...ctx, visualAssetRef: asset })
+    expect(contentPayloadSchema.safeParse(payload).success).toBe(true)
+    expect(payload.assets?.[0]?.sha256).toBe('sha256:' + 'b'.repeat(64))
+    expect(() => socialPostPayload({ ...v, factIds: [F9] }, ctx)).toThrow()
+  })
+  it('omits empty hashtags', () => {
+    const payload = socialPostPayload({ ...v, hashtags: [] }, ctx)
+    expect(contentPayloadSchema.safeParse(payload).success).toBe(true)
+    expect(payload.hashtags).toBeUndefined()
+  })
+})

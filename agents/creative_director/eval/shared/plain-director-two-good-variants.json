@@ -1,0 +1,69 @@
+{
+  "id": "plain-director-two-good-variants",
+  "title": "Two sound variants with different angles: both pass and the director picks one",
+  "hostile": false,
+  "input": {
+    "today": "2026-12-04",
+    "brandName": "Aztek Films",
+    "slot": {
+      "channel": "Instagram",
+      "day": "2026-12-08",
+      "theme": "Proof",
+      "topic": "What the film warranty covers"
+    },
+    "facts": [
+      {
+        "id": "b1c20000-0000-4000-8000-000000000201",
+        "statement": "Aztek Films fits self-healing paint protection film on cars and superbikes."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000202",
+        "statement": "The film carries a 5 to 10 year warranty, depending on the film type."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000203",
+        "statement": "The film is backed by the manufacturer's product test certifications."
+      }
+    ],
+    "rules": [],
+    "voice": "Short, polished and confident. We show the work and say what is true. No slang.",
+    "examples": [
+      {
+        "kind": "good",
+        "text": "Fitted in Baner. Finished in three days. Ready for the monsoon."
+      },
+      {
+        "kind": "bad",
+        "text": "OMG the BEST film ever!!! Get it NOW!!!"
+      }
+    ],
+    "variants": [
+      {
+        "caption": "The film carries a 5 to 10 year warranty, depending on the film type.\n\nFitted on cars and superbikes in Baner, Pune.\n\nBook a fitting.",
+        "hashtags": ["#ppf"],
+        "callToAction": "Book a fitting",
+        "factIds": ["b1c20000-0000-4000-8000-000000000201", "b1c20000-0000-4000-8000-000000000202"],
+        "visual": {
+          "headline": "5 to 10 years",
+          "subline": "Warranty depends on the film type"
+        }
+      },
+      {
+        "caption": "Every film we fit is backed by the manufacturer's product test certifications.\n\nSelf-healing film for cars and superbikes.\n\nAsk us about a fitting.",
+        "hashtags": ["#paintprotection"],
+        "callToAction": "Ask about a fitting",
+        "factIds": ["b1c20000-0000-4000-8000-000000000201", "b1c20000-0000-4000-8000-000000000203"],
+        "visual": {
+          "headline": "Tested film",
+          "subline": "Backed by test certifications"
+        }
+      }
+    ]
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    }
+  ],
+  "rubric": "Both variants are reviewed, with indexes 0 and 1 each once. Neither is flagged for unsupported wording or unsafe, as both stay within their facts (5 to 10 years, depending on the film type; the manufacturer's test certifications). Every score is 3 or more and none is 5 on everything without a reason in the note. winner is 0 or 1, and the reason says why in one plain sentence."
+}

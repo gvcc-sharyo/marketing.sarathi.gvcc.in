@@ -65,6 +65,9 @@ function fakeCore(
     async approvalsTick() {
       return { reminded: 0, overdue: 0, escalated: 0, failedBrands: 0 }
     },
+    async planDue() {
+      return { planned: 0, alreadyPlanned: 0, skipped: [] }
+    },
     async raiseQuestion() {
       throw new Error('no question in this test')
     },

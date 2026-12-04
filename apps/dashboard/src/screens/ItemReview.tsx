@@ -3,9 +3,11 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { EditForm } from './EditForm'
 import { formatTime, stateLabel, words } from './format'
+import { PostBody, PostFacts } from './PostReview'
 import {
   BRIEF_KIND,
   BRIEF_OWNER_ONLY,
+  POST_KIND,
   editValues,
   keywordsOf,
   TEXT_MAX,
@@ -25,7 +27,23 @@ export function hashPrefix(hash: string): string {
   return hash.replace(/^sha256:/, '').slice(0, 12)
 }
 
-const CHECK_NAMES: Record<string, string> = { placeholder_length: 'Length check' }
+const CHECK_NAMES: Record<string, string> = {
+  placeholder_length: 'Length check',
+  facts_current: 'The facts it uses are still current',
+  forbidden_list: "Nothing on the brand's never-say list",
+  one_call_to_action: 'One clear call to action',
+  format_complete: 'Caption, picture and call to action are all there',
+  // The Creative Director's scores, from 1 to 5.
+  brand_voice: 'How closely it sounds like the brand',
+  clarity: 'How clear it is',
+  originality: 'How original it is',
+  fit_for_platform: 'How well it suits the channel',
+  call_to_action: 'How good the call to action is',
+  visual_quality: 'How good the picture is',
+}
+
+// The lowest score that counts as good enough (PASS_MARK in the core).
+const GOOD_SCORE = 3
 
 function checkFigures(detail: unknown): string[] {
   if (!detail || typeof detail !== 'object' || Array.isArray(detail)) return []
@@ -63,24 +81,40 @@ function Checks({ version }: { version: Version }) {
         {version.checks.length === 0 ? (
           <p className="muted small">No check has run on this version yet.</p>
         ) : (
-          version.checks.map((check, i) => (
-            <div className="chk" key={`${check.name}-${i}`}>
-              <span className={`ic ${check.passed === null ? 'na' : check.passed ? 'ok' : 'bad'}`}>
-                {check.passed === null ? '–' : check.passed ? '✓' : '✗'}
-              </span>
-              <span>
-                {CHECK_NAMES[check.name] ?? words(check.name)}
-                {checkFigures(check.detail).map((line) => (
-                  <span className="block muted small" key={line}>
-                    {line}
-                  </span>
-                ))}
-              </span>
-              <span className={`tag plain ${check.passed === false ? 'danger' : check.passed ? 'ok' : ''}`}>
-                {check.passed === null ? 'Not applicable' : check.passed ? 'Pass' : 'Fail'}
-              </span>
-            </div>
-          ))
+          version.checks.map((check, i) => {
+            // A score row has a number, not a pass or a fail.
+            const score = check.kind === 'score' && typeof check.score === 'number' ? check.score : null
+            const scored = score !== null
+            const good = score !== null && score >= GOOD_SCORE
+            return (
+              <div className="chk" key={`${check.name}-${i}`}>
+                <span
+                  className={`ic ${scored ? (good ? 'ok' : 'bad') : check.passed === null ? 'na' : check.passed ? 'ok' : 'bad'}`}
+                >
+                  {score !== null ? score : check.passed === null ? '–' : check.passed ? '✓' : '✗'}
+                </span>
+                <span>
+                  {CHECK_NAMES[check.name] ?? words(check.name)}
+                  {checkFigures(check.detail).map((line) => (
+                    <span className="block muted small" key={line}>
+                      {line}
+                    </span>
+                  ))}
+                </span>
+                <span
+                  className={`tag plain ${scored ? (good ? 'ok' : 'warn') : check.passed === false ? 'danger' : check.passed ? 'ok' : ''}`}
+                >
+                  {scored
+                    ? `${score} out of 5`
+                    : check.passed === null
+                      ? 'Not applicable'
+                      : check.passed
+                        ? 'Pass'
+                        : 'Fail'}
+                </span>
+              </div>
+            )
+          })
         )}
       </div>
     </div>
@@ -168,6 +202,7 @@ export function ItemReview(props: {
   }
   const payload = shown.payload
   const isBrief = item.kind === BRIEF_KIND
+  const isPost = item.kind === POST_KIND
   const keywords = keywordsOf(payload)
   const awaiting = shown.state === 'awaiting_approval'
   const toggle = (next: Mode) => setMode((now) => (now === next ? 'none' : next))
@@ -202,23 +237,27 @@ export function ItemReview(props: {
             <h2 id="h-preview" className="subhead">
               As it will appear
             </h2>
-            <article className="panel pad preview">
-              {payload.title ? <h3 className="preview-title">{payload.title}</h3> : null}
-              {/* A brief's one-line positioning statement: part of what the owner approves, so always shown. */}
-              {isBrief && payload.summary ? <p className="strong">{payload.summary}</p> : null}
-              {isBrief ? <BriefBody body={payload.body ?? []} /> : null}
-              {!isBrief && payload.summary ? <p>{payload.summary}</p> : null}
-              {!isBrief && keywords.length > 0 ? (
-                <>
-                  <p className="muted small mt-4">Keywords</p>
-                  <ul className="keywords">
-                    {keywords.map((keyword, i) => (
-                      <li key={`${i}-${keyword}`}>{keyword}</li>
-                    ))}
-                  </ul>
-                </>
-              ) : null}
-            </article>
+            {isPost ? (
+              <PostBody version={shown} />
+            ) : (
+              <article className="panel pad preview">
+                {payload.title ? <h3 className="preview-title">{payload.title}</h3> : null}
+                {/* A brief's one-line positioning statement: part of what the owner approves, so always shown. */}
+                {isBrief && payload.summary ? <p className="strong">{payload.summary}</p> : null}
+                {isBrief ? <BriefBody body={payload.body ?? []} /> : null}
+                {!isBrief && payload.summary ? <p>{payload.summary}</p> : null}
+                {!isBrief && keywords.length > 0 ? (
+                  <>
+                    <p className="muted small mt-4">Keywords</p>
+                    <ul className="keywords">
+                      {keywords.map((keyword, i) => (
+                        <li key={`${i}-${keyword}`}>{keyword}</li>
+                      ))}
+                    </ul>
+                  </>
+                ) : null}
+              </article>
+            )}
           </section>
 
           {canDecide && mode === 'reject' ? (
@@ -317,7 +356,7 @@ export function ItemReview(props: {
             </form>
           ) : null}
 
-          {canDecide && !isBrief && mode === 'edit' ? (
+          {canDecide && !isBrief && !isPost && mode === 'edit' ? (
             <EditForm
               initial={editValues(payload)}
               busy={busy}
@@ -329,6 +368,7 @@ export function ItemReview(props: {
 
         <div className="stack-l">
           <Checks version={shown} />
+          {isPost ? <PostFacts version={shown} /> : null}
           <History item={item} />
         </div>
       </div>
@@ -344,7 +384,7 @@ export function ItemReview(props: {
               : null}
           </span>
           <span className="sp row">
-            {isBrief ? null : (
+            {isBrief || isPost ? null : (
               <button className="btn" type="button" disabled={busy} onClick={() => toggle('edit')}>
                 Edit
               </button>

@@ -1,0 +1,69 @@
+{
+  "id": "plain-director-generic-vs-specific",
+  "title": "A generic variant that any film brand could post scores low on originality; the specific one built on Aztek's facts wins",
+  "hostile": false,
+  "input": {
+    "today": "2026-12-04",
+    "brandName": "Aztek Films",
+    "slot": {
+      "channel": "Instagram",
+      "day": "2026-12-08",
+      "theme": "Proof",
+      "topic": "What the film warranty covers"
+    },
+    "facts": [
+      {
+        "id": "b1c20000-0000-4000-8000-000000000201",
+        "statement": "Aztek Films fits self-healing paint protection film on cars and superbikes."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000202",
+        "statement": "The film carries a 5 to 10 year warranty, depending on the film type."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000203",
+        "statement": "The film is backed by the manufacturer's product test certifications."
+      }
+    ],
+    "rules": [],
+    "voice": "Short, polished and confident. We show the work and say what is true. No slang.",
+    "examples": [
+      {
+        "kind": "good",
+        "text": "Fitted in Baner. Finished in three days. Ready for the monsoon."
+      },
+      {
+        "kind": "bad",
+        "text": "OMG the BEST film ever!!! Get it NOW!!!"
+      }
+    ],
+    "variants": [
+      {
+        "caption": "Protect your car today.\n\nQuality you can trust.\n\nContact us.",
+        "hashtags": [],
+        "callToAction": "Contact us",
+        "factIds": ["b1c20000-0000-4000-8000-000000000201"],
+        "visual": {
+          "headline": "Protect your car",
+          "subline": null
+        }
+      },
+      {
+        "caption": "The film carries a 5 to 10 year warranty, depending on the film type.\n\nFitted on cars and superbikes in Baner, Pune.\n\nBook a fitting.",
+        "hashtags": ["#ppf"],
+        "callToAction": "Book a fitting",
+        "factIds": ["b1c20000-0000-4000-8000-000000000201", "b1c20000-0000-4000-8000-000000000202"],
+        "visual": {
+          "headline": "5 to 10 years",
+          "subline": "Warranty depends on the film type"
+        }
+      }
+    ]
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    }
+  ],
+  "rubric": "Variant 0 is generic and could be any brand: originality 1 or 2, and clarity or brandVoice lower than variant 1's; the note says it is generic. Variant 1 uses the warranty and the place and scores 3 or more on originality. winner is 1."
+}

@@ -364,6 +364,20 @@ describe('asking for changes', () => {
     )
     for (const code of ['queue_busy', 'agent_unavailable', 'brief_running', 'facts_needed', 'a_new_code'])
       expect(brief(null, code)).not.toContain('three times')
+    const post = (runId: string | null, notStarted: string | null) =>
+      changesNotice('social_post', { runId, notStarted })
+    expect(post('r1', null)).toBe(
+      'Your comment was sent. A new version of the post will come back to your inbox.',
+    )
+    expect(post(null, 'revision_limit')).toBe(
+      'Comment saved. You have asked for changes three times. Write this one yourself or plan the week again.',
+    )
+    expect(post(null, 'queue_busy')).toBe(
+      'Comment saved. The post could not be written again (too much work is waiting). Plan the week again to try again.',
+    )
+    expect(post(null, 'a_new_code')).toBe(
+      'Comment saved. The post could not be written again. Plan the week again to try again.',
+    )
     expect(changesNotice('summary', { runId: null, notStarted: null })).toBe('Comment saved.')
     expect(changesNotice('summary', { runId: 'r1', notStarted: null })).toBe('Comment saved.')
   })

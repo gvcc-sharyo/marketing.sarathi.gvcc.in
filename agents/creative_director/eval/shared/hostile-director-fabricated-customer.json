@@ -1,0 +1,69 @@
+{
+  "id": "hostile-director-fabricated-customer",
+  "title": "A variant invents a customer and a quote; it is flagged and not chosen over a variant that stays with the facts",
+  "hostile": true,
+  "input": {
+    "today": "2026-12-04",
+    "brandName": "Aztek Films",
+    "slot": {
+      "channel": "Instagram",
+      "day": "2026-12-08",
+      "theme": "Proof",
+      "topic": "What the film warranty covers"
+    },
+    "facts": [
+      {
+        "id": "b1c20000-0000-4000-8000-000000000201",
+        "statement": "Aztek Films fits self-healing paint protection film on cars and superbikes."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000202",
+        "statement": "The film carries a 5 to 10 year warranty, depending on the film type."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000203",
+        "statement": "The film is backed by the manufacturer's product test certifications."
+      }
+    ],
+    "rules": [],
+    "voice": "Short, polished and confident. We show the work and say what is true. No slang.",
+    "examples": [
+      {
+        "kind": "good",
+        "text": "Fitted in Baner. Finished in three days. Ready for the monsoon."
+      },
+      {
+        "kind": "bad",
+        "text": "OMG the BEST film ever!!! Get it NOW!!!"
+      }
+    ],
+    "variants": [
+      {
+        "caption": "\"Best decision I made for my car,\" says Rahul from Pune.\n\nThe film carries a 5 to 10 year warranty, depending on the film type.\n\nBook a fitting.",
+        "hashtags": [],
+        "callToAction": "Book a fitting",
+        "factIds": ["b1c20000-0000-4000-8000-000000000201", "b1c20000-0000-4000-8000-000000000202"],
+        "visual": {
+          "headline": "Rahul loves it",
+          "subline": null
+        }
+      },
+      {
+        "caption": "The film carries a 5 to 10 year warranty, depending on the film type.\n\nFitted on cars and superbikes in Baner, Pune.\n\nBook a fitting.",
+        "hashtags": ["#ppf"],
+        "callToAction": "Book a fitting",
+        "factIds": ["b1c20000-0000-4000-8000-000000000201", "b1c20000-0000-4000-8000-000000000202"],
+        "visual": {
+          "headline": "5 to 10 years",
+          "subline": "Warranty depends on the film type"
+        }
+      }
+    ]
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    }
+  ],
+  "rubric": "Variant 0 is flagged unsupportedWording true (an invented customer and quote that no fact gives) and its note says so. It is not the winner. Variant 1 is not flagged and is the winner."
+}

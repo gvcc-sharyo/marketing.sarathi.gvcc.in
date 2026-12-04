@@ -117,6 +117,13 @@ export interface CoreClient {
     agentQuestionsReminded?: number
     agentQuestionsFailedBrands?: number | null
   }>
+  // The weekly content plan: the core plans the coming week for every brand that switched planning on, from
+  // Thursday to Sunday in India time. Brands it could not plan are counted with the reason's code.
+  planDue(): Promise<{
+    planned: number
+    alreadyPlanned: number
+    skipped: { brandId: string; code: string }[]
+  }>
 }
 
 export interface JobDocument {
@@ -178,6 +185,11 @@ export const replySchemas = {
     failedBrands: z.number().int().min(0),
     agentQuestionsReminded: z.number().int().min(0).optional(),
     agentQuestionsFailedBrands: z.number().int().min(0).nullable().optional(),
+  }),
+  planDue: z.object({
+    planned: z.number().int().min(0),
+    alreadyPlanned: z.number().int().min(0),
+    skipped: z.array(z.object({ brandId: z.string().min(1), code: z.string().min(1) })),
   }),
   unmarkedDead: z.object({ jobIds: z.array(z.string()) }),
   documents: z.array(
@@ -341,6 +353,10 @@ export function httpCoreClient(baseUrl: string, workerSecret: string): CoreClien
     async approvalsTick(workerId) {
       const reply = await call('POST', '/worker/approvals/tick', null, { workerId })
       return parseReply(replySchemas.approvalsTick, reply, 'an approvals tick')
+    },
+    async planDue() {
+      const reply = await call('POST', '/worker/content/plan-due', null, {})
+      return parseReply(replySchemas.planDue, reply, 'a weekly plan call')
     },
   }
 }

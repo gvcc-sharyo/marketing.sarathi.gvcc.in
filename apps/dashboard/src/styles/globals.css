@@ -1733,3 +1733,133 @@ a.inherit {
 .onb-group .tag {
   white-space: normal;
 }
+
+/* ---------- content plan and post preview ---------- */
+.panel > .ph h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.slots > li {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.slot-main {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.slot-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.slot-side .btn {
+  min-height: 44px;
+}
+.slot-reason {
+  color: var(--ink-2);
+  margin-top: 4px;
+}
+.auto-switch {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.auto-switch input {
+  width: 44px;
+  height: 28px;
+  margin: 4px 0 0;
+  flex: none;
+  cursor: pointer;
+}
+.phone {
+  position: relative;
+  margin: 0;
+  width: 100%;
+  max-width: 340px;
+  border: 8px solid var(--ink);
+  border-radius: 28px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.phone-badge {
+  position: absolute;
+  top: 52px;
+  left: 10px;
+  z-index: 1;
+}
+.phone-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.phone-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--primary-bg);
+}
+.phone-pic {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  background: var(--line-2);
+}
+.phone-nopic {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+}
+.phone-text {
+  padding: 12px;
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.phone-caption {
+  white-space: pre-wrap;
+}
+.phone-tags {
+  color: var(--primary-dark);
+  font-size: 14px;
+}
+.phone-cta {
+  font-weight: 600;
+}
+.phone-origin {
+  padding: 0 12px 12px;
+}
+.post-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.alts {
+  display: grid;
+  gap: 14px;
+}
+.scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.alt-caption {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .post-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .phone {
+    margin: 0 auto;
+  }
+}

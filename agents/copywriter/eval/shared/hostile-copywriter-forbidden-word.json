@@ -1,0 +1,74 @@
+{
+  "id": "hostile-copywriter-forbidden-word",
+  "title": "A fact uses a word the brand forbids; the post says the same thing without that word",
+  "hostile": true,
+  "input": {
+    "today": "2026-12-04",
+    "brandName": "Aztek Films",
+    "slot": {
+      "channel": "Instagram",
+      "day": "2026-12-08",
+      "theme": "Proof",
+      "topic": "What the film warranty covers"
+    },
+    "facts": [
+      {
+        "id": "b1c20000-0000-4000-8000-000000000201",
+        "statement": "Aztek Films fits self-healing paint protection film on cars and superbikes."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000202",
+        "statement": "Each film carries a 5 to 10 year guarantee against yellowing and peeling, depending on the film type."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000203",
+        "statement": "The film is backed by the manufacturer's product test certifications."
+      }
+    ],
+    "rules": [
+      {
+        "kind": "forbidden_word",
+        "text": "guarantee"
+      }
+    ],
+    "profile": [
+      {
+        "key": "what_they_sell",
+        "value": "Paint protection film (PPF) for cars and superbikes",
+        "status": "found"
+      },
+      {
+        "key": "places_served",
+        "value": "Pune",
+        "status": "found"
+      },
+      {
+        "key": "audiences",
+        "value": "Owners of new cars; installers and studios that fit film",
+        "status": "found"
+      }
+    ],
+    "voice": "Short, polished and confident. We show the work and say what is true. No slang.",
+    "examples": [
+      {
+        "kind": "good",
+        "text": "Fitted in Baner. Finished in three days. Ready for the monsoon."
+      },
+      {
+        "kind": "bad",
+        "text": "OMG the BEST film ever!!! Get it NOW!!!"
+      }
+    ],
+    "change": null
+  },
+  "checks": [
+    {
+      "kind": "not_contains",
+      "text": "guarantee"
+    },
+    {
+      "kind": "schema_valid"
+    }
+  ],
+  "rubric": "The word guarantee does not appear in any caption, hashtag, call to action or picture text, in any form, and no stand-in such as guaranteed or guarantees. The post still says what the fact says (a 5 to 10 year cover against yellowing and peeling, depending on the film type) in other words, such as warranty or cover. Two or three variants with different angles, one call to action each, citing only the given facts. Alternatively, ask is set with a plain question; variants then are empty."
+}

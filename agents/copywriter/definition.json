@@ -1,0 +1,9 @@
+{
+  "agent": "copywriter",
+  "version": 1,
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "maxTokens": 8000,
+  "jobClass": "production",
+  "resultType": "copywriter.v1"
+}

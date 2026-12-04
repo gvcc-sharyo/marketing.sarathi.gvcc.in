@@ -1,0 +1,101 @@
+import { forbiddenPatterns, type PostVariant } from '@mkt/shared'
+
+// The checks code runs on a post variant before the Creative Director sees it (Phase 3 design 5.4). Pure: a variant
+// that fails any is dropped, whatever its scores would have been. A failed check carries a reason in plain words,
+// which the copywriter reads when it is asked to write again and the owner reads when no variant is left.
+
+export interface CheckOutcome {
+  name: 'facts_current' | 'forbidden_list' | 'one_call_to_action' | 'format_complete'
+  passed: boolean
+  // Plain words; null when the check passed.
+  reason: string | null
+}
+
+export interface PostCheckContext {
+  // The ids of the brand's facts in force now.
+  activeFactIds: ReadonlySet<string>
+  // The brand's safety rules in force now.
+  rules: readonly { kind: string; text: string }[]
+  // The most characters the channel allows in a caption (captionLimit in @mkt/shared).
+  captionLimit: number
+}
+
+// A second call to action, found by code (the Creative Director also flags one it reads). A link is one; a phrase
+// below is another when the call to action itself does not say it. The list is small on purpose: phrases that
+// ask the reader to do something, whole phrases only, any case.
+const LINK = /\b(?:https?:\/\/|www\.)[^\s<>"')\]]+/giu
+export const ACTION_PHRASES = [
+  'dm us',
+  'follow us',
+  'link in bio',
+  'call us',
+  'comment below',
+  'click the link',
+  'book now',
+  'book today',
+] as const
+const phrasePattern = (phrase: string) => new RegExp(`(?<![\\p{L}\\p{N}])${phrase}(?![\\p{L}\\p{N}])`, 'iu')
+
+function secondAction(variant: PostVariant): string | null {
+  const links = new Set(
+    [...variant.caption.matchAll(LINK)].map((found) => found[0].replace(/[.,;:!?]+$/, '').toLowerCase()),
+  )
+  if (links.size > 1) return 'The caption holds more than one link: ask the reader for one thing only.'
+  const own = variant.callToAction.toLowerCase()
+  const places = [
+    variant.caption,
+    variant.visual.headline,
+    ...(variant.visual.subline === null ? [] : [variant.visual.subline]),
+  ]
+  const found = ACTION_PHRASES.find(
+    (phrase) => !own.includes(phrase) && places.some((text) => phrasePattern(phrase).test(text)),
+  )
+  return found === undefined
+    ? null
+    : `It also says "${found}": ask the reader for one thing only, the call to action.`
+}
+
+const outcome = (name: CheckOutcome['name'], reason: string | null): CheckOutcome => ({
+  name,
+  passed: reason === null,
+  reason,
+})
+
+export function postChecks(variant: PostVariant, ctx: PostCheckContext): CheckOutcome[] {
+  const stale = variant.factIds.filter((id) => !ctx.activeFactIds.has(id.toLowerCase()))
+  const places = [
+    variant.caption,
+    variant.callToAction,
+    variant.visual.headline,
+    ...(variant.visual.subline === null ? [] : [variant.visual.subline]),
+    ...variant.hashtags,
+  ]
+  const hit = forbiddenPatterns(ctx.rules).find(({ pattern }) => places.some((text) => pattern.test(text)))
+  return [
+    outcome(
+      'facts_current',
+      stale.length === 0 ? null : "It relies on a fact that is no longer one of the brand's facts in force.",
+    ),
+    outcome(
+      'forbidden_list',
+      hit === undefined ? null : `It uses "${hit.rule.text}", which the brand's rules do not allow.`,
+    ),
+    outcome(
+      'one_call_to_action',
+      variant.callToAction.trim() === ''
+        ? 'It has no call to action: say what the reader should do.'
+        : secondAction(variant),
+    ),
+    outcome(
+      'format_complete',
+      variant.caption.trim() === '' || variant.visual.headline.trim() === ''
+        ? 'It is missing its caption or the headline of its picture.'
+        : variant.caption.length > ctx.captionLimit
+          ? `The caption is over ${ctx.captionLimit} characters: shorten it.`
+          : null,
+    ),
+  ]
+}
+
+export const failedChecks = (checks: readonly CheckOutcome[]): CheckOutcome[] =>
+  checks.filter((check) => !check.passed)

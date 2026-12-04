@@ -16,6 +16,8 @@ import {
 import { FACTS_RULES_DIR, factsRulesHandler } from './agents/facts-rules.ts'
 import { BRIEF_CHOICES_DIR, briefChoicesHandler } from './agents/brief-choices.ts'
 import { STRATEGIST_DIR, strategistHandler } from './agents/strategist.ts'
+import { COPYWRITER_DIR, copywriterHandler } from './agents/copywriter.ts'
+import { CREATIVE_DIRECTOR_DIR, creativeDirectorHandler } from './agents/creative-director.ts'
 import { QUESTIONNAIRE_DIR, questionnaireHandler } from './agents/questionnaire.ts'
 import { SUMMARY_DIR, summaryHandler } from './agents/summary.ts'
 
@@ -117,6 +119,16 @@ export function defaultHandlers(): Record<string, HandlerEntry> {
       handler: strategistHandler,
       agent: 'strategist',
       filesHash: agentFilesHash(STRATEGIST_DIR),
+    },
+    'copywriter.v1': {
+      handler: copywriterHandler,
+      agent: 'copywriter',
+      filesHash: agentFilesHash(COPYWRITER_DIR),
+    },
+    'creative_director.v1': {
+      handler: creativeDirectorHandler,
+      agent: 'creative_director',
+      filesHash: agentFilesHash(CREATIVE_DIRECTOR_DIR),
     },
     'placeholder_check.v1': { handler: checkHandler, agent: null, filesHash: null },
   }

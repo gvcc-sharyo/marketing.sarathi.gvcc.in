@@ -133,6 +133,31 @@ describe('the HTTP core client', () => {
     ])
   })
 
+  it('posts the weekly plan call with the worker credential and reads its counts', async () => {
+    const seen: { url: string; method?: string; auth?: string; body?: unknown }[] = []
+    const reply = { planned: 1, alreadyPlanned: 0, skipped: [{ brandId: 'b1', code: 'no_brief' }] }
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      seen.push({
+        url,
+        method: init.method,
+        auth: (init.headers as Record<string, string>).authorization,
+        body: JSON.parse(String(init.body)),
+      })
+      return new Response(JSON.stringify(reply), { status: 200 })
+    })
+    expect(await httpCoreClient('http://core.test', 'secret').planDue()).toEqual(reply)
+    expect(seen).toEqual([
+      {
+        url: 'http://core.test/api/v1/worker/content/plan-due',
+        method: 'POST',
+        auth: 'Worker secret',
+        body: {},
+      },
+    ])
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ planned: -1 }), { status: 200 }))
+    await expect(httpCoreClient('http://core.test', 'secret').planDue()).rejects.toThrow(/unexpected reply/)
+  })
+
   it('ends a held attempt with the attempt token', async () => {
     const seen: { url: string; method?: string; token?: string; body?: unknown }[] = []
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {

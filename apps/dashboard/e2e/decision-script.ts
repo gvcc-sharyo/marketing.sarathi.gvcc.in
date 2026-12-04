@@ -1,5 +1,5 @@
 // What the stand-in model answers when the browser checks prepare the questionnaire, ask for facts and rules, find
-// the brief choices and write the strategy brief (spec 7, 8.2, 9, 10). Every reply is fixed and valid against
+// the brief choices, write the strategy brief (spec 7, 8.2, 9, 10), write the post variants and review them. Every reply is fixed and valid against
 // questionnaire.v1, facts_rules.v1, brief_choices.v1 and strategy_brief.v1 (the worker and the core check them
 // strictly). The facts and rules agent asks the owner first, through `ask`; once the answer is in the request (an
 // "earlier questions" section), it replies with the result, citing real source ids from the request. The strategist
@@ -7,6 +7,8 @@
 import type {
   BriefChoicesResult,
   ChoiceKey,
+  CopywriterResult,
+  CreativeDirectorResult,
   FactsRulesResult,
   QuestionnaireResult,
   StrategyBrief,
@@ -260,12 +262,61 @@ function strategist(step: string): StrategyBriefResult {
   }
 }
 
+// The copywriter: two distinct variants, the first citing the first fact in the request, the second the first two
+// (or the same one when only one is given), so the core's checks on cited facts pass.
+function copywriter(step: string): CopywriterResult {
+  const facts = factIds(step)
+  const first = facts[0]
+  if (first === undefined) throw new Error('The scripted model found no fact in the copywriter request.')
+  const variant = (angle: string, ids: string[], headline: string) => ({
+    caption: `${angle}\n\nFitted with care by Aztek.\n\nBook a fitting.`,
+    hashtags: ['#aztek'],
+    callToAction: 'Book a fitting',
+    factIds: ids,
+    visual: { headline, subline: null },
+  })
+  return {
+    variants: [
+      variant('Paint protection that shows the work.', [first], 'Protection you can see'),
+      variant('Behind every fitting is a fact we can stand behind.', facts.slice(0, 2), 'Fitted with care'),
+    ],
+    ask: null,
+  }
+}
+
+// The creative director: every variant in the request reviewed with 4 on every score, variant 0 the winner.
+function creativeDirector(step: string): CreativeDirectorResult {
+  const indexes = [...step.matchAll(/<variant index="(\d)">/g)].map((match) => Number(match[1]))
+  if (indexes.length < 2) throw new Error('The scripted model found fewer than two variants in the request.')
+  return {
+    reviews: indexes.map((index) => ({
+      index,
+      scores: {
+        brandVoice: 4,
+        clarity: 4,
+        originality: 4,
+        fitForPlatform: 4,
+        callToAction: 4,
+        visualQuality: 4,
+      },
+      unsupportedWording: false,
+      unsafe: false,
+      extraCallToAction: false,
+      note: 'Clear and within its facts.',
+    })),
+    winner: 0,
+    reason: 'The first variant is the clearer.',
+  }
+}
+
 // The reply to a questionnaire, facts and rules, brief choices or strategist request, or null when the request is
 // none of them. Each agent's request has its own fixed first line, so `startsWith` tells them apart: the
 // strategist's second line ("Today is ...") never reaches the facts and rules check.
 export function decisionReplyFor(step: string): string | null {
   if (step.startsWith('Find the open strategic choices.')) return JSON.stringify(briefChoices())
   if (step.startsWith('Write the strategy brief.')) return JSON.stringify(strategist(step))
+  if (step.startsWith('Write the post variants.')) return JSON.stringify(copywriter(step))
+  if (step.startsWith('Review the post variants.')) return JSON.stringify(creativeDirector(step))
   if (step.startsWith('<brand_name>')) return JSON.stringify(questionnaire())
   if (step.startsWith('Today is ')) return JSON.stringify(factsRules(step))
   return null

@@ -27,6 +27,8 @@ describe('content and approval tables', () => {
       'brand_document_part',
       'check_result',
       'content_item',
+      'content_plan',
+      'content_plan_slot',
       'content_version',
       'content_version_state',
       'content_version_state_change',
