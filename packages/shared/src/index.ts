@@ -97,3 +97,25 @@ export {
   type StrategyBriefResult,
 } from './strategy-brief.ts'
 export { registrableDomain } from './registrable-domain.ts'
+export { planSlotSchema, planWeek, type PlanSlot } from './content-plan.ts'
+export {
+  CAPTION_MAX,
+  captionLimit,
+  copywriterAgainstInput,
+  copywriterInputSchema,
+  copywriterResultSchema,
+  creativeDirectorAgainstInput,
+  creativeDirectorInputSchema,
+  creativeDirectorResultSchema,
+  forbiddenPatterns,
+  PASS_MARK,
+  SCORE_KEYS,
+  socialPostPayload,
+  type CopywriterInput,
+  type CopywriterResult,
+  type CreativeDirectorInput,
+  type CreativeDirectorResult,
+  type PostVariant,
+  type VisualAssetRef,
+} from './social-post.ts'
+export { DEFAULT_POST_COLOURS, renderPostSvg, type PostColours } from './post-visual.ts'
