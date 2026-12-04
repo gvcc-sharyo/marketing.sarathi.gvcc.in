@@ -33,7 +33,17 @@ const CHECK_NAMES: Record<string, string> = {
   forbidden_list: "Nothing on the brand's never-say list",
   one_call_to_action: 'One clear call to action',
   format_complete: 'Caption, picture and call to action are all there',
+  // The Creative Director's scores, from 1 to 5.
+  brand_voice: 'How closely it sounds like the brand',
+  clarity: 'How clear it is',
+  originality: 'How original it is',
+  fit_for_platform: 'How well it suits the channel',
+  call_to_action: 'How good the call to action is',
+  visual_quality: 'How good the picture is',
 }
+
+// The lowest score that counts as good enough (PASS_MARK in the core).
+const GOOD_SCORE = 3
 
 function checkFigures(detail: unknown): string[] {
   if (!detail || typeof detail !== 'object' || Array.isArray(detail)) return []
@@ -71,24 +81,40 @@ function Checks({ version }: { version: Version }) {
         {version.checks.length === 0 ? (
           <p className="muted small">No check has run on this version yet.</p>
         ) : (
-          version.checks.map((check, i) => (
-            <div className="chk" key={`${check.name}-${i}`}>
-              <span className={`ic ${check.passed === null ? 'na' : check.passed ? 'ok' : 'bad'}`}>
-                {check.passed === null ? '–' : check.passed ? '✓' : '✗'}
-              </span>
-              <span>
-                {CHECK_NAMES[check.name] ?? words(check.name)}
-                {checkFigures(check.detail).map((line) => (
-                  <span className="block muted small" key={line}>
-                    {line}
-                  </span>
-                ))}
-              </span>
-              <span className={`tag plain ${check.passed === false ? 'danger' : check.passed ? 'ok' : ''}`}>
-                {check.passed === null ? 'Not applicable' : check.passed ? 'Pass' : 'Fail'}
-              </span>
-            </div>
-          ))
+          version.checks.map((check, i) => {
+            // A score row has a number, not a pass or a fail.
+            const score = check.kind === 'score' && typeof check.score === 'number' ? check.score : null
+            const scored = score !== null
+            const good = score !== null && score >= GOOD_SCORE
+            return (
+              <div className="chk" key={`${check.name}-${i}`}>
+                <span
+                  className={`ic ${scored ? (good ? 'ok' : 'bad') : check.passed === null ? 'na' : check.passed ? 'ok' : 'bad'}`}
+                >
+                  {score !== null ? score : check.passed === null ? '–' : check.passed ? '✓' : '✗'}
+                </span>
+                <span>
+                  {CHECK_NAMES[check.name] ?? words(check.name)}
+                  {checkFigures(check.detail).map((line) => (
+                    <span className="block muted small" key={line}>
+                      {line}
+                    </span>
+                  ))}
+                </span>
+                <span
+                  className={`tag plain ${scored ? (good ? 'ok' : 'warn') : check.passed === false ? 'danger' : check.passed ? 'ok' : ''}`}
+                >
+                  {scored
+                    ? `${score} out of 5`
+                    : check.passed === null
+                      ? 'Not applicable'
+                      : check.passed
+                        ? 'Pass'
+                        : 'Fail'}
+                </span>
+              </div>
+            )
+          })
         )}
       </div>
     </div>

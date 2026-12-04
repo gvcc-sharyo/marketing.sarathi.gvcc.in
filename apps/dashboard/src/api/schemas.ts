@@ -305,6 +305,8 @@ export const checkResult = z.strictObject({
   name: z.string(),
   kind: z.enum(['blocking', 'score']),
   passed: z.boolean().nullable(),
+  // The whole number from 1 to 5 of a score row; a blocking check has none.
+  score: z.number().int().min(1).max(5).nullable().optional(),
   detail: z.unknown(),
   at: iso,
 })

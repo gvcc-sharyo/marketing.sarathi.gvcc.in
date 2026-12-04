@@ -109,7 +109,7 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
             [brandId, params.itemId],
           )
           const checks = await client.query(
-            `select c.content_version_id, c.check_name, c.kind, c.passed, c.detail, c.created_at
+            `select c.content_version_id, c.check_name, c.kind, c.passed, c.score, c.detail, c.created_at
                from app.check_result c
                join app.content_version v on v.id = c.content_version_id
               where c.brand_id = $1 and v.content_item_id = $2
@@ -126,6 +126,8 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
               name: c.check_name,
               kind: c.kind,
               passed: c.passed,
+              // A quality score is a whole number from 1 to 5; a blocking check has none.
+              score: c.score,
               detail: c.detail,
               at: c.created_at,
             }))

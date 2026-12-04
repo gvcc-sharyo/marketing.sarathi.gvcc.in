@@ -51,6 +51,47 @@ const postVersion = (over: Partial<Version> = {}): Version => ({
   checks: [
     { name: 'facts_current', kind: 'blocking', passed: true, detail: null, at: '2026-12-07T10:00:00.000Z' },
     { name: 'forbidden_list', kind: 'blocking', passed: true, detail: null, at: '2026-12-07T10:00:00.000Z' },
+    {
+      name: 'brand_voice',
+      kind: 'score',
+      passed: null,
+      score: 4,
+      detail: null,
+      at: '2026-12-07T10:00:00.000Z',
+    },
+    { name: 'clarity', kind: 'score', passed: null, score: 2, detail: null, at: '2026-12-07T10:00:00.000Z' },
+    {
+      name: 'originality',
+      kind: 'score',
+      passed: null,
+      score: 5,
+      detail: null,
+      at: '2026-12-07T10:00:00.000Z',
+    },
+    {
+      name: 'fit_for_platform',
+      kind: 'score',
+      passed: null,
+      score: 3,
+      detail: null,
+      at: '2026-12-07T10:00:00.000Z',
+    },
+    {
+      name: 'call_to_action',
+      kind: 'score',
+      passed: null,
+      score: 4,
+      detail: null,
+      at: '2026-12-07T10:00:00.000Z',
+    },
+    {
+      name: 'visual_quality',
+      kind: 'score',
+      passed: null,
+      score: 4,
+      detail: null,
+      at: '2026-12-07T10:00:00.000Z',
+    },
   ],
   ...over,
 })
@@ -105,6 +146,23 @@ describe('reviewing a social post', () => {
     expect(html).toContain('Nothing on the brand&#x27;s never-say list')
     expect(html).toContain('The film is 8 mil thick.')
     expect(html).not.toContain('facts_current')
+  })
+
+  it('shows each quality score as a number out of 5 with a plain label, never as not applicable', () => {
+    const checks = html.slice(html.indexOf('Checks'))
+    expect(checks).toContain('How closely it sounds like the brand')
+    expect(checks).toContain('How clear it is')
+    expect(checks).toContain('How good the picture is')
+    expect(checks).toContain('4 out of 5')
+    expect(checks).toContain('2 out of 5')
+    expect(checks).not.toContain('Not applicable')
+    expect(checks).not.toMatch(/brand_voice|fit_for_platform|visual_quality/)
+  })
+
+  it('says the picture is built from the post words and the brand colours, with no AI image', () => {
+    expect(html).toMatch(
+      /The picture is built from the post(&#x27;|')s own words and the brand(&#x27;|')s colours: no AI image\./,
+    )
   })
 
   it('offers approve, comment, ask for changes and reject, and no edit', () => {

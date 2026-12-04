@@ -326,6 +326,35 @@ describe('GET /content/:itemId for a post', () => {
   })
 })
 
+describe('GET /content/:itemId: the check results of a post', () => {
+  it('returns each score with its number, and each blocking check with none', async () => {
+    const { brandId, factId } = await w.approvedBrief()
+    await w.owner.request('POST', path(brandId, '/plan'), { body: { weekStart: WEEK } })
+    const post = await toApproval(brandId, factId, 0)
+    const reply = await w.owner.request('GET', path(brandId, `/${post.itemId}`))
+    const checks = reply.json.versions[0].checks as {
+      name: string
+      kind: string
+      passed: boolean | null
+      score: number | null
+    }[]
+    const scores = checks.filter((c) => c.kind === 'score')
+    expect(scores.map((c) => c.name).sort()).toEqual([
+      'brand_voice',
+      'call_to_action',
+      'clarity',
+      'fit_for_platform',
+      'originality',
+      'visual_quality',
+    ])
+    expect(scores.every((c) => Number.isInteger(c.score) && c.score! >= 1 && c.score! <= 5)).toBe(true)
+    expect(scores.every((c) => c.passed === null)).toBe(true)
+    const blocking = checks.filter((c) => c.kind === 'blocking')
+    expect(blocking).toHaveLength(4)
+    expect(blocking.every((c) => c.score === null && c.passed === true)).toBe(true)
+  })
+})
+
 describe('PUT /content/auto-plan', () => {
   it('lets the owner switch it on and off, audited, and GET shows it', async () => {
     const { brandId } = await w.approvedBrief()
