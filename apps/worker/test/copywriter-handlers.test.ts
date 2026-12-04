@@ -223,6 +223,16 @@ describe('the creative director handler', () => {
     expect(request.maxTokens).toBe(6000)
   })
 
+  it('strips a stray closing brace the model left at the end of a note or the reason', async () => {
+    const glitched = {
+      ...directorOk,
+      reviews: directorOk.reviews.map((r, i) => (i === 0 ? { ...r, note: `${r.note}}` } : r)),
+      reason: `${directorOk.reason}}]`,
+    }
+    const { ctx } = stub(end(glitched), directorInput)
+    expect(await creativeDirectorHandler(ctx)).toEqual({ type: 'creative_director.v1', result: directorOk })
+  })
+
   it('may choose no winner', async () => {
     const none = { ...directorOk, winner: null }
     const { ctx } = stub(end(none), directorInput)

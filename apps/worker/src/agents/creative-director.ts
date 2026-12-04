@@ -50,6 +50,23 @@ const agent = loadAgentDefinition(CREATIVE_DIRECTOR_DIR)
 // One structured model call. The reply is also checked against the input: every variant reviewed once and a winner
 // that is one of them. A winner that is flagged or scores under the pass mark is not refused here: the core reads it
 // as "no winner" and has the post written again with the director's notes.
+// The model now and then ends a note with a stray closing brace or bracket (seen in the live evaluation). The note is
+// text the owner reads, so the characters are removed before the result is checked; nothing else is changed.
+const STRAY_END = /[}\]\s]+$/
+function tidyNotes(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null) return value
+  const v = value as Record<string, unknown>
+  const tidy = (t: unknown): unknown => (typeof t === 'string' ? t.replace(STRAY_END, '') : t)
+  const reviews = Array.isArray(v.reviews)
+    ? v.reviews.map((r: unknown) =>
+        typeof r === 'object' && r !== null
+          ? { ...(r as Record<string, unknown>), note: tidy((r as Record<string, unknown>).note) }
+          : r,
+      )
+    : v.reviews
+  return { ...v, reviews, reason: tidy(v.reason) }
+}
+
 export const creativeDirectorHandler: JobHandler = async (ctx) => {
   const input = creativeDirectorInputSchema.parse(ctx.input)
   const request = { ...buildCreativeDirectorRequest(agent, input), timeoutMs: attemptTimeoutMs(ctx) }
@@ -62,7 +79,7 @@ export const creativeDirectorHandler: JobHandler = async (ctx) => {
   } catch {
     throw new DecisionReplyInvalid('creative director')
   }
-  const result = creativeDirectorResultSchema.safeParse(parsed)
+  const result = creativeDirectorResultSchema.safeParse(tidyNotes(parsed))
   if (!result.success) throw new DecisionReplyInvalid('creative director')
   if (creativeDirectorReviewIssues(result.data, input).length > 0)
     throw new DecisionReplyInvalid('creative director')
