@@ -9,7 +9,7 @@ export class PayloadRejected extends Error {
   }
 }
 
-function clean(path: string, value: string, kind: 'line' | 'block'): string {
+function clean(path: string, value: string, kind: 'line' | 'text' | 'block'): string {
   if (!value.isWellFormed()) throw new PayloadRejected(path, 'contains an unpaired surrogate')
   let out = value.normalize('NFC').replace(/\r\n?/g, '\n')
   if (DISALLOWED.test(out)) throw new PayloadRejected(path, 'contains an invisible or control character')
@@ -18,10 +18,16 @@ function clean(path: string, value: string, kind: 'line' | 'block'): string {
     out = out.trim()
     if (out === '') throw new PayloadRejected(path, 'is empty after trimming')
   }
+  if (kind === 'text') {
+    out = out.trim()
+    if (out === '') throw new PayloadRejected(path, 'is empty after trimming')
+  }
   return out
 }
 
 const line = (path: string, value: string) => clean(path, value, 'line')
+// A caption: trimmed like a line, but it may hold line breaks (the writers are told to use short paragraphs).
+const text = (path: string, value: string) => clean(path, value, 'text')
 const block = (path: string, value: string) => clean(path, value, 'block')
 
 // Parsed and written back by the standard URL rules for the scheme and host; the path, query and fragment
@@ -77,7 +83,7 @@ export function normalisePayload(payload: ContentPayload): ContentPayload {
   }
   if (payload.title !== undefined) out.title = line('title', payload.title)
   if (payload.summary !== undefined) out.summary = block('summary', payload.summary)
-  if (payload.caption !== undefined) out.caption = line('caption', payload.caption)
+  if (payload.caption !== undefined) out.caption = text('caption', payload.caption)
   if (payload.call_to_action !== undefined)
     out.call_to_action = line('call_to_action', payload.call_to_action)
   if (payload.hashtags) out.hashtags = payload.hashtags.map((tag, i) => line(`hashtags[${i}]`, tag))
