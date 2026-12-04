@@ -31,6 +31,38 @@ describe.each([
   })
 })
 
+describe('the creative director reply shape', () => {
+  // A text value that is the last key of an object sometimes ends in a stray `}` in the model's constrained
+  // output, and the object (or the reviews array) is cut short. Live evidence: M13 director format runs.
+  it('never puts a text field last in an object', () => {
+    const file = JSON.parse(readFileSync(`${dir('creative_director')}/output.schema.json`, 'utf8'))
+    const lastTextKeys: string[] = []
+    const walk = (node: unknown, path: string): void => {
+      if (node === null || typeof node !== 'object') return
+      const n = node as Record<string, unknown>
+      const props = n.properties as Record<string, { type?: unknown }> | undefined
+      if (props) {
+        const keys = Object.keys(props)
+        const last = keys[keys.length - 1]!
+        if (props[last]!.type === 'string') lastTextKeys.push(`${path}.${last}`)
+        for (const k of keys) walk(props[k], `${path}.${k}`)
+      }
+      if (n.items) walk(n.items, `${path}[]`)
+    }
+    walk(file, '$')
+    expect(lastTextKeys).toEqual([])
+  })
+
+  it('the zod result schema writes its keys in the same order as the stored schema', () => {
+    const generated = JSON.parse(JSON.stringify(z.toJSONSchema(creativeDirectorResultSchema)))
+    const file = JSON.parse(readFileSync(`${dir('creative_director')}/output.schema.json`, 'utf8'))
+    expect(Object.keys(file.properties)).toEqual(Object.keys(generated.properties))
+    expect(Object.keys(file.properties.reviews.items.properties)).toEqual(
+      Object.keys(generated.properties.reviews.items.properties),
+    )
+  })
+})
+
 describe('the prompts', () => {
   it('the copywriter prompt keeps the fixed rules', () => {
     const { system } = loadAgentDefinition(dir('copywriter'))

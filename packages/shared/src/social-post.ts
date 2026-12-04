@@ -169,11 +169,16 @@ export const creativeDirectorInputSchema = z.strictObject({
 })
 export type CreativeDirectorInput = z.infer<typeof creativeDirectorInputSchema>
 
+// The order of the keys is the order the model writes them. A text field is never the last key of an object:
+// with the model's constrained output, a text that is the last thing before a closing brace sometimes picks up a
+// stray `}` (seen in the live evaluation: a note ending in `}` and a review array cut after the first review).
+// So each review is index, note, scores, flags; and the reply is reviews, reason, winner.
 export const creativeDirectorResultSchema = z.strictObject({
   reviews: z
     .array(
       z.strictObject({
         index: z.int().min(0).max(2),
+        note: shown(300),
         scores: z.strictObject({
           brandVoice: score,
           clarity: score,
@@ -186,16 +191,51 @@ export const creativeDirectorResultSchema = z.strictObject({
         unsafe: z.boolean(),
         // True when the caption or the picture asks the reader for more than one thing.
         extraCallToAction: z.boolean(),
-        note: shown(300),
       }),
     )
     .min(2)
     .max(3),
+  reason: shown(300),
   // The index of the best variant; null when none is good enough.
   winner: z.int().min(0).max(2).nullable(),
-  reason: shown(300),
 })
 export type CreativeDirectorResult = z.infer<typeof creativeDirectorResultSchema>
+
+// The model now and then ends a note or the reason with a stray closing brace or bracket, and adds a placeholder
+// review beyond the variants (both seen in the live evaluation). The notes are text the owner reads, so the stray
+// characters are removed; a review for an index that was not given, or one that repeats an index, is dropped, but
+// only when every variant is already reviewed: a missing review is never invented, the reply stays unusable.
+// Run before the result is parsed, by the job handler and by the evaluation.
+const STRAY_END = /[}\]\s]+$/
+export function tidyDirectorReply(value: unknown, variantCount: number): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value
+  const v = value as Record<string, unknown>
+  const tidy = (t: unknown): unknown => (typeof t === 'string' ? t.replace(STRAY_END, '') : t)
+  let reviews = v.reviews
+  if (Array.isArray(reviews)) {
+    reviews = reviews.map((r: unknown) =>
+      typeof r === 'object' && r !== null && !Array.isArray(r)
+        ? { ...(r as Record<string, unknown>), note: tidy((r as Record<string, unknown>).note) }
+        : r,
+    )
+    const list = reviews as unknown[]
+    const indexOf = (r: unknown): unknown =>
+      typeof r === 'object' && r !== null ? (r as Record<string, unknown>).index : undefined
+    const complete = Array.from({ length: variantCount }, (_, i) => i).every((i) =>
+      list.some((r) => indexOf(r) === i),
+    )
+    if (complete) {
+      const seen = new Set<unknown>()
+      reviews = list.filter((r) => {
+        const index = indexOf(r)
+        if (typeof index !== 'number' || index >= variantCount || seen.has(index)) return false
+        seen.add(index)
+        return true
+      })
+    }
+  }
+  return { ...v, reviews, reason: tidy(v.reason) }
+}
 
 // What the review gets wrong about its own shape: a review of a variant that is not there, a variant reviewed
 // twice or not at all, a winner that is not a reviewed variant. These make the reply unusable.

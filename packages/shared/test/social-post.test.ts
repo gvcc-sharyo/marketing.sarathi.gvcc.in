@@ -7,6 +7,7 @@ import {
   copywriterInputSchema,
   copywriterResultSchema,
   creativeDirectorAgainstInput,
+  tidyDirectorReply,
   creativeDirectorReviewIssues,
   creativeDirectorInputSchema,
   creativeDirectorResultSchema,
@@ -247,5 +248,36 @@ describe('socialPostPayload', () => {
     const payload = socialPostPayload({ ...v, hashtags: [] }, ctx)
     expect(contentPayloadSchema.safeParse(payload).success).toBe(true)
     expect(payload.hashtags).toBeUndefined()
+  })
+})
+
+describe('tidyDirectorReply', () => {
+  const full = { reviews: [review(0), review(1)], winner: 0, reason: 'Best fit.' }
+  it('leaves a clean reply as it is', () => {
+    expect(tidyDirectorReply(full, 2)).toEqual(full)
+  })
+  it('drops a stray closing brace or bracket at the end of a note or the reason', () => {
+    const glitched = {
+      ...full,
+      reviews: [review(0, { note: 'Fine.}' }), review(1)],
+      reason: 'Best fit.}]',
+    }
+    expect(tidyDirectorReply(glitched, 2)).toEqual(full)
+  })
+  it('drops a review for an index that was not given or that repeats one, when every variant is reviewed', () => {
+    const padded = { ...full, reviews: [review(0), review(1), review(2, { note: 'Placeholder.' })] }
+    expect(tidyDirectorReply(padded, 2)).toEqual(full)
+    const repeated = { ...full, reviews: [review(0), review(1), review(1, { note: 'Placeholder.' })] }
+    expect(tidyDirectorReply(repeated, 2)).toEqual(full)
+  })
+  it('does not repair a missing review: the reply stays unusable', () => {
+    const missing = { ...full, reviews: [review(0)] }
+    expect(tidyDirectorReply(missing, 2)).toEqual(missing)
+    const wrongIndex = { ...full, reviews: [review(0), review(2)] }
+    expect(tidyDirectorReply(wrongIndex, 2)).toEqual(wrongIndex)
+  })
+  it('passes anything that is not a reply object through', () => {
+    expect(tidyDirectorReply('x', 2)).toBe('x')
+    expect(tidyDirectorReply(null, 2)).toBeNull()
   })
 })
