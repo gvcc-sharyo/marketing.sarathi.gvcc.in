@@ -58,7 +58,9 @@ export function weekName(weekStart: string): string {
 
 export const NOTHING_PLANNED = 'Nothing is planned yet. Plan the week and the agents will write it.'
 
-export function plannedMessage(slots: number, already: boolean): string {
+export function plannedMessage(slots: number, already: boolean, restarted = 0): string {
+  if (restarted > 0)
+    return restarted === 1 ? '1 post is being written again.' : `${restarted} posts are being written again.`
   if (already) return 'That week was already planned. Nothing new was added.'
   return `The week is planned: ${slots} ${slots === 1 ? 'post' : 'posts'}.`
 }

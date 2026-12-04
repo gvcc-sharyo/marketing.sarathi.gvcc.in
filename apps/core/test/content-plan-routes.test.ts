@@ -82,10 +82,10 @@ describe('POST /content/plan', () => {
     const { brandId } = await w.approvedBrief()
     const first = await w.owner.request('POST', path(brandId, '/plan'), { body: { weekStart: WEEK } })
     expect(first.status, JSON.stringify(first.json)).toBe(200)
-    expect(first.json).toEqual({ planId: expect.any(String), slots: 3, alreadyPlanned: false })
+    expect(first.json).toEqual({ planId: expect.any(String), slots: 3, alreadyPlanned: false, restarted: 0 })
     const again = await w.owner.request('POST', path(brandId, '/plan'), { body: { weekStart: WEEK } })
     expect(again.status).toBe(200)
-    expect(again.json).toEqual({ planId: first.json.planId, slots: 3, alreadyPlanned: true })
+    expect(again.json).toEqual({ planId: first.json.planId, slots: 3, alreadyPlanned: true, restarted: 0 })
     expect(await w.jobsOf(brandId, COPYWRITER)).toHaveLength(3)
   })
 

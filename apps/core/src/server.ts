@@ -73,7 +73,7 @@ export async function startServer(
   registerFactsRulesHandlers(results, { audit: deps.audit })
   registerBriefChoicesHandlers(results, { audit: deps.audit })
   registerStrategistHandlers(results, { audit: deps.audit })
-  registerContentHandlers(results, {
+  registerContentHandlers(results, settled, {
     audit: deps.audit,
     queue,
     backlogLimit: config.queueBacklogLimit,

@@ -62,7 +62,7 @@ export function ContentScreen({ brandId }: { brandId: string }) {
     setProblem(null)
     try {
       const reply = await api(planStartedReply, 'POST', `/brands/${brandId}/content/plan`, {})
-      setDone(plannedMessage(reply.slots, reply.alreadyPlanned))
+      setDone(plannedMessage(reply.slots, reply.alreadyPlanned, reply.restarted))
       await loaded.refresh()
     } catch (error) {
       setProblem(planProblem(error))

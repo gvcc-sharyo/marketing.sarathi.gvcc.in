@@ -70,7 +70,7 @@ describe('planWeekFor', () => {
     const { brandId } = await w.approvedBrief()
     const first = await plan(brandId)
     const again = await plan(brandId)
-    expect(again).toEqual({ planId: first.planId, slots: 3, alreadyPlanned: true })
+    expect(again).toEqual({ planId: first.planId, slots: 3, alreadyPlanned: true, restarted: 0 })
     const both = await Promise.all([plan(brandId, '2026-12-14'), plan(brandId, '2026-12-14')])
     expect(both.map((b) => b.alreadyPlanned).sort()).toEqual([false, true])
     expect(both[0]!.planId).toBe(both[1]!.planId)

@@ -18,6 +18,9 @@ import { claim } from './summary-support.ts'
 // the steps that bring a brand to an approved brief and play the worker's replies.
 
 export const WEEK = '2026-12-07'
+// The clock the content tests run on: a Friday in India, the week before WEEK, so a planned week is never "in the
+// past" whenever the suite runs.
+export const TEST_NOW = new Date('2026-12-04T05:00:00Z')
 export const COPYWRITER = 'copywriter.v1'
 export const DIRECTOR = 'creative_director.v1'
 
@@ -49,7 +52,8 @@ export interface ContentWorld extends BriefWorld {
 
 export async function contentWorld(tag: string): Promise<ContentWorld> {
   const w = await briefWorld(tag)
-  registerContentHandlers(w.jobs.results, w.jobs)
+  w.jobs.now = () => TEST_NOW
+  registerContentHandlers(w.jobs.results, w.jobs.settled, w.jobs)
   for (const agent of ['copywriter', 'creative_director'])
     await w.q(
       `insert into app.agent_definition_version (agent, version, model, effort, files_hash, live)

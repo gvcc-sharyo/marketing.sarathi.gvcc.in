@@ -15,6 +15,7 @@ import {
 import { createHash } from 'node:crypto'
 import { AppError } from '../errors.ts'
 import type { ResultHandler } from '../jobs/results.ts'
+import type { SettledHook } from '../jobs/service.ts'
 import { clip } from '../onboarding/input-text.ts'
 import { refusalInSavepoint } from './change-handlers.ts'
 import {
@@ -125,6 +126,36 @@ async function reviseOrGiveUp(
   )
   if ('refused' in outcome) return needsDecision(deps, client, brandId, slot.id, outcome.refused.message)
   return { slotId: slot.id, state: 'in_production', attempt: slot.attempt + 1 }
+}
+
+// ---- A job that ends without a result ----
+
+export const WRITER_STOPPED = 'The writer stopped before it finished.'
+export const WRITER_CANCELLED = 'The writer was stopped on purpose.'
+
+// Called when a copywriter or Creative Director job settles (jobs/service.ts SettledHook): by its result being
+// applied, which the result handler has already dealt with, or by its being marked dead, which nothing else tells
+// the slot. A slot still in production on a job that has no result says so and waits for the owner, who writes it
+// again by planning the week again; without this it would read "being written" for ever.
+export function slotSettledHook(deps: ContentDeps): SettledHook {
+  return async (client, ctx) => {
+    const job = await client.query<{ finished: boolean; cancelled: boolean }>(
+      `select i.finished_at is not null as finished, c.cancel_requested as cancelled
+         from app.job_input i join app.job_control c on c.job_id = i.job_id
+        where i.job_id = $1`,
+      [ctx.jobId],
+    )
+    if (!job.rows[0] || job.rows[0].finished) return
+    const slot = await slotOfJob(client, ctx.brandId, ctx.jobId)
+    if (!slot) return
+    await needsDecision(
+      deps,
+      client,
+      ctx.brandId,
+      slot.id,
+      job.rows[0].cancelled ? WRITER_CANCELLED : WRITER_STOPPED,
+    )
+  }
 }
 
 const invalid = () => new AppError(422, 'result_invalid', 'The result is not a valid set of post variants.')

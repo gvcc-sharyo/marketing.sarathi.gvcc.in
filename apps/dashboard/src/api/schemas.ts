@@ -781,5 +781,7 @@ export const planStartedReply = z.looseObject({
   planId: z.string(),
   slots: z.number().int(),
   alreadyPlanned: z.boolean(),
+  // Slots of an existing plan that were written again; an older answer has none.
+  restarted: z.number().int().default(0),
 })
 export const autoPlanReply = z.looseObject({ autoPlan: z.boolean() })

@@ -36,6 +36,8 @@ export interface PlannedWeek {
   planId: string
   slots: number
   alreadyPlanned: boolean
+  // How many stuck slots of an existing plan were written again (the owner planning the week once more).
+  restarted: number
 }
 
 // The slot as the core keeps it, as far as a job needs it.
@@ -114,15 +116,14 @@ async function planWeekWithin(
   const { brandId, weekStart, actor } = input
   await shareBrandRow(client, brandId)
   const existing = await existingPlan(client, brandId, weekStart)
-  if (existing) return { ...existing, alreadyPlanned: true }
-
-  const stopped = await client.query(
-    `select 1 from app.kill_switch where brand_id = $1 and active and scope = 'brand' limit 1`,
-    [brandId],
-  )
-  if (stopped.rows.length > 0) {
-    throw new AppError(409, 'brand_stopped', 'Everything is stopped for this brand.')
+  if (existing) {
+    // Only a person pressing the button writes a stuck slot again; the weekly tick never does.
+    const restarted =
+      actor.kind === 'user' ? await restartStuckSlots(client, deps, { ...input, existing }) : 0
+    return { ...existing, alreadyPlanned: true, restarted }
   }
+
+  await refuseIfStopped(client, brandId)
   const live = await client.query<{ agent: string }>(
     'select agent from app.agent_definition_version where live and agent = any($1::text[])',
     [[COPYWRITER_AGENT, CREATIVE_DIRECTOR_AGENT]],
@@ -154,7 +155,7 @@ async function planWeekWithin(
     // Another call planned this week between our look and our insert.
     const other = await existingPlan(client, brandId, weekStart)
     if (!other) throw new AppError(409, 'plan_conflict', 'The week is being planned. Try again.')
-    return { ...other, alreadyPlanned: true }
+    return { ...other, alreadyPlanned: true, restarted: 0 }
   }
   let started = 0
   for (const slot of slots) {
@@ -184,7 +185,60 @@ async function planWeekWithin(
     },
     client,
   )
-  return { planId, slots: started, alreadyPlanned: false }
+  return { planId, slots: started, alreadyPlanned: false, restarted: 0 }
+}
+
+async function refuseIfStopped(client: PoolClient, brandId: string): Promise<void> {
+  const stopped = await client.query(
+    `select 1 from app.kill_switch where brand_id = $1 and active and scope = 'brand' limit 1`,
+    [brandId],
+  )
+  if (stopped.rows.length > 0) {
+    throw new AppError(409, 'brand_stopped', 'Everything is stopped for this brand.')
+  }
+}
+
+// The owner plans a week that is already planned: each slot that needs a decision, or is "in production" with a
+// writer that died or was cancelled, is written again from nothing (attempt 0, no change request). The others are
+// left as they are. Returns how many were started.
+async function restartStuckSlots(
+  client: PoolClient,
+  deps: ContentDeps,
+  input: { brandId: string; actor: PlanActor; existing: { planId: string } },
+): Promise<number> {
+  const { brandId } = input
+  const stuck = await client.query<SlotToWrite>(
+    `select s.id, s.channel, s.day::text as day, s.theme, s.topic
+       from app.content_plan_slot s
+       left join app.job_control c on c.brand_id = s.brand_id and c.job_id = s.job_id
+      where s.brand_id = $1 and s.plan_id = $2
+        and (s.state = 'needs_decision'
+             or (s.state = 'in_production' and (c.dead_at is not null or c.cancel_requested)))
+      order by s.day, s.channel, s.topic
+        for update of s`,
+    [brandId, input.existing.planId],
+  )
+  if (stuck.rows.length === 0) return 0
+  await refuseIfStopped(client, brandId)
+  for (const slot of stuck.rows) {
+    await client.query(
+      `update app.content_plan_slot set attempt = 0, drafts = null, reason = null where brand_id = $1 and id = $2`,
+      [brandId, slot.id],
+    )
+    await startCopywriterWithin(client, deps, { brandId, slot, actor: input.actor, change: null })
+  }
+  await deps.audit.record(
+    {
+      action: 'content.week_restarted',
+      actor: input.actor.kind === 'user' ? input.actor.userId : null,
+      brandId,
+      subject: input.existing.planId,
+      outcome: 'success',
+      detail: { planId: input.existing.planId, restarted: stuck.rows.length },
+    },
+    client,
+  )
+  return stuck.rows.length
 }
 
 async function existingPlan(

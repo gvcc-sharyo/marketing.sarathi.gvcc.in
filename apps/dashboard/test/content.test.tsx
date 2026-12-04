@@ -81,6 +81,27 @@ describe('the Content screen, driven', () => {
     expect(dom.text()).toContain('That week was already planned. Nothing new was added.')
   })
 
+  it('says how many posts are being written again when the week is planned again', async () => {
+    await open(plan([slot()]))
+    dom.replies.push(
+      { status: 200, body: { planId: 'p1', slots: 3, alreadyPlanned: true, restarted: 2 } },
+      { status: 200, body: plan([slot()]) },
+    )
+    await dom.click('Plan the week')
+    expect(dom.text()).toContain('2 posts are being written again.')
+    expect(dom.text()).not.toContain('already planned')
+  })
+
+  it('says it in the singular for one post', async () => {
+    await open(plan([slot()]))
+    dom.replies.push(
+      { status: 200, body: { planId: 'p1', slots: 3, alreadyPlanned: true, restarted: 1 } },
+      { status: 200, body: plan([slot()]) },
+    )
+    await dom.click('Plan the week')
+    expect(dom.text()).toContain('1 post is being written again.')
+  })
+
   it.each([
     [409, 'no_brief', 'The strategy brief is not approved yet.'],
     [409, 'brand_stopped', 'This brand is stopped, so nothing can be planned.'],
