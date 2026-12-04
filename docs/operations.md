@@ -721,7 +721,7 @@ Done on 2026-11-22: the backup (set `mkt-20261122T005724Z`, checksums OK, copied
 - [x] **Top up the Anthropic API credit before the evaluations, if it is still out** (the owner; back at 07:12 on 2026-11-22).
 - [x] **Release** `brief_choices`, `strategist` and `research` v3 (above), in that order, with the owner's own sign-in email as `<owner email>`. `research_merge`, `questionnaire` and `facts_rules` need no re-release. Done by the owner on 2026-11-29 at 12:20: `brief_choices` v1, `strategist` v1 and `research` v3 are live.
 - [x] **Deploy the overdue pop-up fix** (PR #31, merged as 8aa0df2). Done 2026-11-29 at 22:55 IST on production: no open job and no open run before it; a code backup in `/opt/mkt/marketing.prev-db41145`; the sync run server-side from a `git archive` of the commit (a laptop `rsync` would have shipped `.DS_Store` and `.claude/`); images rebuilt, no migration; core and dashboard recreated, the worker not; smoke 8 passed, 2 skipped by design; the firewall check passed. The owner confirmed in Chrome that no pop-up shows and Aztek's home loads.
-- [ ] **Gate 1 for Aztek (test 54), the owner's steps, in order:**
+- [x] **Gate 1 for Aztek (test 54), the owner's steps, in order.** Done 2026-12-04, approved at 12:22 IST:
   1. Finish the profile review.
   2. Answer the questionnaire.
   3. Confirm the facts and rules.
