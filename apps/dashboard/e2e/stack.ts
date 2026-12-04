@@ -27,6 +27,7 @@ import { requireDatabase } from '@mkt/test-support'
 import { agentFilesHash } from '@mkt/shared'
 import {
   registerBriefChoicesHandlers,
+  registerContentHandlers,
   registerFactsRulesHandlers,
   registerQuestionnaireHandlers,
   registerResearchHandlers,
@@ -52,6 +53,8 @@ import { httpCoreClient } from '../../worker/src/core-client.ts'
 import { BRIEF_CHOICES_DIR } from '../../worker/src/agents/brief-choices.ts'
 import { FACTS_RULES_DIR } from '../../worker/src/agents/facts-rules.ts'
 import { QUESTIONNAIRE_DIR } from '../../worker/src/agents/questionnaire.ts'
+import { COPYWRITER_DIR } from '../../worker/src/agents/copywriter.ts'
+import { CREATIVE_DIRECTOR_DIR } from '../../worker/src/agents/creative-director.ts'
 import { RESEARCH_DIR, RESEARCH_MERGE_DIR } from '../../worker/src/agents/research.ts'
 import { STRATEGIST_DIR } from '../../worker/src/agents/strategist.ts'
 import { defaultHandlers, startWorker } from '../../worker/src/main.ts'
@@ -195,6 +198,8 @@ export async function startStack(env: Record<string, string | undefined> = proce
   registerFactsRulesHandlers(results, jobs)
   registerBriefChoicesHandlers(results, jobs)
   registerStrategistHandlers(results, jobs)
+  // The copywriter's and the Creative Director's results make the post waiting in the inbox.
+  registerContentHandlers(results, jobs)
   // Ask for changes on a brief starts the strategist again, as in server.ts.
   const changeHandlers: ChangeHandlers = new Map()
   registerBriefChangeHandler(changeHandlers, jobs)
@@ -214,6 +219,8 @@ export async function startStack(env: Record<string, string | undefined> = proce
     ['facts_rules', FACTS_RULES_DIR],
     ['brief_choices', BRIEF_CHOICES_DIR],
     ['strategist', STRATEGIST_DIR],
+    ['copywriter', COPYWRITER_DIR],
+    ['creative_director', CREATIVE_DIRECTOR_DIR],
   ] as const) {
     await db.admin.query(
       `insert into app.agent_definition_version (agent, version, model, effort, files_hash, live)
@@ -375,6 +382,75 @@ export async function startStack(env: Record<string, string | undefined> = proce
         return version
       })
       return { itemId, versionId: made.versionId }
+    },
+    // A brand whose strategy brief is approved and which has one fact in force, through the real routes: the
+    // control owner confirms a fact, settles the lead audience and starts the strategist (the stand-in model
+    // writes the brief), then approves what it wrote. Rows only the onboarding screens would make are seeded.
+    'POST /approved-brief': async (body) => {
+      const brandId = String(body.brandId)
+      const client = await ownerClient()
+      const onboarding = `/api/v1/brands/${brandId}/onboarding`
+      await db.admin.query(
+        `insert into app.onboarding (brand_id, step, intake) values ($1, 'brief_choices', $2::jsonb)`,
+        [brandId, JSON.stringify({ website: 'https://aztek.example/', socials: {}, competitors: [] })],
+      )
+      await db.admin.query(
+        `insert into app.profile_item (brand_id, key, value, status)
+         values ($1, 'what_they_sell', '"Ceramic coatings"', 'found')`,
+        [brandId],
+      )
+      const reviewDate = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10)
+      const fact = await client.request('POST', `${onboarding}/facts`, {
+        body: { statement: 'Open since 2019.', reviewDate },
+      })
+      if (fact.status !== 200) throw new Error(`fact failed: ${fact.status} ${fact.text}`)
+      const options = ['Car owners', 'Bike owners'].map((value, i) => ({
+        value,
+        tradeOff: `Trade-off ${i + 1}.`,
+        recommended: i === 0,
+      }))
+      const suggestion = await db.admin.query(
+        `insert into app.suggestion (brand_id, step, key, proposed, why, confidence, options)
+         values ($1, 'choice', 'lead_audience', $2::jsonb, 'It decides the brief.', 'assumed', $3::jsonb)
+         returning id`,
+        [
+          brandId,
+          JSON.stringify({ question: 'Which lead audience?', value: 'Car owners' }),
+          JSON.stringify(options),
+        ],
+      )
+      const settled = await client.request(
+        'POST',
+        `${onboarding}/suggestions/${suggestion.rows[0].id}/decision`,
+        {
+          body: { decision: 'accepted' },
+        },
+      )
+      if (settled.status !== 200) throw new Error(`choice failed: ${settled.status} ${settled.text}`)
+      const started = await client.request('POST', `${onboarding}/brief`, { body: {} })
+      if (started.status !== 200) throw new Error(`brief failed: ${started.status} ${started.text}`)
+      for (let waited = 0; ; waited += 500) {
+        const found = await db.admin.query(
+          `select i.id as item_id, v.id as version_id, v.hash
+             from app.content_item i
+             join app.content_version v on v.id = i.current_version_id
+             join app.content_version_state s on s.content_version_id = v.id
+            where i.brand_id = $1 and i.kind = 'strategy_brief' and s.state = 'awaiting_approval'`,
+          [brandId],
+        )
+        const row = found.rows[0]
+        if (row) {
+          const approved = await client.request(
+            'POST',
+            `/api/v1/brands/${brandId}/content/${row.item_id}/versions/${row.version_id}/approve`,
+            { body: { hash: row.hash, hash_scheme: 'cv1' } },
+          )
+          if (approved.status !== 201) throw new Error(`approval failed: ${approved.status} ${approved.text}`)
+          return { brandId }
+        }
+        if (waited > 90_000) throw new Error('the strategist did not write a brief in time')
+        await new Promise((resolve) => setTimeout(resolve, 500))
+      }
     },
     'POST /clock': async (body) => {
       const client = await ownerClient()

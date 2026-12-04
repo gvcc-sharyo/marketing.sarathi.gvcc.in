@@ -28,6 +28,9 @@ export function unique(prefix: string): string {
 export const makeBrand = async (slug: string): Promise<string> =>
   (await call<{ brandId: string }>('POST', '/brand', { slug })).brandId
 
+// Takes a brand to an approved strategy brief with one confirmed fact, through the core's own routes (see stack.ts).
+export const makeApprovedBrief = (brandId: string) => call('POST', '/approved-brief', { brandId })
+
 export interface TestUser {
   email: string
   secret: string | null
