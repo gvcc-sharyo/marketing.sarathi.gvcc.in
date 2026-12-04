@@ -13,6 +13,8 @@ export const ACTIONS: Record<string, string> = {
   'approval.invalidated': 'Withdrew an approval because a fact changed',
   'onboarding.brief_choices_started': 'Started finding the open strategic choices',
   'content.week_planned': 'Planned a week of posts',
+  'content.week_restarted': 'Wrote the stuck posts of a week again',
+  'content.post_revision_not_started': 'Could not start writing a post again',
   'content.auto_plan_set': 'Changed whether weeks are planned by itself',
   'onboarding.brief_started': 'Started writing the strategy brief',
   'onboarding.brief_revision_not_started': 'Could not start the next brief revision',

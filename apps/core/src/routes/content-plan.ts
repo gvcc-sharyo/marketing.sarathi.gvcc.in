@@ -45,7 +45,9 @@ interface SlotRow {
 // to a slot; nothing writes the owner's decision back, so it is read from the item's current version, and a writer
 // that died is read from its job (there is no hook when a job dies).
 export function viewOf(row: SlotRow): { state: SlotView; reason: string | null } {
-  switch (row.version_state) {
+  // The post's own state speaks only while the slot stands on that post: a slot being written again after "ask for
+  // changes" (its item's current version is the closed one) says what the writers are doing.
+  switch (row.state === 'awaiting_approval' ? row.version_state : null) {
     case 'approved':
     case 'scheduled':
     case 'published':

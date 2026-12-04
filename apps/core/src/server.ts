@@ -19,6 +19,7 @@ import {
 import type { ChangeHandlers } from './content/change-handlers.ts'
 import type { ResultHandlers } from './jobs/results.ts'
 import type { SettledHooks } from './jobs/service.ts'
+import { registerSocialPostChangeHandler } from './content/post-change.ts'
 import { registerBriefChangeHandler } from './onboarding/brief.ts'
 import { ecbFxSource } from './triggers/fx.ts'
 
@@ -82,6 +83,13 @@ export async function startServer(
   // Ask for changes on a strategy brief starts the strategist again (app flow 5.6).
   const changeHandlers: ChangeHandlers = new Map()
   registerBriefChangeHandler(changeHandlers, {
+    audit: deps.audit,
+    queue,
+    backlogLimit: config.queueBacklogLimit,
+    now: () => new Date(),
+  })
+  // Ask for changes on a social post writes it again (Phase 3 design 5.6).
+  registerSocialPostChangeHandler(changeHandlers, {
     audit: deps.audit,
     queue,
     backlogLimit: config.queueBacklogLimit,
