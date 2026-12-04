@@ -169,7 +169,7 @@ describe('creativeDirectorAgainstInput', () => {
     ).toEqual([])
   })
   it('wants the flag in every review', () => {
-    const { extraCallToAction: _gone, ...without } = review(0)
+    const without = { ...review(0), extraCallToAction: undefined }
     expect(
       creativeDirectorResultSchema.safeParse({ reviews: [without, review(1)], winner: null, reason: 'None.' })
         .success,

@@ -50,12 +50,27 @@ export interface ChangesReply {
 // What the screen says after an ask for changes succeeded. The version is closed either way; for a brief, a new
 // version comes only from a rewrite that started.
 export function changesNotice(kind: string, reply: ChangesReply): string {
+  if (kind === POST_KIND) return postChangesNotice(reply)
   if (kind !== BRIEF_KIND) return 'Comment saved.'
   if (reply.runId) return 'Your comment was sent. A new version will come back to your inbox.'
   if (reply.notStarted === REVISION_LIMIT)
     return 'Comment saved. The brief was revised three times. Write it again from onboarding.'
   const why = reply.notStarted ? NOT_STARTED[reply.notStarted] : undefined
   return `Comment saved. The next version could not be started${why ? ` (${why})` : ''}. Write it again from onboarding.`
+}
+
+// A post written again from the comment, or why it was not: the owner then plans the week again or writes it.
+function postChangesNotice(reply: ChangesReply): string {
+  if (reply.runId) return 'Your comment was sent. A new version of the post will come back to your inbox.'
+  if (reply.notStarted === REVISION_LIMIT)
+    return 'Comment saved. You have asked for changes three times. Write this one yourself or plan the week again.'
+  const why = reply.notStarted ? POST_NOT_STARTED[reply.notStarted] : undefined
+  return `Comment saved. The post could not be written again${why ? ` (${why})` : ''}. Plan the week again to try again.`
+}
+const POST_NOT_STARTED: Record<string, string> = {
+  queue_busy: 'too much work is waiting',
+  agent_unavailable: 'the writers are not released',
+  facts_needed: 'no fact is confirmed',
 }
 
 // Who may decide on an item: the owner, brand admins and approvers; on the strategy brief, the platform owner alone.

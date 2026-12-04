@@ -47,6 +47,7 @@ import type { Clock } from '../../core/src/notify/ports.ts'
 import type { Mailer, MailMessage, SendReceipt } from '../../core/src/ports.ts'
 import type { JobsDeps } from '../../core/src/jobs/service.ts'
 import type { ResultHandlers } from '../../core/src/jobs/results.ts'
+import { registerSocialPostChangeHandler } from '../../core/src/content/post-change.ts'
 import { registerBriefChangeHandler } from '../../core/src/onboarding/brief.ts'
 import { addBrand, addUser, enrol, TestClient, totp } from '../../core/test/support.ts'
 import { httpCoreClient } from '../../worker/src/core-client.ts'
@@ -199,10 +200,12 @@ export async function startStack(env: Record<string, string | undefined> = proce
   registerBriefChoicesHandlers(results, jobs)
   registerStrategistHandlers(results, jobs)
   // The copywriter's and the Creative Director's results make the post waiting in the inbox.
-  registerContentHandlers(results, jobs)
+  registerContentHandlers(results, jobs.settled, jobs)
   // Ask for changes on a brief starts the strategist again, as in server.ts.
   const changeHandlers: ChangeHandlers = new Map()
   registerBriefChangeHandler(changeHandlers, jobs)
+  // ... and on a post writes it again.
+  registerSocialPostChangeHandler(changeHandlers, jobs)
   // A price and a rate, so the run shows a cost in both currencies (the same figures as the worker's test).
   const today = new Date().toISOString().slice(0, 10)
   await db.admin.query(

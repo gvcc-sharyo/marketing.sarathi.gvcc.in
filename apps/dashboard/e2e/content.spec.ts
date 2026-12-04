@@ -74,6 +74,32 @@ test('the platform owner plans the week, reads a post and approves it', async ({
   await expect(slots.filter({ hasText: topic }).filter({ hasText: 'Approved' })).toHaveCount(1)
   await expect(slots.filter({ hasText: 'Approved' })).toHaveCount(1)
   await expect(slots.filter({ hasText: 'Waiting for you' })).toHaveCount(SLOTS - 1)
+
+  // The scores are numbers out of 5 on the second post, which is then asked for changes: it is written again as a
+  // new version of the same post and comes back to wait for the owner.
+  const second = slots.filter({ hasText: 'Waiting for you' }).first()
+  const secondTopic = await second.locator('b').first().innerText()
+  await second.getByRole('link', { name: 'Open the post' }).click()
+  await expect(page.getByText('How clear it is')).toBeVisible()
+  await expect(page.getByText('4 out of 5').first()).toBeVisible()
+  await expect(page.getByText('Not applicable')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Ask for changes' }).click()
+  await page.getByLabel('What should change?').fill('Make it shorter.')
+  await page.getByRole('button', { name: 'Send the comment' }).click()
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: 'Your comment was sent. A new version of the post will come back to your inbox.' }),
+  ).toBeVisible()
+  await expect(async () => {
+    await page.goto(`/b/${brandId}/content`)
+    await expect(slots.filter({ hasText: secondTopic }).filter({ hasText: 'Waiting for you' })).toHaveCount(
+      1,
+      { timeout: 2_000 },
+    )
+  }).toPass({ timeout: 120_000, intervals: [1_000, 2_000, 3_000] })
+  await slots.filter({ hasText: secondTopic }).getByRole('link', { name: 'Open the post' }).click()
+  await expect(page.getByText(/version 2 of 2/)).toBeVisible()
 })
 
 test('planning is refused in plain words while the strategy brief is not approved', async ({ page }) => {

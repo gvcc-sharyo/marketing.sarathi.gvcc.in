@@ -84,7 +84,7 @@ describe('startServer', () => {
     await expect(fetch(`${server.url}/health/live`)).rejects.toThrow()
   }, 30_000)
 
-  it('registers the summary, check, research, questionnaire and facts and rules result handlers, and the research groups settled hook', async () => {
+  it('registers the summary, check, research, questionnaire and facts and rules result handlers, and the settled hooks of the research groups and the content writers', async () => {
     await requireDatabase()
     const db = await createQueueTestDatabase()
     registered.length = 0
@@ -124,7 +124,8 @@ describe('startServer', () => {
         'summary.v1',
       ])
       expect(settled).toHaveLength(1)
-      expect([...settled[0]!.keys()]).toEqual(['research_group.v1'])
+      // The research groups settle their run; the content writers settle their slot.
+      expect([...settled[0]!.keys()]).toEqual(['research_group.v1', 'copywriter.v1', 'creative_director.v1'])
     } finally {
       await server.stop()
       await db.drop()
