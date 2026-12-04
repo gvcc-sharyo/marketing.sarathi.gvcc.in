@@ -17,6 +17,7 @@ import {
 } from '../jobs/service.ts'
 import { raiseAgentQuestion, remindAgentQuestions } from '../onboarding/agent-questions.ts'
 import { listJobDocuments, readJobDocument, readJobDocumentPart } from '../onboarding/documents.ts'
+import { planDue } from '../content/plan-due.ts'
 import { tick as approvalsTick } from '../approvals/requests.ts'
 import { runNotifyTick } from '../notify/tick.ts'
 import { errorName, type NotifyDeps } from '../notify/ports.ts'
@@ -65,6 +66,7 @@ const resultBody = z.strictObject({
   type: text(100),
   result: z.json().refine(noNul, 'must not contain U+0000'),
 })
+const planDueBody = z.strictObject({})
 const tickBody = z.strictObject({ workerId: z.string().min(1).max(200) })
 const unmarkedBody = z.strictObject({ jobIds: z.array(z.uuid()).max(500) })
 const endBody = z.strictObject({ reason: z.enum(['held', 'agent_files_mismatch']) })
@@ -372,6 +374,22 @@ export function registerWorkerRoutes(table: RouteTable, deps: JobsDeps, notify?:
       ],
     })
   }
+
+  // The weekly content plan: Thursday to Sunday in India time, every brand that switched planning by itself on gets
+  // the coming week planned. A brand it cannot plan is skipped with the reason's code; nothing here throws for one.
+  table.add({
+    method: 'post',
+    path: '/worker/content/plan-due',
+    access: { kind: 'worker' },
+    summary:
+      'The worker timer plans the coming week for every brand that switched planning on, from Thursday to Sunday in India time; it counts and never approves anything',
+    handlers: [
+      validate({ body: planDueBody }),
+      async (_req, res) => {
+        res.json(await planDue(deps.pool, deps))
+      },
+    ],
+  })
 
   table.add({
     method: 'post',

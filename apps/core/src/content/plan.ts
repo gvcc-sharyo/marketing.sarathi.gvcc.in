@@ -121,18 +121,14 @@ async function planWeekWithin(
     [brandId],
   )
   if (stopped.rows.length > 0) {
-    throw new AppError(409, 'brand_stopped', 'This brand is stopped. Release it, then plan the week.')
+    throw new AppError(409, 'brand_stopped', 'Everything is stopped for this brand.')
   }
   const live = await client.query<{ agent: string }>(
     'select agent from app.agent_definition_version where live and agent = any($1::text[])',
     [[COPYWRITER_AGENT, CREATIVE_DIRECTOR_AGENT]],
   )
   if (live.rows.length < 2) {
-    throw new AppError(
-      503,
-      'agent_unavailable',
-      'The writing agents have no live release yet. Release them, then plan the week.',
-    )
+    throw new AppError(503, 'agent_unavailable', 'The writing agents are not released yet.')
   }
   const brief = await client.query<{ payload_canonical: string }>(
     `select v.payload_canonical
@@ -143,7 +139,7 @@ async function planWeekWithin(
     [brandId],
   )
   if (!brief.rows[0]) {
-    throw new AppError(409, 'no_brief', 'There is no approved strategy brief yet. Approve the brief first.')
+    throw new AppError(409, 'no_brief', 'The strategy brief is not approved yet.')
   }
   const slots = planWeek(briefPlanOf(JSON.parse(brief.rows[0].payload_canonical)), weekStart)
   await postInputBase(client, brandId, isoDay(deps.now())) // refuses a brand with no fact in force
@@ -236,11 +232,7 @@ const liveDefinition = async (client: PoolClient, agent: string): Promise<string
     [agent],
   )
   if (!live.rows[0]) {
-    throw new AppError(
-      503,
-      'agent_unavailable',
-      'The writing agents have no live release yet. Release them, then plan the week.',
-    )
+    throw new AppError(503, 'agent_unavailable', 'The writing agents are not released yet.')
   }
   return live.rows[0].id
 }

@@ -15,6 +15,7 @@ import type { NotifyDeps } from './notify/ports.ts'
 import { registerApprovalRoutes } from './routes/approvals.ts'
 import { registerApprovalSettingsRoutes } from './routes/approval-settings.ts'
 import { registerOnboardingRoutes } from './routes/onboarding.ts'
+import { registerContentPlanRoutes } from './routes/content-plan.ts'
 import { registerDocumentRoutes } from './routes/documents.ts'
 import { registerKillSwitchRoutes } from './routes/killswitch.ts'
 import { releaseHeldJobs } from './killswitch/release.ts'
@@ -108,6 +109,8 @@ export function createApi(
     onMailFailure: deps.onMailFailure,
   })
 
+  // Before the content routes: their /content/:itemId would take /content/plan for an item.
+  registerContentPlanRoutes(table, { pool: deps.pool, audit: deps.audit, jobs: deps.jobs })
   registerContentRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerApprovalRoutes(table, { pool: deps.pool, audit: deps.audit, changeHandlers: deps.changeHandlers })
   registerApprovalSettingsRoutes(table, { pool: deps.pool, audit: deps.audit })

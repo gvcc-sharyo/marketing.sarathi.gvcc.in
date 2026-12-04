@@ -81,6 +81,21 @@ export function startMaintenance(options: {
       } catch (error) {
         options.log({ event: 'approvals_tick_failed', error: error instanceof Error ? error.name : 'Error' })
       }
+      // Its own duty too: the weekly content plan. Only the counts are logged, never a brand's name or a body.
+      try {
+        const planned = await options.core.planDue()
+        options.log({
+          event: 'content_plan_due',
+          planned: planned.planned,
+          already_planned: planned.alreadyPlanned,
+          skipped: planned.skipped.length,
+        })
+      } catch (error) {
+        options.log({
+          event: 'content_plan_due_failed',
+          error: error instanceof Error ? error.name : 'Error',
+        })
+      }
     } finally {
       busy = false
     }
