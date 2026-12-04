@@ -120,10 +120,12 @@ async function needsDecision(
 async function reviseOrGiveUp(
   deps: ContentDeps,
   client: PoolClient,
-  ctx: { brandId: string; slot: SlotRow; previous: PostVariant[]; why: string },
+  // `why` is for the writer's next try; `plain` is what the owner reads if the slot gives up (it defaults to `why`).
+  ctx: { brandId: string; slot: SlotRow; previous: PostVariant[]; why: string; plain?: string },
 ): Promise<unknown> {
   const { brandId, slot } = ctx
-  if (slot.attempt >= REWRITE_LIMIT) return needsDecision(deps, client, brandId, slot.id, ctx.why)
+  if (slot.attempt >= REWRITE_LIMIT)
+    return needsDecision(deps, client, brandId, slot.id, ctx.plain ?? ctx.why)
   await client.query(
     `update app.content_plan_slot set attempt = attempt + 1 where brand_id = $1 and id = $2`,
     [brandId, slot.id],
@@ -228,13 +230,14 @@ export function copywriterResultHandler(deps: ContentDeps): ResultHandler {
         return needsDecision(deps, client, ctx.brandId, slot.id, started.refused.message)
       return { slotId: slot.id, state: 'in_production', variants: survivors.length }
     }
-    if (survivors.length === 1)
-      reasons.push('Only one variant passed the checks: write two or three that do.')
+    // The writer is told to write two or three that pass; the owner is told how it stands.
+    const one = survivors.length === 1
     return reviseOrGiveUp(deps, client, {
       brandId: ctx.brandId,
       slot,
       previous: variants,
-      why: `Nothing could be used. ${reasons.join(' ')}`,
+      why: `Nothing could be used. ${reasons.join(' ')}${one ? ' Only one variant passed the checks: write two or three that do.' : ''}`,
+      plain: `Not enough versions of this post passed the checks. ${reasons.map((r) => r.replace(/^Variant /, 'Version ')).join(' ')}${one ? ' Only one passed, and two are needed to choose between.' : ''}`,
     })
   }
 }

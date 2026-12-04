@@ -164,6 +164,25 @@ describe('the copywriter result', () => {
   })
 })
 
+describe('what the owner reads when a slot gives up', () => {
+  it('is plain: no instruction to the writer, even after a single survivor', async () => {
+    const { brandId, factId, jobId, slotId } = await planned()
+    await w.addRule(brandId, 'forbidden_word', 'cheapest')
+    await w.q('update app.content_plan_slot set attempt = 2 where id = $1', [slotId])
+    await w.reply(
+      jobId,
+      COPYWRITER,
+      written(variant([factId]), variant([factId], { caption: 'The cheapest.' })),
+    )
+    const slot = await slotOf(brandId, slotId)
+    expect(slot.state).toBe('needs_decision')
+    expect(slot.reason).toMatch(/cheapest/)
+    expect(slot.reason).not.toMatch(/write two or three|Variant \d/)
+    expect(slot.reason).toMatch(/Version 2/)
+    expect(slot.reason).toMatch(/^[A-Z].*[.]$/)
+  })
+})
+
 describe('the Creative Director result', () => {
   async function atDirector() {
     const made = await planned()
