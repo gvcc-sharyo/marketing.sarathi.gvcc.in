@@ -19,9 +19,7 @@ describe('the post preview', () => {
     expect(html).toContain('Protect your paint for years.')
     expect(html).toContain('#coating')
     expect(html).toContain('Book a slot today')
-    expect(html).toMatch(
-      /The picture is built from the post(&#x27;|')s own words and the brand(&#x27;|')s colours: no AI image\./,
-    )
+    expect(html).toMatch(/The picture is built from the post(&#x27;|')s own words: no AI image\./)
     // The svg's own markup is never part of the page.
     expect(html).not.toContain('<svg')
     expect(html).not.toContain('<text')

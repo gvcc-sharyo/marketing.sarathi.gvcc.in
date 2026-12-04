@@ -159,10 +159,8 @@ describe('reviewing a social post', () => {
     expect(checks).not.toMatch(/brand_voice|fit_for_platform|visual_quality/)
   })
 
-  it('says the picture is built from the post words and the brand colours, with no AI image', () => {
-    expect(html).toMatch(
-      /The picture is built from the post(&#x27;|')s own words and the brand(&#x27;|')s colours: no AI image\./,
-    )
+  it('says the picture is built from the post words, with no AI image', () => {
+    expect(html).toMatch(/The picture is built from the post(&#x27;|')s own words: no AI image\./)
   })
 
   it('offers approve, comment, ask for changes and reject, and no edit', () => {

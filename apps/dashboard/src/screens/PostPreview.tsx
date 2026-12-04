@@ -47,7 +47,7 @@ export function PostPreview(props: {
       </figcaption>
       {svg ? (
         <p className="phone-origin muted tiny">
-          The picture is built from the post&apos;s own words and the brand&apos;s colours: no AI image.
+          The picture is built from the post&apos;s own words: no AI image.
         </p>
       ) : null}
     </figure>
