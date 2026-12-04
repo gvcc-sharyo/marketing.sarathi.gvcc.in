@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import {
-  copywriterAgainstInput,
+  copywriterFactIssues,
   copywriterInputSchema,
   copywriterResultSchema,
   loadAgentDefinition,
@@ -88,9 +88,10 @@ export function buildCopywriterRequest(
 
 const agent = loadAgentDefinition(COPYWRITER_DIR)
 
-// One structured model call. The reply is also checked against the input (every cited fact is in the input, no
-// text holds a word the rules forbid, no caption is over the channel's limit), so a bad citation fails the
-// attempt here and not only at the core. A reply that asks raises the question and the job waits for the
+// One structured model call. The reply is also checked against the input: every cited fact is in the input, so a
+// bad citation fails the attempt here and not only at the core. A forbidden word, a second call to action or an
+// over-long caption is not refused here: the core drops that variant and has the copywriter write again with the
+// reason, which keeps the good variants of the same reply. A reply that asks raises the question and the job waits for the
 // answer; the variants are returned as the result.
 export const copywriterHandler: JobHandler = async (ctx) => {
   const input = copywriterInputSchema.parse(ctx.input)
@@ -106,7 +107,7 @@ export const copywriterHandler: JobHandler = async (ctx) => {
   }
   const result = copywriterResultSchema.safeParse(parsed)
   if (!result.success) throw new DecisionReplyInvalid('copywriter')
-  if (copywriterAgainstInput(result.data, input).length > 0) throw new DecisionReplyInvalid('copywriter')
+  if (copywriterFactIssues(result.data, input).length > 0) throw new DecisionReplyInvalid('copywriter')
   const { ask } = result.data
   if (ask !== null)
     return ctx.ask({ question: ask.text, why: ask.why, options: ask.options, suggested: ask.suggested })

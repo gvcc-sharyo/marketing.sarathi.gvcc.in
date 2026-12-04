@@ -67,6 +67,7 @@ const review = (index: number, over: object = {}) => ({
   scores,
   unsupportedWording: false,
   unsafe: false,
+  extraCallToAction: false,
   note: 'Clear and within its fact.',
   ...over,
 })
@@ -138,13 +139,25 @@ describe('the copywriter handler', () => {
     ['a result that asks and holds variants', end({ ...copywriterOk, ask })],
     ['a fact that is not in the input', end({ variants: [variant(1, [OTHER]), variant(2)], ask: null })],
     [
-      'a forbidden word',
-      end({ variants: [{ ...variant(1), caption: 'A cheap way to protect paint.' }, variant(2)], ask: null }),
+      'a line break in a headline',
+      end({
+        variants: [{ ...variant(1), visual: { headline: 'Two\nlines', subline: null } }, variant(2)],
+        ask: null,
+      }),
     ],
   ])('an invalid reply fails the attempt: %s', async (_n, reply) => {
     const { ctx, asked } = stub(reply, copywriterInput)
     await expect(copywriterHandler(ctx)).rejects.toThrow(/not a valid result/)
     expect(asked).toEqual([])
+  })
+
+  it('a forbidden word in one variant does not refuse the reply: the core drops that variant and asks again', async () => {
+    const reply = {
+      variants: [{ ...variant(1), caption: 'A cheap way to protect paint.' }, variant(2), variant(3)],
+      ask: null,
+    }
+    const { ctx } = stub(end(reply), copywriterInput)
+    expect(await copywriterHandler(ctx)).toEqual({ type: 'copywriter.v1', result: reply })
   })
 
   it('a reply that stopped early fails the attempt', async () => {
@@ -222,19 +235,28 @@ describe('the creative director handler', () => {
     ['a variant with no review', end({ ...directorOk, reviews: [review(0), review(0)] })],
     ['a review of a variant that is not there', end({ ...directorOk, reviews: [review(0), review(2)] })],
     [
-      'a winner flagged for wording',
-      end({ ...directorOk, reviews: [review(0, { unsupportedWording: true }), review(1)] }),
-    ],
-    ['a winner flagged unsafe', end({ ...directorOk, reviews: [review(0, { unsafe: true }), review(1)] })],
-    [
-      'a winner under the pass mark',
-      end({ ...directorOk, reviews: [review(0, { scores: { ...scores, clarity: 2 } }), review(1)] }),
+      'a review with no extraCallToAction flag',
+      end({ ...directorOk, reviews: [{ ...review(0), extraCallToAction: undefined }, review(1)] }),
     ],
     ['a winner that is not there', end({ ...directorOk, winner: 2 })],
   ])('an invalid reply fails the attempt: %s', async (_n, reply) => {
     const { ctx } = stub(reply, directorInput)
     await expect(creativeDirectorHandler(ctx)).rejects.toThrow(/not a valid result/)
   })
+
+  it.each([
+    ['flagged for wording', { unsupportedWording: true }],
+    ['flagged unsafe', { unsafe: true }],
+    ['flagged for a second call to action', { extraCallToAction: true }],
+    ['under the pass mark', { scores: { ...scores, clarity: 2 } }],
+  ])(
+    'a winner %s does not refuse the reply: the core reads it as no winner and asks again',
+    async (_n, over) => {
+      const flagged = { ...directorOk, reviews: [review(0, over), review(1)] }
+      const { ctx } = stub(end(flagged), directorInput)
+      expect(await creativeDirectorHandler(ctx)).toEqual({ type: 'creative_director.v1', result: flagged })
+    },
+  )
 
   it('a reply that stopped early fails the attempt', async () => {
     const { ctx } = stub({ text: JSON.stringify(directorOk), stopReason: 'max_tokens' }, directorInput)

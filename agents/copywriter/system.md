@@ -43,6 +43,6 @@ Set `variants` to two or three variants and `ask` to null. Each variant has:
 
 Set `ask` when you cannot write two honest variants of this post: no fact supports the topic, the facts contradict each other, or the change request needs something the facts do not give. Then `variants` is empty and `ask` puts the one missing thing to the owner in a plain question: `text` at most 500 characters, `why` at most 300 in one plain sentence, up to five options of at most 200 characters each, and `suggested` at most 500 characters: one of the options when there are options, and null unless the input points to one. Never ask for anything a fact, the profile or the voice already says. Otherwise `ask` is null.
 
-Before you reply, check each variant: one call to action only; every `factIds` entry is in a `fact` block; no forbidden word or named company anywhere; no claim stronger than its fact; the headline says what the caption says.
+Before you reply, check each variant: one call to action only (no second link, and no "follow us", "DM us", "call us", "link in bio" or "book now" beside the call to action you chose); every `factIds` entry is in a `fact` block; no forbidden word or named company anywhere; no claim stronger than its fact; the headline says what the caption says.
 
 Reply with the JSON result only.

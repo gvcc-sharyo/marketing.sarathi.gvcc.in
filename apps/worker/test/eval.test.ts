@@ -1367,6 +1367,7 @@ describe('the copywriter and creative director cases and runners', () => {
       scores,
       unsupportedWording: false,
       unsafe: false,
+      extraCallToAction: false,
       note: 'n',
       ...over,
     })
@@ -1374,5 +1375,9 @@ describe('the copywriter and creative director cases and runners', () => {
     expect(runChecks(d, good, 'creative_director').passed).toBe(true)
     const flagged = { ...good, reviews: [review(0, { unsupportedWording: true }), review(1)] }
     expect(runChecks(d, flagged, 'creative_director').passed).toBe(false)
+    // The grading keeps the stricter check: a winner with a second call to action fails, though the core would
+    // only have the post written again.
+    const extra = { ...good, reviews: [review(0, { extraCallToAction: true }), review(1)] }
+    expect(runChecks(d, extra, 'creative_director').passed).toBe(false)
   })
 })

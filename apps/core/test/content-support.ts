@@ -133,6 +133,7 @@ export const reviewed = (count: number, winner: number | null, top = 5): Creativ
     scores: scores(index === 0 ? top : Math.max(PASS_MARK, 4)),
     unsupportedWording: false,
     unsafe: false,
+    extraCallToAction: false,
     note: `Note on variant ${index}.`,
   })),
   winner,

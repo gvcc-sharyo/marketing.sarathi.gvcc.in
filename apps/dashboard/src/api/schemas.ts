@@ -744,6 +744,7 @@ export const postProvenance = z.looseObject({
         scores: postScores,
         unsupportedWording: z.boolean().optional(),
         unsafe: z.boolean().optional(),
+        extraCallToAction: z.boolean().optional(),
         note: z.string().optional(),
       }),
     )

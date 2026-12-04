@@ -16,6 +16,43 @@ export interface PostCheckContext {
   activeFactIds: ReadonlySet<string>
   // The brand's safety rules in force now.
   rules: readonly { kind: string; text: string }[]
+  // The most characters the channel allows in a caption (captionLimit in @mkt/shared).
+  captionLimit: number
+}
+
+// A second call to action, found by code (the Creative Director also flags one it reads). A link is one; a phrase
+// below is another when the call to action itself does not say it. The list is small on purpose: phrases that
+// ask the reader to do something, whole phrases only, any case.
+const LINK = /\b(?:https?:\/\/|www\.)[^\s<>"')\]]+/giu
+export const ACTION_PHRASES = [
+  'dm us',
+  'follow us',
+  'link in bio',
+  'call us',
+  'comment below',
+  'click the link',
+  'book now',
+  'book today',
+] as const
+const phrasePattern = (phrase: string) => new RegExp(`(?<![\\p{L}\\p{N}])${phrase}(?![\\p{L}\\p{N}])`, 'iu')
+
+function secondAction(variant: PostVariant): string | null {
+  const links = new Set(
+    [...variant.caption.matchAll(LINK)].map((found) => found[0].replace(/[.,;:!?]+$/, '').toLowerCase()),
+  )
+  if (links.size > 1) return 'The caption holds more than one link: ask the reader for one thing only.'
+  const own = variant.callToAction.toLowerCase()
+  const places = [
+    variant.caption,
+    variant.visual.headline,
+    ...(variant.visual.subline === null ? [] : [variant.visual.subline]),
+  ]
+  const found = ACTION_PHRASES.find(
+    (phrase) => !own.includes(phrase) && places.some((text) => phrasePattern(phrase).test(text)),
+  )
+  return found === undefined
+    ? null
+    : `It also says "${found}": ask the reader for one thing only, the call to action.`
 }
 
 const outcome = (name: CheckOutcome['name'], reason: string | null): CheckOutcome => ({
@@ -45,13 +82,17 @@ export function postChecks(variant: PostVariant, ctx: PostCheckContext): CheckOu
     ),
     outcome(
       'one_call_to_action',
-      variant.callToAction.trim() === '' ? 'It has no call to action: say what the reader should do.' : null,
+      variant.callToAction.trim() === ''
+        ? 'It has no call to action: say what the reader should do.'
+        : secondAction(variant),
     ),
     outcome(
       'format_complete',
       variant.caption.trim() === '' || variant.visual.headline.trim() === ''
         ? 'It is missing its caption or the headline of its picture.'
-        : null,
+        : variant.caption.length > ctx.captionLimit
+          ? `The caption is over ${ctx.captionLimit} characters: shorten it.`
+          : null,
     ),
   ]
 }

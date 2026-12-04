@@ -3,9 +3,11 @@ import { prepareVersion } from '@mkt/canonical'
 import {
   contentPayloadSchema,
   copywriterAgainstInput,
+  copywriterFactIssues,
   copywriterInputSchema,
   copywriterResultSchema,
   creativeDirectorAgainstInput,
+  creativeDirectorReviewIssues,
   creativeDirectorInputSchema,
   creativeDirectorResultSchema,
   PASS_MARK,
@@ -113,13 +115,66 @@ const review = (index: number, over: Record<string, unknown> = {}) => ({
   scores: scores(),
   unsupportedWording: false,
   unsafe: false,
+  extraCallToAction: false,
   note: 'Fine.',
   ...over,
 })
 const direct = (reviews: unknown[], winner: number | null) =>
   creativeDirectorResultSchema.parse({ reviews, winner, reason: 'Best fit.' })
 
+describe('the one-line parts of a variant', () => {
+  it.each([
+    ['headline', { visual: { headline: 'Five\nyears', subline: null } }],
+    ['subline', { visual: { headline: 'Five years', subline: 'Warranty\r\non all' } }],
+    ['callToAction', { callToAction: 'Book\na slot' }],
+    ['hashtag', { hashtags: ['#pa\nint'] }],
+  ])('refuses a line break in the %s, so it never reaches the version', (_part, over) => {
+    expect(
+      copywriterResultSchema.safeParse({ variants: [variant(over), variant()], ask: null }).success,
+    ).toBe(false)
+  })
+  it('lets the caption run over several lines', () => {
+    const caption = 'Five years.\n\nOn every coating.'
+    expect(
+      copywriterResultSchema.safeParse({ variants: [variant({ caption }), variant()], ask: null }).success,
+    ).toBe(true)
+  })
+})
+
+describe('what the worker refuses and what the core decides', () => {
+  it("copywriterFactIssues names only an unknown fact: a forbidden word is the core's to drop", () => {
+    const r = result([variant({ caption: 'Not CHEAP, just fair.' }), variant({ factIds: [F1, F9] })])
+    expect(copywriterFactIssues(r, input).map((e) => e.path)).toEqual(['variants.1.factIds.1'])
+    expect(copywriterAgainstInput(r, input).length).toBeGreaterThan(1)
+  })
+  it('creativeDirectorReviewIssues names only missing, duplicate or unknown reviews, not a bad winner', () => {
+    const flagged = direct([review(0, { unsafe: true }), review(1), review(2)], 0)
+    expect(creativeDirectorReviewIssues(flagged, dirInput)).toEqual([])
+    expect(creativeDirectorAgainstInput(flagged, dirInput)).toHaveLength(1)
+    expect(
+      creativeDirectorReviewIssues(direct([review(0), review(0), review(1)], null), dirInput).length,
+    ).toBeGreaterThan(0)
+  })
+})
+
 describe('creativeDirectorAgainstInput', () => {
+  it('rejects a winner that carries a second call to action', () => {
+    const r = direct([review(0, { extraCallToAction: true }), review(1), review(2)], 0)
+    expect(creativeDirectorAgainstInput(r, dirInput).map((e) => e.path)).toEqual(['winner'])
+    expect(
+      creativeDirectorAgainstInput(
+        direct([review(0, { extraCallToAction: true }), review(1), review(2)], 1),
+        dirInput,
+      ),
+    ).toEqual([])
+  })
+  it('wants the flag in every review', () => {
+    const { extraCallToAction: _gone, ...without } = review(0)
+    expect(
+      creativeDirectorResultSchema.safeParse({ reviews: [without, review(1)], winner: null, reason: 'None.' })
+        .success,
+    ).toBe(false)
+  })
   it('passes a complete review with a good winner, or none', () => {
     expect(PASS_MARK).toBe(3)
     expect(creativeDirectorAgainstInput(direct([review(0), review(1), review(2)], 1), dirInput)).toEqual([])

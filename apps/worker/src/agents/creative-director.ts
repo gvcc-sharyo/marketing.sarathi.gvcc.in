@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import {
-  creativeDirectorAgainstInput,
+  creativeDirectorReviewIssues,
   creativeDirectorInputSchema,
   creativeDirectorResultSchema,
   loadAgentDefinition,
@@ -47,8 +47,9 @@ export function buildCreativeDirectorRequest(agent: LoadedAgent, input: Creative
 
 const agent = loadAgentDefinition(CREATIVE_DIRECTOR_DIR)
 
-// One structured model call. The reply is also checked against the input (every variant reviewed once, and a
-// winner that passes: no flag raised, every score at the pass mark), so a bad verdict fails the attempt here.
+// One structured model call. The reply is also checked against the input: every variant reviewed once and a winner
+// that is one of them. A winner that is flagged or scores under the pass mark is not refused here: the core reads it
+// as "no winner" and has the post written again with the director's notes.
 export const creativeDirectorHandler: JobHandler = async (ctx) => {
   const input = creativeDirectorInputSchema.parse(ctx.input)
   const request = { ...buildCreativeDirectorRequest(agent, input), timeoutMs: attemptTimeoutMs(ctx) }
@@ -63,7 +64,7 @@ export const creativeDirectorHandler: JobHandler = async (ctx) => {
   }
   const result = creativeDirectorResultSchema.safeParse(parsed)
   if (!result.success) throw new DecisionReplyInvalid('creative director')
-  if (creativeDirectorAgainstInput(result.data, input).length > 0)
+  if (creativeDirectorReviewIssues(result.data, input).length > 0)
     throw new DecisionReplyInvalid('creative director')
   return { type: 'creative_director.v1', result: result.data }
 }

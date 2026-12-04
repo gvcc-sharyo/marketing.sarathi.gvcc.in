@@ -64,13 +64,16 @@
           "unsafe": {
             "type": "boolean"
           },
+          "extraCallToAction": {
+            "type": "boolean"
+          },
           "note": {
             "type": "string",
             "minLength": 1,
             "maxLength": 300
           }
         },
-        "required": ["index", "scores", "unsupportedWording", "unsafe", "note"],
+        "required": ["index", "scores", "unsupportedWording", "unsafe", "extraCallToAction", "note"],
         "additionalProperties": false
       }
     },

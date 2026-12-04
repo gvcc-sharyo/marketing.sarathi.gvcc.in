@@ -1,16 +1,18 @@
 import type { PoolClient } from '@mkt/db'
 import {
-  copywriterAgainstInput,
+  captionLimit,
+  copywriterFactIssues,
   copywriterInputSchema,
   copywriterResultSchema,
-  creativeDirectorAgainstInput,
   creativeDirectorInputSchema,
+  creativeDirectorReviewIssues,
   creativeDirectorResultSchema,
   renderPostSvg,
   SCORE_KEYS,
   socialPostPayload,
   type CreativeDirectorResult,
   type PostVariant,
+  winnerProblems,
 } from '@mkt/shared'
 import { createHash } from 'node:crypto'
 import { AppError } from '../errors.ts'
@@ -59,7 +61,12 @@ const storedInput = async (client: PoolClient, jobId: string): Promise<unknown> 
     .rows[0]!.input
 
 // What the code checks need: the facts and the rules in force now.
-async function checkContext(client: PoolClient, brandId: string, factIds: readonly string[]) {
+async function checkContext(
+  client: PoolClient,
+  brandId: string,
+  channel: string,
+  factIds: readonly string[],
+) {
   const facts = await client.query<{ id: string }>(
     `select id from app.verified_fact where brand_id = $1 and status = 'active' and id = any($2::uuid[])`,
     [brandId, [...factIds]],
@@ -68,7 +75,11 @@ async function checkContext(client: PoolClient, brandId: string, factIds: readon
     'select kind, text from app.safety_rule where brand_id = $1 and active',
     [brandId],
   )
-  return { activeFactIds: new Set(facts.rows.map((row) => row.id)), rules: rules.rows }
+  return {
+    activeFactIds: new Set(facts.rows.map((row) => row.id)),
+    rules: rules.rows,
+    captionLimit: captionLimit(channel),
+  }
 }
 
 async function audit(
@@ -177,10 +188,9 @@ export function copywriterResultHandler(deps: ContentDeps): ResultHandler {
     const parsed = copywriterResultSchema.safeParse(ctx.result)
     if (!parsed.success || parsed.data.ask !== null) throw invalid()
     const input = copywriterInputSchema.parse(await storedInput(client, ctx.jobId))
-    // A forbidden word is a reason to drop that variant (below), not to refuse the whole reply.
-    const issues = copywriterAgainstInput(parsed.data, input).filter((i) => !i.message.includes('forbid'))
-    if (issues.some((issue) => issue.path.includes('factIds'))) throw unknownFact()
-    if (issues.length > 0) throw invalid()
+    // Only an invented fact refuses the reply. A forbidden word, a second call to action or a long caption is a
+    // reason to drop that variant (below), with the reason for the next try.
+    if (copywriterFactIssues(parsed.data, input).length > 0) throw unknownFact()
 
     const slot = await slotOfJob(client, ctx.brandId, ctx.jobId)
     if (!slot) return { ignored: 'slot_not_waiting' }
@@ -188,6 +198,7 @@ export function copywriterResultHandler(deps: ContentDeps): ResultHandler {
     const context = await checkContext(
       client,
       ctx.brandId,
+      slot.channel,
       variants.flatMap((variant) => variant.factIds),
     )
     const survivors: PostVariant[] = []
@@ -255,7 +266,7 @@ export function creativeDirectorResultHandler(deps: ContentDeps): ResultHandler 
     if (!parsed.success) throw new AppError(422, 'result_invalid', 'The result is not a valid review.')
     const result = parsed.data
     const input = creativeDirectorInputSchema.parse(await storedInput(client, ctx.jobId))
-    if (creativeDirectorAgainstInput(result, input).length > 0)
+    if (creativeDirectorReviewIssues(result, input).length > 0)
       throw new AppError(422, 'result_invalid', 'The result is not a valid review.')
 
     const slot = await slotOfJob(client, ctx.brandId, ctx.jobId)
@@ -271,8 +282,12 @@ export function creativeDirectorResultHandler(deps: ContentDeps): ResultHandler 
     const winnerIndex = result.winner
     if (winnerIndex === null)
       return revise(`The reviewer found no variant good enough: ${result.reason} ${reviewsText(result)}`)
+    // A pick that is flagged (wording its facts do not support, unsafe, a second call to action) or scores under
+    // the pass mark is no winner: the post is written again with what the reviewer said about each variant.
+    if (winnerProblems(result.reviews.find((review) => review.index === winnerIndex)!).length > 0)
+      return revise(`The reviewer found no variant good enough. ${reviewsText(result)}`)
     const winner = input.variants[winnerIndex]!
-    const context = await checkContext(client, ctx.brandId, winner.factIds)
+    const context = await checkContext(client, ctx.brandId, slot.channel, winner.factIds)
     const checks = postChecks(winner, context)
     const failed = failedChecks(checks)
     if (failed.length > 0)
@@ -351,6 +366,7 @@ async function makePost(
                 scores: review.scores,
                 unsupportedWording: review.unsupportedWording,
                 unsafe: review.unsafe,
+                extraCallToAction: review.extraCallToAction,
                 note: review.note,
               },
             ]

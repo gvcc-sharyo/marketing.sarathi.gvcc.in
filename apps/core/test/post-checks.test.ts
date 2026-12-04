@@ -13,9 +13,12 @@ const variant = (over: Partial<PostVariant> = {}): PostVariant => ({
   visual: { headline: 'Open since 2019', subline: null },
   ...over,
 })
-const ctx = (over: { active?: string[]; rules?: { kind: string; text: string }[] } = {}) => ({
+const ctx = (
+  over: { active?: string[]; rules?: { kind: string; text: string }[]; captionLimit?: number } = {},
+) => ({
   activeFactIds: new Set(over.active ?? [FACT]),
   rules: over.rules ?? [],
+  captionLimit: over.captionLimit ?? 2200,
 })
 const names = (checks: ReturnType<typeof postChecks>) => failedChecks(checks).map((c) => c.name)
 
@@ -73,6 +76,50 @@ describe('postChecks', () => {
     expect(names(postChecks(variant({ visual: { headline: ' ', subline: null } }), ctx()))).toEqual([
       'format_complete',
     ])
+  })
+
+  it('fails one_call_to_action when the caption holds more than one link', () => {
+    const two = variant({ caption: 'See https://aztek.example/a and www.aztek.example/b today.' })
+    expect(names(postChecks(two, ctx()))).toEqual(['one_call_to_action'])
+    expect(failedChecks(postChecks(two, ctx()))[0]!.reason).toMatch(/one thing/)
+    const one = variant({ caption: 'See https://aztek.example/a for the range.' })
+    expect(names(postChecks(one, ctx()))).toEqual([])
+    // The same link twice is one link.
+    const same = variant({ caption: 'https://aztek.example/a or https://aztek.example/a.' })
+    expect(names(postChecks(same, ctx()))).toEqual([])
+  })
+
+  it.each([
+    'DM us for a quote.',
+    'Follow us for more.',
+    'The link in bio has the details.',
+    'CALL US on the weekend.',
+    'Comment below with your car.',
+    'Click the link to see more.',
+    'Book now and save a slot.',
+    'Book today.',
+  ])('fails one_call_to_action when the caption asks for a second thing: %s', (line) => {
+    const second = variant({ caption: `Open since 2019.\n\n${line}`, callToAction: 'Ask about a fitting' })
+    expect(names(postChecks(second, ctx()))).toEqual(['one_call_to_action'])
+  })
+
+  it('accepts a caption that repeats its own call to action, and ignores other uses of the words', () => {
+    const own = variant({ caption: 'Open since 2019. Book today.', callToAction: 'Book today' })
+    expect(names(postChecks(own, ctx()))).toEqual([])
+    const bookish = variant({ caption: 'A bookmark of our work, followed by care.' })
+    expect(names(postChecks(bookish, ctx()))).toEqual([])
+    const inPicture = variant({
+      visual: { headline: 'Follow us', subline: null },
+      callToAction: 'Book a fitting',
+    })
+    expect(names(postChecks(inPicture, ctx()))).toEqual(['one_call_to_action'])
+  })
+
+  it('fails format_complete on a caption over the channel limit, in plain words', () => {
+    const long = variant({ caption: 'a'.repeat(120) })
+    expect(names(postChecks(long, ctx({ captionLimit: 100 })))).toEqual(['format_complete'])
+    expect(failedChecks(postChecks(long, ctx({ captionLimit: 100 })))[0]!.reason).toMatch(/100 characters/)
+    expect(names(postChecks(long, ctx()))).toEqual([])
   })
 
   it('gives every failure a reason in plain words', () => {

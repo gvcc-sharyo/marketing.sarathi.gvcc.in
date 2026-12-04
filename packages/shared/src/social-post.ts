@@ -26,16 +26,20 @@ const common = {
 
 // ---- The variants one copywriter job writes (copywriter.v1). ----
 
+// Only the caption may run over several lines; the rest is one line (a line break there would be refused when the
+// version is stored, so it is refused here, as a reply the copywriter must write again).
+const oneLine = (max: number) => shown(max).refine((text) => !/[\r\n]/.test(text), 'is on one line')
+
 const variantSchema = z.strictObject({
   caption: shown(CAPTION_MAX),
-  hashtags: z.array(shown(40)).max(8),
-  callToAction: shown(120),
+  hashtags: z.array(oneLine(40)).max(8),
+  callToAction: oneLine(120),
   factIds: z
     .array(z.uuid())
     .min(1)
     .max(6)
     .refine((ids) => new Set(ids).size === ids.length, { message: 'a fact is cited once' }),
-  visual: z.strictObject({ headline: shown(80), subline: shown(120).nullable() }),
+  visual: z.strictObject({ headline: oneLine(80), subline: oneLine(120).nullable() }),
 })
 export type PostVariant = z.infer<typeof variantSchema>
 
@@ -99,7 +103,22 @@ export function forbiddenPatterns(rules: readonly RuleLike[]): { rule: RuleLike;
   })
 }
 
-// What the variants say that their input does not bear out.
+type Issue = { path: string; message: string }
+
+// The only thing the worker refuses a copywriter reply for besides its shape: a cited fact that is not in the
+// input. A forbidden word, a second call to action or a long caption in one variant is that variant's reason to be
+// dropped by the core's checks (which tell the copywriter why when it writes again), not a reason to lose the others.
+export function copywriterFactIssues(result: CopywriterResult, input: CopywriterInput): Issue[] {
+  const facts = new Set(input.facts.map((fact) => fact.id))
+  return result.variants.flatMap((variant, i) =>
+    variant.factIds.flatMap((id, j) =>
+      facts.has(id) ? [] : [{ path: `variants.${i}.factIds.${j}`, message: 'this fact is not in the input' }],
+    ),
+  )
+}
+
+// Everything the variants say that their input does not bear out. Stricter than the worker's refusal: the
+// evaluation grades with it, so a reply that would have a variant dropped does not pass.
 export function copywriterAgainstInput(
   result: CopywriterResult,
   input: CopywriterInput,
@@ -165,6 +184,8 @@ export const creativeDirectorResultSchema = z.strictObject({
         }),
         unsupportedWording: z.boolean(),
         unsafe: z.boolean(),
+        // True when the caption or the picture asks the reader for more than one thing.
+        extraCallToAction: z.boolean(),
         note: shown(300),
       }),
     )
@@ -176,11 +197,13 @@ export const creativeDirectorResultSchema = z.strictObject({
 })
 export type CreativeDirectorResult = z.infer<typeof creativeDirectorResultSchema>
 
-export function creativeDirectorAgainstInput(
+// What the review gets wrong about its own shape: a review of a variant that is not there, a variant reviewed
+// twice or not at all, a winner that is not a reviewed variant. These make the reply unusable.
+export function creativeDirectorReviewIssues(
   result: CreativeDirectorResult,
   input: CreativeDirectorInput,
-): { path: string; message: string }[] {
-  const errors: { path: string; message: string }[] = []
+): Issue[] {
+  const errors: Issue[] = []
   const seen = new Set<number>()
   result.reviews.forEach((review, i) => {
     if (review.index >= input.variants.length)
@@ -193,19 +216,34 @@ export function creativeDirectorAgainstInput(
     if (!seen.has(index)) errors.push({ path: 'reviews', message: `variant ${index} has no review` })
   })
   const winner = result.winner
-  if (winner !== null) {
-    const review = result.reviews.find((r) => r.index === winner)
-    if (winner >= input.variants.length || review === undefined)
-      errors.push({ path: 'winner', message: 'the winner is not a reviewed variant' })
-    else {
-      if (review.unsupportedWording)
-        errors.push({ path: 'winner', message: 'the winner has wording its facts do not support' })
-      if (review.unsafe) errors.push({ path: 'winner', message: 'the winner is flagged unsafe' })
-      for (const key of SCORE_KEYS)
-        if (review.scores[key] < PASS_MARK)
-          errors.push({ path: `winner.scores.${key}`, message: `the winner scores under ${PASS_MARK}` })
-    }
-  }
+  if (winner !== null && (winner >= input.variants.length || !seen.has(winner)))
+    errors.push({ path: 'winner', message: 'the winner is not a reviewed variant' })
+  return errors
+}
+
+// Why a reviewed variant may not win: a flag raised, or a score under the pass mark. Empty when it may.
+export function winnerProblems(review: CreativeDirectorResult['reviews'][number]): Issue[] {
+  const errors: Issue[] = []
+  if (review.unsupportedWording)
+    errors.push({ path: 'winner', message: 'the winner has wording its facts do not support' })
+  if (review.unsafe) errors.push({ path: 'winner', message: 'the winner is flagged unsafe' })
+  if (review.extraCallToAction)
+    errors.push({ path: 'winner', message: 'the winner asks for more than one thing' })
+  for (const key of SCORE_KEYS)
+    if (review.scores[key] < PASS_MARK)
+      errors.push({ path: `winner.scores.${key}`, message: `the winner scores under ${PASS_MARK}` })
+  return errors
+}
+
+// Everything wrong with the review, a winner that may not win included. The core reads such a winner as "no
+// winner" and has the post written again; the evaluation grades with this stricter check.
+export function creativeDirectorAgainstInput(
+  result: CreativeDirectorResult,
+  input: CreativeDirectorInput,
+): Issue[] {
+  const errors = creativeDirectorReviewIssues(result, input)
+  const review = result.reviews.find((r) => r.index === result.winner)
+  if (review !== undefined) errors.push(...winnerProblems(review))
   return errors
 }
 

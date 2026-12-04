@@ -301,6 +301,7 @@ function creativeDirector(step: string): CreativeDirectorResult {
       },
       unsupportedWording: false,
       unsafe: false,
+      extraCallToAction: false,
       note: 'Clear and within its facts.',
     })),
     winner: 0,

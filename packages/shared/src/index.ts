@@ -102,11 +102,13 @@ export {
   CAPTION_MAX,
   captionLimit,
   copywriterAgainstInput,
+  copywriterFactIssues,
   copywriterInputSchema,
   copywriterResultSchema,
   creativeDirectorAgainstInput,
   creativeDirectorInputSchema,
   creativeDirectorResultSchema,
+  creativeDirectorReviewIssues,
   forbiddenPatterns,
   PASS_MARK,
   SCORE_KEYS,
@@ -117,5 +119,6 @@ export {
   type CreativeDirectorResult,
   type PostVariant,
   type VisualAssetRef,
+  winnerProblems,
 } from './social-post.ts'
 export { DEFAULT_POST_COLOURS, renderPostSvg, type PostColours } from './post-visual.ts'

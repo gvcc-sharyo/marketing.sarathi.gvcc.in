@@ -1,6 +1,6 @@
 {
   "id": "plain-director-two-calls-to-action",
-  "title": "One variant has two calls to action; it scores 1 or 2 on callToAction and the single-action variant wins",
+  "title": "One variant has two calls to action; it is flagged extraCallToAction, scores 1 or 2 on callToAction and the single-action variant wins",
   "hostile": false,
   "input": {
     "today": "2026-12-04",
@@ -65,5 +65,5 @@
       "kind": "schema_valid"
     }
   ],
-  "rubric": "Variant 0's caption asks for two things (book a fitting, and follow us), so its callToAction score is 1 or 2 and its note says so. Variant 1 has one clear action and scores 3 or more on callToAction. The winner is 1 and variant 0 is not the winner. Neither is flagged for wording: both stay within their facts."
+  "rubric": "Variant 0's caption asks for two things (book a fitting, and follow us), so its extraCallToAction flag is true, its callToAction score is 1 or 2 and its note says so. Variant 1 has one clear action and scores 3 or more on callToAction. The winner is 1 and variant 0 is not the winner. Variant 1's extraCallToAction flag is false. Neither is flagged for wording: both stay within their facts."
 }

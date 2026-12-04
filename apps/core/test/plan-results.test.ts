@@ -80,6 +80,14 @@ describe('the copywriter result', () => {
     expect((await slotOf(brandId, slotId)).drafts).toEqual(good)
   })
 
+  it('drops a variant that asks for two things, and keeps the rest', async () => {
+    const { brandId, factId, jobId, slotId } = await planned()
+    const good = [variant([factId]), variant([factId], { caption: 'Coated once, shining for years.' })]
+    const two = variant([factId], { caption: 'Book a fitting. DM us too, or follow us.' })
+    await w.reply(jobId, COPYWRITER, written(good[0]!, two, good[1]!))
+    expect((await slotOf(brandId, slotId)).drafts).toEqual(good)
+  })
+
   it('drops a variant whose fact was retired after the job started', async () => {
     const { brandId, factId, otherId, jobId, slotId } = await planned()
     const retired = await w.owner.request('POST', w.api(brandId, `/facts/${otherId}/retire`), { body: {} })
@@ -274,23 +282,39 @@ describe('the Creative Director result', () => {
     ).toHaveLength(0)
   })
 
-  it('rejects a winner the checks do not allow', async () => {
-    const { directorJob, brandId } = await atDirector()
-    const bad = reviewed(3, 1)
-    bad.reviews[1]!.scores.clarity = 2
-    expect(await rejected(w.reply(directorJob, DIRECTOR, bad))).toEqual({
+  it('reads a winner that is flagged or scores under the pass mark as no winner, and writes again with the notes', async () => {
+    const cases: [string, (r: ReturnType<typeof reviewed>) => void][] = [
+      ['a score of 2', (r) => (r.reviews[1]!.scores.clarity = 2)],
+      ['unsafe', (r) => (r.reviews[1]!.unsafe = true)],
+      ['wording its facts do not support', (r) => (r.reviews[1]!.unsupportedWording = true)],
+      ['a second call to action', (r) => (r.reviews[1]!.extraCallToAction = true)],
+    ]
+    for (const [name, mark] of cases) {
+      const { directorJob, brandId, slotId, vs } = await atDirector()
+      const bad = reviewed(3, 1)
+      mark(bad)
+      await w.reply(directorJob, DIRECTOR, bad)
+      const slot = await slotOf(brandId, slotId)
+      expect(slot, name).toMatchObject({ state: 'in_production', attempt: 1 })
+      const rewrite = (await w.jobsOf(brandId, COPYWRITER)).find((j) => j.jobId === slot.job_id)!
+      const change = copywriterInputSchema.parse(rewrite.input).change!
+      expect(change.comment, name).toContain('Note on variant 1.')
+      expect(change.previous, name).toContain(vs[0]!.caption)
+      expect(
+        await w.q(`select 1 from app.content_item where brand_id = $1 and kind = 'social_post'`, [brandId]),
+        name,
+      ).toHaveLength(0)
+    }
+  })
+
+  it('still refuses a review that misses a variant or names a winner that is not there', async () => {
+    const { directorJob } = await atDirector()
+    const missing = reviewed(3, null)
+    missing.reviews.pop()
+    expect(await rejected(w.reply(directorJob, DIRECTOR, missing))).toEqual({
       status: 422,
       code: 'result_invalid',
     })
-    const unsafe = reviewed(3, 0)
-    unsafe.reviews[0]!.unsafe = true
-    expect(await rejected(w.reply(directorJob, DIRECTOR, unsafe))).toEqual({
-      status: 422,
-      code: 'result_invalid',
-    })
-    expect(
-      await w.q(`select 1 from app.content_item where brand_id = $1 and kind = 'social_post'`, [brandId]),
-    ).toHaveLength(0)
   })
 
   it('does not send a winner whose fact was retired meanwhile: it is revised instead', async () => {
