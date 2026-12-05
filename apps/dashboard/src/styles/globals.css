@@ -1930,3 +1930,52 @@ a.inherit {
     flex: 1 1 100%;
   }
 }
+
+/* ---------- the post review: tabs, edit form, bottom bar on phones ---------- */
+.tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.tab {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+.tab[aria-selected='true'] {
+  background: var(--primary-bg);
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+.phone-by {
+  justify-self: start;
+}
+.post-edit-pic {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+@media (max-width: 640px) {
+  .post-actions {
+    bottom: 0;
+    z-index: 5;
+    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08);
+  }
+  .post-actions .row {
+    width: 100%;
+  }
+  .post-actions .btn {
+    min-height: 44px;
+    flex: 1 1 40%;
+  }
+  .post-actions .btn.ok {
+    flex: 1 1 100%;
+  }
+}

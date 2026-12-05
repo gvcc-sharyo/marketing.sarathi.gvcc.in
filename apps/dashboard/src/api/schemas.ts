@@ -790,13 +790,30 @@ export const postProvenance = z.looseObject({
         unsafe: z.boolean().optional(),
         extraCallToAction: z.boolean().optional(),
         note: z.string().optional(),
+        // The picture of this version, made by code (M14 on; an older post has none).
+        visual_svg: z.string().optional(),
       }),
     )
     .default([]),
   scores: postScores.optional(),
-  facts: z.array(z.looseObject({ id: z.string(), statement: z.string() })).default([]),
+  // `sources` (M14 on): where the fact comes from, in words; an older post has none.
+  facts: z
+    .array(z.looseObject({ id: z.string(), statement: z.string(), sources: z.array(z.string()).optional() }))
+    .default([]),
   reason: z.string().optional(),
   visual_svg: z.string().optional(),
+  // How the picture was made: its words, and whether the brand's own colours were used (M14 on).
+  visual: z
+    .looseObject({
+      headline: z.string().optional(),
+      subline: z.string().optional(),
+      colours: z.enum(['brand', 'default']).optional(),
+      photo: z.boolean().optional(),
+    })
+    .optional(),
+  // Set on a version the person edited, and on the one an undo made.
+  edited: z.looseObject({ fromVersionId: z.string().optional(), at: z.string().optional() }).optional(),
+  undoneFrom: z.string().optional(),
 })
 
 export const planState = z.enum([
