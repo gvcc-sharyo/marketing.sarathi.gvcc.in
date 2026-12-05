@@ -805,8 +805,9 @@ export const postProvenance = z.looseObject({
   // How the picture was made: its words, and whether the brand's own colours were used (M14 on).
   visual: z
     .looseObject({
-      headline: z.string().optional(),
-      subline: z.string().optional(),
+      headline: z.string().nullish(),
+      // The core stores null when a picture has no subline.
+      subline: z.string().nullish(),
       colours: z.enum(['brand', 'default']).optional(),
       photo: z.boolean().optional(),
     })

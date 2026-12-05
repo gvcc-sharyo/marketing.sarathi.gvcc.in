@@ -229,6 +229,20 @@ describe('the labels on a post review', () => {
     expect(review(postVersion())).toContain('Picture made by code in the standard colours: no AI image')
   })
 
+  it('reads the provenance the core really writes: a picture with no subline is stored as null', () => {
+    const html = review(
+      postVersion({
+        provenance: colouredProvenance({
+          visual: { headline: 'Paint, protected', subline: null, colours: 'default', photo: false },
+        }),
+      }),
+    )
+    // Had the null made the whole provenance unreadable, the picture, the other versions and the facts would vanish.
+    expect(html).toContain('The film is 8 mil thick.')
+    expect(html).toContain('A different caption.')
+    expect(html).toContain('Paint, protected')
+  })
+
   it('marks an edited version as edited by you, not written by an AI writer', () => {
     const html = review(edited())
     expect(html).toContain('Edited by you')
