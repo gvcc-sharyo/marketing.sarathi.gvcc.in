@@ -93,6 +93,21 @@ describe('approve all that passed', () => {
     expect(await stateOf(edited.json.versionId)).toBe('awaiting_approval')
   })
 
+  it('skips a post sent with its current version but a wrong hash, and approves the rest', async () => {
+    const posts = await threePosts()
+    const reply = await bulk(w.owner, posts[0]!.brandId, [
+      entry(posts[0]!),
+      entry(posts[1]!, 'sha256:not-the-hash-it-showed'),
+      entry(posts[2]!),
+    ])
+    expect(reply.status, JSON.stringify(reply.json)).toBe(200)
+    expect(reply.json.skipped).toEqual([
+      { itemId: posts[1]!.itemId, code: 'stale_hash', message: 'It changed since you saw it.' },
+    ])
+    expect(reply.json.approved).toHaveLength(2)
+    expect(await stateOf(posts[1]!.versionId)).toBe('awaiting_approval')
+  })
+
   it('skips a post already decided', async () => {
     const posts = await threePosts()
     await w.owner.request(

@@ -125,6 +125,15 @@ describe('contrast', () => {
     expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 5)
     expect(contrastRatio('#336699', '#336699')).toBeCloseTo(1, 5)
   })
+  it('refuses an accent that cannot be seen on the background, since the brand name is drawn in it', () => {
+    const faint = coloursProblem({ background: '#14213d', text: '#ffffff', accent: '#1a2a4a' })
+    expect(faint).toMatch(/accent/i)
+    expect(faint).toMatch(/brand name/i)
+    // 3 to 1 is enough; the text still needs 4.5.
+    expect(coloursProblem({ background: '#14213d', text: '#ffffff', accent: '#fca311' })).toBeNull()
+    expect(coloursProblem({ background: '#ffffff', text: '#000000', accent: '#767676' })).toBeNull()
+    expect(coloursProblem({ background: '#ffffff', text: '#000000', accent: '#cccccc' })).toMatch(/accent/i)
+  })
   it('accepts the standard colours and refuses low contrast and bad values in plain words', () => {
     expect(coloursProblem(DEFAULT_POST_COLOURS)).toBeNull()
     const low = coloursProblem({ background: '#eeeeee', text: '#ffffff', accent: '#000000' })

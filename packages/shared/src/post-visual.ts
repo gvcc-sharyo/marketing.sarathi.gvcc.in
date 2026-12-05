@@ -59,7 +59,8 @@ export function contrastRatio(a: string, b: string): number {
 }
 
 // Plain words about three colours the owner typed, or null when they will do: each must be #rrggbb, and the text
-// must read on the background (WCAG 4.5).
+// must read on the background (WCAG 4.5) and the accent, which the brand name is drawn in, must stand out from it
+// (WCAG 3 for large text, R83).
 export function coloursProblem(c: PostColours): string | null {
   for (const [name, value] of [
     ['background', c.background],
@@ -70,6 +71,8 @@ export function coloursProblem(c: PostColours): string | null {
       return `The ${name} colour must be written like #14213d (a # and six letters or digits).`
   if (contrastRatio(c.text, c.background) < 4.5)
     return 'The text would be hard to read on that background. Choose a lighter text on a dark background, or the other way round.'
+  if (contrastRatio(c.accent, c.background) < 3)
+    return 'The accent colour would be hard to see on that background, and the brand name is drawn in it. Choose an accent that stands out more.'
   return null
 }
 

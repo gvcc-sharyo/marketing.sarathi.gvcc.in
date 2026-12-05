@@ -23,6 +23,7 @@ export const ACTIONS: Record<string, string> = {
   'content.slot_restarted': 'Wrote a stopped post again',
   'brand.post_colours_set': 'Changed the colours of post pictures',
   'content.auto_plan_set': 'Changed whether weeks are planned by itself',
+  'content.auto_plan_note_set': 'Updated the note about the weekly plan',
   'onboarding.brief_started': 'Started writing the strategy brief',
   'onboarding.brief_revision_not_started': 'Could not start the next brief revision',
   'onboarding.gate_passed': 'Passed gate 1: the strategy brief is approved',

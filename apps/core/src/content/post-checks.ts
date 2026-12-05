@@ -38,12 +38,15 @@ const phrasePattern = (phrase: string) => new RegExp(`(?<![\\p{L}\\p{N}])${phras
 
 function secondAction(variant: PostVariant): string | null {
   const links = new Set(
-    [...variant.caption.matchAll(LINK)].map((found) => found[0].replace(/[.,;:!?]+$/, '').toLowerCase()),
+    [variant.caption, ...variant.hashtags]
+      .flatMap((text) => [...text.matchAll(LINK)])
+      .map((found) => found[0].replace(/[.,;:!?]+$/, '').toLowerCase()),
   )
   if (links.size > 1) return 'The caption holds more than one link: ask the reader for one thing only.'
   const own = variant.callToAction.toLowerCase()
   const places = [
     variant.caption,
+    ...variant.hashtags,
     variant.visual.headline,
     ...(variant.visual.subline === null ? [] : [variant.visual.subline]),
   ]

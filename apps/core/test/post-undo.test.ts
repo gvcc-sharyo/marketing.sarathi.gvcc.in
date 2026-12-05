@@ -90,7 +90,7 @@ describe('undoing an approval', () => {
     expect((await undoVia(w.approver, post)).status).toBe(201)
   })
 
-  it('works on an edited post, and after the facts moved it waits as check_failed with the reason', async () => {
+  it('works on an edited post, and after a forbidden word was added it waits as check_failed with the reason', async () => {
     const post = await waitingPost(w)
     const edited = await editVia(w.owner, post, CLEAN)
     const second = { ...post, versionId: edited.json.versionId as string }

@@ -71,6 +71,52 @@ describe('the weekly tick and its note', () => {
   })
 })
 
+describe('who else clears the note, and the audit of the tick', () => {
+  const setNote = (brandId: string, note: string) =>
+    w.q('update app.brand set auto_plan_note = $2 where id = $1', [brandId, note])
+
+  it('a person planning the week from Content clears it', async () => {
+    const made = await w.approvedBrief({ team: true })
+    await setNote(made.brandId, 'The strategy brief is not approved yet, so the week was not planned.')
+    const planned = await w.owner.request('POST', contentPath(made.brandId, '/plan'), {
+      body: { weekStart: '2026-12-07' },
+    })
+    expect(planned.status, JSON.stringify(planned.json)).toBe(200)
+    expect(await noteOf(made.brandId)).toBeNull()
+    expect((await w.owner.request('GET', contentPath(made.brandId, '/today'))).json.autoPlanNote).toBeNull()
+  })
+
+  it('switching planning off, or on, clears it: an old reason is not shown beside a new choice', async () => {
+    const made = await w.fresh({ team: true })
+    for (const enabled of [false, true]) {
+      await setNote(made.brandId, 'An old reason.')
+      const reply = await w.owner.request('PUT', contentPath(made.brandId, '/auto-plan'), {
+        body: { enabled },
+      })
+      expect(reply.status).toBe(200)
+      expect(await noteOf(made.brandId)).toBeNull()
+    }
+  })
+
+  it('the tick audits a note it writes or clears, and nothing when the note stays as it was', async () => {
+    const bare = await w.fresh({ team: true })
+    await optIn(bare.brandId)
+    w.jobs.now = () => TEST_NOW
+    const entries = () =>
+      w.q(
+        `select detail from audit.log where brand_id = $1 and action = 'content.auto_plan_note_set' order by seq`,
+        [bare.brandId],
+      )
+    await planDue(w.stack.appPool, w.jobs)
+    expect(await entries()).toEqual([
+      { detail: { note: 'The strategy brief is not approved yet, so the week was not planned.' } },
+    ])
+    // The same refusal again changes nothing, so writes nothing.
+    await planDue(w.stack.appPool, w.jobs)
+    expect(await entries()).toHaveLength(1)
+  })
+})
+
 describe('two posts of one channel, day and topic', () => {
   // A brief that asks for 21 posts a week, whose themes' two topics read the same: several land on one day with one topic.
   async function collidingBrand() {
