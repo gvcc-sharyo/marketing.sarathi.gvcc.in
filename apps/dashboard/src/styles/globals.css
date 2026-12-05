@@ -1979,3 +1979,110 @@ a.inherit {
     flex: 1 1 100%;
   }
 }
+
+/* ---------- the calendar: seven columns on a desk, one section per day on a phone ---------- */
+.cal-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.cal-nav .btn {
+  min-height: 44px;
+}
+.cal-week-name {
+  margin-left: auto;
+}
+.cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.cal-day {
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.cal-day-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+.cal-slots {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cal-slot {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--radius-s);
+  background: var(--ground);
+  border: 1px solid var(--line-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cal-actions .btn,
+.cal-move .btn {
+  min-height: 44px;
+}
+.cal-move {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+.cal-move .input {
+  min-height: 44px;
+}
+@media (max-width: 1180px) {
+  .cal-week {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .cal-week {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cal-week-name {
+    margin-left: 0;
+    flex: 1 1 100%;
+  }
+  .cal-actions .btn {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------- settings: colours for post pictures ---------- */
+.colour-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.colour-preview {
+  width: 160px;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--line-2);
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+@media (max-width: 640px) {
+  .colour-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

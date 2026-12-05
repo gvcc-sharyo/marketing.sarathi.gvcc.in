@@ -8,6 +8,7 @@ import { useLoad } from '../api/use-load'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
 import { words } from './format'
+import { PostColoursSection } from './PostColours'
 
 export type Brand = z.infer<typeof brandReply>
 
@@ -26,7 +27,7 @@ const AREAS = [
   {
     path: 'approvals',
     label: 'Approval settings',
-    about: 'When approvers are reminded and when items escalate',
+    about: 'When approvers are reminded, when items escalate, and what can be approved at once',
   },
   { path: 'audit', label: 'Audit log', about: 'Who did what, and the chain check' },
 ]
@@ -74,6 +75,9 @@ export function BrandSettingsView({ brandId, brand }: { brandId: string; brand: 
           </Link>
         </div>
       </section>
+
+      {/* Setting the colours needs edit_profile, which is exactly who may open these settings. */}
+      <PostColoursSection brandId={brandId} />
 
       <section className="sec" aria-labelledby="h-areas">
         <div className="sec-head">

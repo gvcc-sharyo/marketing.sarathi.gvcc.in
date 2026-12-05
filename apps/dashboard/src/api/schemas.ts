@@ -398,8 +398,8 @@ export const approvalSettingsReply = z.strictObject({
   firstReminderAfterMinutes: z.number().int().positive(),
   reminderGapMinutes: z.number().int().positive(),
   reminderCount: z.number().int().min(1).max(5),
-  // Read from M14 on; the settings screen that shows it comes with the calendar task.
-  bulkKinds: z.array(z.enum(['social_post', 'article'])).optional(),
+  // The kinds that may be approved several at once; only these two can ever be listed.
+  bulkKinds: z.array(z.enum(['social_post', 'article'])),
 })
 
 export const alert = z.strictObject({
@@ -837,7 +837,23 @@ export const planSlot = z.looseObject({
 })
 export const contentPlanReply = z.looseObject({
   autoPlan: z.boolean(),
-  plans: z.array(z.looseObject({ id: z.string(), weekStart: z.string(), slots: z.array(planSlot) })),
+  // Why the weekly tick last did not plan, in plain words (null when it did or has not run).
+  autoPlanNote: z.string().nullable().default(null),
+  plans: z.array(
+    z.looseObject({
+      id: z.string(),
+      weekStart: z.string(),
+      // Two posts of one day and topic that the plan made one, in plain words.
+      planNote: z.string().nullable().default(null),
+      slots: z.array(planSlot),
+    }),
+  ),
+})
+// POST content/slots/:id/stop, /move and /restart: the slot and what became of it.
+export const slotActionReply = z.looseObject({ slotId: z.string() })
+// GET and PUT post-colours: three #rrggbb colours, or null for the standard ones.
+export const postColoursReply = z.strictObject({
+  colours: z.strictObject({ background: z.string(), text: z.string(), accent: z.string() }).nullable(),
 })
 export const planStartedReply = z.looseObject({
   planId: z.string(),

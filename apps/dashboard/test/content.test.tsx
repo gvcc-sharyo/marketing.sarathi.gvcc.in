@@ -155,6 +155,28 @@ describe('the Content screen, driven', () => {
     expect(dom.text()).toContain('Planning every week by itself: off')
   })
 
+  it('shows why the weekly plan did not run, and a note about two posts made one', async () => {
+    await open({
+      autoPlan: true,
+      autoPlanNote: 'No strategy brief is approved yet, so nothing was planned.',
+      plans: [
+        {
+          id: 'p1',
+          weekStart: '2026-12-07',
+          planNote: 'Two posts about Coatings on Tuesday were made one.',
+          slots: [slot()],
+        },
+      ],
+    })
+    expect(dom.text()).toContain('No strategy brief is approved yet, so nothing was planned.')
+    expect(dom.text()).toContain('Two posts about Coatings on Tuesday were made one.')
+  })
+
+  it('shows no note when the platform sends none', async () => {
+    await open(plan([slot()]))
+    expect(dom.host.querySelectorAll('.callout')).toHaveLength(0)
+  })
+
   it('lists each week with day, channel, theme, topic and plain state words, never a code', async () => {
     const slots = (Object.keys(SLOT_STATES) as string[]).map((state, i) =>
       slot({

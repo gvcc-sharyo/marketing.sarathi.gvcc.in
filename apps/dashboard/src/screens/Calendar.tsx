@@ -1,0 +1,240 @@
+'use client'
+import Link from 'next/link'
+import { useState } from 'react'
+import type { z } from 'zod'
+import { ApiError, api } from '../api/client'
+import { roleIn } from '../api/session'
+import { contentPlanReply, slotActionReply } from '../api/schemas'
+import { useLoad } from '../api/use-load'
+import { LoadError } from '../frame/LoadError'
+import { useShell } from '../frame/shell-context'
+import {
+  NOTHING_THIS_DAY,
+  NOTHING_THIS_WEEK,
+  PUBLISHING_LEGEND,
+  SLOT_STATES,
+  channelName,
+  dayName,
+  slotProblem,
+  stopQuestion,
+  weekName,
+} from './content-words'
+
+type Plan = z.infer<typeof contentPlanReply>['plans'][number]
+type Slot = Plan['slots'][number]
+
+const addDays = (day: string, days: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+
+// Today in India (the platform's own clock for days), as YYYY-MM-DD.
+const istToday = (): string => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10)
+
+// The Monday of the week a day is in.
+function mondayOf(day: string): string {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay() // 0 is Sunday
+  return addDays(day, -((weekday + 6) % 7))
+}
+
+// A slot that is already stopped, or was not approved, has nothing to stop or move.
+const STOPPABLE = new Set(['planned', 'in_production', 'awaiting_approval', 'approved', 'needs_decision'])
+
+function SlotCard(props: {
+  brandId: string
+  slot: Slot
+  days: string[]
+  canAct: boolean
+  isOwner: boolean
+  busy: boolean
+  confirming: boolean
+  picked: string
+  onPick: (day: string) => void
+  onMove: () => void
+  onAskStop: () => void
+  onStop: () => void
+  onKeep: () => void
+  onRestart: () => void
+}) {
+  const { slot } = props
+  const state = SLOT_STATES[slot.state] ?? { label: slot.state, tone: '' }
+  const stopped = slot.state === 'stopped'
+  return (
+    <li className="cal-slot">
+      <div className="row wrap">
+        <span className={`tag ${state.tone}`}>{state.label}</span>
+        <span className="muted small">{channelName(slot.channel)}</span>
+      </div>
+      <b className="cal-topic">{slot.topic}</b>
+      {slot.reason ? <div className="small slot-reason">{slot.reason}</div> : null}
+      {props.confirming ? (
+        <div className="callout warn" role="group" aria-label="Stop this slot?">
+          <p>{stopQuestion(slot.state)}</p>
+          <div className="cal-actions">
+            <button className="btn danger" type="button" disabled={props.busy} onClick={props.onStop}>
+              Yes, stop this slot
+            </button>
+            <button className="btn" type="button" disabled={props.busy} onClick={props.onKeep}>
+              Keep it
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="cal-actions">
+          {slot.itemId ? (
+            <Link className="btn" href={`/b/${props.brandId}/inbox/${slot.itemId}`}>
+              Open
+            </Link>
+          ) : null}
+          {props.canAct && !stopped && props.days.length > 0 ? (
+            <span className="cal-move">
+              <label className="muted small" htmlFor={`move-day-${slot.id}`}>
+                Move to
+              </label>
+              <select
+                id={`move-day-${slot.id}`}
+                className="input"
+                value={props.picked}
+                onChange={(event) => props.onPick(event.target.value)}
+              >
+                {props.days.map((d) => (
+                  <option key={d} value={d}>
+                    {dayName(d)}
+                  </option>
+                ))}
+              </select>
+              <button className="btn" type="button" disabled={props.busy} onClick={props.onMove}>
+                Move
+              </button>
+            </span>
+          ) : null}
+          {props.canAct && STOPPABLE.has(slot.state) ? (
+            <button className="btn ghost" type="button" disabled={props.busy} onClick={props.onAskStop}>
+              Stop this slot
+            </button>
+          ) : null}
+          {props.isOwner && stopped ? (
+            <button className="btn primary" type="button" disabled={props.busy} onClick={props.onRestart}>
+              Write it again
+            </button>
+          ) : null}
+        </div>
+      )}
+    </li>
+  )
+}
+
+// The week as a calendar: seven days, each with the slots planned for it. On a phone the days stack, one after the
+// other. Moving a slot is a day picker (no dragging), stopping asks first and says what happens to the post, and
+// only the platform owner can write a stopped slot again. A viewer reads it with no buttons.
+export function CalendarScreen({ brandId, today }: { brandId: string; today?: string }) {
+  const { session } = useShell()
+  const role = roleIn(session, brandId)
+  const canAct = role === 'owner' || role === 'brand_admin' || role === 'approver'
+  const isOwner = role === 'owner'
+  const now = today ?? istToday()
+  const loaded = useLoad(() => api(contentPlanReply, 'GET', `/brands/${brandId}/content/plan`), brandId)
+  const [weekStart, setWeekStart] = useState(() => mondayOf(now))
+  const [picked, setPicked] = useState<Record<string, string>>({})
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  const act = async (slotId: string, what: 'move' | 'stop' | 'restart', body: object) => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      await api(slotActionReply, 'POST', `/brands/${brandId}/content/slots/${slotId}/${what}`, body)
+      setConfirming(null)
+      await loaded.refresh()
+    } catch (error) {
+      setProblem(slotProblem(error, what))
+      setConfirming(null)
+      if (error instanceof ApiError && error.status === 404) await loaded.refresh()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const plan = loaded.state === 'ready' ? loaded.data.plans.find((p) => p.weekStart === weekStart) : undefined
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+
+  return (
+    <main id="content" className="page">
+      <div className="page-head">
+        <div>
+          <h1>Calendar</h1>
+          <p>The posts planned for each day. Nothing goes out until you approve it.</p>
+        </div>
+      </div>
+      {problem ? (
+        <div className="callout danger mb-4" role="alert">
+          {problem}
+        </div>
+      ) : null}
+      {loaded.state === 'loading' ? <p className="muted">Loading…</p> : null}
+      {loaded.state === 'error' ? (
+        <LoadError what="the calendar" error={loaded.error} onRetry={loaded.retry} />
+      ) : null}
+      {loaded.state === 'ready' ? (
+        <>
+          <div className="cal-nav">
+            <button className="btn" type="button" onClick={() => setWeekStart(addDays(weekStart, -7))}>
+              Previous
+            </button>
+            <button className="btn" type="button" onClick={() => setWeekStart(mondayOf(now))}>
+              This week
+            </button>
+            <button className="btn" type="button" onClick={() => setWeekStart(addDays(weekStart, 7))}>
+              Next
+            </button>
+            <h2 className="h3 cal-week-name">{weekName(weekStart)}</h2>
+          </div>
+          {plan?.planNote ? <div className="callout warn mb-4">{plan.planNote}</div> : null}
+          {!plan ? <div className="callout mb-4">{NOTHING_THIS_WEEK}</div> : null}
+          <div className="cal-week">
+            {days.map((day) => {
+              const slots = plan?.slots.filter((s) => s.day === day) ?? []
+              return (
+                <section key={day} className="panel cal-day" data-day={day} aria-labelledby={`h-${day}`}>
+                  <h3 id={`h-${day}`} className="cal-day-name">
+                    {dayName(day)}
+                  </h3>
+                  {slots.length === 0 ? (
+                    <p className="muted small">{NOTHING_THIS_DAY}</p>
+                  ) : (
+                    <ul className="cal-slots">
+                      {slots.map((slot) => {
+                        const others = days.filter((d) => d !== slot.day && d >= now)
+                        return (
+                          <SlotCard
+                            key={slot.id}
+                            brandId={brandId}
+                            slot={slot}
+                            days={others}
+                            canAct={canAct}
+                            isOwner={isOwner}
+                            busy={busy}
+                            confirming={confirming === slot.id}
+                            picked={picked[slot.id] ?? others[0] ?? ''}
+                            onPick={(d) => setPicked({ ...picked, [slot.id]: d })}
+                            onMove={() =>
+                              void act(slot.id, 'move', { day: picked[slot.id] ?? others[0] ?? '' })
+                            }
+                            onAskStop={() => setConfirming(slot.id)}
+                            onStop={() => void act(slot.id, 'stop', {})}
+                            onKeep={() => setConfirming(null)}
+                            onRestart={() => void act(slot.id, 'restart', {})}
+                          />
+                        )
+                      })}
+                    </ul>
+                  )}
+                </section>
+              )
+            })}
+          </div>
+          <p className="muted small mt-4">{PUBLISHING_LEGEND}</p>
+        </>
+      ) : null}
+    </main>
+  )
+}
