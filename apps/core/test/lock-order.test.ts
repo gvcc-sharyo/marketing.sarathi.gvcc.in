@@ -5,7 +5,9 @@ import type { PoolClient } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { registerSummaryHandlers } from '../src/agents/register.ts'
 import { tick } from '../src/approvals/requests.ts'
-import { approve } from '../src/approvals/service.ts'
+import { approve, askForChanges } from '../src/approvals/service.ts'
+import type { ChangeHandlers } from '../src/content/change-handlers.ts'
+import { registerSocialPostChangeHandler } from '../src/content/post-change.ts'
 import { editPost, undoApproval } from '../src/content/post-edit.ts'
 import { moveSlot, stopSlot } from '../src/content/slots.ts'
 import { ManualClock } from '../src/notify/doubles.ts'
@@ -503,5 +505,45 @@ describe('one lock order across release, the approvals tick and results', () => 
       ),
     )
     expect(moved).toEqual({ slotId, day: '2026-12-10' })
+  }, 60_000)
+
+  it('asking for changes takes the slot before the post: stopping the same waiting post does not deadlock it', async () => {
+    const post = await waitingPost('lock-order-ask')
+    const slotId = await slotOf(post)
+    const handlers: ChangeHandlers = new Map()
+    registerSocialPostChangeHandler(handlers, jobs)
+    // A stop holds the slot and then wants the post's version state row. The request for changes must not hold that
+    // row while it waits for the slot.
+    const holding = await holder()
+    try {
+      await holding.query('select 1 from app.content_plan_slot where id = $1 for update', [slotId])
+      const asking = askForChanges(
+        stack.appPool,
+        { ...jobs, changeHandlers: handlers },
+        {
+          brandId: post.brandId,
+          itemId: post.itemId,
+          versionId: post.versionId,
+          actor: { kind: 'user', userId: adminId },
+          role: 'platform_owner',
+          comment: 'Shorter, please.',
+        },
+      ).then(
+        (value) => value,
+        (error: unknown) => error,
+      )
+      await untilSomeoneWaitsOnALock()
+      await holding.query('select 1 from app.content_item where id = $1 for update', [post.itemId])
+      await holding.query(
+        'select 1 from app.content_version_state where content_version_id = $1 for update',
+        [post.versionId],
+      )
+      await holding.query('commit')
+      expect(await asking).toMatchObject({ approvalId: expect.any(String) })
+    } finally {
+      await holding.query('rollback').catch(() => undefined)
+      holding.release()
+    }
+    expect(await stateOf(post.versionId)).toBe('rejected')
   }, 60_000)
 })

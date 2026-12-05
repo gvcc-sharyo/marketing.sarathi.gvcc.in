@@ -24,8 +24,27 @@ const needsDecision = (client: PoolClient, brandId: string, slotId: string, reas
     [brandId, slotId, reason],
   )
 
+// The post's slot, with its job's control row first as stopping a slot takes them (slots.ts): the slot comes before the
+// version's state row everywhere, so a stop and a request for changes on one post cannot wait on each other.
+async function lockSlotOfItem(client: PoolClient, ctx: { brandId: string; itemId: string }): Promise<void> {
+  const peek = await client.query<{ job_id: string | null }>(
+    'select job_id from app.content_plan_slot where brand_id = $1 and content_item_id = $2',
+    [ctx.brandId, ctx.itemId],
+  )
+  const jobId = peek.rows[0]?.job_id ?? null
+  if (jobId !== null)
+    await client.query('select 1 from app.job_control where brand_id = $1 and job_id = $2 for update', [
+      ctx.brandId,
+      jobId,
+    ])
+  await client.query(
+    'select 1 from app.content_plan_slot where brand_id = $1 and content_item_id = $2 for update',
+    [ctx.brandId, ctx.itemId],
+  )
+}
+
 export function socialPostChangeHandler(deps: ContentDeps): ChangeHandler {
-  return async (client, ctx) => {
+  const handler: ChangeHandler = async (client, ctx) => {
     const found = await client.query<SlotToWrite>(
       `select id, channel, day::text as day, theme, topic from app.content_plan_slot
         where brand_id = $1 and content_item_id = $2 for update`,
@@ -80,6 +99,8 @@ export function socialPostChangeHandler(deps: ContentDeps): ChangeHandler {
     )
     return { notStarted: outcome.refused.code }
   }
+  handler.lockFirst = lockSlotOfItem
+  return handler
 }
 
 export function registerSocialPostChangeHandler(handlers: ChangeHandlers, deps: ContentDeps): void {
