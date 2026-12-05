@@ -75,6 +75,7 @@ const SHOWN_AS_SENT = new Set([
   'agent_unavailable',
   'queue_busy',
   'week_start_invalid',
+  'week_paused',
 ])
 
 export function planProblem(error: unknown): string {
