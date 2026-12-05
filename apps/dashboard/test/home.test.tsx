@@ -26,12 +26,12 @@ const HomeBlocks = (props: Omit<Parameters<typeof Blocks>[0], 'canSeeDeadLetters
 const headings = (html: string) => [...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1])
 
 describe('the home screen', () => {
-  it('shows the four blocks in order: results, progress, waiting for you, problems', () => {
+  it('shows the four blocks in order: Today first, then results, progress, problems', () => {
     const html = renderToStaticMarkup(<HomeBlocks brandId={brandId} home={full} now={NOW} />)
-    expect(headings(html)).toEqual(['Results', 'Progress', 'Waiting for you', 'Problems'])
+    expect(headings(html)).toEqual(['Today', 'Results', 'Progress', 'Problems'])
     expect(html).toContain('$1.234567')
-    expect(html).toContain('3 items')
     expect(html).toContain(`href="/b/${brandId}/inbox"`)
+    expect(html).not.toContain('Waiting for you')
   })
 
   it('leaves out a block whose data is null for the role', () => {
@@ -42,23 +42,16 @@ describe('the home screen', () => {
     const approver = { ...full, results: null, progress: null }
     expect(
       headings(renderToStaticMarkup(<HomeBlocks brandId={brandId} home={approver} now={NOW} />)),
-    ).toEqual(['Waiting for you', 'Problems'])
+    ).toEqual(['Today', 'Problems'])
   })
 
   it('shows problems only when a count is above zero', () => {
     const calm = { ...full, problems: { deadJobs: 0, openAlerts: 0, reviewCalls: 0 } }
     const html = renderToStaticMarkup(<HomeBlocks brandId={brandId} home={calm} now={NOW} />)
-    expect(headings(html)).toEqual(['Results', 'Progress', 'Waiting for you'])
+    expect(headings(html)).toEqual(['Today', 'Results', 'Progress'])
     const one = { ...full, problems: { deadJobs: 0, openAlerts: 0, reviewCalls: 1 } }
     expect(headings(renderToStaticMarkup(<HomeBlocks brandId={brandId} home={one} now={NOW} />))).toContain(
       'Problems',
-    )
-  })
-
-  it('says nothing waits when the queue is empty', () => {
-    const empty = { ...full, waiting: { awaitingApproval: 0, oldestWaitingSince: null } }
-    expect(renderToStaticMarkup(<HomeBlocks brandId={brandId} home={empty} now={NOW} />)).toContain(
-      'Nothing is waiting for your approval',
     )
   })
 

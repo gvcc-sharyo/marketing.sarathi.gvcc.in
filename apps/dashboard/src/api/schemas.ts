@@ -347,6 +347,46 @@ export const changesRequestedReply = z.strictObject({
   notStarted: z.string().optional(),
 })
 export const commentReply = z.strictObject({ ok: z.literal(true) })
+// M14: the Today read (GET content/today), one card per post waiting or needing a decision.
+export const todayCard = z.strictObject({
+  itemId: z.string().nullable(),
+  versionId: z.string().nullable(),
+  hash: z.string().nullable(),
+  hashScheme: z.string().nullable(),
+  kind: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  channel: z.string().nullable(),
+  day: z.string().nullable(),
+  // The post's picture as svg text; shown only as an image.
+  thumbnail: z.string().nullable(),
+  check: z.strictObject({ passed: z.boolean(), reason: z.string().nullable() }),
+  waitingSince: iso,
+  overdue: z.boolean(),
+  oneTap: z.boolean(),
+})
+export const todayReply = z.strictObject({
+  cards: z.array(todayCard),
+  more: z.number().int().nonnegative(),
+  bulk: z.strictObject({ allowed: z.boolean(), count: z.number().int().nonnegative() }),
+  beingWritten: z.number().int().nonnegative(),
+  plannedThisWeek: z.boolean(),
+  autoPlan: z.boolean(),
+  autoPlanNote: z.string().nullable(),
+})
+// POST content/approve-bulk: what was approved and what was skipped, with a plain reason for each.
+export const bulkApproveReply = z.strictObject({
+  approved: z.array(z.strictObject({ itemId: z.string(), approvalId: z.string() })),
+  skipped: z.array(z.strictObject({ itemId: z.string(), code: z.string(), message: z.string() })),
+})
+// POST content/:itemId/post-edit and .../versions/:versionId/undo: the new version and why it did not pass.
+export const postRevisionReply = z.strictObject({
+  versionId: z.uuid(),
+  number: z.number().int().positive(),
+  state: z.enum(['awaiting_approval', 'check_failed']),
+  failed: z.array(z.string()),
+})
+
 export const versionCreatedReply = z.strictObject({
   versionId: z.uuid(),
   number: z.number().int().positive(),

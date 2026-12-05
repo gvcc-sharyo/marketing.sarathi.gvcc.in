@@ -1863,3 +1863,70 @@ a.inherit {
     margin: 0 auto;
   }
 }
+
+/* ---------- Today on Home: one card per post waiting ---------- */
+.today-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.today-list {
+  display: grid;
+  gap: 14px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.today-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.today-pic {
+  display: block;
+  width: 112px;
+  height: 112px;
+  object-fit: cover;
+  border-radius: var(--radius-m);
+  background: var(--line-2);
+}
+.today-main {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.today-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.today-actions .btn,
+.today-head .btn {
+  min-height: 44px;
+}
+.today-skipped {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.today-done {
+  background: var(--ground);
+}
+@media (max-width: 640px) {
+  .today-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .today-pic {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    max-height: 280px;
+  }
+  .today-actions .btn,
+  .today-head .btn {
+    flex: 1 1 100%;
+  }
+}

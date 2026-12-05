@@ -1,0 +1,298 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { TodayBlock } from '../src/screens/Today'
+import { Dom, brandId, sessionAs } from './dom-support'
+
+const dom = new Dom()
+beforeEach(() => dom.start())
+afterEach(() => dom.stop())
+
+const T = '2026-12-07T08:00:00.000Z'
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><text>Paint, protected</text></svg>'
+const idOf = (n: number) => `a0000000-0000-4000-8000-00000000000${n}`
+const versionOf = (n: number) => `b0000000-0000-4000-8000-00000000000${n}`
+
+const card = (n: number, over: Record<string, unknown> = {}) => ({
+  itemId: idOf(n),
+  versionId: versionOf(n),
+  hash: `sha256:${String(n).repeat(64)}`,
+  hashScheme: 'cv1',
+  kind: 'social_post',
+  title: `instagram post: Topic ${n}`,
+  summary: `Caption number ${n} for the paint.`,
+  channel: 'instagram',
+  day: '2026-12-08',
+  thumbnail: SVG,
+  check: { passed: true, reason: null },
+  waitingSince: T,
+  overdue: false,
+  oneTap: true,
+  ...over,
+})
+
+const today = (cards: unknown[], over: Record<string, unknown> = {}) => ({
+  cards,
+  more: 0,
+  bulk: { allowed: true, count: cards.length },
+  beingWritten: 0,
+  plannedThisWeek: true,
+  autoPlan: false,
+  autoPlanNote: null,
+  ...over,
+})
+
+const mountToday = async (body: unknown, role: 'owner' | 'approver' = 'approver') => {
+  dom.replies.push({ status: 200, body })
+  await dom.mount(
+    <TodayBlock brandId={brandId} isOwner={role === 'owner'} canApprove />,
+    sessionAs(role === 'owner' ? 'owner' : 'approver'),
+  )
+}
+
+describe('the Today block: cards', () => {
+  it('shows a passed post with its picture, summary, check result, Approve and Look closer', async () => {
+    await mountToday(today([card(1)]))
+    expect(dom.text()).toContain('instagram post: Topic 1')
+    expect(dom.text()).toContain('Caption number 1 for the paint.')
+    expect(dom.text()).toContain('Passed all checks')
+    expect(dom.text()).toContain('1 post is waiting for you')
+    expect(dom.button('Approve')).toBeTruthy()
+    const look = [...dom.host.querySelectorAll('a')].find((a) => a.textContent === 'Look closer')
+    expect(look?.getAttribute('href')).toBe(`/b/${brandId}/inbox/${idOf(1)}`)
+    const img = dom.host.querySelector('img')
+    expect(img?.getAttribute('src')).toMatch(/^data:image\/svg\+xml;utf8,/)
+  })
+
+  it('shows the reason on a card that needs a decision, and no Approve', async () => {
+    await mountToday(
+      today(
+        [card(1, { check: { passed: false, reason: 'It has a second call to action.' }, oneTap: false })],
+        {
+          bulk: { allowed: true, count: 0 },
+        },
+      ),
+    )
+    expect(dom.text()).toContain('Needs your decision: It has a second call to action.')
+    expect(dom.buttons('Approve')).toHaveLength(0)
+    expect(dom.text()).toContain('Look closer')
+  })
+
+  it('gives a brief or any card that is not one-tap Look closer only', async () => {
+    await mountToday(today([card(1, { kind: 'strategy_brief', title: 'The brief', oneTap: false })]))
+    expect(dom.buttons('Approve')).toHaveLength(0)
+    expect(dom.text()).toContain('Look closer')
+  })
+
+  it('links a slot with no post to the plan instead of an item', async () => {
+    await mountToday(
+      today([
+        card(1, {
+          itemId: null,
+          versionId: null,
+          hash: null,
+          hashScheme: null,
+          thumbnail: null,
+          oneTap: false,
+          check: { passed: false, reason: 'The writer could not finish this one.' },
+        }),
+      ]),
+    )
+    const link = [...dom.host.querySelectorAll('a')].find((a) => a.textContent === 'Open the plan')
+    expect(link?.getAttribute('href')).toBe(`/b/${brandId}/content`)
+    expect(dom.host.querySelector('img')).toBeNull()
+  })
+
+  it('renders a hostile picture as an image only, never as a script', async () => {
+    const evil =
+      '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><text>"><script>x</script></text></svg>'
+    await mountToday(today([card(1, { thumbnail: evil, title: '<script>alert(2)</script>' })]))
+    expect(dom.host.querySelector('script')).toBeNull()
+    expect(dom.host.querySelectorAll('img')).toHaveLength(1)
+  })
+
+  it('says how many more there are beyond the cards shown', async () => {
+    await mountToday(today([card(1)], { more: 4 }))
+    expect(dom.text()).toContain('4 more are waiting')
+  })
+})
+
+describe('the Today block: the bulk button', () => {
+  it('appears at two or more posts that passed, and not at one', async () => {
+    await mountToday(today([card(1), card(2)]))
+    expect(dom.text()).toContain('Approve all that passed (2)')
+    dom.stop()
+    dom.start()
+    await mountToday(today([card(1), card(2, { check: { passed: false, reason: 'x' }, oneTap: false })]))
+    expect(dom.text()).not.toContain('Approve all that passed')
+  })
+
+  it('asks first, listing the posts, and then approves each against its own hash', async () => {
+    await mountToday(today([card(1), card(2)]))
+    await dom.click('Approve all that passed (2)')
+    expect(dom.writes()).toHaveLength(0)
+    expect(dom.text()).toContain('Approve these 2 posts?')
+    dom.replies.push({
+      status: 200,
+      body: {
+        approved: [
+          { itemId: idOf(1), approvalId: 'p1' },
+          { itemId: idOf(2), approvalId: 'p2' },
+        ],
+        skipped: [],
+      },
+    })
+    await dom.click('Yes, approve these 2')
+    expect(dom.writes()).toHaveLength(1)
+    expect(dom.writes()[0]?.url).toContain('/content/approve-bulk')
+    expect(dom.writes()[0]?.body).toEqual({
+      items: [
+        { itemId: idOf(1), versionId: versionOf(1), hash: card(1).hash, hash_scheme: 'cv1' },
+        { itemId: idOf(2), versionId: versionOf(2), hash: card(2).hash, hash_scheme: 'cv1' },
+      ],
+    })
+    expect(dom.text()).toContain('Approved.')
+    expect(dom.buttons('Undo')).toHaveLength(2)
+  })
+
+  it('names what was skipped, in plain words, and refreshes the list', async () => {
+    await mountToday(today([card(1), card(2)]))
+    await dom.click('Approve all that passed (2)')
+    dom.replies.push(
+      {
+        status: 200,
+        body: {
+          approved: [{ itemId: idOf(1), approvalId: 'p1' }],
+          skipped: [{ itemId: idOf(2), code: 'stale_hash', message: 'It changed since you saw it.' }],
+        },
+      },
+      { status: 200, body: today([card(2, { hash: `sha256:${'9'.repeat(64)}` })]) },
+    )
+    await dom.click('Yes, approve these 2')
+    expect(dom.text()).toContain('1 post was left for you to look at')
+    expect(dom.text()).toContain('instagram post: Topic 2: It changed since you saw it.')
+    expect(dom.calls.at(-1)?.method).toBe('GET')
+  })
+
+  it('can be cancelled without sending anything', async () => {
+    await mountToday(today([card(1), card(2)]))
+    await dom.click('Approve all that passed (2)')
+    await dom.click('Cancel')
+    expect(dom.writes()).toHaveLength(0)
+    expect(dom.text()).toContain('Approve all that passed (2)')
+  })
+})
+
+describe('the Today block: approve and undo', () => {
+  it('approves the card with its own hash, then offers Undo for the rest of the visit', async () => {
+    await mountToday(today([card(1), card(2)]))
+    dom.replies.push({ status: 201, body: { approvalId: 'ap1' } })
+    await dom.click('Approve', 1)
+    expect(dom.writes()[0]?.url).toContain(`/content/${idOf(2)}/versions/${versionOf(2)}/approve`)
+    expect(dom.writes()[0]?.body).toEqual({ hash: card(2).hash, hash_scheme: 'cv1' })
+    expect(dom.text()).toContain('Approved.')
+    expect(dom.buttons('Undo')).toHaveLength(1)
+    expect(dom.buttons('Approve')).toHaveLength(1)
+  })
+
+  it('Undo calls the undo route, then reads Today again so the post is back waiting', async () => {
+    await mountToday(today([card(1)]))
+    dom.replies.push({ status: 201, body: { approvalId: 'ap1' } })
+    await dom.click('Approve')
+    dom.replies.push(
+      { status: 201, body: { versionId: versionOf(5), number: 2, state: 'awaiting_approval', failed: [] } },
+      { status: 200, body: today([card(1, { versionId: versionOf(5), hash: `sha256:${'5'.repeat(64)}` })]) },
+    )
+    await dom.click('Undo')
+    expect(dom.writes()[1]?.url).toContain(`/content/${idOf(1)}/versions/${versionOf(1)}/undo`)
+    expect(dom.buttons('Approve')).toHaveLength(1)
+    expect(dom.text()).not.toContain('Approved.')
+  })
+
+  it('shows the core plain message when Undo is refused', async () => {
+    await mountToday(today([card(1)]))
+    dom.replies.push({ status: 201, body: { approvalId: 'ap1' } })
+    await dom.click('Approve')
+    dom.replies.push({
+      status: 409,
+      body: {
+        error: {
+          code: 'cannot_undo',
+          message: 'This post has already been sent or scheduled and can no longer be taken back.',
+        },
+      },
+    })
+    await dom.click('Undo')
+    expect(dom.text()).toContain(
+      'This post has already been sent or scheduled and can no longer be taken back.',
+    )
+    expect(dom.buttons('Undo')).toHaveLength(1)
+  })
+
+  it('on a stale approval says so in plain words and reads Today again', async () => {
+    await mountToday(today([card(1)]))
+    dom.replies.push(
+      { status: 409, body: { error: { code: 'stale_hash', message: 'x' } } },
+      { status: 500, body: { error: { code: 'internal_error', message: 'x' } } },
+      { status: 200, body: today([card(1, { hash: `sha256:${'7'.repeat(64)}` })]) },
+    )
+    await dom.click('Approve')
+    expect(dom.text()).toContain('It changed since you saw it. The list is up to date now.')
+    expect(dom.buttons('Approve')).toHaveLength(1)
+  })
+
+  it('shows a plain sentence, not a code, when the platform cannot be reached', async () => {
+    await mountToday(today([card(1)]))
+    dom.replies.push({ status: 500, body: { error: { code: 'internal_error', message: 'boom' } } })
+    await dom.click('Approve')
+    expect(dom.text()).toContain('That did not work. Try again in a moment.')
+    expect(dom.text()).not.toContain('internal_error')
+  })
+})
+
+describe('the Today block: when nothing waits', () => {
+  it('says posts are being written, and when they appear', async () => {
+    await mountToday(today([], { beingWritten: 2, bulk: { allowed: true, count: 0 } }))
+    expect(dom.text()).toContain(
+      'Nothing is waiting for you yet. 2 posts are being written; they appear here when the checks pass.',
+    )
+  })
+
+  it('says nothing is planned, and gives the owner the button', async () => {
+    await mountToday(today([], { plannedThisWeek: false }), 'owner')
+    expect(dom.text()).toContain(
+      'Nothing is planned for the coming week. Press Plan the week, or switch on planning by itself.',
+    )
+    expect(dom.button('Plan the week')).toBeTruthy()
+  })
+
+  it('gives someone who is not the owner the sentence without the button', async () => {
+    await mountToday(today([], { plannedThisWeek: false }))
+    expect(dom.text()).toContain('Nothing is planned for the coming week.')
+    expect(dom.buttons('Plan the week')).toHaveLength(0)
+  })
+
+  it('says new posts appear after the weekly plan when all is quiet', async () => {
+    await mountToday(today([]))
+    expect(dom.text()).toContain(
+      'Nothing is waiting for you. New posts appear here after the weekly plan is written and checked.',
+    )
+  })
+
+  it('shows why the weekly plan did not run', async () => {
+    await mountToday(
+      today([], { autoPlanNote: 'No strategy brief is approved yet, so nothing was planned.' }),
+    )
+    expect(dom.text()).toContain('No strategy brief is approved yet, so nothing was planned.')
+  })
+
+  it('Plan the week asks the core to plan and reads Today again', async () => {
+    await mountToday(today([], { plannedThisWeek: false }), 'owner')
+    dom.replies.push(
+      { status: 201, body: { planId: 'p', slots: 3, alreadyPlanned: false } },
+      { status: 200, body: today([], { beingWritten: 3 }) },
+    )
+    await dom.click('Plan the week')
+    expect(dom.writes()[0]?.url).toContain('/content/plan')
+    expect(dom.text()).toContain('3 posts are being written')
+  })
+})
