@@ -13,11 +13,14 @@ import { svgDataUrl } from './PostPreview'
 import {
   ALL_APPROVED,
   BULK_HINT,
+  BULK_TEXT_MAX,
   CHANGED_SINCE,
   EMPTY_IDLE,
   EMPTY_NO_PLAN,
   EMPTY_NO_PLAN_VIEWER,
+  HIDE_TEXT,
   PASSED,
+  SHOW_TEXT,
   UNDO_HINT,
   bulkButton,
   bulkQuestion,
@@ -52,6 +55,26 @@ function Picture({ card }: { card: Card }) {
   )
 }
 
+// Everything an approval of the post covers, whole: the caption as written (its line breaks kept), the hashtags and
+// the call to action. What is approved is what is on screen.
+function PostText({ card }: { card: Card }) {
+  return (
+    <>
+      {card.caption ? <p className="today-caption">{card.caption}</p> : null}
+      {card.hashtags.length > 0 ? (
+        <p className="small today-line">
+          <span className="strong">Hashtags:</span> {card.hashtags.join(' ')}
+        </p>
+      ) : null}
+      {card.callToAction ? (
+        <p className="small today-line">
+          <span className="strong">What the reader should do:</span> {card.callToAction}
+        </p>
+      ) : null}
+    </>
+  )
+}
+
 function CardRow(props: {
   brandId: string
   card: Card
@@ -68,7 +91,7 @@ function CardRow(props: {
       <Picture card={card} />
       <div className="today-main">
         <b className="today-title">{card.title}</b>
-        {card.summary ? <p className="today-summary">{card.summary}</p> : null}
+        <PostText card={card} />
         <div className="row wrap">
           <span className={`tag ${passed ? 'ok' : 'danger'}`}>
             {passed ? PASSED : needsDecision(card.check.reason)}
@@ -182,6 +205,8 @@ export function TodayBlock({
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [busyId, setBusyId] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)
+  // The posts whose text the question shows, when it lists more than BULK_TEXT_MAX of them.
+  const [opened, setOpened] = useState<Set<string>>(new Set())
   const [bulkBusy, setBulkBusy] = useState(false)
   const [skipped, setSkipped] = useState<Array<{ title: string; message: string }> | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -274,6 +299,8 @@ export function TodayBlock({
       if (reply.skipped.length > 0) await loaded.refresh()
     } catch (error) {
       setProblem(todayProblem(error))
+      // The answer may never have come although the core approved some: show what the core holds now.
+      await loaded.refresh().catch(() => undefined)
     } finally {
       setBulkBusy(false)
     }
@@ -335,10 +362,32 @@ export function TodayBlock({
       {asking ? (
         <div className="panel pad stack" role="group" aria-label="Approve all that passed">
           <b>{bulkQuestion(oneTap.length)}</b>
-          <ul className="today-skipped">
-            {oneTap.map((c) => (
-              <li key={c.itemId}>{c.title}</li>
-            ))}
+          <ul className="today-bulk-list">
+            {oneTap.map((c) => {
+              const showText = oneTap.length <= BULK_TEXT_MAX || opened.has(c.itemId)
+              return (
+                <li key={c.itemId} className="today-bulk-item">
+                  <b>{c.title}</b>
+                  {showText ? <PostText card={c} /> : null}
+                  {oneTap.length > BULK_TEXT_MAX ? (
+                    <button
+                      className="btn ghost today-bulk-toggle"
+                      type="button"
+                      onClick={() =>
+                        setOpened((was) => {
+                          const next = new Set(was)
+                          if (next.has(c.itemId)) next.delete(c.itemId)
+                          else next.add(c.itemId)
+                          return next
+                        })
+                      }
+                    >
+                      {showText ? HIDE_TEXT : SHOW_TEXT}
+                    </button>
+                  ) : null}
+                </li>
+              )
+            })}
           </ul>
           <p className="muted small">{BULK_HINT}</p>
           <div className="today-actions">

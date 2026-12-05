@@ -23,7 +23,11 @@ export const bulkButton = (n: number): string => `Approve all that passed (${n})
 export const bulkQuestion = (n: number): string => `Approve these ${plural(n, 'post', 'posts')}?`
 export const bulkYes = (n: number): string => `Yes, approve these ${n}`
 export const BULK_HINT =
-  'Each one is approved as you see it here. Anything that changed since is left for you.'
+  'Each post is approved exactly as you see it here, with its whole text, hashtags and call to action. Anything that changed since is left for you.'
+export const SHOW_TEXT = 'Show text'
+export const HIDE_TEXT = 'Hide text'
+// More posts than this are listed by title, with their text on request (the cards above hold all of it).
+export const BULK_TEXT_MAX = 3
 
 export function skippedLine(n: number): string {
   return `${plural(n, 'post was', 'posts were')} left for you to look at:`

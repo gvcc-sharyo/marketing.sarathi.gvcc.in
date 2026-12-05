@@ -1,8 +1,9 @@
 import { withBrand } from '@mkt/db'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { readToday } from '../src/content/today.ts'
 import { markDead } from '../src/jobs/dead.ts'
 import { createVersion, moveState } from '../src/content/versions.ts'
-import { contentWorld, type ContentWorld } from './content-support.ts'
+import { contentWorld, TEST_NOW, type ContentWorld } from './content-support.ts'
 import { contentPath, editVia, viewerOf, waitingPost, writeSlot } from './post-support.ts'
 
 // Task 5 of M14: what waits for the owner, in one read for the Today block of Home.
@@ -49,7 +50,9 @@ describe('GET content/today', () => {
       overdue: false,
     })
     expect(passed.title).toMatch(/post: Open since 2019/)
-    expect(passed.summary).toBe('A caption that passed.')
+    expect(passed.caption).toBe('A caption that passed.')
+    expect(passed.hashtags).toEqual(expect.any(Array))
+    expect(passed.callToAction).toBe('Book a fitting')
     expect(passed.thumbnail).toMatch(/^<svg /)
     expect(passed.day).toMatch(/^2026-12-0\d$/)
     expect(passed.waitingSince).toEqual(expect.any(String))
@@ -67,6 +70,9 @@ describe('GET content/today', () => {
       hash: null,
       check: { passed: false, reason: 'The writer stopped before it finished.' },
       oneTap: false,
+      caption: '',
+      hashtags: [],
+      callToAction: null,
     })
     expect(body.bulk).toEqual({ allowed: true, count: 1 })
     expect(body.beingWritten).toBe(0)
@@ -75,13 +81,29 @@ describe('GET content/today', () => {
     expect(body.autoPlanNote).toBeNull()
   })
 
-  it('clips a long summary to 140 characters and counts the slots still being written', async () => {
-    const long = 'Word '.repeat(60).trim()
+  it('shows the whole caption with its line breaks, the hashtags and the call to action, and counts the slots still being written', async () => {
+    const long = `${'Word '.repeat(60).trim()}\n\nSecond paragraph, after a blank line.`
     const { brandId } = await waitingPost(w, long)
     const body = (await today(w.owner, brandId)).json
-    expect(body.cards[0].summary.length).toBeLessThanOrEqual(140)
-    expect(body.cards[0].summary.startsWith('Word Word')).toBe(true)
+    // Everything the approval covers is on the card: nothing is clipped.
+    expect(body.cards[0].caption).toBe(long)
+    expect(body.cards[0].caption.length).toBeGreaterThan(140)
+    expect(body.cards[0].callToAction).toBe('Book a fitting')
+    expect(body.cards[0]).not.toHaveProperty('summary')
     expect(body.beingWritten).toBe(2)
+  })
+
+  it('shows the hashtags of an edited post as typed', async () => {
+    const post = await waitingPost(w)
+    const edited = await editVia(w.owner, post, {
+      caption: 'Coated once, shining for years.',
+      hashtags: ['ceramic', 'pune'],
+      callToAction: 'Book a fitting',
+    })
+    expect(edited.status).toBe(201)
+    const card = (await today(w.owner, post.brandId)).json.cards[0]
+    expect(card.hashtags).toEqual(['ceramic', 'pune'])
+    expect(card.callToAction).toBe('Book a fitting')
   })
 
   it('shows nothing of another brand', async () => {
@@ -164,5 +186,47 @@ describe('GET content/today', () => {
     expect(body.cards).toHaveLength(30)
     expect(body.more).toBe(2)
     expect(body.cards[0]).toMatchObject({ kind: 'article', oneTap: false })
+  })
+
+  it('reads the pictures of the cards it returns only, not of every waiting post', async () => {
+    const { brandId } = await w.fresh({ team: true })
+    await withBrand(w.stack.appPool, brandId, async (client) => {
+      for (let i = 0; i < 33; i += 1) {
+        const item = (
+          await client.query<{ id: string }>(
+            `insert into app.content_item (brand_id, kind) values ($1, 'article') returning id`,
+            [brandId],
+          )
+        ).rows[0]!.id
+        const made = await createVersion(client, w.jobs, {
+          brandId,
+          contentItemId: item,
+          payload: {
+            kind: 'article',
+            language: 'en',
+            title: `Article ${i}`,
+            body: [{ type: 'paragraph', text: 'Hi' }],
+          },
+          createdBy: { kind: 'system' },
+          provenance: { visual_svg: `<svg>${'x'.repeat(2000)}</svg>` },
+        })
+        await moveState(client, w.jobs, made.versionId, 'in_checks', { kind: 'system' })
+        await moveState(client, w.jobs, made.versionId, 'awaiting_approval', { kind: 'system' })
+      }
+    })
+    // Counts the rows that come back from any query that reads the pictures.
+    let pictureRows = 0
+    const read = await withBrand(w.stack.appPool, brandId, async (client) => {
+      const query = client.query.bind(client) as (...args: unknown[]) => Promise<{ rows: unknown[] }>
+      ;(client as unknown as { query: unknown }).query = async (...args: unknown[]) => {
+        const result = await query(...args)
+        if (typeof args[0] === 'string' && args[0].includes('visual_svg')) pictureRows += result.rows.length
+        return result
+      }
+      return readToday(client, { brandId, now: TEST_NOW, seesBriefs: true })
+    })
+    expect(read.cards).toHaveLength(30)
+    expect(read.more).toBe(3)
+    expect(pictureRows).toBeLessThanOrEqual(30)
   })
 })

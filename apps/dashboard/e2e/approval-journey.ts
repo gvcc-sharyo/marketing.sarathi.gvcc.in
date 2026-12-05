@@ -117,6 +117,9 @@ export async function approvalJourney(
     // The picture is in the brand's colours.
     expect(decodeURIComponent((await picture.getAttribute('src'))!).toLowerCase()).toContain(BACKGROUND)
   }
+  // What the one-tap Approve covers is on the card: the whole caption and the call to action.
+  await expect(cards.locator('.today-caption')).toHaveCount(SLOTS)
+  await expect(cards.getByText('What the reader should do:')).toHaveCount(SLOTS)
   await layout(today)
   await shot('today')
   const [idA, idB, idC] = ids as [string, string, string]

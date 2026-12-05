@@ -1912,6 +1912,30 @@ a.inherit {
   margin: 6px 0 0;
   padding-left: 18px;
 }
+/* The whole caption, as written: line breaks kept, nothing clipped. */
+.today-caption {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.today-line {
+  margin: 0;
+}
+.today-bulk-list {
+  display: grid;
+  gap: 14px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.today-bulk-item {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.today-bulk-toggle {
+  justify-self: start;
+  min-height: 44px;
+}
 .today-done {
   background: var(--ground);
 }

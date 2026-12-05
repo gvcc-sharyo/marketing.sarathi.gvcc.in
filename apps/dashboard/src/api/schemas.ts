@@ -355,7 +355,10 @@ export const todayCard = z.strictObject({
   hashScheme: z.string().nullable(),
   kind: z.string(),
   title: z.string(),
-  summary: z.string(),
+  // Everything the approval covers, whole: the caption as written (line breaks kept), the hashtags, the call to action.
+  caption: z.string(),
+  hashtags: z.array(z.string()),
+  callToAction: z.string().nullable(),
   channel: z.string().nullable(),
   day: z.string().nullable(),
   // The post's picture as svg text; shown only as an image.
@@ -824,6 +827,8 @@ export const planState = z.enum([
   'approved',
   'needs_decision',
   'stopped',
+  // Its writer is held by a kill switch: not stopped by the person, so it cannot be written again.
+  'held',
   'rejected',
 ])
 export const planSlot = z.looseObject({

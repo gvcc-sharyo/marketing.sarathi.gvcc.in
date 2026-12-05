@@ -7,7 +7,6 @@ import { currentMondayIst } from './plan.ts'
 // first, oldest first, at most CARD_LIMIT.
 
 export const CARD_LIMIT = 30
-const SUMMARY_MAX = 140
 const WEEKS_BACK_DAYS = 56
 
 export interface TodayCard {
@@ -17,7 +16,11 @@ export interface TodayCard {
   hashScheme: string | null
   kind: string
   title: string
-  summary: string
+  // Everything the approval covers, whole and as written (R83): the caption with its line breaks, the hashtags and
+  // the call to action. A card of a slot with no post has an empty caption.
+  caption: string
+  hashtags: string[]
+  callToAction: string | null
   channel: string | null
   day: string | null
   // The version's picture as an SVG text (made by code); null for anything that has none.
@@ -39,6 +42,14 @@ export interface Today {
   autoPlanNote: string | null
 }
 
+// What the order and the counts need: no payload and no picture.
+interface WaitingRow {
+  item_id: string
+  version_id: string
+  kind: string
+  state: string
+}
+
 interface VersionRow {
   item_id: string
   version_id: string
@@ -49,6 +60,8 @@ interface VersionRow {
   title: string | null
   caption: string | null
   first_text: string | null
+  hashtags: unknown
+  call_to_action: string | null
   thumbnail: string | null
   channel: string | null
   day: string | null
@@ -69,10 +82,6 @@ interface SlotRow {
 }
 
 const iso = (value: Date | string): string => (value instanceof Date ? value : new Date(value)).toISOString()
-const clip = (text: string): string => {
-  const one = text.replace(/\s+/g, ' ').trim()
-  return one.length <= SUMMARY_MAX ? one : `${one.slice(0, SUMMARY_MAX - 1).trimEnd()}…`
-}
 
 // `seesBriefs`: a strategy brief is the platform owner's to decide, so only they see its card.
 export async function readToday(
@@ -90,11 +99,27 @@ export async function readToday(
   )
   const bulkKinds = new Set(setting.rows[0]?.bulk_kinds ?? [])
 
-  const versions = await client.query<VersionRow>(
+  // First which versions wait, in the order they are shown (passed first, then the ones that need a person, each
+  // oldest first) without their payloads and pictures; then the payloads and pictures of the cards that fit only.
+  const waiting = await client.query<WaitingRow>(
+    `select i.id as item_id, v.id as version_id, i.kind::text as kind, s.state::text as state
+       from app.content_item i
+       join app.content_version v on v.brand_id = i.brand_id and v.id = i.current_version_id
+       join app.content_version_state s on s.brand_id = v.brand_id and s.content_version_id = v.id
+       left join app.approval_request r on r.content_version_id = v.id and r.closed_at is null
+      where i.brand_id = $1 and s.state in ('awaiting_approval', 'check_failed')
+        and ($2::boolean or i.kind <> 'strategy_brief')
+      order by (s.state = 'awaiting_approval') desc, coalesce(r.requested_at, v.created_at), i.id`,
+    [brandId, input.seesBriefs],
+  )
+  const shownIds = waiting.rows.slice(0, CARD_LIMIT).map((row) => row.version_id)
+  const detail = await client.query<VersionRow>(
     `select i.id as item_id, v.id as version_id, v.hash, v.hash_scheme, i.kind::text as kind, s.state::text as state,
             v.payload_canonical::jsonb ->> 'title' as title,
             v.payload_canonical::jsonb ->> 'caption' as caption,
             v.payload_canonical::jsonb -> 'body' -> 0 ->> 'text' as first_text,
+            v.payload_canonical::jsonb -> 'hashtags' as hashtags,
+            v.payload_canonical::jsonb ->> 'call_to_action' as call_to_action,
             v.provenance ->> 'visual_svg' as thumbnail,
             sl.channel, sl.day::text as day,
             r.requested_at, v.created_at, r.overdue,
@@ -106,12 +131,12 @@ export async function readToday(
        join app.content_version_state s on s.brand_id = v.brand_id and s.content_version_id = v.id
        left join app.approval_request r on r.content_version_id = v.id and r.closed_at is null
        left join app.content_plan_slot sl on sl.brand_id = i.brand_id and sl.content_item_id = i.id
-      where i.brand_id = $1 and s.state in ('awaiting_approval', 'check_failed')
-        and ($2::boolean or i.kind <> 'strategy_brief')
-      order by coalesce(r.requested_at, v.created_at), i.id`,
-    [brandId, input.seesBriefs],
+      where i.brand_id = $1 and v.id = any($2::uuid[])`,
+    [brandId, shownIds],
   )
-  const cards: TodayCard[] = versions.rows.map((row) => {
+  const byVersion = new Map(detail.rows.map((row) => [row.version_id, row]))
+  const rows = shownIds.flatMap((id) => byVersion.get(id) ?? [])
+  const cards: TodayCard[] = rows.map((row) => {
     const passed = row.state === 'awaiting_approval'
     return {
       itemId: row.item_id,
@@ -120,7 +145,11 @@ export async function readToday(
       hashScheme: row.hash_scheme,
       kind: row.kind,
       title: row.title ?? 'Untitled',
-      summary: clip(row.caption ?? row.first_text ?? ''),
+      caption: row.caption ?? row.first_text ?? '',
+      hashtags: Array.isArray(row.hashtags)
+        ? row.hashtags.filter((t): t is string => typeof t === 'string')
+        : [],
+      callToAction: row.call_to_action,
       channel: row.channel,
       day: row.day,
       thumbnail: row.thumbnail,
@@ -134,7 +163,7 @@ export async function readToday(
   })
 
   // Slots that need a decision and have no post waiting: the writers gave up, or stopped.
-  const waitingItems = new Set(versions.rows.map((row) => row.item_id))
+  const waitingItems = new Set(waiting.rows.map((row) => row.item_id))
   const since = new Date(input.now.getTime() - WEEKS_BACK_DAYS * 86_400_000).toISOString().slice(0, 10)
   const slots = await client.query<SlotRow>(
     `select s.id, s.content_item_id, s.channel, s.day::text as day, s.topic, s.reason, p.created_at as at
@@ -143,8 +172,10 @@ export async function readToday(
       order by p.created_at, s.day, s.id`,
     [brandId, since],
   )
+  let slotCards = 0
   for (const slot of slots.rows) {
     if (slot.content_item_id !== null && waitingItems.has(slot.content_item_id)) continue
+    slotCards += 1
     cards.push({
       itemId: slot.content_item_id,
       versionId: null,
@@ -152,7 +183,9 @@ export async function readToday(
       hashScheme: null,
       kind: 'social_post',
       title: `${slot.channel} post: ${slot.topic}`,
-      summary: '',
+      caption: '',
+      hashtags: [],
+      callToAction: null,
       channel: slot.channel,
       day: slot.day,
       thumbnail: null,
@@ -163,8 +196,6 @@ export async function readToday(
     })
   }
 
-  // Passed first, then the ones that need a person; each group oldest first (the sort is stable).
-  const ordered = [...cards].sort((a, b) => Number(b.check.passed) - Number(a.check.passed))
   const written = await client.query<{ n: number }>(
     `select count(*)::int as n from app.content_plan_slot where brand_id = $1 and state in ('planned', 'in_production')`,
     [brandId],
@@ -174,11 +205,14 @@ export async function readToday(
     [brandId, currentMondayIst(input.now)],
   )
   return {
-    cards: ordered.slice(0, CARD_LIMIT),
-    more: Math.max(0, ordered.length - CARD_LIMIT),
+    cards: cards.slice(0, CARD_LIMIT),
+    more: Math.max(0, waiting.rows.length + slotCards - CARD_LIMIT),
     bulk: {
       allowed: BULK_KINDS.some((kind) => bulkKinds.has(kind)),
-      count: ordered.filter((card) => card.oneTap).length,
+      count: waiting.rows.filter(
+        (row) =>
+          row.state === 'awaiting_approval' && row.kind === 'social_post' && bulkKinds.has('social_post'),
+      ).length,
     },
     beingWritten: written.rows[0]?.n ?? 0,
     plannedThisWeek: planned.rows.length > 0,

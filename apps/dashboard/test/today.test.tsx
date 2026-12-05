@@ -19,7 +19,9 @@ const card = (n: number, over: Record<string, unknown> = {}) => ({
   hashScheme: 'cv1',
   kind: 'social_post',
   title: `instagram post: Topic ${n}`,
-  summary: `Caption number ${n} for the paint.`,
+  caption: `Caption number ${n} for the paint.`,
+  hashtags: ['#coating'],
+  callToAction: 'Book a slot today',
   channel: 'instagram',
   day: '2026-12-08',
   thumbnail: SVG,
@@ -50,7 +52,7 @@ const mountToday = async (body: unknown, role: 'owner' | 'approver' = 'approver'
 }
 
 describe('the Today block: cards', () => {
-  it('shows a passed post with its picture, summary, check result, Approve and Look closer', async () => {
+  it('shows a passed post with its picture, caption, check result, Approve and Look closer', async () => {
     await mountToday(today([card(1)]))
     expect(dom.text()).toContain('instagram post: Topic 1')
     expect(dom.text()).toContain('Caption number 1 for the paint.')
@@ -61,6 +63,24 @@ describe('the Today block: cards', () => {
     expect(look?.getAttribute('href')).toBe(`/b/${brandId}/inbox/${idOf(1)}`)
     const img = dom.host.querySelector('img')
     expect(img?.getAttribute('src')).toMatch(/^data:image\/svg\+xml;utf8,/)
+  })
+
+  it('shows everything the approval covers: the whole caption with its line breaks, the hashtags and the call to action', async () => {
+    const long = `${'A long first paragraph about the paint film. '.repeat(8).trim()}\n\nSecond paragraph after a blank line.`
+    await mountToday(
+      today([card(1, { caption: long, hashtags: ['#coating', '#pune'], callToAction: 'Book a slot today' })]),
+    )
+    // Nothing is clipped, and the text keeps its line breaks.
+    expect(dom.host.querySelector('.today-caption')?.textContent).toBe(long)
+    expect(long.length).toBeGreaterThan(140)
+    expect(dom.text()).toContain('Hashtags: #coating #pune')
+    expect(dom.text()).toContain('What the reader should do: Book a slot today')
+  })
+
+  it('shows no hashtag or call-to-action line when the post has none', async () => {
+    await mountToday(today([card(1, { hashtags: [], callToAction: null })]))
+    expect(dom.text()).not.toContain('Hashtags:')
+    expect(dom.text()).not.toContain('What the reader should do')
   })
 
   it('shows the reason on a card that needs a decision, and no Approve', async () => {
@@ -152,6 +172,44 @@ describe('the Today block: the bulk button', () => {
     })
     expect(dom.text()).toContain('Approved.')
     expect(dom.buttons('Undo')).toHaveLength(2)
+  })
+
+  it('shows each post the question covers with its whole text when there are three or fewer, and says it is approved as shown', async () => {
+    await mountToday(today([card(1), card(2, { caption: 'Another caption.\n\nWith a second paragraph.' })]))
+    await dom.click('Approve all that passed (2)')
+    const asking = dom.host.querySelector('[aria-label="Approve all that passed"]')!
+    expect(asking.textContent).toContain('instagram post: Topic 1')
+    expect(asking.textContent).toContain('Caption number 1 for the paint.')
+    expect(asking.textContent).toContain('With a second paragraph.')
+    expect(asking.textContent).toContain('#coating')
+    expect(asking.textContent).toContain('Book a slot today')
+    expect(asking.textContent).toMatch(/approved exactly as you see it/)
+  })
+
+  it('with more than three posts lists the titles, and shows a post text on request', async () => {
+    await mountToday(today([card(1), card(2), card(3), card(4)]))
+    await dom.click('Approve all that passed (4)')
+    const asking = () => dom.host.querySelector('[aria-label="Approve all that passed"]')!
+    expect(asking().textContent).toContain('instagram post: Topic 4')
+    expect(asking().textContent).not.toContain('Caption number 4 for the paint.')
+    expect(dom.buttons('Show text')).toHaveLength(4)
+    await dom.click('Show text', 3)
+    expect(asking().textContent).toContain('Caption number 4 for the paint.')
+    expect(asking().textContent).not.toContain('Caption number 3 for the paint.')
+    expect(dom.buttons('Hide text')).toHaveLength(1)
+  })
+
+  it('reads Today again when the answer to the bulk approval never came, so the list shows what was decided', async () => {
+    await mountToday(today([card(1), card(2)]))
+    await dom.click('Approve all that passed (2)')
+    dom.replies.push(
+      { status: 500, body: { error: { code: 'internal_error', message: 'x' } } },
+      { status: 200, body: today([card(2)], { bulk: { allowed: true, count: 1 } }) },
+    )
+    await dom.click('Yes, approve these 2')
+    expect(dom.text()).toContain('That did not work. Try again in a moment.')
+    expect(dom.calls.at(-1)).toMatchObject({ method: 'GET', url: expect.stringContaining('/content/today') })
+    expect(dom.text()).toContain('1 post is waiting for you')
   })
 
   it('names what was skipped, in plain words, and refreshes the list', async () => {
