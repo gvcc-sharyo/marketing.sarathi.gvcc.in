@@ -2,16 +2,19 @@ import { PayloadRejected } from '@mkt/canonical'
 import type { PoolClient } from '@mkt/db'
 import {
   captionLimit,
+  coloursProblem,
   copywriterFactIssues,
   copywriterInputSchema,
   copywriterResultSchema,
   creativeDirectorInputSchema,
   creativeDirectorReviewIssues,
   creativeDirectorResultSchema,
+  DEFAULT_POST_COLOURS,
   renderPostSvg,
   SCORE_KEYS,
   socialPostPayload,
   type CreativeDirectorResult,
+  type PostColours,
   type PostVariant,
   winnerProblems,
 } from '@mkt/shared'
@@ -63,7 +66,7 @@ const storedInput = async (client: PoolClient, jobId: string): Promise<unknown> 
     .rows[0]!.input
 
 // What the code checks need: the facts and the rules in force now.
-async function checkContext(
+export async function checkContext(
   client: PoolClient,
   brandId: string,
   channel: string,
@@ -341,6 +344,59 @@ async function makePost(
   }
 }
 
+// The brand's own colours for the picture, when the owner set a valid set; the standard colours otherwise.
+async function coloursOfBrand(
+  client: PoolClient,
+  brandId: string,
+): Promise<{ colours: PostColours; own: boolean }> {
+  const found = await client.query<{ post_colours: PostColours | null }>(
+    'select post_colours from app.brand where id = $1',
+    [brandId],
+  )
+  const set = found.rows[0]?.post_colours ?? null
+  return set !== null && coloursProblem(set) === null
+    ? { colours: set, own: true }
+    : { colours: DEFAULT_POST_COLOURS, own: false }
+}
+
+const SOURCE_MAX = 200
+
+// Where each fact came from, in words the owner reads: the page's address, the document's name, or "Your own word".
+async function sourcesOfFacts(
+  client: PoolClient,
+  brandId: string,
+  facts: { id: string; source_ids: string[] }[],
+): Promise<Map<string, string[]>> {
+  const ids = [...new Set(facts.flatMap((fact) => fact.source_ids))]
+  const found = await client.query<{
+    id: string
+    kind: string
+    address: string | null
+    file_name: string | null
+  }>(
+    `select s.id, s.kind, s.address, d.file_name
+       from app.research_source s left join app.brand_document d on d.brand_id = s.brand_id and d.id = s.document_id
+      where s.brand_id = $1 and s.id = any($2::uuid[])`,
+    [brandId, ids],
+  )
+  const named = new Map(
+    found.rows.map((row) => [
+      row.id,
+      row.kind === 'owner_statement'
+        ? 'Your own word'
+        : (row.file_name ?? row.address ?? 'A source the brand gave'),
+    ]),
+  )
+  return new Map(
+    facts.map((fact) => [
+      fact.id,
+      [...new Set(fact.source_ids.map((id) => named.get(id)).filter((name) => name !== undefined))].map(
+        (name) => name.slice(0, SOURCE_MAX),
+      ),
+    ]),
+  )
+}
+
 async function writePost(
   deps: ContentDeps,
   client: PoolClient,
@@ -349,11 +405,18 @@ async function writePost(
   const { ctx, slot, input, result, winnerIndex, checks } = args
   const winner = input.variants[winnerIndex]!
   const winnerReview = result.reviews.find((review) => review.index === winnerIndex)!
-  const facts = await client.query<{ id: string; statement: string; fact_hash: string }>(
-    `select id, statement, fact_hash from app.verified_fact
+  const facts = await client.query<{
+    id: string
+    statement: string
+    fact_hash: string
+    source_ids: string[]
+  }>(
+    `select id, statement, fact_hash, source_ids from app.verified_fact
       where brand_id = $1 and status = 'active' and id = any($2::uuid[])`,
     [ctx.brandId, winner.factIds],
   )
+  const sources = await sourcesOfFacts(client, ctx.brandId, facts.rows)
+  const colours = await coloursOfBrand(client, ctx.brandId)
 
   let itemId = slot.content_item_id
   if (itemId === null) {
@@ -365,11 +428,14 @@ async function writePost(
   }
   // The picture is built by code from the headline and the brand's name: no AI picture, nothing fetched. M15 turns
   // it into a stored PNG; until then the SVG text is kept with the version and the asset id comes from its hash.
-  const svg = renderPostSvg({
-    headline: winner.visual.headline,
-    subline: winner.visual.subline,
-    brandName: input.brandName,
-  })
+  const pictureOf = (variant: PostVariant): string =>
+    renderPostSvg({
+      headline: variant.visual.headline,
+      subline: variant.visual.subline,
+      brandName: input.brandName,
+      colours: colours.colours,
+    })
+  const svg = pictureOf(winner)
   const sha256 = createHash('sha256').update(svg).digest('hex')
   const payload = socialPostPayload(winner, {
     brandId: ctx.brandId,
@@ -399,6 +465,7 @@ async function writePost(
           : [
               {
                 variant,
+                visual_svg: pictureOf(variant),
                 scores: review.scores,
                 unsupportedWording: review.unsupportedWording,
                 unsafe: review.unsafe,
@@ -409,9 +476,20 @@ async function writePost(
       }),
       scores: winnerReview.scores,
       // The statements the post relies on, as they read when it was made (the payload keeps only ids and hashes).
-      facts: facts.rows.map((row) => ({ id: row.id, statement: row.statement })),
+      facts: facts.rows.map((row) => ({
+        id: row.id,
+        statement: row.statement,
+        sources: sources.get(row.id) ?? [],
+      })),
       reason: result.reason,
       visual_svg: svg,
+      // How the picture was made, for the labels the owner reads: by code, in the brand's colours or the standard ones.
+      visual: {
+        headline: winner.visual.headline,
+        subline: winner.visual.subline,
+        colours: colours.own ? 'brand' : 'default',
+        photo: false,
+      },
     },
   })
   await moveState(client, deps, version.versionId, 'in_checks', actor)

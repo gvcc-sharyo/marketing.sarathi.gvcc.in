@@ -99,3 +99,45 @@ export function postChecks(variant: PostVariant, ctx: PostCheckContext): CheckOu
 
 export const failedChecks = (checks: readonly CheckOutcome[]): CheckOutcome[] =>
   checks.filter((check) => !check.passed)
+
+const record = (value: unknown): Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+const text = (value: unknown): string => (typeof value === 'string' ? value : '')
+
+// The variant a stored social post stands for, so the same code checks that ran on the writer's variants run on an
+// edited or restored one. The headline and subline come from the provenance's `visual` (written from M14 on); a post
+// made before that has them in its title (after "post: ") and in its picture's description ("headline. subline").
+export function variantOfPayload(
+  payload: Record<string, unknown>,
+  provenance: Record<string, unknown> | null,
+): PostVariant {
+  const refs = Array.isArray(payload.fact_refs) ? payload.fact_refs : []
+  const visual = record(provenance?.visual)
+  const title = text(payload.title)
+  const afterPost = title.indexOf(' post: ')
+  const headline =
+    text(visual.headline) || (afterPost >= 0 ? title.slice(afterPost + ' post: '.length) : title)
+  let subline: string | null =
+    typeof visual.subline === 'string' && visual.subline !== '' ? visual.subline : null
+  if (provenance?.visual === undefined) {
+    const assets = Array.isArray(payload.assets) ? payload.assets : []
+    const alt = text(record(assets[0]).alt)
+    if (alt.startsWith(`${headline}. `)) subline = alt.slice(headline.length + 2)
+  }
+  return {
+    caption: text(payload.caption),
+    hashtags: Array.isArray(payload.hashtags) ? payload.hashtags.filter((t) => typeof t === 'string') : [],
+    callToAction: text(payload.call_to_action),
+    factIds: refs.map((ref) => text(record(ref).fact_id)).filter((id) => id !== ''),
+    visual: { headline, subline },
+  }
+}
+
+// The channel a stored post was made for: its title reads "<channel> post: <headline>".
+export function channelOfPayload(payload: Record<string, unknown>): string {
+  const title = text(payload.title)
+  const at = title.indexOf(' post: ')
+  return at > 0 ? title.slice(0, at) : ''
+}

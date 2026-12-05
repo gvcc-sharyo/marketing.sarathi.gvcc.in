@@ -1,10 +1,11 @@
 import { PayloadRejected } from '@mkt/canonical'
 import { withBrand, type Pool } from '@mkt/db'
-import { contentPayloadSchema } from '@mkt/shared'
+import { contentPayloadSchema, postEditSchema } from '@mkt/shared'
 import { z } from 'zod'
 import { brandContextOf } from '../access/brand-access.ts'
 import type { RouteTable } from '../access/routes.ts'
 import { principalOf } from '../auth/session.ts'
+import { editPost } from '../content/post-edit.ts'
 import { VERSION_STATES } from '../content/states.ts'
 import { createVersion } from '../content/versions.ts'
 import { AppError } from '../errors.ts'
@@ -181,6 +182,15 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
                 'A brief is changed by asking for changes, not by editing it.',
               )
             }
+            // A post is changed through the post edit, which checks the new text again before it can wait for
+            // approval (the generic route would leave the new version a draft that nothing moves on).
+            if (item.rows[0]?.kind === 'social_post') {
+              throw new AppError(
+                409,
+                'use_post_edit',
+                'A post is changed with the edit form, which checks the new text again.',
+              )
+            }
             return createVersion(client, deps, {
               brandId,
               contentItemId: params.itemId,
@@ -198,6 +208,32 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
           }
           throw error
         }
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/content/:itemId/post-edit',
+    access: { kind: 'permission', permission: 'approve_content' },
+    summary:
+      'Edit the caption, hashtags and call to action of a post; the code checks run again on the new version',
+    handlers: [
+      validate({ params: itemParams, body: postEditSchema }),
+      async (_req, res) => {
+        const { params, body } = inputOf<{
+          params: z.infer<typeof itemParams>
+          body: z.infer<typeof postEditSchema>
+        }>(res)
+        const context = brandContextOf(res)
+        const revised = await editPost(deps.pool, deps, {
+          brandId: context.brandId,
+          itemId: params.itemId,
+          actor: { kind: 'user', userId: principalOf(res).userId },
+          role: context.actor,
+          edit: body,
+        })
+        res.status(201).json(revised)
       },
     ],
   })

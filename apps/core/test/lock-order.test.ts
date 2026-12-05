@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { registerSummaryHandlers } from '../src/agents/register.ts'
 import { tick } from '../src/approvals/requests.ts'
 import { approve } from '../src/approvals/service.ts'
+import { editPost, undoApproval } from '../src/content/post-edit.ts'
 import { ManualClock } from '../src/notify/doubles.ts'
 import { createVersion, moveState } from '../src/content/versions.ts'
 import { createJob, createRun, postResult, type JobsDeps } from '../src/jobs/service.ts'
@@ -347,5 +348,111 @@ describe('one lock order across release, the approvals tick and results', () => 
       await holding.query('rollback').catch(() => undefined)
       holding.release()
     }
+  }, 60_000)
+
+  // A social post (no facts cited) waiting for approval, as the writers leave one.
+  async function waitingPost(
+    slug: string,
+  ): Promise<{ brandId: string; itemId: string; versionId: string; hash: string }> {
+    const brandId = await addBrand(stack, slug)
+    const itemId = (
+      await stack.db.admin.query(
+        `insert into app.content_item (brand_id, kind) values ($1, 'social_post') returning id`,
+        [brandId],
+      )
+    ).rows[0].id as string
+    const created = await withBrand(stack.appPool, brandId, async (client) => {
+      const made = await createVersion(client, jobs, {
+        brandId,
+        contentItemId: itemId,
+        payload: {
+          kind: 'social_post',
+          language: 'en',
+          title: 'instagram post: Open since 2019',
+          body: [{ type: 'paragraph', text: 'Open since 2019.' }],
+          caption: 'Open since 2019.',
+          call_to_action: 'Book a fitting',
+        },
+        createdBy: { kind: 'system' },
+      })
+      await moveState(client, jobs, made.versionId, 'in_checks', { kind: 'system' })
+      await moveState(client, jobs, made.versionId, 'awaiting_approval', { kind: 'system' })
+      return made
+    })
+    return { brandId, itemId, versionId: created.versionId, hash: created.hash }
+  }
+
+  // A release holds the brand row and then takes the content rows (the item, the version's state, its request) and
+  // the audit chain, as it does when it applies a held result that makes a post. A post edit or an undo takes the
+  // brand row first, so it waits for the release and never holds a later lock while it does.
+  async function againstContentRelease(
+    post: { brandId: string; itemId: string; versionId: string },
+    change: () => Promise<unknown>,
+  ): Promise<unknown> {
+    const holding = await holder()
+    try {
+      await holding.query('select 1 from app.brand where id = $1 for update', [post.brandId])
+      const changing = change().then(
+        (value) => value,
+        (error: unknown) => error,
+      )
+      await untilSomeoneWaitsOnALock()
+      await holding.query('select 1 from app.content_item where id = $1 for update', [post.itemId])
+      await holding.query(
+        'select 1 from app.content_version_state where content_version_id = $1 for update',
+        [post.versionId],
+      )
+      await holding.query('select 1 from app.approval_request where content_version_id = $1 for update', [
+        post.versionId,
+      ])
+      await holding.query(
+        `select audit.append($1::uuid, 'system'::app.actor_kind, null, 'test.holder', 'success', null, null)`,
+        [post.brandId],
+      )
+      await holding.query('commit')
+      return await changing
+    } finally {
+      await holding.query('rollback').catch(() => undefined)
+      holding.release()
+    }
+  }
+
+  it('a post edit takes the brand row before the content rows: it does not deadlock a release that holds the brand row and then the post', async () => {
+    const post = await waitingPost('lock-order-edit')
+    const edited = await againstContentRelease(post, () =>
+      editPost(stack.appPool, jobs, {
+        brandId: post.brandId,
+        itemId: post.itemId,
+        actor: { kind: 'user', userId: adminId },
+        role: 'platform_owner',
+        edit: { caption: 'Open since 2019, and proud.', hashtags: [], callToAction: 'Book a fitting' },
+      }),
+    )
+    expect(edited).toMatchObject({ number: 2, state: 'awaiting_approval' })
+    expect(await stateOf(post.versionId)).toBe('superseded')
+  }, 60_000)
+
+  it('an undo takes the brand row before the content rows: it does not deadlock a release that holds the brand row and then the post', async () => {
+    const post = await waitingPost('lock-order-undo')
+    await approve(stack.appPool, jobs, {
+      brandId: post.brandId,
+      itemId: post.itemId,
+      versionId: post.versionId,
+      actor: { kind: 'user', userId: adminId },
+      role: 'platform_owner',
+      hash: post.hash,
+      scheme: 'cv1',
+    })
+    const undone = await againstContentRelease(post, () =>
+      undoApproval(stack.appPool, jobs, {
+        brandId: post.brandId,
+        itemId: post.itemId,
+        versionId: post.versionId,
+        actor: { kind: 'user', userId: adminId },
+        role: 'platform_owner',
+      }),
+    )
+    expect(undone).toMatchObject({ number: 2, state: 'awaiting_approval' })
+    expect(await stateOf(post.versionId)).toBe('superseded')
   }, 60_000)
 })

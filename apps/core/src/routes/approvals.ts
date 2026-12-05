@@ -11,6 +11,7 @@ import {
   type ApprovalDeps,
 } from '../approvals/service.ts'
 import { principalOf } from '../auth/session.ts'
+import { undoApproval } from '../content/post-edit.ts'
 import { inputOf, validate } from '../validate.ts'
 
 export interface ApprovalRouteDeps extends ApprovalDeps {
@@ -84,6 +85,21 @@ export function registerApprovalRoutes(table: RouteTable, deps: ApprovalRouteDep
         res
           .status(201)
           .json(await askForChanges(deps.pool, deps, { ...target(res, p), comment: body.comment }))
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: `${base}/undo`,
+    access: { kind: 'permission', permission: 'approve_content' },
+    summary:
+      'Take back the approval of a post while nothing has been sent: the same text waits again as a new version',
+    handlers: [
+      validate({ params, body: z.strictObject({}) }),
+      async (_req, res) => {
+        const { params: p } = inputOf<{ params: P }>(res)
+        res.status(201).json(await undoApproval(deps.pool, deps, target(res, p)))
       },
     ],
   })

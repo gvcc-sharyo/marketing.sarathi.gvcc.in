@@ -951,3 +951,18 @@ Rulings:
 | R37 | No good or bad examples are stored yet (C8), so the copywriter works from the brief, facts, rules and voice | Posts may sound generic until examples exist |
 
 Known and deferred: brand colours are not passed to the picture; refusals of the weekly tick are logged but not shown to the owner; a week with six or more posts can drop two posts that share a day and topic; the migration takes a brief lock on `app.brand` (deploy when idle).
+
+## Phase 3, milestone 14: The approval experience
+
+In progress (tasks 1 to 3 of `docs/plans/2026-12-05-m14-approval-experience.md`: migration 0034, the shared rules, edit and undo in the core). The plan's docs task completes this section.
+
+Rulings made while building (the plan's own R38 to R50 stand):
+
+- Ruling: R51 Undo and the post edit are for `social_post` only (400 `not_a_post` for another kind). A brief's approval completes onboarding, so taking it back is not a post matter, and an article has no code checks to run again (its Today card is Look closer only, R42). Cost if wrong: an approved article cannot be taken back here.
+- Ruling: R52 Undo of any version that is not `approved` is 409 `cannot_undo`; a version that is scheduled or later says "This post has already been sent or scheduled and can no longer be taken back." (R47), any other state says there is nothing to take back.
+- Ruling: R53 The facts check on an edit or an undo also fails when a cited fact's wording moved (`staleCitation`), even where the fact id is still in force; the reason is "A fact it cites changed since the post was written."
+- Ruling: R54 A post made before M14 has no `visual` in its provenance, so `variantOfPayload` reads the headline from the title (after "post: ") and the subline from the picture's description ("headline. subline"); an edit or undo of such a post keeps working, and the new version copies the old provenance as it is.
+- Ruling: R55 `coloursProblem` checks the text against the background (4.5) and that each value is `#rrggbb`; the accent is only checked for its format. Cost if wrong: an accent close to the background is allowed.
+- Ruling: R56 In the photo template the headline is cut to three lines and the subline to two, so the text always fits the band under the photo (no photo is wired yet, R41).
+- Ruling: R57 Undo and edit lock the brand row (shared), then the item row, then the version's state row, then the request and the audit chain: the item before the state, as a result that makes a post does, so a concurrent edit and undo cannot wait on each other.
+- Ruling: R58 A cited fact retired while a post waits invalidates that post (existing behaviour), so "an edit after a fact is retired fails `facts_current`" can only happen to a post that is already `check_failed`; the test follows that path.
