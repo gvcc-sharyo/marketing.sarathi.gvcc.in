@@ -99,6 +99,7 @@ export {
 export { registrableDomain } from './registrable-domain.ts'
 export { planSlotSchema, planWeek, type PlanSlot } from './content-plan.ts'
 export {
+  BULK_KINDS,
   CAPTION_MAX,
   captionLimit,
   copywriterAgainstInput,
@@ -110,16 +111,26 @@ export {
   creativeDirectorResultSchema,
   creativeDirectorReviewIssues,
   forbiddenPatterns,
+  NEVER_BULK_KINDS,
   PASS_MARK,
+  postEditSchema,
   SCORE_KEYS,
   socialPostPayload,
   type CopywriterInput,
   type CopywriterResult,
   type CreativeDirectorInput,
   type CreativeDirectorResult,
+  type PostEdit,
+  type PostProvenance,
   type PostVariant,
   type VisualAssetRef,
   winnerProblems,
   tidyDirectorReply,
 } from './social-post.ts'
-export { DEFAULT_POST_COLOURS, renderPostSvg, type PostColours } from './post-visual.ts'
+export {
+  coloursProblem,
+  contrastRatio,
+  DEFAULT_POST_COLOURS,
+  renderPostSvg,
+  type PostColours,
+} from './post-visual.ts'

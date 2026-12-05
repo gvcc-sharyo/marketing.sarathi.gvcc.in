@@ -85,6 +85,8 @@ const review = (state: State, extra: Partial<Parameters<typeof ItemReview>[0]> =
       onComment={noop}
       onAskChanges={noop}
       onEdit={noop}
+      onEditPost={noop}
+      onUndo={noop}
       {...extra}
     />,
   )

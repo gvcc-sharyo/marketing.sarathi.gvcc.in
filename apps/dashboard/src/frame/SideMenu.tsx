@@ -28,6 +28,13 @@ const MENU: Entry[] = [
     path: (b) => `/b/${b}/content`,
     roles: ['owner', 'brand_admin', 'approver', 'viewer'],
   },
+  // The week as a calendar: the same people read it as read the plan; those who may approve can stop or move a slot.
+  {
+    id: 'calendar',
+    label: 'Calendar',
+    path: (b) => `/b/${b}/calendar`,
+    roles: ['owner', 'brand_admin', 'approver', 'viewer'],
+  },
   { id: 'agents', label: 'Agents', path: (b) => `/b/${b}/agents`, roles: ADMIN },
   { id: 'alerts', label: 'Alerts and incidents', path: () => '/alerts', roles: ADMIN },
   { id: 'settings', label: 'Settings', path: (b) => `/b/${b}/settings`, roles: ADMIN },

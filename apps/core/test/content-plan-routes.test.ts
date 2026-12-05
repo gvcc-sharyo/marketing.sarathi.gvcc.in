@@ -82,10 +82,22 @@ describe('POST /content/plan', () => {
     const { brandId } = await w.approvedBrief()
     const first = await w.owner.request('POST', path(brandId, '/plan'), { body: { weekStart: WEEK } })
     expect(first.status, JSON.stringify(first.json)).toBe(200)
-    expect(first.json).toEqual({ planId: expect.any(String), slots: 3, alreadyPlanned: false, restarted: 0 })
+    expect(first.json).toEqual({
+      planId: expect.any(String),
+      slots: 3,
+      alreadyPlanned: false,
+      restarted: 0,
+      planNote: null,
+    })
     const again = await w.owner.request('POST', path(brandId, '/plan'), { body: { weekStart: WEEK } })
     expect(again.status).toBe(200)
-    expect(again.json).toEqual({ planId: first.json.planId, slots: 3, alreadyPlanned: true, restarted: 0 })
+    expect(again.json).toEqual({
+      planId: first.json.planId,
+      slots: 3,
+      alreadyPlanned: true,
+      restarted: 0,
+      planNote: null,
+    })
     expect(await w.jobsOf(brandId, COPYWRITER)).toHaveLength(3)
   })
 
@@ -164,7 +176,7 @@ describe('GET /content/plan', () => {
     const { brandId } = await w.approvedBrief()
     const reply = await w.owner.request('GET', path(brandId, '/plan'))
     expect(reply.status).toBe(200)
-    expect(reply.json).toEqual({ autoPlan: false, plans: [] })
+    expect(reply.json).toEqual({ autoPlan: false, autoPlanNote: null, plans: [] })
   })
 
   it('lists the weeks newest first, with each slot in plain fields, and lets members read it', async () => {
@@ -177,7 +189,7 @@ describe('GET /content/plan', () => {
       expect(reply.json.plans.map((p: { weekStart: string }) => p.weekStart)).toEqual(['2026-12-14', WEEK])
     }
     const reply = await w.owner.request('GET', path(brandId, '/plan'))
-    expect(Object.keys(reply.json.plans[0]).sort()).toEqual(['id', 'slots', 'weekStart'])
+    expect(Object.keys(reply.json.plans[0]).sort()).toEqual(['id', 'planNote', 'slots', 'weekStart'])
     const slots = reply.json.plans[1].slots
     expect(slots).toHaveLength(3)
     expect(slots[0]).toEqual({
@@ -271,7 +283,7 @@ describe('GET /content/plan', () => {
 })
 
 describe('GET /content/plan: a held or cancelled writer', () => {
-  it('shows a slot whose writer was held by a kill switch as stopped, and in production again once released', async () => {
+  it('shows a slot whose writer was held by a kill switch as held (not stopped), and in production again once released', async () => {
     const { brandId } = await w.approvedBrief()
     await setSwitch(w.stack.appPool, w.jobs, {
       brandId,
@@ -281,7 +293,7 @@ describe('GET /content/plan: a held or cancelled writer', () => {
     })
     await w.owner.request('POST', path(brandId, '/plan'), { body: { weekStart: WEEK } })
     const held = (await w.owner.request('GET', path(brandId, '/plan'))).json.plans[0].slots
-    expect(held.map((s: { state: string }) => s.state)).toEqual(['stopped', 'stopped', 'stopped'])
+    expect(held.map((s: { state: string }) => s.state)).toEqual(['held', 'held', 'held'])
     expect(held[0].reason).toBe('Stopped by the kill switch.')
     await w.q('update app.job_control set held = false where brand_id = $1', [brandId])
     const freed = (await w.owner.request('GET', path(brandId, '/plan'))).json.plans[0].slots

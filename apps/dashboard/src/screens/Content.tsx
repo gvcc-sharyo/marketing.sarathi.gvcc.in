@@ -115,6 +115,9 @@ export function ContentScreen({ brandId }: { brandId: string }) {
       ) : null}
       {loaded.state === 'ready' ? (
         <>
+          {loaded.data.autoPlanNote ? (
+            <div className="callout warn mb-4">{loaded.data.autoPlanNote}</div>
+          ) : null}
           <div className="panel pad mb-4">
             {isOwner ? (
               <label className="auto-switch" htmlFor="auto-plan">
@@ -152,6 +155,7 @@ export function ContentScreen({ brandId }: { brandId: string }) {
                       {weekName(week.weekStart)}
                     </h2>
                   </div>
+                  {week.planNote ? <div className="callout warn mb-4">{week.planNote}</div> : null}
                   <ul className="list slots">
                     {week.slots.map((slot) => (
                       <SlotRow key={slot.id} brandId={brandId} slot={slot} />

@@ -13,6 +13,9 @@ import { registerAlertRoutes } from './routes/alerts.ts'
 import { registerOverdueRoutes } from './routes/overdue.ts'
 import type { NotifyDeps } from './notify/ports.ts'
 import { registerApprovalRoutes } from './routes/approvals.ts'
+import { registerContentSlotsRoutes } from './routes/content-slots.ts'
+import { registerContentTodayRoutes } from './routes/content-today.ts'
+import { registerPostColoursRoutes } from './routes/post-colours.ts'
 import { registerApprovalSettingsRoutes } from './routes/approval-settings.ts'
 import { registerOnboardingRoutes } from './routes/onboarding.ts'
 import { registerContentPlanRoutes } from './routes/content-plan.ts'
@@ -111,9 +114,13 @@ export function createApi(
 
   // Before the content routes: their /content/:itemId would take /content/plan for an item.
   registerContentPlanRoutes(table, { pool: deps.pool, audit: deps.audit, jobs: deps.jobs })
+  const contentNow = deps.jobs ? () => deps.jobs!.now() : (deps.now ?? (() => new Date()))
+  registerContentTodayRoutes(table, { pool: deps.pool, now: contentNow })
+  registerContentSlotsRoutes(table, { pool: deps.pool, audit: deps.audit, now: contentNow, jobs: deps.jobs })
   registerContentRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerApprovalRoutes(table, { pool: deps.pool, audit: deps.audit, changeHandlers: deps.changeHandlers })
   registerApprovalSettingsRoutes(table, { pool: deps.pool, audit: deps.audit })
+  registerPostColoursRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerOnboardingRoutes(table, { pool: deps.pool, audit: deps.audit, jobs: deps.jobs, now: deps.now })
   registerDocumentRoutes(table, { pool: deps.pool, audit: deps.audit, logger: deps.logger })
   registerKillSwitchRoutes(table, {

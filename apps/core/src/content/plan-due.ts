@@ -1,4 +1,4 @@
-import type { Pool } from '@mkt/db'
+import { withBrand, type Pool } from '@mkt/db'
 import { AppError } from '../errors.ts'
 import { planWeekFor, type ContentDeps } from './plan.ts'
 
@@ -28,6 +28,51 @@ export const isPlanningDayIst = (now: Date): boolean => {
   return weekday === 0 || weekday >= 4
 }
 
+// What the owner reads when the weekly tick refused a brand (the code stays in the log and the result).
+const REFUSALS: Record<string, string> = {
+  no_brief: 'The strategy brief is not approved yet, so the week was not planned.',
+  brand_stopped: 'Everything is stopped for this brand, so the week was not planned.',
+  agent_unavailable: 'The writing agents are not available, so the week was not planned.',
+  facts_needed: 'No fact is confirmed yet, so the week was not planned. Confirm one first.',
+  brand_not_active: 'This brand is not active, so the week was not planned.',
+}
+const REFUSAL_OTHER = 'The week could not be planned by itself. Plan it from Content.'
+
+// The note is the brand's own column: set to the reason when the tick refuses, cleared when it plans or finds the
+// week planned. Its own short transaction, after the planning one has ended.
+// A note that changes is audited (action content.auto_plan_note_set, the sentence in the detail); one that stays as it
+// was writes nothing.
+async function setNote(
+  pool: Pool,
+  deps: Pick<ContentDeps, 'audit'>,
+  brandId: string,
+  note: string | null,
+): Promise<void> {
+  try {
+    await withBrand(pool, brandId, async (client) => {
+      const changed = await client.query(
+        'update app.brand set auto_plan_note = $2 where id = $1 and auto_plan_note is distinct from $2',
+        [brandId, note],
+      )
+      if ((changed.rowCount ?? 0) > 0)
+        await deps.audit.record(
+          {
+            action: 'content.auto_plan_note_set',
+            actor: null,
+            actorKind: 'system',
+            brandId,
+            subject: brandId,
+            outcome: 'success',
+            detail: { note },
+          },
+          client,
+        )
+    })
+  } catch {
+    // The note is a courtesy: a failure to write it must not stop the other brands.
+  }
+}
+
 export interface PlanDueResult {
   planned: number
   alreadyPlanned: number
@@ -45,8 +90,11 @@ export async function planDue(pool: Pool, deps: ContentDeps): Promise<PlanDueRes
       const done = await planWeekFor(pool, deps, { brandId, weekStart, actor: { kind: 'system' } })
       if (done.alreadyPlanned) result.alreadyPlanned += 1
       else result.planned += 1
+      await setNote(pool, deps, brandId, null)
     } catch (error) {
-      result.skipped.push({ brandId, code: error instanceof AppError ? error.code : 'failed' })
+      const code = error instanceof AppError ? error.code : 'failed'
+      result.skipped.push({ brandId, code })
+      await setNote(pool, deps, brandId, REFUSALS[code] ?? REFUSAL_OTHER)
     }
   }
   return result

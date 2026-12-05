@@ -89,6 +89,21 @@ describe('postChecks', () => {
     expect(names(postChecks(same, ctx()))).toEqual([])
   })
 
+  it('also reads the hashtags: a second link or a second thing to do hidden there fails one_call_to_action', () => {
+    const link = variant({
+      caption: 'See https://aztek.example/a for the range.',
+      hashtags: ['www.aztek.example/b'],
+    })
+    expect(names(postChecks(link, ctx()))).toEqual(['one_call_to_action'])
+    const phrase = variant({ caption: 'Open since 2019.', hashtags: ['ceramic', 'Call us'] })
+    expect(names(postChecks(phrase, ctx()))).toEqual(['one_call_to_action'])
+    expect(failedChecks(postChecks(phrase, ctx()))[0]!.reason).toMatch(/call us/)
+    // The same link in the caption and a hashtag is one link; plain tags are fine.
+    const same = variant({ caption: 'See https://aztek.example/a.', hashtags: ['https://aztek.example/a'] })
+    expect(names(postChecks(same, ctx()))).toEqual([])
+    expect(names(postChecks(variant({ hashtags: ['ceramic', 'pune'] }), ctx()))).toEqual([])
+  })
+
   it.each([
     'DM us for a quote.',
     'Follow us for more.',

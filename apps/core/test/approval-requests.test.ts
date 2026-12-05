@@ -459,6 +459,7 @@ describe('approval settings (test 23)', () => {
       firstReminderAfterMinutes: 1440,
       reminderGapMinutes: 1440,
       reminderCount: 2,
+      bulkKinds: ['social_post'],
     })
     clock.advance(24 * H)
     expect((await runTick()).reminded).toBe(1)
@@ -498,6 +499,7 @@ describe('approval settings (test 23)', () => {
       firstReminderAfterMinutes: 1440,
       reminderGapMinutes: 1440,
       reminderCount: 3,
+      bulkKinds: ['social_post'],
     })
     expect(
       (await owner.request('PATCH', settingsPath(b.brandId), { body: { reminderCount: 5 } })).status,

@@ -21,6 +21,10 @@ export function PostPreview(props: {
   alt?: string
   // Marks the post the agents chose, when it is shown beside others.
   badge?: string
+  // Who wrote the words, in plain words ("Written by an AI writer", "Edited by you"); nothing when left out.
+  writtenBy?: string
+  // Whether the picture used the brand's own colours; a post made before the colour setting used the standard ones.
+  colours?: 'brand' | 'default'
 }) {
   const { post, svg } = props
   const tags = post.hashtags ?? []
@@ -41,13 +45,16 @@ export function PostPreview(props: {
         <div className="phone-pic phone-nopic muted small">No picture was made for this version.</div>
       )}
       <figcaption className="phone-text">
+        {props.writtenBy ? <span className="tag plain phone-by">{props.writtenBy}</span> : null}
         <p className="phone-caption">{post.caption}</p>
         {tags.length > 0 ? <p className="phone-tags">{tags.join(' ')}</p> : null}
         {post.call_to_action ? <p className="phone-cta">{post.call_to_action}</p> : null}
       </figcaption>
       {svg ? (
         <p className="phone-origin muted tiny">
-          The picture is built from the post&apos;s own words: no AI image.
+          {props.colours === 'brand'
+            ? "Picture made by code in the brand's colours: no AI image"
+            : 'Picture made by code in the standard colours: no AI image'}
         </p>
       ) : null}
     </figure>

@@ -15,7 +15,7 @@ export const failure = { status: 500, body: { error: { code: 'internal_error', m
 
 export const ME = 'c0000000-0000-4000-8000-000000000001'
 
-export function sessionAs(role: 'owner' | 'brand_admin' | 'approver', userId = ME): Session {
+export function sessionAs(role: 'owner' | 'brand_admin' | 'approver' | 'viewer', userId = ME): Session {
   return {
     user: { id: userId, email: 'me@example.test', name: 'Me' },
     twoFactorEnabled: true,

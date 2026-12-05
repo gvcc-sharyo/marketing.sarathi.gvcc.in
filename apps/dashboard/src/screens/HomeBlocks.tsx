@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import type { z } from 'zod'
 import type { homeReply } from '../api/schemas'
-import { formatMicros, formatTime, waitedFor, words } from './format'
+import { formatMicros, formatTime, words } from './format'
+import { TodayBlock } from './Today'
 
 export type Home = z.infer<typeof homeReply>
 
@@ -13,24 +14,41 @@ export function hasProblems(problems: Home['problems']): boolean {
   return problems.deadJobs + problems.openAlerts + problems.reviewCalls > 0
 }
 
-// Home in the order the owner asked for (app-flow 4.1): results, progress, waiting for you, problems. A block
-// the role may not see comes back null from the core and is left out; problems show only when there are any.
-// In phase 1 the results are the agents' runs and cost, and the progress is where the jobs stand. Dead letters
-// are linked only for the platform owner, the one person the core lets open them.
+// Home: what waits for you first (Today, app-flow 4.1), then the results, the progress and, only when there are
+// any, the problems. A block the role may not see comes back null from the core and is left out. In phase 1 the
+// results are the agents' runs and cost, and the progress is where the jobs stand. Dead letters are linked only for
+// the platform owner, the one person the core lets open them.
 export function HomeBlocks({
   brandId,
   home,
   now,
   canSeeDeadLetters,
+  isOwner = false,
+  onDecided,
 }: {
   brandId: string
   home: Home
   now: number
   canSeeDeadLetters: boolean
+  // The platform owner may plan the week from the empty Today block.
+  isOwner?: boolean
+  onDecided?: () => void
 }) {
   const { results, progress, waiting, problems } = home
   return (
     <>
+      {waiting ? (
+        <section className="sec" aria-labelledby="h-today">
+          <div className="sec-head">
+            <h2 id="h-today">Today</h2>
+            <Link className="more" href={`/b/${brandId}/inbox`}>
+              Open inbox
+            </Link>
+          </div>
+          <TodayBlock brandId={brandId} isOwner={isOwner} canApprove now={now} onDecided={onDecided} />
+        </section>
+      ) : null}
+
       {results ? (
         <section className="sec" aria-labelledby="h-results">
           <div className="sec-head">
@@ -97,29 +115,6 @@ export function HomeBlocks({
             <dt>Finished</dt>
             <dd>{progress.jobs.finished}</dd>
           </dl>
-        </section>
-      ) : null}
-
-      {waiting ? (
-        <section className="sec" aria-labelledby="h-waiting">
-          <div className="sec-head">
-            <h2 id="h-waiting">Waiting for you</h2>
-            <Link className="more" href={`/b/${brandId}/inbox`}>
-              Open inbox
-            </Link>
-          </div>
-          <div className="panel pad">
-            {waiting.awaitingApproval === 0 ? (
-              <p className="sub">Nothing is waiting for your approval.</p>
-            ) : (
-              <p>
-                <b>{plural(waiting.awaitingApproval, 'item', 'items')}</b> awaiting approval.
-                {waiting.oldestWaitingSince
-                  ? ` The oldest has waited ${waitedFor(waiting.oldestWaitingSince, now)}.`
-                  : null}
-              </p>
-            )}
-          </div>
         </section>
       ) : null}
 

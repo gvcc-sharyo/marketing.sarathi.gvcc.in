@@ -1,9 +1,11 @@
+'use client'
+import { useRef, useState } from 'react'
 import { postProvenance } from '../api/schemas'
 import { PostPreview } from './PostPreview'
 import type { Version } from './item-actions'
 
-// The social post branch of the item review: the post as it will look, the other versions the writers made,
-// and the facts it relies on. All words are plain; scores are 1 to 5.
+// The social post branch of the item review: the post in a phone frame, the other versions the writers made as
+// tabs to read, and the facts it relies on with where each comes from. All words are plain; scores are 1 to 5.
 
 const SCORE_NAMES: Array<[string, string]> = [
   ['brandVoice', 'Brand voice'],
@@ -34,51 +36,137 @@ export function provenanceOf(version: Version) {
   return parsed.success ? parsed.data : null
 }
 
+// True when a person, not a writer, made these words (an edit): the label then says so.
+export function editedByPerson(version: Version): boolean {
+  return version.createdBy.kind === 'user' || Boolean(provenanceOf(version)?.edited)
+}
+
+const AI_WRITER = 'Written by an AI writer'
+const EDITED = 'Edited by you'
+
+interface Tab {
+  label: string
+  panel: React.ReactNode
+}
+
+// Tabs that only change what is shown: the choice is never stored or sent anywhere (R43).
+function Tabs({ tabs }: { tabs: Tab[] }) {
+  const [active, setActive] = useState(0)
+  const buttons = useRef<Array<HTMLButtonElement | null>>([])
+  const go = (index: number) => {
+    const next = (index + tabs.length) % tabs.length
+    setActive(next)
+    buttons.current[next]?.focus()
+  }
+  return (
+    <div className="tabs">
+      <div className="tablist" role="tablist" aria-label="Versions the writers made">
+        {tabs.map((tab, i) => (
+          <button
+            key={tab.label}
+            ref={(el) => {
+              buttons.current[i] = el
+            }}
+            id={`post-tab-${i}`}
+            type="button"
+            role="tab"
+            className="tab"
+            aria-selected={i === active}
+            aria-controls={`post-panel-${i}`}
+            tabIndex={i === active ? 0 : -1}
+            onClick={() => setActive(i)}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowRight') go(i + 1)
+              else if (event.key === 'ArrowLeft') go(i - 1)
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      {tabs.map((tab, i) => (
+        <div
+          key={tab.label}
+          id={`post-panel-${i}`}
+          role="tabpanel"
+          aria-labelledby={`post-tab-${i}`}
+          hidden={i !== active}
+        >
+          {tab.panel}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function PostBody({ version }: { version: Version }) {
   const { payload } = version
   const origin = provenanceOf(version)
   const alt = payload.assets?.find((a) => a.role === 'visual')?.alt
-  return (
-    <div className="stack-l">
-      <div className="post-pair">
-        <PostPreview post={payload} svg={origin?.visual_svg ?? null} alt={alt} badge="Chosen" />
-        <div className="stack">
-          {origin?.reason ? (
-            <div>
-              <h3 className="subhead">Why this one</h3>
-              <p>{origin.reason}</p>
-            </div>
-          ) : null}
-          {origin?.scores ? (
+  const edited = editedByPerson(version)
+  const colours = origin?.visual?.colours === 'brand' ? 'brand' : 'default'
+  const chosen = (
+    <div className="post-pair">
+      <PostPreview
+        post={payload}
+        svg={origin?.visual_svg ?? null}
+        alt={alt}
+        badge={edited ? undefined : 'Chosen'}
+        writtenBy={edited ? EDITED : AI_WRITER}
+        colours={colours}
+      />
+      <div className="stack">
+        {origin?.reason ? (
+          <div>
+            <h3 className="subhead">Why this one</h3>
+            <p>{origin.reason}</p>
+          </div>
+        ) : null}
+        {origin?.scores ? (
+          <div>
+            <h3 className="subhead">How it scored</h3>
+            <Scores scores={origin.scores} />
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+  const others = origin?.alternatives ?? []
+  if (others.length === 0) return <div className="stack-l">{chosen}</div>
+  const tabs: Tab[] = [
+    { label: edited ? 'Your version' : 'Chosen', panel: chosen },
+    ...others.map((other, i) => ({
+      label: `Version ${i + 2}`,
+      panel: (
+        <div className="post-pair">
+          <PostPreview
+            post={{
+              caption: other.variant.caption,
+              hashtags: other.variant.hashtags,
+              call_to_action: other.variant.callToAction,
+              title: payload.title,
+            }}
+            svg={other.visual_svg ?? null}
+            alt={alt}
+            writtenBy={AI_WRITER}
+            colours={colours}
+          />
+          <div className="stack">
             <div>
               <h3 className="subhead">How it scored</h3>
-              <Scores scores={origin.scores} />
+              <Scores scores={other.scores} />
             </div>
-          ) : null}
+            {other.note ? <p className="muted small">{other.note}</p> : null}
+            <span className="tag plain">{edited ? 'Not your version' : 'Not chosen'}</span>
+          </div>
         </div>
-      </div>
-      {origin && origin.alternatives.length > 0 ? (
-        <section aria-labelledby="h-alternatives">
-          <h2 id="h-alternatives" className="subhead">
-            Other versions the writers made
-          </h2>
-          <ul className="alts">
-            {origin.alternatives.map((alt, i) => (
-              <li key={`${i}-${alt.variant.caption}`} className="panel pad stack">
-                <p className="alt-caption">{alt.variant.caption}</p>
-                {alt.variant.hashtags && alt.variant.hashtags.length > 0 ? (
-                  <p className="muted small">{alt.variant.hashtags.join(' ')}</p>
-                ) : null}
-                {alt.variant.callToAction ? <p className="small">{alt.variant.callToAction}</p> : null}
-                <Scores scores={alt.scores} />
-                {alt.note ? <p className="muted small">{alt.note}</p> : null}
-                <span className="tag plain">Not chosen</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-    </div>
+      ),
+    })),
+  ]
+  return (
+    <section className="stack-l" aria-label="The post and the other versions the writers made">
+      <Tabs tabs={tabs} />
+    </section>
   )
 }
 
@@ -95,7 +183,12 @@ export function PostFacts({ version }: { version: Version }) {
         ) : (
           <ul className="stack">
             {facts.map((fact) => (
-              <li key={fact.id}>{fact.statement}</li>
+              <li key={fact.id}>
+                {fact.statement}
+                {fact.sources && fact.sources.length > 0 ? (
+                  <span className="block muted small">{`Source: ${fact.sources.join(', ')}`}</span>
+                ) : null}
+              </li>
             ))}
           </ul>
         )}

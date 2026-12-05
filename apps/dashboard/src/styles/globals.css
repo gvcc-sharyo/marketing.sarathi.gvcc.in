@@ -1863,3 +1863,250 @@ a.inherit {
     margin: 0 auto;
   }
 }
+
+/* ---------- Today on Home: one card per post waiting ---------- */
+.today-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.today-list {
+  display: grid;
+  gap: 14px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.today-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.today-pic {
+  display: block;
+  width: 112px;
+  height: 112px;
+  object-fit: cover;
+  border-radius: var(--radius-m);
+  background: var(--line-2);
+}
+.today-main {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.today-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.today-actions .btn,
+.today-head .btn {
+  min-height: 44px;
+}
+.today-skipped {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+/* The whole caption, as written: line breaks kept, nothing clipped. */
+.today-caption {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.today-line {
+  margin: 0;
+}
+.today-bulk-list {
+  display: grid;
+  gap: 14px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.today-bulk-item {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.today-bulk-toggle {
+  justify-self: start;
+  min-height: 44px;
+}
+.today-done {
+  background: var(--ground);
+}
+@media (max-width: 640px) {
+  .today-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .today-pic {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    max-height: 280px;
+  }
+  .today-actions .btn,
+  .today-head .btn {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------- the post review: tabs, edit form, bottom bar on phones ---------- */
+.tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.tab {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+.tab[aria-selected='true'] {
+  background: var(--primary-bg);
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+.phone-by {
+  justify-self: start;
+}
+.post-edit-pic {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+@media (max-width: 640px) {
+  .post-actions {
+    bottom: 0;
+    z-index: 5;
+    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08);
+  }
+  .post-actions .row {
+    width: 100%;
+  }
+  .post-actions .btn {
+    min-height: 44px;
+    flex: 1 1 40%;
+  }
+  .post-actions .btn.ok {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------- the calendar: seven columns on a desk, one section per day on a phone ---------- */
+.cal-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.cal-nav .btn {
+  min-height: 44px;
+}
+.cal-week-name {
+  margin-left: auto;
+}
+.cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.cal-day {
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.cal-day-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+.cal-slots {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cal-slot {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--radius-s);
+  background: var(--ground);
+  border: 1px solid var(--line-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cal-actions .btn,
+.cal-move .btn {
+  min-height: 44px;
+}
+.cal-move {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+.cal-move .input {
+  min-height: 44px;
+}
+@media (max-width: 1180px) {
+  .cal-week {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .cal-week {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cal-week-name {
+    margin-left: 0;
+    flex: 1 1 100%;
+  }
+  .cal-actions .btn {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------- settings: colours for post pictures ---------- */
+.colour-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.colour-preview {
+  width: 160px;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--line-2);
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+@media (max-width: 640px) {
+  .colour-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

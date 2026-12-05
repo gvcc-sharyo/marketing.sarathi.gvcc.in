@@ -15,11 +15,20 @@ export interface SettingsForm {
   firstHours: string
   gapHours: string
   count: string
+  bulkKinds: string[]
 }
 export type SettingsErrors = Partial<Record<keyof SettingsForm | 'form', string>>
 
 const MAX_MINUTES = 525_600
 const COUNTS = ['1', '2', '3', '4', '5']
+// The only kinds that may be approved several at once, in the order they are shown. Briefs, budgets, facts and
+// contracts are not here and cannot be added: the core refuses them too.
+const BULK_CHOICES: Array<{ kind: ApprovalSettings['bulkKinds'][number]; label: string }> = [
+  { kind: 'social_post', label: 'Social posts' },
+  { kind: 'article', label: 'Article drafts' },
+]
+export const NEVER_BULK =
+  'Strategy briefs, budgets, contracts and verified facts are always approved one by one.'
 
 function hoursText(minutes: number): string {
   return (minutes / 60).toFixed(2).replace(/\.?0+$/, '')
@@ -30,6 +39,7 @@ export function formFromSettings(settings: ApprovalSettings): SettingsForm {
     firstHours: hoursText(settings.firstReminderAfterMinutes),
     gapHours: hoursText(settings.reminderGapMinutes),
     count: String(settings.reminderCount),
+    bulkKinds: settings.bulkKinds,
   }
 }
 
@@ -55,7 +65,13 @@ export function settingsFromForm(
   if (first === null || gap === null || count === null) return { ok: false, errors }
   return {
     ok: true,
-    change: { firstReminderAfterMinutes: first, reminderGapMinutes: gap, reminderCount: count },
+    change: {
+      firstReminderAfterMinutes: first,
+      reminderGapMinutes: gap,
+      reminderCount: count,
+      // In the order they are shown, whichever order they were ticked in.
+      bulkKinds: BULK_CHOICES.map((c) => c.kind).filter((kind) => form.bulkKinds.includes(kind)),
+    },
   }
 }
 
@@ -63,6 +79,7 @@ const FIELD_OF: Record<string, keyof SettingsForm> = {
   firstReminderAfterMinutes: 'firstHours',
   reminderGapMinutes: 'gapHours',
   reminderCount: 'count',
+  bulkKinds: 'bulkKinds',
 }
 
 // The screen's own words for each field: the core's messages speak minutes, which this screen never shows.
@@ -70,6 +87,7 @@ const FIELD_MESSAGE: Record<keyof SettingsForm | 'form', string> = {
   firstHours: HOURS_ERROR,
   gapHours: HOURS_ERROR,
   count: COUNT_ERROR,
+  bulkKinds: 'Choose from the kinds listed.',
   form: 'The settings were not accepted. Check each field and try again.',
 }
 
@@ -196,6 +214,38 @@ export function ApprovalSettingsForm(props: {
           )}
         </Field>
       </div>
+      <fieldset className="stack">
+        <legend>
+          <b>Approve several at once</b>
+        </legend>
+        <span className="hint">
+          Ticked kinds can be approved with one button on Home. Each post is still approved as you saw it.
+        </span>
+        {BULK_CHOICES.map((choice) => (
+          <label key={choice.kind} className="check-row" htmlFor={`bulk-${choice.kind}`}>
+            <input
+              id={`bulk-${choice.kind}`}
+              type="checkbox"
+              checked={value.bulkKinds.includes(choice.kind)}
+              onChange={(event) =>
+                props.onChange({
+                  ...value,
+                  bulkKinds: event.target.checked
+                    ? [...value.bulkKinds, choice.kind]
+                    : value.bulkKinds.filter((k) => k !== choice.kind),
+                })
+              }
+            />
+            <span>{choice.label}</span>
+          </label>
+        ))}
+        <p className="muted small">{NEVER_BULK}</p>
+        {errors.bulkKinds ? (
+          <p className="errtext" role="alert">
+            {errors.bulkKinds}
+          </p>
+        ) : null}
+      </fieldset>
       <div className="row">
         <button className="btn primary" type="submit" disabled={props.busy}>
           Save changes

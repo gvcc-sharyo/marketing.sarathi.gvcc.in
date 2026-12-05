@@ -21,7 +21,11 @@ export interface ChangeContext {
 // of the start, such as queue_busy or agent_unavailable). null: the kind starts nothing from a comment.
 export type ChangeOutcome = { runId: string } | { notStarted: string }
 
-export type ChangeHandler = (client: PoolClient, ctx: ChangeContext) => Promise<ChangeOutcome | null>
+export type ChangeHandler = ((client: PoolClient, ctx: ChangeContext) => Promise<ChangeOutcome | null>) & {
+  // Locks the rows the handler will want (a post's plan slot) before the decision locks the version's state row, so
+  // the lock order is the one everything else takes: slot, then version (R83).
+  lockFirst?: (client: PoolClient, ctx: { brandId: string; itemId: string }) => Promise<void>
+}
 
 export type ChangeHandlers = Map<string, ChangeHandler>
 

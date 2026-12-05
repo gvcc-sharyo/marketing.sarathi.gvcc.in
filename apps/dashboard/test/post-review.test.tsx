@@ -1,7 +1,10 @@
+// @vitest-environment happy-dom
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ItemReview } from '../src/screens/ItemReview'
+import { ItemScreen } from '../src/screens/ItemScreen'
 import type { ContentItem, Version } from '../src/screens/item-actions'
+import { Dom, sessionAs } from './dom-support'
 
 const brandId = '6c77c301-7cb4-4c81-8551-1a0fbe6dce41'
 const scores = (n: number) => ({
@@ -118,6 +121,8 @@ const review = (version: Version, canDecide = true) => {
       onComment={noop}
       onAskChanges={noop}
       onEdit={noop}
+      onEditPost={noop}
+      onUndo={noop}
     />,
   )
 }
@@ -134,7 +139,7 @@ describe('reviewing a social post', () => {
   it('marks the chosen post and lists the alternatives with caption and scores in words', () => {
     expect(html).toContain('Chosen')
     expect(html).toContain('A different caption.')
-    expect(html).toContain('Other versions the writers made')
+    expect(html).toContain('Versions the writers made')
     expect(html).toContain('Brand voice')
     expect(html).toContain('5 out of 5')
     expect(html).toContain('3 out of 5')
@@ -159,15 +164,14 @@ describe('reviewing a social post', () => {
     expect(checks).not.toMatch(/brand_voice|fit_for_platform|visual_quality/)
   })
 
-  it('says the picture is built from the post words, with no AI image', () => {
-    expect(html).toMatch(/The picture is built from the post(&#x27;|')s own words: no AI image\./)
-  })
-
-  it('offers approve, comment, ask for changes and reject, and no edit', () => {
+  it('offers approve, ask for changes, edit and reject, with comment as the quiet extra', () => {
     expect(html).toContain('>Approve<')
     expect(html).toContain('>Ask for changes<')
+    expect(html).toContain('>Edit<')
     expect(html).toContain('>Reject<')
-    expect(html).not.toContain('>Edit<')
+    expect(html).toContain('>Comment<')
+    expect(html.indexOf('>Approve<')).toBeLessThan(html.indexOf('>Reject<'))
+    expect(html).not.toContain('Undo approval')
   })
 
   it('shows no actions to someone who cannot decide', () => {
@@ -178,5 +182,367 @@ describe('reviewing a social post', () => {
     const bare = review(postVersion({ provenance: null }))
     expect(bare).toContain('Protect your paint for years.')
     expect(bare).not.toContain('<img')
+  })
+})
+
+const edited = (over: Partial<Version> = {}) =>
+  postVersion({
+    createdBy: { kind: 'user', userId: 'c0000000-0000-4000-8000-000000000009', runId: null },
+    provenance: {
+      source: 'copywriter',
+      alternatives: [],
+      facts: [],
+      visual_svg: SVG,
+      edited: { fromVersionId: 'b0000000-0000-4000-8000-000000000001', at: '2026-12-07T11:00:00.000Z' },
+    },
+    ...over,
+  })
+
+describe('the labels on a post review', () => {
+  const colouredProvenance = (extra: Record<string, unknown>) => {
+    const base = postVersion().provenance as Record<string, unknown>
+    return { ...base, ...extra }
+  }
+
+  it('says the caption was written by an AI writer and the picture was made by code, in the brand colours', () => {
+    const html = review(
+      postVersion({
+        provenance: colouredProvenance({
+          visual: { headline: 'Paint, protected', subline: 'Years', colours: 'brand', photo: false },
+        }),
+      }),
+    )
+    expect(html).toContain('Written by an AI writer')
+    expect(html).toMatch(/Picture made by code in the brand(&#x27;|')s colours: no AI image/)
+    expect(html).not.toContain('Edited by you')
+  })
+
+  it('says the standard colours when the post used them, and when it predates the colour setting', () => {
+    const standard = review(
+      postVersion({
+        provenance: colouredProvenance({
+          visual: { headline: 'H', subline: 'S', colours: 'default', photo: false },
+        }),
+      }),
+    )
+    expect(standard).toContain('Picture made by code in the standard colours: no AI image')
+    expect(review(postVersion())).toContain('Picture made by code in the standard colours: no AI image')
+  })
+
+  it('reads the provenance the core really writes: a picture with no subline is stored as null', () => {
+    const html = review(
+      postVersion({
+        provenance: colouredProvenance({
+          visual: { headline: 'Paint, protected', subline: null, colours: 'default', photo: false },
+        }),
+      }),
+    )
+    // Had the null made the whole provenance unreadable, the picture, the other versions and the facts would vanish.
+    expect(html).toContain('The film is 8 mil thick.')
+    expect(html).toContain('A different caption.')
+    expect(html).toContain('Paint, protected')
+  })
+
+  it('marks an edited version as edited by you, not written by an AI writer', () => {
+    const html = review(edited())
+    expect(html).toContain('Edited by you')
+    expect(html).not.toContain('Written by an AI writer')
+  })
+
+  it('shows where each fact comes from, and still shows a fact that has no source recorded', () => {
+    const html = review(
+      postVersion({
+        provenance: colouredProvenance({
+          facts: [
+            {
+              id: 'f1',
+              statement: 'The film is 8 mil thick.',
+              sources: ['https://aztek.example/film', 'Brochure.pdf'],
+            },
+            { id: 'f2', statement: 'It is made in Pune.' },
+          ],
+        }),
+      }),
+    )
+    expect(html).toContain('The film is 8 mil thick.')
+    expect(html).toContain('Source: https://aztek.example/film, Brochure.pdf')
+    expect(html).toContain('It is made in Pune.')
+    expect(html.match(/Source:/g)).toHaveLength(1)
+  })
+
+  it('shows a post made before the edit and colour features, which has neither picture detail nor sources', () => {
+    const html = review(postVersion({ provenance: { source: 'copywriter', alternatives: [], facts: [] } }))
+    expect(html).toContain('Protect your paint for years.')
+    expect(html).toContain('>Approve<')
+  })
+})
+
+describe('the versions the writers made, as tabs', () => {
+  const twoAlternatives = () => {
+    const base = postVersion().provenance as { alternatives: Array<Record<string, unknown>> }
+    const alt = (caption: string) => ({
+      variant: { caption, hashtags: [], callToAction: 'Call us', factIds: [] },
+      scores: scores(3),
+      note: `Note for ${caption}`,
+      visual_svg: SVG,
+    })
+    return { ...base, alternatives: [alt('Second caption.'), alt('Third caption.')] }
+  }
+
+  it('lists Chosen, Version 2 and Version 3 as tabs, each with its own phone frame', () => {
+    const html = review(postVersion({ provenance: twoAlternatives() }))
+    expect(html).toContain('role="tablist"')
+    expect([...html.matchAll(/role="tab"[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual([
+      'Chosen',
+      'Version 2',
+      'Version 3',
+    ])
+    expect(html.match(/role="tabpanel"/g)).toHaveLength(3)
+    expect(html).toContain('Second caption.')
+    expect(html).toContain('Note for Third caption.')
+  })
+
+  it('shows no tabs when the writers made only one version', () => {
+    const base = postVersion().provenance as Record<string, unknown>
+    const html = review(postVersion({ provenance: { ...base, alternatives: [] } }))
+    expect(html).not.toContain('role="tablist"')
+  })
+})
+
+describe('what the actions offer on a post', () => {
+  it('puts the reasons at the top of a post that failed its checks, and makes Edit the next action', () => {
+    const html = review(
+      postVersion({
+        state: 'check_failed',
+        checks: [
+          {
+            name: 'one_call_to_action',
+            kind: 'blocking',
+            passed: false,
+            detail: { reason: 'It asks for two different things: book a slot and DM us.' },
+            at: '2026-12-07T10:00:00.000Z',
+          },
+        ],
+      }),
+    )
+    expect(html).toContain('did not pass its checks')
+    expect(html).toContain('It asks for two different things: book a slot and DM us.')
+    expect(html).toMatch(/<button class="btn primary"[^>]*>Edit<\/button>/)
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Approve<\/button>/)
+  })
+
+  it('offers Undo approval, and the sentence that goes with it, only on an approved post', () => {
+    const html = review(postVersion({ state: 'approved' }))
+    expect(html).toContain('Undo approval')
+    expect(html).toContain('Approved. You can take this back until it is sent.')
+    expect(review(postVersion())).not.toContain('Undo approval')
+  })
+
+  it('shows no action, not even Undo approval, to someone who cannot decide', () => {
+    const html = review(postVersion({ state: 'approved' }), false)
+    expect(html).not.toContain('Undo approval')
+    expect(html).not.toContain('>Edit<')
+    expect(html).not.toContain('>Approve<')
+  })
+
+  it('keeps the action bar a bottom bar of its own for a post', () => {
+    expect(review(postVersion())).toContain('actionbar post-actions')
+  })
+})
+
+const ITEM = 'a0000000-0000-4000-8000-000000000001'
+const V1 = 'b0000000-0000-4000-8000-000000000001'
+const V2 = 'b0000000-0000-4000-8000-000000000002'
+const itemOf = (...versions: Version[]): ContentItem => ({
+  id: ITEM,
+  kind: 'social_post',
+  currentVersionId: versions.at(-1)!.id,
+  createdAt: '2026-12-07T10:00:00.000Z',
+  versions,
+})
+
+describe('editing, undoing and reading a post on the screen', () => {
+  const dom = new Dom()
+  beforeEach(() => dom.start())
+  afterEach(() => dom.stop())
+  const open = async (item: ContentItem, role: 'approver' | 'owner' = 'approver') => {
+    dom.replies.push({ status: 200, body: item })
+    await dom.mount(<ItemScreen brandId={brandId} itemId={ITEM} />, sessionAs(role))
+  }
+  const second = () => ({ ...postVersion({ id: V2, number: 2, state: 'awaiting_approval' }) })
+
+  it('opens the edit form with the picture read-only and says the changes are checked again', async () => {
+    await open(itemOf(postVersion()))
+    await dom.click('Edit')
+    expect(dom.field('post-caption')?.value).toBe('Protect your paint for years.')
+    expect((dom.field('post-hashtags') as HTMLTextAreaElement).value).toBe('#coating')
+    expect(dom.field('post-cta')?.value).toBe('Book a slot today')
+    expect(dom.text()).toContain('Your changes are checked again before you can approve.')
+    expect(dom.host.querySelectorAll('form img').length).toBe(1)
+  })
+
+  it('saves only the three fields, and says all checks passed on the new version', async () => {
+    await open(itemOf(postVersion()))
+    await dom.click('Edit')
+    dom.type('post-caption', 'A new caption.')
+    dom.type('post-hashtags', '#one\n#two\n')
+    dom.type('post-cta', 'Call us today')
+    dom.replies.push(
+      { status: 201, body: { versionId: V2, number: 2, state: 'awaiting_approval', failed: [] } },
+      { status: 200, body: itemOf({ ...postVersion({ state: 'superseded' }) }, second()) },
+    )
+    await dom.submit('Save and check again')
+    expect(dom.writes()).toHaveLength(1)
+    expect(dom.writes()[0]?.url).toContain(`/content/${ITEM}/post-edit`)
+    expect(dom.writes()[0]?.body).toEqual({
+      versionId: V1,
+      hash: postVersion().hash,
+      caption: 'A new caption.',
+      hashtags: ['#one', '#two'],
+      callToAction: 'Call us today',
+    })
+    expect(dom.text()).toContain('Saved as version 2. All checks passed.')
+  })
+
+  it('when the post changed while editing, says so, shows the latest version and keeps what was typed', async () => {
+    await open(itemOf(postVersion()))
+    await dom.click('Edit')
+    dom.type('post-caption', 'My own better caption.')
+    dom.replies.push(
+      {
+        status: 409,
+        body: { error: { code: 'stale_hash', message: 'The post changed while you were editing.' } },
+      },
+      { status: 200, body: itemOf({ ...postVersion({ state: 'superseded' }) }, second()) },
+    )
+    await dom.submit('Save and check again')
+    expect(dom.writes()).toHaveLength(1)
+    // The item was read again.
+    expect(dom.calls.at(-1)).toMatchObject({ method: 'GET' })
+    expect(dom.text()).toContain('This post changed while you were editing')
+    // What the person typed is still in the form, so it is not lost.
+    expect(dom.field('post-caption')?.value).toBe('My own better caption.')
+    // Saving again is of the version that is now shown.
+    dom.replies.push(
+      {
+        status: 201,
+        body: {
+          versionId: 'b0000000-0000-4000-8000-000000000009',
+          number: 3,
+          state: 'awaiting_approval',
+          failed: [],
+        },
+      },
+      { status: 200, body: itemOf({ ...postVersion({ state: 'superseded' }) }, second()) },
+    )
+    await dom.submit('Save and check again')
+    expect(dom.writes()[1]?.body).toMatchObject({ versionId: V2, hash: second().hash })
+  })
+
+  it('reads the post again when it can no longer be edited, as undo does', async () => {
+    await open(itemOf(postVersion()))
+    await dom.click('Edit')
+    dom.replies.push(
+      {
+        status: 409,
+        body: { error: { code: 'not_editable', message: 'This post can no longer be edited here.' } },
+      },
+      { status: 200, body: itemOf(postVersion({ state: 'approved' })) },
+    )
+    await dom.submit('Save and check again')
+    expect(dom.text()).toContain('This post can no longer be edited here.')
+    expect(dom.calls.at(-1)).toMatchObject({ method: 'GET' })
+    // The screen now shows what the core holds: an approved post, with Undo approval.
+    expect(dom.buttons('Undo approval')).toHaveLength(1)
+  })
+
+  it('says the new version needs a decision, with the reasons, when the checks fail', async () => {
+    await open(itemOf(postVersion()))
+    await dom.click('Edit')
+    dom.type('post-cta', 'DM us')
+    dom.replies.push(
+      {
+        status: 201,
+        body: {
+          versionId: V2,
+          number: 2,
+          state: 'check_failed',
+          failed: ['It asks for two different things.'],
+        },
+      },
+      {
+        status: 200,
+        body: itemOf({ ...postVersion({ state: 'superseded' }) }, { ...second(), state: 'check_failed' }),
+      },
+    )
+    await dom.submit('Save and check again')
+    expect(dom.text()).toContain(
+      'Saved as version 2, but it needs your decision: It asks for two different things.',
+    )
+  })
+
+  it('does not send an empty caption', async () => {
+    await open(itemOf(postVersion()))
+    await dom.click('Edit')
+    dom.type('post-caption', '   ')
+    await dom.submit('Save and check again')
+    expect(dom.writes()).toHaveLength(0)
+    expect(dom.text()).toContain('Write the caption first.')
+  })
+
+  it('switches the picture and words when another version tab is chosen', async () => {
+    const base = postVersion().provenance as Record<string, unknown>
+    const alt = {
+      variant: { caption: 'Second caption.', hashtags: [], callToAction: 'Call us', factIds: [] },
+      scores: scores(3),
+      visual_svg: SVG,
+    }
+    await open(itemOf(postVersion({ provenance: { ...base, alternatives: [alt] } })))
+    const panels = () => [...dom.host.querySelectorAll('[role="tabpanel"]')] as HTMLElement[]
+    expect(panels().map((p) => p.hidden)).toEqual([false, true])
+    await dom.click('Version 2')
+    expect(panels().map((p) => p.hidden)).toEqual([true, false])
+    expect(panels()[1]?.textContent).toContain('Second caption.')
+    expect(dom.host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Version 2')
+  })
+
+  it('takes an approval back, then shows the post waiting again as a new version', async () => {
+    await open(itemOf(postVersion({ state: 'approved' })))
+    dom.replies.push(
+      { status: 201, body: { versionId: V2, number: 2, state: 'awaiting_approval', failed: [] } },
+      { status: 200, body: itemOf({ ...postVersion({ state: 'invalidated' }) }, second()) },
+    )
+    await dom.click('Undo approval')
+    expect(dom.writes()[0]?.url).toContain(`/content/${ITEM}/versions/${V1}/undo`)
+    expect(dom.text()).toContain('Approval taken back. The post is waiting for you again as version 2.')
+    expect(dom.buttons('Undo approval')).toHaveLength(0)
+  })
+
+  it("shows the core's plain sentence when the post can no longer be taken back", async () => {
+    await open(itemOf(postVersion({ state: 'approved' })))
+    dom.replies.push({
+      status: 409,
+      body: {
+        error: {
+          code: 'cannot_undo',
+          message: 'This post has already been sent or scheduled and can no longer be taken back.',
+        },
+      },
+    })
+    await dom.click('Undo approval')
+    expect(dom.text()).toContain(
+      'This post has already been sent or scheduled and can no longer be taken back.',
+    )
+  })
+
+  it('shows a viewer the post and none of the actions', async () => {
+    dom.replies.push({ status: 200, body: itemOf(postVersion()) })
+    await dom.mount(<ItemScreen brandId={brandId} itemId={ITEM} />, {
+      ...sessionAs('approver'),
+      memberships: [{ brandId, role: 'viewer' }],
+    })
+    expect(dom.text()).toContain('Protect your paint for years.')
+    expect(dom.buttons('Approve')).toHaveLength(0)
+    expect(dom.buttons('Edit')).toHaveLength(0)
   })
 })

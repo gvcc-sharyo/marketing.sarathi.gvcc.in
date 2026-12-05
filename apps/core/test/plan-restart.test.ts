@@ -85,7 +85,13 @@ describe('planning the same week again', () => {
     await w.q('update app.job_control set dead_at = now() where job_id = $1', [before[2]!.job_id])
 
     const again = await plan(brandId)
-    expect(again).toEqual({ planId: first.planId, slots: 3, alreadyPlanned: true, restarted: 3 })
+    expect(again).toEqual({
+      planId: first.planId,
+      slots: 3,
+      alreadyPlanned: true,
+      restarted: 3,
+      planNote: null,
+    })
     const after = await w.slots(brandId)
     expect(after.map((s) => s.state)).toEqual(['in_production', 'in_production', 'in_production'])
     expect(after.map((s) => s.attempt)).toEqual([0, 0, 0])

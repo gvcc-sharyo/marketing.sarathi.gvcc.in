@@ -9,12 +9,17 @@ import {
 } from '../src/screens/ApprovalSettings'
 
 const noop = () => {}
-const stored = { firstReminderAfterMinutes: 1440, reminderGapMinutes: 720, reminderCount: 3 }
+const stored = {
+  firstReminderAfterMinutes: 1440,
+  reminderGapMinutes: 720,
+  reminderCount: 3,
+  bulkKinds: ['social_post' as const],
+}
 
 describe('approval settings', () => {
   it('shows 1440 minutes as 24 hours, and sends 24 hours back as 1440 minutes', () => {
     const form = formFromSettings(stored)
-    expect(form).toEqual({ firstHours: '24', gapHours: '12', count: '3' })
+    expect(form).toEqual({ firstHours: '24', gapHours: '12', count: '3', bulkKinds: ['social_post'] })
     const html = renderToStaticMarkup(
       <ApprovalSettingsForm
         value={form}
@@ -27,9 +32,9 @@ describe('approval settings', () => {
     )
     expect(html).toMatch(/id="first-hours"[^>]*value="24"|value="24"[^>]*id="first-hours"/)
     expect(settingsFromForm(form)).toEqual({ ok: true, change: stored })
-    expect(settingsFromForm({ firstHours: '1.5', gapHours: '48', count: '1' })).toEqual({
+    expect(settingsFromForm({ firstHours: '1.5', gapHours: '48', count: '1', bulkKinds: [] })).toEqual({
       ok: true,
-      change: { firstReminderAfterMinutes: 90, reminderGapMinutes: 2880, reminderCount: 1 },
+      change: { firstReminderAfterMinutes: 90, reminderGapMinutes: 2880, reminderCount: 1, bulkKinds: [] },
     })
   })
 
@@ -46,11 +51,11 @@ describe('approval settings', () => {
     )
     const options = [...html.matchAll(/<option value="(\d+)"/g)].map((m) => m[1])
     expect(options).toEqual(['1', '2', '3', '4', '5'])
-    expect(settingsFromForm({ firstHours: '24', gapHours: '24', count: '6' })).toMatchObject({
+    expect(settingsFromForm({ firstHours: '24', gapHours: '24', count: '6', bulkKinds: [] })).toMatchObject({
       ok: false,
       errors: { count: expect.any(String) },
     })
-    expect(settingsFromForm({ firstHours: '0', gapHours: 'x', count: '3' })).toMatchObject({
+    expect(settingsFromForm({ firstHours: '0', gapHours: 'x', count: '3', bulkKinds: [] })).toMatchObject({
       ok: false,
       errors: { firstHours: expect.any(String), gapHours: expect.any(String) },
     })
@@ -89,5 +94,36 @@ describe('approval settings', () => {
     expect(html).toMatch(/aria-describedby="[^"]*\bcount-error\b[^"]*"/)
     expect(html).toContain('id="count-error"')
     expect(settingsFieldErrors(new ApiError(500, 'internal_error', 'x'))).toEqual({})
+  })
+})
+
+describe('approve several at once', () => {
+  const render = (bulkKinds: string[]) =>
+    renderToStaticMarkup(
+      <ApprovalSettingsForm
+        value={{ ...formFromSettings(stored), bulkKinds }}
+        errors={{}}
+        busy={false}
+        saved={false}
+        onChange={noop}
+        onSave={noop}
+      />,
+    )
+
+  it('offers only social posts and article drafts, each ticked as the setting says', () => {
+    const html = render(['social_post'])
+    expect(html).toContain('Approve several at once')
+    const boxes = [...html.matchAll(/<input[^>]*type="checkbox"[^>]*>/g)].map((m) => m[0])
+    expect(boxes).toHaveLength(2)
+    expect(html).toContain('Social posts')
+    expect(html).toContain('Article drafts')
+    expect(boxes.filter((b) => b.includes('checked'))).toHaveLength(1)
+    expect(html).not.toMatch(/strategy_brief|campaign|budget_|contract_/)
+  })
+
+  it('says plainly that briefs, budgets, facts and contracts are always approved one by one', () => {
+    expect(render([])).toContain(
+      'Strategy briefs, budgets, contracts and verified facts are always approved one by one.',
+    )
   })
 })

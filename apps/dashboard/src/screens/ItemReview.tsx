@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { EditForm } from './EditForm'
 import { formatTime, stateLabel, words } from './format'
-import { PostBody, PostFacts } from './PostReview'
+import { PostBody, PostFacts, provenanceOf } from './PostReview'
+import { PostEditForm } from './PostEditForm'
 import {
   BRIEF_KIND,
   BRIEF_OWNER_ONLY,
@@ -13,6 +14,7 @@ import {
   TEXT_MAX,
   type ContentItem,
   type EditValues,
+  type PostEditValues,
   type Version,
 } from './item-actions'
 
@@ -145,6 +147,20 @@ function History({ item }: { item: ContentItem }) {
   )
 }
 
+// The plain reasons the checks of a version gave for failing: the core's own sentence, else the check's name.
+function failedReasons(version: Version): string[] {
+  return version.checks
+    .filter((c) => c.kind === 'blocking' && c.passed === false)
+    .map((c) => {
+      const detail = c.detail
+      const reason =
+        detail && typeof detail === 'object' && !Array.isArray(detail)
+          ? (detail as Record<string, unknown>)['reason']
+          : null
+      return typeof reason === 'string' && reason ? reason : (CHECK_NAMES[c.name] ?? words(c.name))
+    })
+}
+
 type Mode = 'none' | 'reject' | 'comment' | 'changes' | 'edit'
 
 const strings = (value: unknown): string[] =>
@@ -190,6 +206,10 @@ export function ItemReview(props: {
   onComment: (shown: Version, text: string) => void
   onAskChanges: (shown: Version, text: string) => void
   onEdit: (shown: Version, values: EditValues) => void
+  // A post's own edit: the words only; the platform checks the new version again.
+  onEditPost: (shown: Version, values: PostEditValues) => void
+  // Takes back an approval of a post while nothing has been sent.
+  onUndo: (shown: Version) => void
 }) {
   const { brandId, item, canDecide, busy } = props
   const [mode, setMode] = useState<Mode>('none')
@@ -205,7 +225,56 @@ export function ItemReview(props: {
   const isPost = item.kind === POST_KIND
   const keywords = keywordsOf(payload)
   const awaiting = shown.state === 'awaiting_approval'
+  // A post can be edited while it waits or failed its checks; after that it is decided, sent or replaced.
+  const editable = shown.state === 'awaiting_approval' || shown.state === 'check_failed'
+  const failedPost = isPost && shown.state === 'check_failed'
+  const approvedPost = isPost && shown.state === 'approved'
   const toggle = (next: Mode) => setMode((now) => (now === next ? 'none' : next))
+  const approveButton = (
+    <button
+      className="btn ok"
+      type="button"
+      disabled={busy || !awaiting}
+      onClick={() => props.onApprove(shown)}
+    >
+      Approve
+    </button>
+  )
+  const changesButton = (
+    <button className="btn" type="button" disabled={busy || !awaiting} onClick={() => toggle('changes')}>
+      Ask for changes
+    </button>
+  )
+  const editButton = (
+    <button
+      className={failedPost ? 'btn primary' : 'btn'}
+      type="button"
+      disabled={busy}
+      onClick={() => toggle('edit')}
+    >
+      Edit
+    </button>
+  )
+  const rejectButton = (
+    <button
+      className="btn danger"
+      type="button"
+      disabled={busy || !awaiting}
+      onClick={() => toggle('reject')}
+    >
+      Reject
+    </button>
+  )
+  const commentButton = (
+    <button className="btn" type="button" disabled={busy} onClick={() => toggle('comment')}>
+      Comment
+    </button>
+  )
+  const undoButton = (
+    <button className="btn" type="button" disabled={busy} onClick={() => props.onUndo(shown)}>
+      Undo approval
+    </button>
+  )
   return (
     <>
       <div className="crumbs">
@@ -228,6 +297,18 @@ export function ItemReview(props: {
       {props.error ? (
         <div className="callout danger mb-4" role="alert">
           {props.error}
+        </div>
+      ) : null}
+
+      {failedPost ? (
+        <div className="callout danger mb-4" role="status">
+          <b>This post did not pass its checks.</b>
+          <ul className="today-skipped">
+            {failedReasons(shown).map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+          {canDecide ? <span className="block">Edit it to fix this, and it is checked again.</span> : null}
         </div>
       ) : null}
 
@@ -356,6 +437,16 @@ export function ItemReview(props: {
             </form>
           ) : null}
 
+          {canDecide && isPost && editable && mode === 'edit' ? (
+            <PostEditForm
+              payload={payload}
+              svg={provenanceOf(shown)?.visual_svg ?? null}
+              busy={busy}
+              onSave={(values) => props.onEditPost(shown, values)}
+              onCancel={() => setMode('none')}
+            />
+          ) : null}
+
           {canDecide && !isBrief && !isPost && mode === 'edit' ? (
             <EditForm
               initial={editValues(payload)}
@@ -374,48 +465,46 @@ export function ItemReview(props: {
       </div>
 
       {canDecide ? (
-        <div className="actionbar">
+        <div className={isPost ? 'actionbar post-actions' : 'actionbar'}>
           <span className="muted small">
-            You are deciding on version {shown.number}, fingerprint{' '}
-            <code className="strong">{hashPrefix(shown.hash)}</code>. If a newer version appears, this screen
-            reloads and nothing is approved.
-            {shown.state === 'check_failed'
-              ? ' Its checks failed, so it cannot be approved; edit it to make a new version.'
-              : null}
+            {isPost ? (
+              approvedPost ? (
+                'Approved. You can take this back until it is sent.'
+              ) : failedPost ? (
+                'It cannot be approved until its checks pass. Edit it to make a new version.'
+              ) : (
+                `You are deciding on version ${shown.number}. If a newer version appears, this screen reloads and nothing is approved.`
+              )
+            ) : (
+              <>
+                You are deciding on version {shown.number}, fingerprint{' '}
+                <code className="strong">{hashPrefix(shown.hash)}</code>. If a newer version appears, this
+                screen reloads and nothing is approved.
+                {shown.state === 'check_failed'
+                  ? ' Its checks failed, so it cannot be approved; edit it to make a new version.'
+                  : null}
+              </>
+            )}
           </span>
           <span className="sp row">
-            {isBrief || isPost ? null : (
-              <button className="btn" type="button" disabled={busy} onClick={() => toggle('edit')}>
-                Edit
-              </button>
+            {isPost ? (
+              <>
+                {approveButton}
+                {changesButton}
+                {editable ? editButton : null}
+                {rejectButton}
+                {commentButton}
+                {approvedPost ? undoButton : null}
+              </>
+            ) : (
+              <>
+                {isBrief ? null : editButton}
+                {commentButton}
+                {changesButton}
+                {rejectButton}
+                {approveButton}
+              </>
             )}
-            <button className="btn" type="button" disabled={busy} onClick={() => toggle('comment')}>
-              Comment
-            </button>
-            <button
-              className="btn"
-              type="button"
-              disabled={busy || !awaiting}
-              onClick={() => toggle('changes')}
-            >
-              Ask for changes
-            </button>
-            <button
-              className="btn danger"
-              type="button"
-              disabled={busy || !awaiting}
-              onClick={() => toggle('reject')}
-            >
-              Reject
-            </button>
-            <button
-              className="btn ok"
-              type="button"
-              disabled={busy || !awaiting}
-              onClick={() => props.onApprove(shown)}
-            >
-              Approve
-            </button>
           </span>
         </div>
       ) : isBrief ? (

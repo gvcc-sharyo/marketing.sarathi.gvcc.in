@@ -62,10 +62,15 @@ test('the platform owner plans the week, reads a post and approves it', async ({
   const picture = preview.getByRole('img')
   await expect(picture).toBeVisible()
   expect(await picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
-  await expect(page.getByRole('heading', { name: 'Other versions the writers made' })).toBeVisible()
-  await expect(page.getByText('Not chosen', { exact: true }).first()).toBeVisible()
+  // The other version is a tab to read (R43), with its own picture.
+  await expect(
+    page.getByRole('region', { name: 'The post and the other versions the writers made' }),
+  ).toBeVisible()
+  await page.getByRole('tab', { name: 'Version 2' }).click()
+  await expect(page.getByText('Not chosen', { exact: true })).toBeVisible()
+  await expect(page.getByRole('figure', { name: 'Preview of the post' }).getByRole('img')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Facts it relies on' })).toBeVisible()
-  await expect(page.getByText(FACT, { exact: true })).toBeVisible()
+  await expect(page.getByText(FACT)).toBeVisible()
 
   // Approve it, and the slot reads Approved while the others still wait.
   await page.getByRole('button', { name: 'Approve' }).click()

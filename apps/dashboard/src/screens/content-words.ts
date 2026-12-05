@@ -10,6 +10,7 @@ export const SLOT_STATES: Record<string, { label: string; tone: string }> = {
   approved: { label: 'Approved', tone: 'ok' },
   needs_decision: { label: 'Needs your decision', tone: 'danger' },
   stopped: { label: 'Stopped', tone: 'danger' },
+  held: { label: 'Held by the kill switch', tone: 'danger' },
   rejected: { label: 'Not approved', tone: 'danger' },
 }
 
@@ -89,4 +90,60 @@ export function switchProblem(error: unknown): string {
   if (error instanceof ApiError && error.status === 0) return 'The platform could not be reached. Try again.'
   if (error instanceof ApiError && error.status === 403) return 'Only the platform owner can change this.'
   return 'That could not be changed. Try again in a moment.'
+}
+
+// ---------- the calendar ----------
+
+export const NOTHING_THIS_WEEK =
+  'Nothing is planned for this week. Plan the week from Content, or switch on planning by itself.'
+export const NOTHING_THIS_DAY = 'Nothing planned.'
+export const PUBLISHING_LEGEND = 'Published posts will show here once publishing is switched on.'
+
+// What stopping this slot does to the post in it, said before anything happens.
+export function stopQuestion(state: string): string {
+  switch (state) {
+    case 'awaiting_approval':
+      return 'The post waiting for you will be closed. Nothing has been sent.'
+    case 'approved':
+      return 'The approved post will be closed and your approval taken back. If it has already been scheduled or sent, this is refused.'
+    case 'in_production':
+      return 'The writer is asked to stop, and whatever it still makes is thrown away.'
+    default:
+      return 'Nothing will be written for this slot until the owner writes it again.'
+  }
+}
+
+// The core words each refusal of a stop, move or restart itself; they are shown as sent.
+const CALENDAR_AS_SENT = new Set([
+  'day_outside_week',
+  'day_in_past',
+  'slot_clash',
+  'slot_stopped',
+  'already_sent',
+  'not_stoppable',
+  'not_stopped',
+  'week_passed',
+  'slot_busy',
+  'brand_stopped',
+  // The other ways starting the writer again can be refused (the core words each in plain terms).
+  'agent_unavailable',
+  'facts_needed',
+  'queue_busy',
+])
+
+export function slotProblem(error: unknown, what: 'move' | 'stop' | 'restart'): string {
+  if (error instanceof ApiError) {
+    if (error.status === 0) return 'The platform could not be reached. Try again.'
+    if (error.status === 403)
+      return what === 'restart'
+        ? 'Only the platform owner can write a stopped slot again.'
+        : 'You may not change this slot.'
+    if (CALENDAR_AS_SENT.has(error.code) && error.message) return error.message
+    if (error.status === 404) return 'That slot is not there any more. The calendar is up to date now.'
+  }
+  return what === 'move'
+    ? 'The slot could not be moved. Try again in a moment.'
+    : what === 'stop'
+      ? 'The slot could not be stopped. Try again in a moment.'
+      : 'The slot could not be written again. Try again in a moment.'
 }

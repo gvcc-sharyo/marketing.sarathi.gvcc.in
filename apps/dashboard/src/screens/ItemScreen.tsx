@@ -11,16 +11,22 @@ import {
   canDecideOn,
   changesNotice,
   commentOn,
+  editPostText,
   loadItem,
   rejectShown,
   reloadAfterWrite,
   RELOAD_HINT,
+  postEditNotice,
   saveEdit,
+  undoApproval,
   type ChangesReply,
   type ContentItem,
   type Outcome,
 } from './item-actions'
 import { ItemReview } from './ItemReview'
+
+const STALE_EDIT =
+  'This post changed while you were editing. The screen now shows the latest version, and your words are still in the form.'
 
 function failure(error: unknown): string {
   if (error instanceof ApiError && error.status === 0) return 'The platform could not be reached. Try again.'
@@ -29,6 +35,9 @@ function failure(error: unknown): string {
   if (error instanceof ApiError && error.code === 'ask_for_changes_instead')
     return 'The strategy brief cannot be edited. Ask for changes instead.'
   if (error instanceof ApiError && error.status === 403) return 'You may not do that for this brand.'
+  // The core words these itself: a post that was decided, sent or replaced cannot be edited or taken back.
+  if (error instanceof ApiError && ['cannot_undo', 'not_editable'].includes(error.code) && error.message)
+    return error.message
   return 'That did not work. Reload the item and try again.'
 }
 
@@ -130,6 +139,51 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
               (reply) => changesNotice(item.kind, reply),
             )
           }
+          onEditPost={(shown, values) => {
+            setBusy(true)
+            setError(null)
+            editPostText(brandId, itemId, shown, values).then(
+              ({ revision, item: next }) => {
+                void reloadOverdue()
+                show(next, postEditNotice(revision))
+                setBusy(false)
+              },
+              async (e: unknown) => {
+                // The post is not what the form was made on (someone edited it, decided it or it was written again): show
+                // what the core holds. The form is not closed, so the person's words are still there to keep or drop.
+                const moved =
+                  e instanceof ApiError && e.status === 409 && ['stale_hash', 'not_editable'].includes(e.code)
+                const latest = moved ? await reloadAfterWrite(brandId, itemId) : null
+                if (latest) setFresh(latest)
+                const said = e instanceof ApiError && e.code === 'stale_hash' ? STALE_EDIT : failure(e)
+                setError(moved && !latest ? `${said} ${RELOAD_HINT}` : said)
+                setBusy(false)
+              },
+            )
+          }}
+          onUndo={(shown) => {
+            setBusy(true)
+            setError(null)
+            undoApproval(brandId, itemId, shown).then(
+              async (revision) => {
+                void reloadOverdue()
+                show(
+                  await reloadAfterWrite(brandId, itemId),
+                  revision.state === 'awaiting_approval'
+                    ? `Approval taken back. The post is waiting for you again as version ${revision.number}.`
+                    : `Approval taken back. Version ${revision.number} needs your decision: ${revision.failed.join(' ')}`,
+                )
+                setBusy(false)
+              },
+              async (e: unknown) => {
+                setError(failure(e))
+                // The post may have moved on (sent, or decided by someone else): show what the core holds.
+                const latest = await reloadAfterWrite(brandId, itemId)
+                if (latest) setFresh(latest)
+                setBusy(false)
+              },
+            )
+          }}
           onEdit={(shown, values) => {
             setBusy(true)
             setError(null)

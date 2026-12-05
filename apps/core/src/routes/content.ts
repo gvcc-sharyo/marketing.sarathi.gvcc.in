@@ -1,10 +1,12 @@
 import { PayloadRejected } from '@mkt/canonical'
 import { withBrand, type Pool } from '@mkt/db'
-import { contentPayloadSchema } from '@mkt/shared'
+import { contentPayloadSchema, postEditSchema } from '@mkt/shared'
 import { z } from 'zod'
 import { brandContextOf } from '../access/brand-access.ts'
 import type { RouteTable } from '../access/routes.ts'
 import { principalOf } from '../auth/session.ts'
+import { approveBulk } from '../content/bulk.ts'
+import { editPost } from '../content/post-edit.ts'
 import { VERSION_STATES } from '../content/states.ts'
 import { createVersion } from '../content/versions.ts'
 import { AppError } from '../errors.ts'
@@ -30,7 +32,45 @@ const editBody = contentPayloadSchema.omit({ schema: true, brand_id: true, conte
 
 const notFound = () => new AppError(404, 'not_found', 'There is nothing at this address.')
 
+const bulkBody = z.strictObject({
+  items: z
+    .array(
+      z.strictObject({
+        itemId: z.uuid(),
+        versionId: z.uuid(),
+        hash: z.string().min(1).max(200),
+        hash_scheme: z.literal('cv1'),
+      }),
+    )
+    .min(1)
+    .max(50),
+})
+
 export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps): void {
+  // Before the routes with an item in the path.
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/content/approve-bulk',
+    access: { kind: 'permission', permission: 'approve_content' },
+    summary:
+      'Approve several posts at once, each against its own hash; the ones that cannot be are skipped and said',
+    handlers: [
+      validate({ params: brandParams, body: bulkBody }),
+      async (_req, res) => {
+        const { body } = inputOf<{ body: z.infer<typeof bulkBody> }>(res)
+        const context = brandContextOf(res)
+        res.json(
+          await approveBulk(deps.pool, deps, {
+            brandId: context.brandId,
+            actor: { kind: 'user', userId: principalOf(res).userId },
+            role: context.actor,
+            items: body.items,
+          }),
+        )
+      },
+    ],
+  })
+
   table.add({
     method: 'get',
     path: '/brands/:brandId/content',
@@ -181,6 +221,15 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
                 'A brief is changed by asking for changes, not by editing it.',
               )
             }
+            // A post is changed through the post edit, which checks the new text again before it can wait for
+            // approval (the generic route would leave the new version a draft that nothing moves on).
+            if (item.rows[0]?.kind === 'social_post') {
+              throw new AppError(
+                409,
+                'use_post_edit',
+                'A post is changed with the edit form, which checks the new text again.',
+              )
+            }
             return createVersion(client, deps, {
               brandId,
               contentItemId: params.itemId,
@@ -198,6 +247,32 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
           }
           throw error
         }
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/content/:itemId/post-edit',
+    access: { kind: 'permission', permission: 'approve_content' },
+    summary:
+      'Edit the caption, hashtags and call to action of a post; the code checks run again on the new version',
+    handlers: [
+      validate({ params: itemParams, body: postEditSchema }),
+      async (_req, res) => {
+        const { params, body } = inputOf<{
+          params: z.infer<typeof itemParams>
+          body: z.infer<typeof postEditSchema>
+        }>(res)
+        const context = brandContextOf(res)
+        const revised = await editPost(deps.pool, deps, {
+          brandId: context.brandId,
+          itemId: params.itemId,
+          actor: { kind: 'user', userId: principalOf(res).userId },
+          role: context.actor,
+          edit: body,
+        })
+        res.status(201).json(revised)
       },
     ],
   })

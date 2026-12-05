@@ -347,6 +347,49 @@ export const changesRequestedReply = z.strictObject({
   notStarted: z.string().optional(),
 })
 export const commentReply = z.strictObject({ ok: z.literal(true) })
+// M14: the Today read (GET content/today), one card per post waiting or needing a decision.
+export const todayCard = z.strictObject({
+  itemId: z.string().nullable(),
+  versionId: z.string().nullable(),
+  hash: z.string().nullable(),
+  hashScheme: z.string().nullable(),
+  kind: z.string(),
+  title: z.string(),
+  // Everything the approval covers, whole: the caption as written (line breaks kept), the hashtags, the call to action.
+  caption: z.string(),
+  hashtags: z.array(z.string()),
+  callToAction: z.string().nullable(),
+  channel: z.string().nullable(),
+  day: z.string().nullable(),
+  // The post's picture as svg text; shown only as an image.
+  thumbnail: z.string().nullable(),
+  check: z.strictObject({ passed: z.boolean(), reason: z.string().nullable() }),
+  waitingSince: iso,
+  overdue: z.boolean(),
+  oneTap: z.boolean(),
+})
+export const todayReply = z.strictObject({
+  cards: z.array(todayCard),
+  more: z.number().int().nonnegative(),
+  bulk: z.strictObject({ allowed: z.boolean(), count: z.number().int().nonnegative() }),
+  beingWritten: z.number().int().nonnegative(),
+  plannedThisWeek: z.boolean(),
+  autoPlan: z.boolean(),
+  autoPlanNote: z.string().nullable(),
+})
+// POST content/approve-bulk: what was approved and what was skipped, with a plain reason for each.
+export const bulkApproveReply = z.strictObject({
+  approved: z.array(z.strictObject({ itemId: z.string(), approvalId: z.string() })),
+  skipped: z.array(z.strictObject({ itemId: z.string(), code: z.string(), message: z.string() })),
+})
+// POST content/:itemId/post-edit and .../versions/:versionId/undo: the new version and why it did not pass.
+export const postRevisionReply = z.strictObject({
+  versionId: z.uuid(),
+  number: z.number().int().positive(),
+  state: z.enum(['awaiting_approval', 'check_failed']),
+  failed: z.array(z.string()),
+})
+
 export const versionCreatedReply = z.strictObject({
   versionId: z.uuid(),
   number: z.number().int().positive(),
@@ -358,6 +401,8 @@ export const approvalSettingsReply = z.strictObject({
   firstReminderAfterMinutes: z.number().int().positive(),
   reminderGapMinutes: z.number().int().positive(),
   reminderCount: z.number().int().min(1).max(5),
+  // The kinds that may be approved several at once; only these two can ever be listed.
+  bulkKinds: z.array(z.enum(['social_post', 'article'])),
 })
 
 export const alert = z.strictObject({
@@ -748,13 +793,31 @@ export const postProvenance = z.looseObject({
         unsafe: z.boolean().optional(),
         extraCallToAction: z.boolean().optional(),
         note: z.string().optional(),
+        // The picture of this version, made by code (M14 on; an older post has none).
+        visual_svg: z.string().optional(),
       }),
     )
     .default([]),
   scores: postScores.optional(),
-  facts: z.array(z.looseObject({ id: z.string(), statement: z.string() })).default([]),
+  // `sources` (M14 on): where the fact comes from, in words; an older post has none.
+  facts: z
+    .array(z.looseObject({ id: z.string(), statement: z.string(), sources: z.array(z.string()).optional() }))
+    .default([]),
   reason: z.string().optional(),
   visual_svg: z.string().optional(),
+  // How the picture was made: its words, and whether the brand's own colours were used (M14 on).
+  visual: z
+    .looseObject({
+      headline: z.string().nullish(),
+      // The core stores null when a picture has no subline.
+      subline: z.string().nullish(),
+      colours: z.enum(['brand', 'default']).optional(),
+      photo: z.boolean().optional(),
+    })
+    .optional(),
+  // Set on a version the person edited, and on the one an undo made.
+  edited: z.looseObject({ fromVersionId: z.string().optional(), at: z.string().optional() }).optional(),
+  undoneFrom: z.string().optional(),
 })
 
 export const planState = z.enum([
@@ -764,6 +827,8 @@ export const planState = z.enum([
   'approved',
   'needs_decision',
   'stopped',
+  // Its writer is held by a kill switch: not stopped by the person, so it cannot be written again.
+  'held',
   'rejected',
 ])
 export const planSlot = z.looseObject({
@@ -778,7 +843,23 @@ export const planSlot = z.looseObject({
 })
 export const contentPlanReply = z.looseObject({
   autoPlan: z.boolean(),
-  plans: z.array(z.looseObject({ id: z.string(), weekStart: z.string(), slots: z.array(planSlot) })),
+  // Why the weekly tick last did not plan, in plain words (null when it did or has not run).
+  autoPlanNote: z.string().nullable().default(null),
+  plans: z.array(
+    z.looseObject({
+      id: z.string(),
+      weekStart: z.string(),
+      // Two posts of one day and topic that the plan made one, in plain words.
+      planNote: z.string().nullable().default(null),
+      slots: z.array(planSlot),
+    }),
+  ),
+})
+// POST content/slots/:id/stop, /move and /restart: the slot and what became of it.
+export const slotActionReply = z.looseObject({ slotId: z.string() })
+// GET and PUT post-colours: three #rrggbb colours, or null for the standard ones.
+export const postColoursReply = z.strictObject({
+  colours: z.strictObject({ background: z.string(), text: z.string(), accent: z.string() }).nullable(),
 })
 export const planStartedReply = z.looseObject({
   planId: z.string(),

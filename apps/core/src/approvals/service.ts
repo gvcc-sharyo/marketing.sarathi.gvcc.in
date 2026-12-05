@@ -65,6 +65,8 @@ const OWNER_DECIDES: ReadonlySet<string> = new Set(['strategy_brief'])
 export async function lockForDecision(
   client: PoolClient,
   target: DecisionTarget,
+  // Runs once the kind is known and before the version's state row is locked: for locks that come earlier in the order.
+  beforeVersion?: (kind: string) => Promise<void>,
 ): Promise<Locked & { kind: string }> {
   await shareBrandRow(client, target.brandId)
   const found = await client.query<{ kind: string }>(
@@ -85,6 +87,7 @@ export async function lockForDecision(
     }
     await lockOnboarding(client, target.brandId)
   }
+  if (beforeVersion) await beforeVersion(kind)
   return { ...(await lockVersion(client, target)), kind }
 }
 
@@ -263,7 +266,11 @@ export async function askForChanges(
 ): Promise<{ approvalId: string; runId: string | null; notStarted?: string }> {
   try {
     return await withBrand(pool, input.brandId, async (client) => {
-      const locked = await lockForDecision(client, input)
+      const locked = await lockForDecision(client, input, async (kind) => {
+        await deps.changeHandlers
+          ?.get(kind)
+          ?.lockFirst?.(client, { brandId: input.brandId, itemId: input.itemId })
+      })
       requireAwaiting(locked.state)
       const inserted = await client.query<{ id: string }>(
         `insert into app.approval

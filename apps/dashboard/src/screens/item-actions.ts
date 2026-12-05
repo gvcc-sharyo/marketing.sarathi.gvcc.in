@@ -1,10 +1,12 @@
 import type { z } from 'zod'
 import { ApiError, api } from '../api/client'
 import {
+  bulkApproveReply,
   changesRequestedReply,
   commentReply,
   contentItemReply,
   decisionReply,
+  postRevisionReply,
   versionCreatedReply,
   type contentPayload,
 } from '../api/schemas'
@@ -267,4 +269,89 @@ export async function saveEdit(
     editedPayload(current, values),
   )
   return { number: created.number, item: await reloadAfterWrite(brandId, itemId) }
+}
+
+export type PostRevision = z.infer<typeof postRevisionReply>
+export type BulkResult = z.infer<typeof bulkApproveReply>
+
+// Takes an approval back while nothing has been sent: the same text waits again as a new version. The core
+// refuses it, in plain words, once the post is scheduled or sent.
+export function undoApproval(
+  brandId: string,
+  itemId: string,
+  approved: Pick<Version, 'id'>,
+): Promise<PostRevision> {
+  return api(postRevisionReply, 'POST', `${versionPath(brandId, itemId, approved.id)}/undo`, {})
+}
+
+export interface PostEditValues {
+  caption: string
+  // One hashtag per line.
+  hashtags: string
+  callToAction: string
+}
+
+export function postEditValues(payload: Payload): PostEditValues {
+  return {
+    caption: payload.caption ?? '',
+    hashtags: (payload.hashtags ?? []).join('\n'),
+    callToAction: payload.call_to_action ?? '',
+  }
+}
+
+// The three fields a post edit sends, and the version and hash it was made on: the picture, the headline and the
+// facts cannot be changed here, and an edit of a version that is no longer the current one is refused (R84).
+export function postEditBody(shown: Pick<Version, 'id' | 'hash'>, values: PostEditValues) {
+  return {
+    versionId: shown.id,
+    hash: shown.hash,
+    caption: values.caption.trim(),
+    hashtags: values.hashtags
+      .split('\n')
+      .map((h) => h.trim())
+      .filter((h) => h.length > 0),
+    callToAction: values.callToAction.trim(),
+  }
+}
+
+// Saves an edited post as a new version and checks it again in the same request.
+export async function editPostText(
+  brandId: string,
+  itemId: string,
+  shown: Pick<Version, 'id' | 'hash'>,
+  values: PostEditValues,
+): Promise<{ revision: PostRevision; item: ContentItem | null }> {
+  const revision = await api(
+    postRevisionReply,
+    'POST',
+    `${itemPath(brandId, itemId)}/post-edit`,
+    postEditBody(shown, values),
+  )
+  return { revision, item: await reloadAfterWrite(brandId, itemId) }
+}
+
+// What the screen says after an edit: the new version's number and whether it can be approved.
+export function postEditNotice(revision: PostRevision): string {
+  if (revision.state === 'awaiting_approval') return `Saved as version ${revision.number}. All checks passed.`
+  const why = revision.failed.length > 0 ? `: ${revision.failed.join(' ')}` : ''
+  return `Saved as version ${revision.number}, but it needs your decision${why}`
+}
+
+export interface BulkCard {
+  itemId: string
+  versionId: string
+  hash: string
+  hashScheme: string
+}
+
+// Approves several posts, each against the hash its card showed. The core says which it skipped and why.
+export function approveBulk(brandId: string, cards: BulkCard[]): Promise<BulkResult> {
+  return api(bulkApproveReply, 'POST', `/brands/${brandId}/content/approve-bulk`, {
+    items: cards.map((c) => ({
+      itemId: c.itemId,
+      versionId: c.versionId,
+      hash: c.hash,
+      hash_scheme: c.hashScheme,
+    })),
+  })
 }
