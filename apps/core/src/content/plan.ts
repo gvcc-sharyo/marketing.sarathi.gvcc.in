@@ -38,6 +38,8 @@ export interface PlannedWeek {
   alreadyPlanned: boolean
   // How many stuck slots of an existing plan were written again (the owner planning the week once more).
   restarted: number
+  // Plain words when two posts of one channel, day and topic became one; null otherwise (R50).
+  planNote: string | null
 }
 
 // The slot as the core keeps it, as far as a job needs it.
@@ -103,6 +105,50 @@ export function currentMondayIst(now: Date): string {
   return isoDay(new Date(today.getTime() - sinceMonday * DAY_MS))
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const COUNT_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six']
+
+// The sentence for slots of one channel, day and topic that the unique index of the plan makes one (R50), or null
+// when the week has none. Pure: the planner is unchanged, this only reports.
+export function duplicatesNote(slots: readonly PlanSlot[]): string | null {
+  const groups = new Map<string, { slot: PlanSlot; n: number }>()
+  for (const slot of slots) {
+    const key = JSON.stringify([slot.channel, slot.day, slot.topic])
+    const found = groups.get(key)
+    if (found) found.n += 1
+    else groups.set(key, { slot, n: 1 })
+  }
+  const sentences = [...groups.values()]
+    .filter((group) => group.n > 1)
+    .map(({ slot, n }) => {
+      const weekday = WEEKDAYS[new Date(`${slot.day}T00:00:00Z`).getUTCDay()] ?? slot.day
+      return `${COUNT_WORDS[n] ?? String(n)} posts about ${slot.topic} on ${weekday} were made one.`
+    })
+  return sentences.length === 0 ? null : sentences.join(' ')
+}
+
+// The slots the approved brief calls for in a week, or null when there is no approved brief (or it holds no plan).
+export async function briefSlotsOf(
+  client: PoolClient,
+  brandId: string,
+  weekStart: string,
+): Promise<PlanSlot[] | null> {
+  const brief = await client.query<{ payload_canonical: string }>(
+    `select v.payload_canonical
+       from app.content_item i
+       join app.content_version v on v.brand_id = i.brand_id and v.id = i.current_version_id
+       join app.content_version_state s on s.content_version_id = v.id
+      where i.brand_id = $1 and i.kind = 'strategy_brief' and s.state = 'approved'`,
+    [brandId],
+  )
+  if (!brief.rows[0]) return null
+  try {
+    return planWeek(briefPlanOf(JSON.parse(brief.rows[0].payload_canonical)), weekStart)
+  } catch {
+    return null
+  }
+}
+
 export async function planWeekFor(
   pool: Pool,
   deps: ContentDeps,
@@ -142,7 +188,7 @@ async function planWeekWithin(
     // Only a person pressing the button writes a stuck slot again; the weekly tick never does.
     const restarted =
       actor.kind === 'user' ? await restartStuckSlots(client, deps, { ...input, existing }) : 0
-    return { ...existing, alreadyPlanned: true, restarted }
+    return { ...existing, alreadyPlanned: true, restarted, planNote: null }
   }
 
   await refuseIfStopped(client, brandId)
@@ -177,7 +223,7 @@ async function planWeekWithin(
     // Another call planned this week between our look and our insert.
     const other = await existingPlan(client, brandId, weekStart)
     if (!other) throw new AppError(409, 'plan_conflict', 'The week is being planned. Try again.')
-    return { ...other, alreadyPlanned: true, restarted: 0 }
+    return { ...other, alreadyPlanned: true, restarted: 0, planNote: null }
   }
   let started = 0
   for (const slot of slots) {
@@ -207,10 +253,10 @@ async function planWeekWithin(
     },
     client,
   )
-  return { planId, slots: started, alreadyPlanned: false, restarted: 0 }
+  return { planId, slots: started, alreadyPlanned: false, restarted: 0, planNote: duplicatesNote(slots) }
 }
 
-async function refuseIfStopped(client: PoolClient, brandId: string): Promise<void> {
+export async function refuseIfStopped(client: PoolClient, brandId: string): Promise<void> {
   const stopped = await client.query(
     `select 1 from app.kill_switch where brand_id = $1 and active and scope = 'brand' limit 1`,
     [brandId],

@@ -4,7 +4,7 @@ import { brandContextOf } from '../access/brand-access.ts'
 import type { RouteTable } from '../access/routes.ts'
 import { principalOf } from '../auth/session.ts'
 import { comingMondayIst } from '../content/plan-due.ts'
-import { planWeekFor } from '../content/plan.ts'
+import { briefSlotsOf, duplicatesNote, planWeekFor } from '../content/plan.ts'
 import { WRITER_CANCELLED } from '../content/plan-results.ts'
 import type { JobsDeps } from '../jobs/service.ts'
 import type { AuditSink } from '../ports.ts'
@@ -116,8 +116,8 @@ export function registerContentPlanRoutes(table: RouteTable, deps: ContentPlanRo
         const brandId = brandContextOf(res).brandId
         res.json(
           await withBrand(deps.pool, brandId, async (client) => {
-            const brand = await client.query<{ auto_plan: boolean }>(
-              'select auto_plan from app.brand where id = $1',
+            const brand = await client.query<{ auto_plan: boolean; auto_plan_note: string | null }>(
+              'select auto_plan, auto_plan_note from app.brand where id = $1',
               [brandId],
             )
             const plans = await client.query<{ id: string; week_start: string }>(
@@ -137,11 +137,24 @@ export function registerContentPlanRoutes(table: RouteTable, deps: ContentPlanRo
                 order by s.day, s.channel, s.topic`,
               [brandId, plans.rows.map((p) => p.id)],
             )
+            // Two posts of one day and topic that the plan made one: read from what the brief calls for against
+            // what was stored (the planner and the tables are unchanged).
+            const notes = new Map<string, string | null>()
+            for (const plan of plans.rows) {
+              const stored = slots.rows.filter((slot) => slot.plan_id === plan.id).length
+              const expected = await briefSlotsOf(client, brandId, plan.week_start)
+              notes.set(
+                plan.id,
+                expected !== null && expected.length > stored ? duplicatesNote(expected) : null,
+              )
+            }
             return {
               autoPlan: brand.rows[0]?.auto_plan ?? false,
+              autoPlanNote: brand.rows[0]?.auto_plan_note ?? null,
               plans: plans.rows.map((plan) => ({
                 id: plan.id,
                 weekStart: plan.week_start,
+                planNote: notes.get(plan.id) ?? null,
                 slots: slots.rows
                   .filter((slot) => slot.plan_id === plan.id)
                   .map((slot) => ({

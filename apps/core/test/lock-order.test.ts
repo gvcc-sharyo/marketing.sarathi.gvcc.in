@@ -7,6 +7,7 @@ import { registerSummaryHandlers } from '../src/agents/register.ts'
 import { tick } from '../src/approvals/requests.ts'
 import { approve } from '../src/approvals/service.ts'
 import { editPost, undoApproval } from '../src/content/post-edit.ts'
+import { moveSlot, stopSlot } from '../src/content/slots.ts'
 import { ManualClock } from '../src/notify/doubles.ts'
 import { createVersion, moveState } from '../src/content/versions.ts'
 import { createJob, createRun, postResult, type JobsDeps } from '../src/jobs/service.ts'
@@ -454,5 +455,45 @@ describe('one lock order across release, the approvals tick and results', () => 
     )
     expect(undone).toMatchObject({ number: 2, state: 'awaiting_approval' })
     expect(await stateOf(post.versionId)).toBe('superseded')
+  }, 60_000)
+
+  // A plan with one slot standing on the waiting post.
+  async function slotOf(post: { brandId: string; itemId: string }): Promise<string> {
+    const plan = (
+      await stack.db.admin.query(
+        `insert into app.content_plan (brand_id, week_start, created_by_kind) values ($1, '2026-12-07', 'system') returning id`,
+        [post.brandId],
+      )
+    ).rows[0].id as string
+    return (
+      await stack.db.admin.query(
+        `insert into app.content_plan_slot (brand_id, plan_id, channel, day, theme, topic, state, content_item_id)
+         values ($1, $2, 'instagram', '2026-12-08', 'Care', 'Care one', 'awaiting_approval', $3) returning id`,
+        [post.brandId, plan, post.itemId],
+      )
+    ).rows[0].id as string
+  }
+
+  it('stopping a slot takes the brand row before the slot and the content rows: it does not deadlock a release that holds the brand row and then the post', async () => {
+    const post = await waitingPost('lock-order-stop')
+    const slotId = await slotOf(post)
+    const stopped = await againstContentRelease(post, () =>
+      stopSlot(stack.appPool, jobs, { brandId: post.brandId, slotId, actor: { userId: adminId } }),
+    )
+    expect(stopped).toEqual({ slotId, state: 'stopped' })
+    expect(await stateOf(post.versionId)).toBe('superseded')
+  }, 60_000)
+
+  it('moving a slot takes the brand row first too', async () => {
+    const post = await waitingPost('lock-order-move')
+    const slotId = await slotOf(post)
+    const moved = await againstContentRelease(post, () =>
+      moveSlot(
+        stack.appPool,
+        { audit: jobs.audit, now: () => new Date('2026-12-04T05:00:00Z') },
+        { brandId: post.brandId, slotId, day: '2026-12-10', actor: { userId: adminId } },
+      ),
+    )
+    expect(moved).toEqual({ slotId, day: '2026-12-10' })
   }, 60_000)
 })
