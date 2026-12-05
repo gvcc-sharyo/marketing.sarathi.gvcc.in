@@ -18,7 +18,9 @@ import { factHash } from '../src/onboarding/suggestions.ts'
 import { BRIEF, GOOD_RESULT, claim, startRun } from './summary-support.ts'
 import { addBrand, addUser, createStack, type Stack } from './support.ts'
 
-// One lock order everywhere: brand row, job_input, run, content rows, approval_request, audit chain. Each test
+// One lock order everywhere: brand row, job_input, run, then the slot's job control row, the slot, the content rows
+// (item, version state), approval_request, audit chain. Stopping a slot and asking for changes on its post both take
+// the slot before the version's state row (R57, corrected in R83). Each test
 // below is one way two transactions could wait on each other if a path broke that order. A second connection
 // holds one lock; the other transaction is started and the test waits (pg_stat_activity) until it is really
 // blocked; then the holder takes the lock the blocked side would already hold in the wrong order. With the
@@ -426,7 +428,13 @@ describe('one lock order across release, the approvals tick and results', () => 
         itemId: post.itemId,
         actor: { kind: 'user', userId: adminId },
         role: 'platform_owner',
-        edit: { caption: 'Open since 2019, and proud.', hashtags: [], callToAction: 'Book a fitting' },
+        edit: {
+          versionId: post.versionId,
+          hash: post.hash,
+          caption: 'Open since 2019, and proud.',
+          hashtags: [],
+          callToAction: 'Book a fitting',
+        },
       }),
     )
     expect(edited).toMatchObject({ number: 2, state: 'awaiting_approval' })

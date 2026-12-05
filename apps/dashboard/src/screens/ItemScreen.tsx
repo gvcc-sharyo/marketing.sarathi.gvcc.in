@@ -25,6 +25,9 @@ import {
 } from './item-actions'
 import { ItemReview } from './ItemReview'
 
+const STALE_EDIT =
+  'This post changed while you were editing. The screen now shows the latest version, and your words are still in the form.'
+
 function failure(error: unknown): string {
   if (error instanceof ApiError && error.status === 0) return 'The platform could not be reached. Try again.'
   if (error instanceof ApiError && error.code === 'payload_rejected')
@@ -139,14 +142,21 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
           onEditPost={(shown, values) => {
             setBusy(true)
             setError(null)
-            editPostText(brandId, itemId, values).then(
+            editPostText(brandId, itemId, shown, values).then(
               ({ revision, item: next }) => {
                 void reloadOverdue()
                 show(next, postEditNotice(revision))
                 setBusy(false)
               },
-              (e: unknown) => {
-                setError(failure(e))
+              async (e: unknown) => {
+                // The post is not what the form was made on (someone edited it, decided it or it was written again): show
+                // what the core holds. The form is not closed, so the person's words are still there to keep or drop.
+                const moved =
+                  e instanceof ApiError && e.status === 409 && ['stale_hash', 'not_editable'].includes(e.code)
+                const latest = moved ? await reloadAfterWrite(brandId, itemId) : null
+                if (latest) setFresh(latest)
+                const said = e instanceof ApiError && e.code === 'stale_hash' ? STALE_EDIT : failure(e)
+                setError(moved && !latest ? `${said} ${RELOAD_HINT}` : said)
                 setBusy(false)
               },
             )

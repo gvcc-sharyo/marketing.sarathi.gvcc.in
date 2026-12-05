@@ -38,6 +38,7 @@ const UNDO_TOO_LATE = 'This post has already been sent or scheduled and can no l
 
 interface Current {
   versionId: string
+  hash: string
   number: number
   state: VersionState
   payload: Record<string, unknown>
@@ -62,11 +63,12 @@ async function currentOf(client: PoolClient, brandId: string, versionId: string 
   if (versionId === null) throw new AppError(409, 'not_editable', 'This post has no version yet.')
   const found = await client.query<{
     number: number
+    hash: string
     state: VersionState
     payload_canonical: string
     provenance: Record<string, unknown> | null
   }>(
-    `select v.number, s.state, v.payload_canonical, v.provenance
+    `select v.number, v.hash, s.state, v.payload_canonical, v.provenance
        from app.content_version v join app.content_version_state s on s.content_version_id = v.id
       where v.brand_id = $1 and v.id = $2 for update of s`,
     [brandId, versionId],
@@ -75,6 +77,7 @@ async function currentOf(client: PoolClient, brandId: string, versionId: string 
   if (!row) throw notFound()
   return {
     versionId,
+    hash: row.hash,
     number: Number(row.number),
     state: row.state,
     payload: JSON.parse(row.payload_canonical) as Record<string, unknown>,
@@ -140,6 +143,13 @@ export async function editPost(
   try {
     return await withBrand(pool, brandId, async (client) => {
       const current = await lockPost(client, brandId, itemId)
+      // The edit is of the version the person saw: another edit, an undo or a rewrite since makes it stale.
+      if (current.versionId !== edit.versionId || current.hash !== edit.hash)
+        throw new AppError(
+          409,
+          'stale_hash',
+          'The post changed while you were editing. Look at the new version before you edit it.',
+        )
       if (current.state !== 'awaiting_approval' && current.state !== 'check_failed')
         throw new AppError(
           409,

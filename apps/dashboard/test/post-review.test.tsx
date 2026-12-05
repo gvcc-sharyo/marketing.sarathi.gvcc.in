@@ -395,11 +395,65 @@ describe('editing, undoing and reading a post on the screen', () => {
     expect(dom.writes()).toHaveLength(1)
     expect(dom.writes()[0]?.url).toContain(`/content/${ITEM}/post-edit`)
     expect(dom.writes()[0]?.body).toEqual({
+      versionId: V1,
+      hash: postVersion().hash,
       caption: 'A new caption.',
       hashtags: ['#one', '#two'],
       callToAction: 'Call us today',
     })
     expect(dom.text()).toContain('Saved as version 2. All checks passed.')
+  })
+
+  it('when the post changed while editing, says so, shows the latest version and keeps what was typed', async () => {
+    await open(itemOf(postVersion()))
+    await dom.click('Edit')
+    dom.type('post-caption', 'My own better caption.')
+    dom.replies.push(
+      {
+        status: 409,
+        body: { error: { code: 'stale_hash', message: 'The post changed while you were editing.' } },
+      },
+      { status: 200, body: itemOf({ ...postVersion({ state: 'superseded' }) }, second()) },
+    )
+    await dom.submit('Save and check again')
+    expect(dom.writes()).toHaveLength(1)
+    // The item was read again.
+    expect(dom.calls.at(-1)).toMatchObject({ method: 'GET' })
+    expect(dom.text()).toContain('This post changed while you were editing')
+    // What the person typed is still in the form, so it is not lost.
+    expect(dom.field('post-caption')?.value).toBe('My own better caption.')
+    // Saving again is of the version that is now shown.
+    dom.replies.push(
+      {
+        status: 201,
+        body: {
+          versionId: 'b0000000-0000-4000-8000-000000000009',
+          number: 3,
+          state: 'awaiting_approval',
+          failed: [],
+        },
+      },
+      { status: 200, body: itemOf({ ...postVersion({ state: 'superseded' }) }, second()) },
+    )
+    await dom.submit('Save and check again')
+    expect(dom.writes()[1]?.body).toMatchObject({ versionId: V2, hash: second().hash })
+  })
+
+  it('reads the post again when it can no longer be edited, as undo does', async () => {
+    await open(itemOf(postVersion()))
+    await dom.click('Edit')
+    dom.replies.push(
+      {
+        status: 409,
+        body: { error: { code: 'not_editable', message: 'This post can no longer be edited here.' } },
+      },
+      { status: 200, body: itemOf(postVersion({ state: 'approved' })) },
+    )
+    await dom.submit('Save and check again')
+    expect(dom.text()).toContain('This post can no longer be edited here.')
+    expect(dom.calls.at(-1)).toMatchObject({ method: 'GET' })
+    // The screen now shows what the core holds: an approved post, with Undo approval.
+    expect(dom.buttons('Undo approval')).toHaveLength(1)
   })
 
   it('says the new version needs a decision, with the reasons, when the checks fail', async () => {

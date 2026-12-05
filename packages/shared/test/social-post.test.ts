@@ -287,10 +287,19 @@ describe('tidyDirectorReply', () => {
 })
 
 describe('postEditSchema', () => {
-  const ok = { caption: 'A good caption', hashtags: ['#one'], callToAction: 'Call us' }
-  it('takes the three fields', () => {
+  const ok = {
+    versionId: '33333333-3333-4333-8333-333333333333',
+    hash: 'sha256:abc',
+    caption: 'A good caption',
+    hashtags: ['#one'],
+    callToAction: 'Call us',
+  }
+  it('takes the three fields and the version and hash that were shown', () => {
     expect(postEditSchema.safeParse(ok).success).toBe(true)
     expect(postEditSchema.safeParse({ ...ok, hashtags: [] }).success).toBe(true)
+    // An edit that does not say which version it was made on is refused.
+    expect(postEditSchema.safeParse({ ...ok, versionId: undefined }).success).toBe(false)
+    expect(postEditSchema.safeParse({ ...ok, hash: undefined }).success).toBe(false)
   })
   it('refuses a caption of 2201 characters, a hashtag with a line break and an empty call to action', () => {
     expect(postEditSchema.safeParse({ ...ok, caption: 'x'.repeat(2200) }).success).toBe(true)

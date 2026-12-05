@@ -78,11 +78,25 @@ export const approveVia = (w: ContentWorld, client: TestClient, post: WaitingPos
     body: { hash, hash_scheme: 'cv1' },
   })
 
-export const editVia = (
+// Edits as the screen does: against the version it shows. The version shown is the item's current one, read first
+// (a person who may not read it falls back to the post's own), unless the body names another.
+export async function editVia(
   client: TestClient,
-  post: { brandId: string; itemId: string },
+  post: { brandId: string; itemId: string; versionId?: string; hash?: string },
   body: Record<string, unknown>,
-) => client.request('POST', contentPath(post.brandId, `/${post.itemId}/post-edit`), { body })
+) {
+  let shown: { versionId?: string; hash?: string } = { versionId: post.versionId, hash: post.hash }
+  const read = await client.request('GET', contentPath(post.brandId, `/${post.itemId}`))
+  if (read.status === 200) {
+    const latest = (read.json.versions as { id: string; number: number; hash: string }[]).reduce((a, b) =>
+      b.number > a.number ? b : a,
+    )
+    shown = { versionId: latest.id, hash: latest.hash }
+  }
+  return client.request('POST', contentPath(post.brandId, `/${post.itemId}/post-edit`), {
+    body: { ...shown, ...body },
+  })
+}
 
 export const CLEAN = {
   caption: 'Coated once, shining for years.',

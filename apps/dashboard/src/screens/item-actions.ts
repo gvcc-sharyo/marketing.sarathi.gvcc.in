@@ -299,9 +299,12 @@ export function postEditValues(payload: Payload): PostEditValues {
   }
 }
 
-// The only three fields a post edit sends: the picture, the headline and the facts cannot be changed here.
-export function postEditBody(values: PostEditValues) {
+// The three fields a post edit sends, and the version and hash it was made on: the picture, the headline and the
+// facts cannot be changed here, and an edit of a version that is no longer the current one is refused (R84).
+export function postEditBody(shown: Pick<Version, 'id' | 'hash'>, values: PostEditValues) {
   return {
+    versionId: shown.id,
+    hash: shown.hash,
     caption: values.caption.trim(),
     hashtags: values.hashtags
       .split('\n')
@@ -315,13 +318,14 @@ export function postEditBody(values: PostEditValues) {
 export async function editPostText(
   brandId: string,
   itemId: string,
+  shown: Pick<Version, 'id' | 'hash'>,
   values: PostEditValues,
 ): Promise<{ revision: PostRevision; item: ContentItem | null }> {
   const revision = await api(
     postRevisionReply,
     'POST',
     `${itemPath(brandId, itemId)}/post-edit`,
-    postEditBody(values),
+    postEditBody(shown, values),
   )
   return { revision, item: await reloadAfterWrite(brandId, itemId) }
 }

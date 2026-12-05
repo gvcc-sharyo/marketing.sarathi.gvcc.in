@@ -45,7 +45,11 @@ export type PostVariant = z.infer<typeof variantSchema>
 
 // What the owner may change in a waiting post: the three texts only. The picture, headline and cited facts stay as
 // the writer made them; an edit that needs those is "Ask for changes". Same limits as a variant.
+// `versionId` and `hash` name the version the person was looking at: an edit of anything else is refused (409
+// stale_hash), so a change made meanwhile is never overwritten unseen (R84).
 export const postEditSchema = z.strictObject({
+  versionId: z.uuid(),
+  hash: z.string().min(1).max(200),
   caption: shown(CAPTION_MAX),
   hashtags: z.array(oneLine(40)).max(8),
   callToAction: oneLine(120),

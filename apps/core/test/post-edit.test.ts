@@ -152,6 +152,34 @@ describe('editing a waiting post', () => {
     ).toContain('facts_current')
   })
 
+  it('refuses an edit made on a version that is no longer the current one: 409 stale_hash, nothing is written', async () => {
+    const post = await waitingPost(w)
+    const first = await editVia(w.owner, post, CLEAN)
+    expect(first.status).toBe(201)
+    // The screen still showed version 1 when the person pressed save.
+    const stale = await editVia(w.owner, post, {
+      ...CLEAN,
+      caption: 'A later edit.',
+      versionId: post.versionId,
+      hash: post.hash,
+    })
+    expect(stale.status, JSON.stringify(stale.json)).toBe(409)
+    expect(stale.json.error.code).toBe('stale_hash')
+    expect(await versionsOf(w, post)).toHaveLength(2)
+  })
+
+  it('refuses the current version named with a wrong hash, and an edit that names no version', async () => {
+    const post = await waitingPost(w)
+    const wrong = await editVia(w.owner, post, { ...CLEAN, hash: 'sha256:not-the-hash' })
+    expect(wrong.status).toBe(409)
+    expect(wrong.json.error.code).toBe('stale_hash')
+    const bare = await w.owner.request('POST', contentPath(post.brandId, `/${post.itemId}/post-edit`), {
+      body: CLEAN,
+    })
+    expect(bare.status).toBe(400)
+    expect(await versionsOf(w, post)).toHaveLength(1)
+  })
+
   it('an approver may edit; a viewer gets 403 and nothing is written', async () => {
     const post = await waitingPost(w)
     const viewer = await viewerOf(w, post.brandId, 'edit')
