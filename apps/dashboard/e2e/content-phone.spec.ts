@@ -54,7 +54,12 @@ test('the Content screen and a post review work on a phone', async ({ page }) =>
   await slots.first().getByRole('link', { name: 'Open the post' }).tap()
   const preview = page.getByRole('figure', { name: 'Preview of the post' })
   await expect(preview).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Other versions the writers made' })).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'The post and the other versions the writers made' }),
+  ).toBeVisible()
+  await page.getByRole('tab', { name: 'Version 2' }).tap()
+  await expect(page.getByText('Not chosen', { exact: true })).toBeVisible()
+  await page.getByRole('tab', { name: 'Chosen' }).tap()
   await expectNoHorizontalScroll(page)
   await page.screenshot({ path: 'test-results/review-phone.png', fullPage: true })
   await page.getByRole('button', { name: 'Approve' }).tap()

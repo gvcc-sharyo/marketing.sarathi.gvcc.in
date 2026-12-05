@@ -18,7 +18,7 @@ export const BACKGROUND = '#112233'
 // Every button, link and select inside `scope` is at least 44 px high (the touch target rule).
 async function expectTouchTargets(scope: Locator): Promise<void> {
   const small = await scope.evaluate((root) =>
-    [...root.querySelectorAll<HTMLElement>('button, a.btn, select, input[type="checkbox"]')]
+    Array.from(root.querySelectorAll<HTMLElement>('button, a.btn, select, input[type="checkbox"]'))
       .filter((el) => el.offsetParent !== null)
       .map((el) => ({
         name: (el.innerText || el.id || el.tagName).slice(0, 40),
@@ -135,6 +135,13 @@ export async function approvalJourney(
   // ---- edit a post: a second call to action fails its re-check (Edit is then the main button), a clean one passes
   await press(card(idB).getByRole('link', { name: 'Look closer' }))
   await expect(page.getByRole('figure', { name: 'Preview of the post' })).toBeVisible()
+  // The review has the picture in the brand's colours, the other version as a tab, and the fact with where it comes from.
+  const reviewPicture = page.getByRole('figure', { name: 'Preview of the post' }).getByRole('img')
+  await expect(reviewPicture).toBeVisible()
+  expect(decodeURIComponent((await reviewPicture.getAttribute('src'))!).toLowerCase()).toContain(BACKGROUND)
+  await expect(page.getByRole('tab')).toHaveCount(2)
+  await expect(page.getByRole('heading', { name: 'Facts it relies on' })).toBeVisible()
+  await expect(page.getByText('Open since 2019.')).toBeVisible()
   await layout(page.locator('main'))
   await shot('review')
   const edit = page.getByRole('button', { name: 'Edit', exact: true })
