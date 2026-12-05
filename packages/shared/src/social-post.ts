@@ -43,6 +43,20 @@ const variantSchema = z.strictObject({
 })
 export type PostVariant = z.infer<typeof variantSchema>
 
+// What the owner may change in a waiting post: the three texts only. The picture, headline and cited facts stay as
+// the writer made them; an edit that needs those is "Ask for changes". Same limits as a variant.
+export const postEditSchema = z.strictObject({
+  caption: shown(CAPTION_MAX),
+  hashtags: z.array(oneLine(40)).max(8),
+  callToAction: oneLine(120),
+})
+export type PostEdit = z.infer<typeof postEditSchema>
+
+// Kinds one button may approve together, and the ones that never may (a brief, a campaign, an ad, a correction;
+// budgets, contracts and verified facts are not content kinds, so no content route can ever carry them).
+export const BULK_KINDS = ['social_post', 'article'] as const
+export const NEVER_BULK_KINDS = ['strategy_brief', 'campaign', 'ad', 'correction'] as const
+
 export const copywriterInputSchema = z.strictObject({
   ...common,
   profile: briefChoicesInputSchema.shape.profile,
@@ -345,4 +359,25 @@ export function socialPostPayload(
         }),
     fact_refs: cited.map((fact) => ({ fact_id: fact.id, text_hash: 'sha256:' + fact.factHash })),
   }
+}
+
+// What a social post's version keeps beside its payload (the core writes it; the dashboard reads it leniently).
+export type PostProvenance = {
+  source: 'copywriter'
+  alternatives: {
+    variant: PostVariant
+    scores: Record<(typeof SCORE_KEYS)[number], number>
+    unsupportedWording: boolean
+    unsafe: boolean
+    extraCallToAction: boolean
+    note: string
+    visual_svg?: string
+  }[]
+  scores?: Record<(typeof SCORE_KEYS)[number], number>
+  facts: { id: string; statement: string; sources?: string[] }[]
+  reason?: string
+  visual_svg?: string
+  visual?: { headline: string; subline: string | null; colours: 'brand' | 'default'; photo: boolean }
+  edited?: { fromVersionId: string; at: string }
+  undoneFrom?: string
 }

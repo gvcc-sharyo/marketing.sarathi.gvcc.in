@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { renderPostSvg } from '../src/index.ts'
+import { contrastRatio, coloursProblem, DEFAULT_POST_COLOURS, renderPostSvg } from '../src/index.ts'
 
 // A small well-formedness check: tags nest and close, attributes are quoted, entities are the five XML ones.
 function wellFormed(xml: string): boolean {
@@ -61,6 +61,78 @@ describe('renderPostSvg', () => {
     expect(wellFormed(long)).toBe(true)
     expect(renderPostSvg({ headline: 'Hi', brandName: 'B' })).toBe(
       renderPostSvg({ headline: 'Hi', brandName: 'B' }),
+    )
+  })
+})
+
+// A 1 by 1 PNG.
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+
+describe('the M13 picture is unchanged without a photo', () => {
+  it('matches the picture taken before M14', () => {
+    expect(
+      renderPostSvg({
+        headline: 'Tough & proud since 1998',
+        subline: 'Five years of care',
+        brandName: 'Aztek',
+      }),
+    ).toMatchSnapshot()
+    expect(
+      renderPostSvg({
+        headline: 'Hi',
+        brandName: 'B',
+        colours: { background: '#112233', text: '#ffffff', accent: '#abcdef' },
+      }),
+    ).toMatchSnapshot()
+  })
+  it('is the same with photo null or absent', () => {
+    const base = { headline: 'Hi', subline: 'there', brandName: 'B' }
+    expect(renderPostSvg({ ...base, photo: null })).toBe(renderPostSvg(base))
+  })
+})
+
+describe('the photo template', () => {
+  const base = { headline: 'Tough <script>alert(1)</script> & proud', subline: 'Five years', brandName: 'B' }
+  it('puts the photo on top as one image and still parses', () => {
+    const svg = renderPostSvg({ ...base, photo: { mediaType: 'image/png', base64: PNG } })
+    expect(svg.match(/<image /g)).toHaveLength(1)
+    expect(svg).toContain(`href="data:image/png;base64,${PNG}"`)
+    expect(svg).toContain('preserveAspectRatio="xMidYMid slice"')
+    expect(wellFormed(svg)).toBe(true)
+    expect(svg).toMatch(/^<svg [^>]*width="1080" height="1080"/)
+  })
+  it('ignores a photo over 400,000 characters, or one that is not base64', () => {
+    const plain = renderPostSvg(base)
+    expect(renderPostSvg({ ...base, photo: { mediaType: 'image/png', base64: 'A'.repeat(400_001) } })).toBe(
+      plain,
+    )
+    expect(renderPostSvg({ ...base, photo: { mediaType: 'image/png', base64: 'AA"onload="x' } })).toBe(plain)
+    const atLimit = renderPostSvg({ ...base, photo: { mediaType: 'image/png', base64: 'A'.repeat(400_000) } })
+    expect(atLimit).toContain('<image')
+  })
+  it('keeps the text escaped in both templates', () => {
+    for (const photo of [null, { mediaType: 'image/jpeg' as const, base64: PNG }]) {
+      const svg = renderPostSvg({ ...base, photo })
+      expect(svg).not.toContain('<script')
+      expect(svg).toContain('&lt;script&gt;')
+      expect(wellFormed(svg)).toBe(true)
+    }
+  })
+})
+
+describe('contrast', () => {
+  it('is 21 for black on white and 1 for the same colour', () => {
+    expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 5)
+    expect(contrastRatio('#336699', '#336699')).toBeCloseTo(1, 5)
+  })
+  it('accepts the standard colours and refuses low contrast and bad values in plain words', () => {
+    expect(coloursProblem(DEFAULT_POST_COLOURS)).toBeNull()
+    const low = coloursProblem({ background: '#eeeeee', text: '#ffffff', accent: '#000000' })
+    expect(low).toMatch(/hard to read/i)
+    const bad = coloursProblem({ background: '#14213d', text: 'red', accent: '#fca311' })
+    expect(bad).toMatch(/written like #[0-9a-f]{6}/)
+    expect(coloursProblem({ background: '#14213d', text: '#ffffff', accent: 'url(x)' })).toMatch(
+      /written like #[0-9a-f]{6}/,
     )
   })
 })

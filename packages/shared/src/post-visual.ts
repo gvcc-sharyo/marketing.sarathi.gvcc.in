@@ -45,6 +45,39 @@ function wrap(text: string, max: number): string[] {
 const colour = (value: string | undefined, fallback: string): string =>
   value !== undefined && HEX_COLOUR.test(value) ? value : fallback
 
+const channel = (hex: string, at: number): number => {
+  const v = parseInt(hex.slice(at, at + 2), 16) / 255
+  return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+}
+const luminance = (hex: string): number =>
+  0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5)
+
+// The WCAG contrast ratio of two #rrggbb colours: 1 (the same) to 21 (black on white).
+export function contrastRatio(a: string, b: string): number {
+  const [x, y] = [luminance(a), luminance(b)]
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+
+// Plain words about three colours the owner typed, or null when they will do: each must be #rrggbb, and the text
+// must read on the background (WCAG 4.5).
+export function coloursProblem(c: PostColours): string | null {
+  for (const [name, value] of [
+    ['background', c.background],
+    ['text', c.text],
+    ['accent', c.accent],
+  ] as const)
+    if (typeof value !== 'string' || !HEX_COLOUR.test(value))
+      return `The ${name} colour must be written like #14213d (a # and six letters or digits).`
+  if (contrastRatio(c.text, c.background) < 4.5)
+    return 'The text would be hard to read on that background. Choose a lighter text on a dark background, or the other way round.'
+  return null
+}
+
+// A photo may be this long once encoded, or it is ignored (the picture stays small enough to travel with the post).
+export const PHOTO_MAX_BASE64 = 400_000
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/
+const PHOTO_TYPES = new Set(['image/jpeg', 'image/png'])
+
 // The post's picture: a 1080 by 1080 SVG of the headline, the subline and the brand's name on the brand's
 // colours. Code builds it from text only: no font, image or link is fetched, and every text is escaped.
 export function renderPostSvg(input: {
@@ -52,6 +85,9 @@ export function renderPostSvg(input: {
   subline?: string | null
   brandName: string
   colours?: Partial<PostColours> | null
+  // With a photo the picture holds it on the top 60 percent and the headline on a band below. Nothing is fetched:
+  // the photo travels inside the picture as a data address.
+  photo?: { mediaType: 'image/jpeg' | 'image/png'; base64: string } | null
 }): string {
   const colours = {
     background: colour(input.colours?.background, DEFAULT_POST_COLOURS.background),
@@ -59,6 +95,15 @@ export function renderPostSvg(input: {
     accent: colour(input.colours?.accent, DEFAULT_POST_COLOURS.accent),
   }
   const width = SIZE - 2 * MARGIN
+  const photo = input.photo
+  if (
+    photo !== null &&
+    photo !== undefined &&
+    PHOTO_TYPES.has(photo.mediaType) &&
+    photo.base64.length <= PHOTO_MAX_BASE64 &&
+    BASE64.test(photo.base64)
+  )
+    return renderWithPhoto(input, colours, photo)
   const perLine = (size: number) => Math.floor(width / (size * CHAR_WIDTH))
   const headline = wrap(stripUnsafe(input.headline), perLine(HEADLINE_SIZE))
   const subline = wrap(stripUnsafe(input.subline ?? ''), perLine(SUBLINE_SIZE))
@@ -88,6 +133,48 @@ export function renderPostSvg(input: {
     ...texts,
     `<rect x="${MARGIN}" y="${SIZE - 130}" width="${width}" height="4" fill="${colours.accent}"/>`,
     `<text x="${MARGIN}" y="${SIZE - 70}" font-size="${NAME_SIZE}" font-weight="600" fill="${colours.accent}">${name}</text>`,
+    `</svg>`,
+  ].join('\n')
+}
+
+// The photo template: the photo fills the top 60 percent (cropped to fit), the headline sits on a solid band of the
+// background colour below it, with the brand's name at the foot.
+function renderWithPhoto(
+  input: { headline: string; subline?: string | null; brandName: string },
+  colours: PostColours,
+  photo: { mediaType: string; base64: string },
+): string {
+  const photoHeight = Math.round(SIZE * 0.6)
+  const headlineSize = 52
+  const sublineSize = 30
+  const width = SIZE - 2 * MARGIN
+  const perLine = (size: number) => Math.floor(width / (size * CHAR_WIDTH))
+  const headline = wrap(stripUnsafe(input.headline), perLine(headlineSize)).slice(0, 3)
+  const subline = wrap(stripUnsafe(input.subline ?? ''), perLine(sublineSize)).slice(0, 2)
+  const texts: string[] = []
+  let y = photoHeight + 94
+  for (const line of headline) {
+    texts.push(
+      `<text x="${MARGIN}" y="${y}" font-size="${headlineSize}" font-weight="700" fill="${colours.text}">${escapeXml(line)}</text>`,
+    )
+    y += 65
+  }
+  y += 5
+  for (const line of subline) {
+    texts.push(
+      `<text x="${MARGIN}" y="${y}" font-size="${sublineSize}" fill="${colours.text}" fill-opacity="0.85">${escapeXml(line)}</text>`,
+    )
+    y += 36
+  }
+  const name = escapeXml(stripUnsafe(input.brandName).slice(0, 60))
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}" font-family="Helvetica, Arial, sans-serif">`,
+    `<rect width="${SIZE}" height="${SIZE}" fill="${colours.background}"/>`,
+    `<image x="0" y="0" width="${SIZE}" height="${photoHeight}" preserveAspectRatio="xMidYMid slice" href="data:${photo.mediaType};base64,${photo.base64}"/>`,
+    `<rect x="${MARGIN}" y="${photoHeight + 30}" width="120" height="12" fill="${colours.accent}"/>`,
+    ...texts,
+    `<rect x="${MARGIN}" y="${SIZE - 90}" width="${width}" height="4" fill="${colours.accent}"/>`,
+    `<text x="${MARGIN}" y="${SIZE - 40}" font-size="${NAME_SIZE}" font-weight="600" fill="${colours.accent}">${name}</text>`,
     `</svg>`,
   ].join('\n')
 }

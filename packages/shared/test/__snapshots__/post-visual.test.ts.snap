@@ -1,0 +1,23 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the M13 picture is unchanged without a photo > matches the picture taken before M14 1`] = `
+"<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" font-family="Helvetica, Arial, sans-serif">
+<rect width="1080" height="1080" fill="#14213d"/>
+<rect x="90" y="150" width="120" height="12" fill="#fca311"/>
+<text x="90" y="260" font-size="76" font-weight="700" fill="#ffffff">Tough &amp; proud since</text>
+<text x="90" y="355" font-size="76" font-weight="700" fill="#ffffff">1998</text>
+<text x="90" y="480" font-size="40" fill="#ffffff" fill-opacity="0.85">Five years of care</text>
+<rect x="90" y="950" width="900" height="4" fill="#fca311"/>
+<text x="90" y="1010" font-size="34" font-weight="600" fill="#fca311">Aztek</text>
+</svg>"
+`;
+
+exports[`the M13 picture is unchanged without a photo > matches the picture taken before M14 2`] = `
+"<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" font-family="Helvetica, Arial, sans-serif">
+<rect width="1080" height="1080" fill="#112233"/>
+<rect x="90" y="150" width="120" height="12" fill="#abcdef"/>
+<text x="90" y="260" font-size="76" font-weight="700" fill="#ffffff">Hi</text>
+<rect x="90" y="950" width="900" height="4" fill="#abcdef"/>
+<text x="90" y="1010" font-size="34" font-weight="600" fill="#abcdef">B</text>
+</svg>"
+`;
