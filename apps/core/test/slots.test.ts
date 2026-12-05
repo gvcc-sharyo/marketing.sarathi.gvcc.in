@@ -194,6 +194,38 @@ describe('move a slot', () => {
     ).toBe(400)
   })
 
+  it('a clash only the database sees (a move racing another) is 409 slot_clash, not a server error', async () => {
+    const { brandId } = await planned()
+    const [a, b] = await w.slots(brandId)
+    // Another transaction, not yet committed, takes a's topic on the day a is about to move to.
+    const other = await w.stack.db.admin.connect()
+    try {
+      await other.query('begin')
+      await other.query('update app.content_plan_slot set topic = $2, day = $3 where id = $1', [
+        b!.id,
+        a!.topic,
+        '2026-12-10',
+      ])
+      const moving = move(w.owner, brandId, a!.id, '2026-12-10')
+      const end = Date.now() + 15_000
+      for (;;) {
+        const { rows } = await w.stack.db.admin.query(
+          `select count(*)::int as n from pg_stat_activity
+            where datname = current_database() and wait_event_type = 'Lock'`,
+        )
+        if (rows[0].n > 0) break
+        if (Date.now() > end) throw new Error('the move never waited')
+        await new Promise((resolve) => setTimeout(resolve, 25))
+      }
+      await other.query('commit')
+      const reply = await moving
+      expect([reply.status, code(reply)]).toEqual([409, 'slot_clash'])
+    } finally {
+      await other.query('rollback').catch(() => undefined)
+      other.release()
+    }
+  })
+
   it('moves the slot of a waiting post and the post follows (it reads its slot)', async () => {
     const post = await waitingPost(w)
     const slot = (await w.slots(post.brandId))[0]!

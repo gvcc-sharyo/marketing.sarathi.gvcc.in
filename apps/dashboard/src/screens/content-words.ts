@@ -10,6 +10,7 @@ export const SLOT_STATES: Record<string, { label: string; tone: string }> = {
   approved: { label: 'Approved', tone: 'ok' },
   needs_decision: { label: 'Needs your decision', tone: 'danger' },
   stopped: { label: 'Stopped', tone: 'danger' },
+  held: { label: 'Held by the kill switch', tone: 'danger' },
   rejected: { label: 'Not approved', tone: 'danger' },
 }
 
@@ -124,6 +125,10 @@ const CALENDAR_AS_SENT = new Set([
   'week_passed',
   'slot_busy',
   'brand_stopped',
+  // The other ways starting the writer again can be refused (the core words each in plain terms).
+  'agent_unavailable',
+  'facts_needed',
+  'queue_busy',
 ])
 
 export function slotProblem(error: unknown, what: 'move' | 'stop' | 'restart'): string {

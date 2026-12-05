@@ -26,7 +26,14 @@ const WEEKS_SHOWN = 8
 const WRITER_STOPPED = 'The writer stopped before it finished. Plan the week again.'
 
 export type SlotView =
-  'planned' | 'in_production' | 'awaiting_approval' | 'approved' | 'needs_decision' | 'stopped' | 'rejected'
+  | 'planned'
+  | 'in_production'
+  | 'awaiting_approval'
+  | 'approved'
+  | 'needs_decision'
+  | 'stopped'
+  | 'held'
+  | 'rejected'
 
 interface SlotRow {
   id: string
@@ -75,7 +82,7 @@ export function viewOf(row: SlotRow): { state: SlotView; reason: string | null }
   }
   // A job born held by a kill switch (or held by one set since) waits; the screen says why.
   if (row.state === 'in_production' && row.held === true) {
-    return { state: 'stopped', reason: 'Stopped by the kill switch.' }
+    return { state: 'held', reason: 'Stopped by the kill switch.' }
   }
   return { state: row.state as SlotView, reason: row.reason }
 }
@@ -93,13 +100,20 @@ export function registerContentPlanRoutes(table: RouteTable, deps: ContentPlanRo
         validate({ params: brandParams, body: planBody }),
         async (_req, res) => {
           const { body } = inputOf<{ body: z.infer<typeof planBody> }>(res)
-          res.json(
-            await planWeekFor(deps.pool, jobs, {
-              brandId: brandContextOf(res).brandId,
-              weekStart: body.weekStart ?? comingMondayIst(jobs.now()),
-              actor: { kind: 'user', userId: principalOf(res).userId },
-            }),
+          const brandId = brandContextOf(res).brandId
+          const planned = await planWeekFor(deps.pool, jobs, {
+            brandId,
+            weekStart: body.weekStart ?? comingMondayIst(jobs.now()),
+            actor: { kind: 'user', userId: principalOf(res).userId },
+          })
+          // A week planned by hand answers whatever the weekly tick last said it could not do.
+          await withBrand(deps.pool, brandId, (client) =>
+            client.query(
+              'update app.brand set auto_plan_note = null where id = $1 and auto_plan_note is not null',
+              [brandId],
+            ),
           )
+          res.json(planned)
         },
       ],
     })
@@ -185,7 +199,10 @@ export function registerContentPlanRoutes(table: RouteTable, deps: ContentPlanRo
         const { body } = inputOf<{ body: z.infer<typeof autoPlanBody> }>(res)
         const brandId = brandContextOf(res).brandId
         await withBrand(deps.pool, brandId, async (client) => {
-          await client.query('update app.brand set auto_plan = $2 where id = $1', [brandId, body.enabled])
+          await client.query('update app.brand set auto_plan = $2, auto_plan_note = null where id = $1', [
+            brandId,
+            body.enabled,
+          ])
           await deps.audit.record(
             {
               action: 'content.auto_plan_set',

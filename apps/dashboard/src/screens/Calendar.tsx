@@ -36,7 +36,14 @@ function mondayOf(day: string): string {
 }
 
 // A slot that is already stopped, or was not approved, has nothing to stop or move.
-const STOPPABLE = new Set(['planned', 'in_production', 'awaiting_approval', 'approved', 'needs_decision'])
+const STOPPABLE = new Set([
+  'planned',
+  'in_production',
+  'awaiting_approval',
+  'approved',
+  'needs_decision',
+  'held',
+])
 
 function SlotCard(props: {
   brandId: string

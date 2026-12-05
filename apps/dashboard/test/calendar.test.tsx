@@ -234,6 +234,40 @@ describe('the Calendar screen, driven', () => {
     expect(dom.host.querySelector('[role="alert"]')?.textContent).toContain('That week has already passed.')
   })
 
+  it('says what the platform says for each way a restart can be refused, not a generic failure', async () => {
+    const refusals: Array<[number, string, string]> = [
+      [503, 'agent_unavailable', 'The writing agents are not released yet.'],
+      [409, 'facts_needed', 'Confirm at least one fact first: the posts rest on facts.'],
+      [503, 'queue_busy', 'Too much work is waiting. Try again shortly.'],
+    ]
+    for (const [status, code, message] of refusals) {
+      dom.stop()
+      dom.start()
+      await open(plans(week('2026-12-07', [slot({ id: 's1', state: 'stopped' })])), 'owner')
+      dom.replies.push(refusal(status, code, message))
+      await dom.click('Write it again')
+      expect(dom.host.querySelector('[role="alert"]')?.textContent).toBe(message)
+    }
+  })
+
+  it('does not offer Write it again on a slot the kill switch holds: it is not stopped, it is held', async () => {
+    await open(
+      plans(
+        week('2026-12-07', [
+          slot({ id: 's1', state: 'held', reason: 'Stopped by the kill switch.' }),
+          slot({ id: 's2', state: 'stopped', topic: 'Really stopped' }),
+        ]),
+      ),
+      'owner',
+    )
+    expect(dom.text()).toContain('Held by the kill switch')
+    expect(dom.text()).not.toMatch(/\bheld\b/)
+    // One button only: for the slot the owner stopped.
+    expect(dom.buttons('Write it again')).toHaveLength(1)
+    // A held slot can still be stopped.
+    expect(dom.buttons('Stop this slot')).toHaveLength(1)
+  })
+
   it('says it could not load, and loads again on retry', async () => {
     dom.replies.push(refusal(500, 'internal_error', 'x'), { status: 200, body: plans() })
     await dom.mount(<CalendarScreen brandId={brandId} today={TODAY} />, sessionAs('owner'))

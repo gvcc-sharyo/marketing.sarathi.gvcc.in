@@ -27,6 +27,8 @@ interface SlotRow {
 }
 
 const notFound = () => new AppError(404, 'not_found', 'There is nothing at this address.')
+const clashed = () =>
+  new AppError(409, 'slot_clash', 'Another post about the same thing is already planned for that day.')
 
 const SELECT = `select s.id, s.plan_id, s.channel, s.day::text as day, s.theme, s.topic, s.state, s.job_id,
                        s.content_item_id, p.week_start::text as week_start
@@ -167,17 +169,18 @@ export async function moveSlot(
         where brand_id = $1 and plan_id = $2 and channel = $3 and day = $4 and topic = $5 and id <> $6`,
       [brandId, slot.plan_id, slot.channel, day, slot.topic, slotId],
     )
-    if (clash.rows.length > 0)
-      throw new AppError(
-        409,
-        'slot_clash',
-        'Another post about the same thing is already planned for that day.',
-      )
-    await client.query('update app.content_plan_slot set day = $3 where brand_id = $1 and id = $2', [
-      brandId,
-      slotId,
-      day,
-    ])
+    if (clash.rows.length > 0) throw clashed()
+    try {
+      await client.query('update app.content_plan_slot set day = $3 where brand_id = $1 and id = $2', [
+        brandId,
+        slotId,
+        day,
+      ])
+    } catch (error) {
+      // Another move took that day between our look and our write: the table's own rule says the same thing.
+      if ((error as { code?: string }).code === '23505') throw clashed()
+      throw error
+    }
     await audit(deps, client, 'content.slot_moved', brandId, actor, slotId, { from: slot.day, to: day })
     return { slotId, day }
   })
