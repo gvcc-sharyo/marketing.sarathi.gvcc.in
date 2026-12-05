@@ -132,7 +132,9 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
   const isOwner = role === 'owner'
   const now = today ?? istToday()
   const loaded = useLoad(() => api(contentPlanReply, 'GET', `/brands/${brandId}/content/plan`), brandId)
-  const [weekStart, setWeekStart] = useState(() => mondayOf(now))
+  // The week the person chose with the buttons; until then the week of today, or, when that week has no plan, the
+  // next planned week (the plan is made for the coming Monday, so that is where a new plan is).
+  const [chosen, setWeekStart] = useState<string | null>(null)
   const [picked, setPicked] = useState<Record<string, string>>({})
   const [confirming, setConfirming] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -154,6 +156,11 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
     }
   }
 
+  const thisWeek = mondayOf(now)
+  const planned = loaded.state === 'ready' ? loaded.data.plans.map((p) => p.weekStart) : []
+  const weekStart =
+    chosen ??
+    (planned.includes(thisWeek) ? thisWeek : (planned.filter((w) => w > thisWeek).sort()[0] ?? thisWeek))
   const plan = loaded.state === 'ready' ? loaded.data.plans.find((p) => p.weekStart === weekStart) : undefined
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
 
@@ -180,7 +187,7 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
             <button className="btn" type="button" onClick={() => setWeekStart(addDays(weekStart, -7))}>
               Previous
             </button>
-            <button className="btn" type="button" onClick={() => setWeekStart(mondayOf(now))}>
+            <button className="btn" type="button" onClick={() => setWeekStart(thisWeek)}>
               This week
             </button>
             <button className="btn" type="button" onClick={() => setWeekStart(addDays(weekStart, 7))}>

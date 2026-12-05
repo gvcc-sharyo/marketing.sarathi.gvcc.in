@@ -123,7 +123,7 @@ export function PostColoursSection({ brandId }: { brandId: string }) {
                 <label htmlFor={`colour-${field.key}`}>{field.label}</label>
                 <input
                   id={`colour-${field.key}`}
-                  className="input"
+                  className="input onb-touch"
                   autoComplete="off"
                   spellCheck={false}
                   value={form[field.key]}
@@ -138,10 +138,10 @@ export function PostColoursSection({ brandId }: { brandId: string }) {
           </div>
           <Preview colours={form} />
           <div className="row wrap">
-            <button className="btn primary" type="submit" disabled={busy}>
+            <button className="btn primary onb-touch" type="submit" disabled={busy}>
               Save colours
             </button>
-            <button className="btn" type="button" disabled={busy} onClick={() => void send(null)}>
+            <button className="btn onb-touch" type="button" disabled={busy} onClick={() => void send(null)}>
               Use the standard colours
             </button>
             {done ? (

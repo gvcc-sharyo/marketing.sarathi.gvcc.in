@@ -64,7 +64,7 @@ function CardRow(props: {
   const { card, brandId } = props
   const passed = card.check.passed
   return (
-    <li className="panel pad today-card">
+    <li className="panel pad today-card" data-item={card.itemId ?? undefined}>
       <Picture card={card} />
       <div className="today-main">
         <b className="today-title">{card.title}</b>
@@ -108,7 +108,7 @@ function CardRow(props: {
 
 function ApprovedRow(props: { card: Card; busy: boolean; note: string | null; onUndo: () => void }) {
   return (
-    <li className="panel pad today-card today-done">
+    <li className="panel pad today-card today-done" data-item={props.card.itemId ?? undefined}>
       <Picture card={props.card} />
       <div className="today-main">
         <b className="today-title">{props.card.title}</b>

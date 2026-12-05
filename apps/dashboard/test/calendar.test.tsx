@@ -83,11 +83,22 @@ describe('the Calendar screen, driven', () => {
   })
 
   it('says what is missing and what causes it when the week is empty', async () => {
-    await open(plans(week('2026-12-14', [slot({ day: '2026-12-14' })])))
+    await open(plans(week('2026-11-30', [slot({ day: '2026-11-30' })])))
+    expect(dom.text()).toContain('Week of 7 December 2026')
     expect(dom.text()).toContain(
       'Nothing is planned for this week. Plan the week from Content, or switch on planning by itself.',
     )
     expect(dom.text()).toContain('Content')
+  })
+
+  it('opens on the coming week when only that week is planned (Plan the week plans the coming Monday)', async () => {
+    await open(plans(week('2026-12-14', [slot({ id: 'n', day: '2026-12-15', topic: 'Coming week post' })])))
+    expect(dom.text()).toContain('Week of 14 December 2026')
+    expect(dom.text()).toContain('Coming week post')
+    expect(dom.text()).not.toContain('Nothing is planned for this week.')
+    await dom.click('This week')
+    expect(dom.text()).toContain('Week of 7 December 2026')
+    expect(dom.text()).toContain('Nothing is planned for this week.')
   })
 
   it('moves between weeks with Previous, This week and Next', async () => {
