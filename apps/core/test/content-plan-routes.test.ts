@@ -82,10 +82,22 @@ describe('POST /content/plan', () => {
     const { brandId } = await w.approvedBrief()
     const first = await w.owner.request('POST', path(brandId, '/plan'), { body: { weekStart: WEEK } })
     expect(first.status, JSON.stringify(first.json)).toBe(200)
-    expect(first.json).toEqual({ planId: expect.any(String), slots: 3, alreadyPlanned: false, restarted: 0 })
+    expect(first.json).toEqual({
+      planId: expect.any(String),
+      slots: 3,
+      alreadyPlanned: false,
+      restarted: 0,
+      planNote: null,
+    })
     const again = await w.owner.request('POST', path(brandId, '/plan'), { body: { weekStart: WEEK } })
     expect(again.status).toBe(200)
-    expect(again.json).toEqual({ planId: first.json.planId, slots: 3, alreadyPlanned: true, restarted: 0 })
+    expect(again.json).toEqual({
+      planId: first.json.planId,
+      slots: 3,
+      alreadyPlanned: true,
+      restarted: 0,
+      planNote: null,
+    })
     expect(await w.jobsOf(brandId, COPYWRITER)).toHaveLength(3)
   })
 
@@ -164,7 +176,7 @@ describe('GET /content/plan', () => {
     const { brandId } = await w.approvedBrief()
     const reply = await w.owner.request('GET', path(brandId, '/plan'))
     expect(reply.status).toBe(200)
-    expect(reply.json).toEqual({ autoPlan: false, plans: [] })
+    expect(reply.json).toEqual({ autoPlan: false, autoPlanNote: null, plans: [] })
   })
 
   it('lists the weeks newest first, with each slot in plain fields, and lets members read it', async () => {
@@ -177,7 +189,7 @@ describe('GET /content/plan', () => {
       expect(reply.json.plans.map((p: { weekStart: string }) => p.weekStart)).toEqual(['2026-12-14', WEEK])
     }
     const reply = await w.owner.request('GET', path(brandId, '/plan'))
-    expect(Object.keys(reply.json.plans[0]).sort()).toEqual(['id', 'slots', 'weekStart'])
+    expect(Object.keys(reply.json.plans[0]).sort()).toEqual(['id', 'planNote', 'slots', 'weekStart'])
     const slots = reply.json.plans[1].slots
     expect(slots).toHaveLength(3)
     expect(slots[0]).toEqual({

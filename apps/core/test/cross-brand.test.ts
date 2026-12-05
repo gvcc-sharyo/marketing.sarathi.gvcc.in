@@ -34,6 +34,7 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
   const questions = new Map<string, string>()
   // And a real verified fact and safety rule in each brand, for the replace, retire and turn-off routes.
   const facts = new Map<string, string>()
+  const slots = new Map<string, string>()
   const rules = new Map<string, string>()
 
   beforeAll(async () => {
@@ -107,6 +108,16 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
         [brand],
       )
       rules.set(brand, rule.rows[0].id as string)
+      const plan = await stack.db.admin.query(
+        `insert into app.content_plan (brand_id, week_start, created_by_kind) values ($1, '2026-12-07', 'system') returning id`,
+        [brand],
+      )
+      const slot = await stack.db.admin.query(
+        `insert into app.content_plan_slot (brand_id, plan_id, channel, day, theme, topic, state)
+         values ($1, $2, 'instagram', '2026-12-08', 'Care', 'Care one', 'planned') returning id`,
+        [brand, plan.rows[0].id],
+      )
+      slots.set(brand, slot.rows[0].id as string)
     }
   })
   afterAll(async () => stack?.close())
@@ -122,6 +133,7 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
       .replace(':questionId', questions.get(brand) ?? SOME_USER)
       .replace(':factId', facts.get(brand) ?? SOME_USER)
       .replace(':ruleId', rules.get(brand) ?? SOME_USER)
+      .replace(':slotId', slots.get(brand) ?? SOME_USER)
       .replace(/:[a-zA-Z]+/g, SOME_USER)
 
   it('finds the brand-scoped routes, so the checks below cannot pass on an empty list', () => {
