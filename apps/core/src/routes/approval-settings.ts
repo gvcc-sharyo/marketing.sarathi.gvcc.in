@@ -1,4 +1,5 @@
 import type { Pool } from '@mkt/db'
+import { BULK_KINDS } from '@mkt/shared'
 import { z } from 'zod'
 import { brandContextOf } from '../access/brand-access.ts'
 import type { RouteTable } from '../access/routes.ts'
@@ -20,6 +21,12 @@ const body = z
     firstReminderAfterMinutes: minutes.optional(),
     reminderGapMinutes: minutes.optional(),
     reminderCount: z.number().int().min(1).max(5).optional(),
+    // Only kinds that may be approved together; a brief, a campaign or an ad can never be listed.
+    bulkKinds: z
+      .array(z.enum(BULK_KINDS))
+      .max(BULK_KINDS.length)
+      .refine((kinds) => new Set(kinds).size === kinds.length, 'a kind is listed once')
+      .optional(),
   })
   .refine((b) => Object.keys(b).length > 0, 'at least one setting is needed')
 

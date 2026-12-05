@@ -8,23 +8,28 @@ export interface ApprovalSettings {
   firstReminderAfterMinutes: number
   reminderGapMinutes: number
   reminderCount: number
+  // The content kinds one button may approve together (@mkt/shared BULK_KINDS).
+  bulkKinds: string[]
 }
 
 const SELECT = `select (extract(epoch from first_reminder_after) / 60)::int as first_minutes,
                        (extract(epoch from reminder_gap) / 60)::int as gap_minutes,
-                       reminder_count::int as count
+                       reminder_count::int as count,
+                       bulk_kinds as bulk_kinds
                   from app.approval_setting where brand_id = $1`
 
 interface Row {
   first_minutes: number
   gap_minutes: number
   count: number
+  bulk_kinds: string[]
 }
 
 const shape = (r: Row): ApprovalSettings => ({
   firstReminderAfterMinutes: r.first_minutes,
   reminderGapMinutes: r.gap_minutes,
   reminderCount: r.count,
+  bulkKinds: r.bulk_kinds,
 })
 
 const notFound = () => new AppError(404, 'not_found', 'There is nothing at this address.')
@@ -52,6 +57,7 @@ export async function updateSettings(
           set first_reminder_after = make_interval(mins => $2),
               reminder_gap = make_interval(mins => $3),
               reminder_count = $4,
+              bulk_kinds = $6::text[],
               updated_by = $5,
               updated_at = now()
         where brand_id = $1`,
@@ -61,6 +67,7 @@ export async function updateSettings(
         next.reminderGapMinutes,
         next.reminderCount,
         input.actorId,
+        next.bulkKinds,
       ],
     )
     await audit.record(

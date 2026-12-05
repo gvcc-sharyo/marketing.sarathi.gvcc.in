@@ -358,6 +358,8 @@ export const approvalSettingsReply = z.strictObject({
   firstReminderAfterMinutes: z.number().int().positive(),
   reminderGapMinutes: z.number().int().positive(),
   reminderCount: z.number().int().min(1).max(5),
+  // Read from M14 on; the settings screen that shows it comes with the calendar task.
+  bulkKinds: z.array(z.enum(['social_post', 'article'])).optional(),
 })
 
 export const alert = z.strictObject({

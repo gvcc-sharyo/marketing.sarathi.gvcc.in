@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { brandContextOf } from '../access/brand-access.ts'
 import type { RouteTable } from '../access/routes.ts'
 import { principalOf } from '../auth/session.ts'
+import { approveBulk } from '../content/bulk.ts'
 import { editPost } from '../content/post-edit.ts'
 import { VERSION_STATES } from '../content/states.ts'
 import { createVersion } from '../content/versions.ts'
@@ -31,7 +32,45 @@ const editBody = contentPayloadSchema.omit({ schema: true, brand_id: true, conte
 
 const notFound = () => new AppError(404, 'not_found', 'There is nothing at this address.')
 
+const bulkBody = z.strictObject({
+  items: z
+    .array(
+      z.strictObject({
+        itemId: z.uuid(),
+        versionId: z.uuid(),
+        hash: z.string().min(1).max(200),
+        hash_scheme: z.literal('cv1'),
+      }),
+    )
+    .min(1)
+    .max(50),
+})
+
 export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps): void {
+  // Before the routes with an item in the path.
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/content/approve-bulk',
+    access: { kind: 'permission', permission: 'approve_content' },
+    summary:
+      'Approve several posts at once, each against its own hash; the ones that cannot be are skipped and said',
+    handlers: [
+      validate({ params: brandParams, body: bulkBody }),
+      async (_req, res) => {
+        const { body } = inputOf<{ body: z.infer<typeof bulkBody> }>(res)
+        const context = brandContextOf(res)
+        res.json(
+          await approveBulk(deps.pool, deps, {
+            brandId: context.brandId,
+            actor: { kind: 'user', userId: principalOf(res).userId },
+            role: context.actor,
+            items: body.items,
+          }),
+        )
+      },
+    ],
+  })
+
   table.add({
     method: 'get',
     path: '/brands/:brandId/content',
