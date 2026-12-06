@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { z } from 'zod'
 import { ApiError, api } from '../api/client'
 import { roleIn } from '../api/session'
-import { contentPlanReply, slotActionReply } from '../api/schemas'
+import { contentPlanReply, planAgainReply, slotActionReply } from '../api/schemas'
 import { useLoad } from '../api/use-load'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
@@ -15,6 +15,8 @@ import {
   SLOT_STATES,
   channelName,
   dayName,
+  planAgainProblem,
+  plannedAgainMessage,
   slotProblem,
   stopQuestion,
   weekName,
@@ -146,6 +148,7 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
   const [confirming, setConfirming] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const [done, setDone] = useState<string | null>(null)
 
   const act = async (slotId: string, what: 'move' | 'stop' | 'restart', body: object) => {
     setBusy(true)
@@ -160,6 +163,23 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
       if (error instanceof ApiError && error.status === 404) await loaded.refresh()
     } finally {
       setBusy(false)
+    }
+  }
+
+  const planAgain = async (week: string) => {
+    setBusy(true)
+    setProblem(null)
+    setDone(null)
+    try {
+      const reply = await api(planAgainReply, 'POST', `/brands/${brandId}/content/plan/replan`, {
+        weekStart: week,
+      })
+      setDone(plannedAgainMessage(reply.slots, reply.planNote))
+    } catch (error) {
+      setProblem(planAgainProblem(error))
+    } finally {
+      setBusy(false)
+      await loaded.refresh()
     }
   }
 
@@ -179,6 +199,11 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
           <p>The posts planned for each day. Nothing goes out until you approve it.</p>
         </div>
       </div>
+      {done ? (
+        <div className="callout ok mb-4" role="status">
+          {done}
+        </div>
+      ) : null}
       {problem ? (
         <div className="callout danger mb-4" role="alert">
           {problem}
@@ -200,7 +225,20 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
             <button className="btn" type="button" onClick={() => setWeekStart(addDays(weekStart, 7))}>
               Next
             </button>
-            <h2 className="h3 cal-week-name">{weekName(weekStart)}</h2>
+            <h2 id="cal-week-name" className="h3 cal-week-name">
+              {weekName(weekStart)}
+            </h2>
+            {isOwner && plan?.canReplan ? (
+              <button
+                className="btn primary onb-touch"
+                type="button"
+                disabled={busy}
+                aria-describedby="cal-week-name"
+                onClick={() => void planAgain(weekStart)}
+              >
+                Plan the week again
+              </button>
+            ) : null}
           </div>
           {plan?.planNote ? <div className="callout warn mb-4">{plan.planNote}</div> : null}
           {!plan ? <div className="callout mb-4">{NOTHING_THIS_WEEK}</div> : null}

@@ -233,3 +233,70 @@ describe('the Content screen, driven', () => {
     expect(SideMenu).toBeTypeOf('function')
   })
 })
+
+describe('Plan the week again, on the Content screen', () => {
+  const dom = new Dom()
+  beforeEach(() => dom.start())
+  afterEach(() => dom.stop())
+
+  const stopped = (over: Record<string, unknown> = {}) => slot({ state: 'stopped', ...over })
+  const week = (canReplan: boolean, slots: unknown[]) => ({
+    autoPlan: false,
+    plans: [{ id: 'p1', weekStart: '2026-12-07', canReplan, slots }],
+  })
+  const open = async (body: unknown, role: 'owner' | 'brand_admin' | 'approver' = 'owner') => {
+    dom.replies.unshift({ status: 200, body })
+    await dom.mount(<ContentScreen brandId={brandId} />, sessionAs(role))
+  }
+
+  it('offers the button only when the core says the week can be planned again', async () => {
+    await open(week(true, [stopped()]))
+    expect(dom.buttons('Plan the week again')).toHaveLength(1)
+  })
+
+  it.each([false])('hides the button when a post is live (canReplan %s)', async (can) => {
+    await open(week(can, [stopped(), slot({ id: 's2', state: 'awaiting_approval' })]))
+    expect(dom.buttons('Plan the week again')).toHaveLength(0)
+  })
+
+  it.each(['brand_admin', 'approver'] as const)('hides the button from a %s', async (role) => {
+    await open(week(true, [stopped()]), role)
+    expect(dom.buttons('Plan the week again')).toHaveLength(0)
+  })
+
+  it('asks the core to plan again, says what happened, and reads the plan again', async () => {
+    await open(week(true, [stopped()]))
+    dom.replies.push(
+      { status: 200, body: { planId: 'p1', slots: 3, replanned: true, planNote: null } },
+      { status: 200, body: week(false, [stopped(), slot({ id: 's2', topic: 'New topic' })]) },
+    )
+    await dom.click('Plan the week again')
+    expect(dom.writes()).toEqual([
+      { url: `${path}/plan/replan`, method: 'POST', body: { weekStart: '2026-12-07' } },
+    ])
+    expect(dom.text()).toContain(
+      'The week is planned again: 3 new posts. The stopped ones stay as they were.',
+    )
+    expect(dom.text()).toContain('New topic')
+    expect(dom.buttons('Plan the week again')).toHaveLength(0)
+  })
+
+  it('is a phone-sized, labelled button', async () => {
+    await open(week(true, [stopped()]))
+    const button = dom.button('Plan the week again')
+    expect(button.className).toContain('onb-touch')
+    expect(button.getAttribute('aria-describedby')).toBe('week-p1')
+  })
+
+  it.each([
+    [409, 'not_replannable', 'Some posts of this week are still being written. Stop them first.'],
+    [409, 'no_new_topics', 'Every topic has been tried.'],
+    [409, 'brand_stopped', 'Everything is stopped for this brand.'],
+    [409, 'no_brief', 'The strategy brief is not approved yet.'],
+  ])('shows the refusal %s %s as sent', async (status, code, message) => {
+    await open(week(true, [stopped()]))
+    dom.replies.push(refusal(status, code, message), { status: 200, body: week(true, [stopped()]) })
+    await dom.click('Plan the week again')
+    expect(dom.host.querySelector('[role="alert"]')?.textContent).toContain(message)
+  })
+})

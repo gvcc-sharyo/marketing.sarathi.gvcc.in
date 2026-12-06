@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BASELINE_NEEDED, planWeek, type StrategyBrief } from '../src/index.ts'
+import { BASELINE_NEEDED, planWeek, replanWeek, type StrategyBrief } from '../src/index.ts'
 
 const F1 = '00000000-0000-4000-8000-0000000000f1'
 const brief = (cadence: { channel: string; postsPerWeek: number }[]): StrategyBrief => ({
@@ -54,5 +54,47 @@ describe('planWeek', () => {
     expect(planWeek(brief([{ channel: 'Instagram', postsPerWeek: 0 }]), '2026-12-07')).toEqual([])
     expect(() => planWeek(aztek, '2026-12-08')).toThrow()
     expect(() => planWeek(aztek, '2026-02-30')).toThrow()
+  })
+})
+
+describe('planWeek rounds and replanWeek', () => {
+  const two = brief([{ channel: 'Instagram', postsPerWeek: 2 }])
+
+  it('round 0 is the plan as before; a later round carries on through the themes and topics', () => {
+    expect(planWeek(two, '2026-12-07', 0)).toEqual(planWeek(two, '2026-12-07'))
+    expect(planWeek(two, '2026-12-07', 1).map((s) => s.topic)).not.toEqual(
+      planWeek(two, '2026-12-07').map((s) => s.topic),
+    )
+  })
+
+  it('replanWeek gives slots whose topics were not tried, on the same days', () => {
+    const first = planWeek(two, '2026-12-07')
+    const again = replanWeek(
+      two,
+      '2026-12-07',
+      first.map((s) => s.topic),
+    )
+    expect(again).toHaveLength(2)
+    expect(again.map((s) => s.day)).toEqual(first.map((s) => s.day))
+    for (const s of again) expect(first.map((f) => f.topic)).not.toContain(s.topic)
+  })
+
+  it('compares topics without regard to case or spacing', () => {
+    const again = replanWeek(
+      two,
+      '2026-12-07',
+      [' t1 a ', 'T2 A'].map((t) => t.toUpperCase()),
+    )
+    for (const s of again) expect(['T1 A', 'T2 A']).not.toContain(s.topic.toUpperCase())
+  })
+
+  it('keeps the first fresh topic for each position and never repeats a topic on a day', () => {
+    const again = replanWeek(two, '2026-12-07', ['T1 a'])
+    expect(new Set(again.map((s) => `${s.channel}|${s.day}|${s.topic}`)).size).toBe(again.length)
+  })
+
+  it('leaves a slot out when every topic of the brief was tried', () => {
+    const all = two.themes.flatMap((t) => t.topics)
+    expect(replanWeek(two, '2026-12-07', all)).toEqual([])
   })
 })

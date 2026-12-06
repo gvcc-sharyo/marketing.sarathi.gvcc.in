@@ -174,6 +174,23 @@ export async function briefSlotsOf(
   }
 }
 
+// The plan (cadence and themes) of the brand's approved strategy brief; 409 no_brief when there is none.
+export async function approvedBriefPlan(
+  client: PoolClient,
+  brandId: string,
+): Promise<Pick<StrategyBrief, 'cadence' | 'themes'>> {
+  const brief = await client.query<{ payload_canonical: string }>(
+    `select v.payload_canonical
+       from app.content_item i
+       join app.content_version v on v.brand_id = i.brand_id and v.id = i.current_version_id
+       join app.content_version_state s on s.content_version_id = v.id
+      where i.brand_id = $1 and i.kind = 'strategy_brief' and s.state = 'approved'`,
+    [brandId],
+  )
+  if (!brief.rows[0]) throw new AppError(409, 'no_brief', 'The strategy brief is not approved yet.')
+  return briefPlanOf(JSON.parse(brief.rows[0].payload_canonical))
+}
+
 export async function planWeekFor(
   pool: Pool,
   deps: ContentDeps,

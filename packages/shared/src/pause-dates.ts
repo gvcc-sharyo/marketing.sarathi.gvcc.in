@@ -71,11 +71,6 @@ const parsePart = (day: string, month: string, year: string | undefined): Part |
   if (m < 1 || d < 1 || d > 31) return null
   return { year: year ? Number(year) : null, month: m, day: d }
 }
-const matches = (part: Part, date: string): boolean => {
-  const [y, m, d] = date.split('-').map(Number)
-  return d === part.day && m === part.month && (part.year === null || y === part.year)
-}
-
 // Every date of the week the words rule out, plus the rules that name no day or date at all.
 function readRule(text: string, days: readonly string[]): Set<string> | null {
   const found = new Set<string>()
