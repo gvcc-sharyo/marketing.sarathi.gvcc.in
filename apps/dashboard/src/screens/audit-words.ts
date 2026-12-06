@@ -13,6 +13,7 @@ export const ACTIONS: Record<string, string> = {
   'approval.invalidated': 'Withdrew an approval because a fact changed',
   'onboarding.brief_choices_started': 'Started finding the open strategic choices',
   'content.week_planned': 'Planned a week of posts',
+  'content.week_replanned': 'Planned a week again after every post of it was stopped',
   'content.week_restarted': 'Wrote the stuck posts of a week again',
   'content.post_revision_not_started': 'Could not start writing a post again',
   'approval.bulk_run': 'Approved several posts at once',

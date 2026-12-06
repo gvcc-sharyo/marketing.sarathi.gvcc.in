@@ -189,7 +189,13 @@ describe('GET /content/plan', () => {
       expect(reply.json.plans.map((p: { weekStart: string }) => p.weekStart)).toEqual(['2026-12-14', WEEK])
     }
     const reply = await w.owner.request('GET', path(brandId, '/plan'))
-    expect(Object.keys(reply.json.plans[0]).sort()).toEqual(['id', 'planNote', 'slots', 'weekStart'])
+    expect(Object.keys(reply.json.plans[0]).sort()).toEqual([
+      'canReplan',
+      'id',
+      'planNote',
+      'slots',
+      'weekStart',
+    ])
     const slots = reply.json.plans[1].slots
     expect(slots).toHaveLength(3)
     expect(slots[0]).toEqual({

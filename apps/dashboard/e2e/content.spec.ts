@@ -123,3 +123,69 @@ test('planning is refused in plain words while the strategy brief is not approve
   )
   await expect(page.getByText('Nothing is planned yet.')).toBeVisible()
 })
+
+// Planning a week again (R95 to R101): the button is there only when every slot of the week is stopped; pressing it
+// writes new slots on new topics and the stopped ones stay.
+test('stops every slot of the week, then plans the week again and sees new slots', async ({ page }) => {
+  test.setTimeout(240_000)
+  const brandId = await makeBrand(unique('content-again'))
+  brands.push(brandId)
+  await makeApprovedBrief(brandId)
+  const owner = await makeUser({
+    email: `${unique('owner')}@e2e.test`,
+    platformOwner: true,
+    enrolled: true,
+  })
+  await signIn(page, owner)
+  await page.goto(`/b/${brandId}/content`)
+  await page.getByRole('button', { name: 'Plan the week' }).click()
+  await expect(
+    page.getByRole('status').filter({ hasText: `The week is planned: ${SLOTS} posts.` }),
+  ).toBeVisible()
+
+  const again = page.getByRole('button', { name: 'Plan the week again' })
+  await page.goto(`/b/${brandId}/calendar`)
+  const cards = page.locator('li.cal-slot')
+  await expect(cards).toHaveCount(SLOTS)
+  const stoppedTags = page.locator('li.cal-slot .tag', { hasText: /^Stopped$/ })
+  // Slots still live: no button, on the Calendar or on Content.
+  await expect(again).toHaveCount(0)
+  await page.goto(`/b/${brandId}/content`)
+  await expect(page.locator('li.slot')).toHaveCount(SLOTS)
+  await expect(again).toHaveCount(0)
+  await page.goto(`/b/${brandId}/calendar`)
+
+  // Stop two of the three: one live slot is enough to keep the button away.
+  for (let stopped = 1; stopped <= SLOTS - 1; stopped++) {
+    await page.getByRole('button', { name: 'Stop this slot' }).first().click()
+    await page.getByRole('button', { name: 'Yes, stop this slot' }).click()
+    await expect(stoppedTags).toHaveCount(stopped)
+  }
+  await expect(again).toHaveCount(0)
+
+  // Stop the last one: now the button is there, as tall as a thumb needs.
+  await page.getByRole('button', { name: 'Stop this slot' }).first().click()
+  await page.getByRole('button', { name: 'Yes, stop this slot' }).click()
+  await expect(stoppedTags).toHaveCount(SLOTS)
+  await expect(again).toBeVisible()
+  const box = await again.boundingBox()
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+  const stoppedTopics = await cards.locator('.cal-topic').allInnerTexts()
+
+  // Plan again: three new slots, on topics that were not stopped; the stopped three stay.
+  await again.click()
+  await expect(
+    page.getByRole('status').filter({ hasText: `The week is planned again: ${SLOTS} new posts.` }),
+  ).toBeVisible()
+  await expect(cards).toHaveCount(SLOTS * 2)
+  await expect(stoppedTags).toHaveCount(SLOTS)
+  const topics = await cards.locator('.cal-topic').allInnerTexts()
+  const fresh = topics.filter((t) => !stoppedTopics.includes(t))
+  expect(fresh).toHaveLength(SLOTS)
+  await expect(again).toHaveCount(0)
+
+  // Content shows all six, and no button while the new slots are live.
+  await page.goto(`/b/${brandId}/content`)
+  await expect(page.locator('li.slot')).toHaveCount(SLOTS * 2)
+  await expect(again).toHaveCount(0)
+})

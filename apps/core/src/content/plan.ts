@@ -3,6 +3,7 @@ import {
   copywriterInputSchema,
   creativeDirectorInputSchema,
   planWeek,
+  respectPauseDates,
   type BodyBlock,
   type CopywriterInput,
   type PlanSlot,
@@ -127,6 +128,29 @@ export function duplicatesNote(slots: readonly PlanSlot[]): string | null {
   return sentences.length === 0 ? null : sentences.join(' ')
 }
 
+const addDays = (day: string, days: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10)
+
+// The slots of a week with the brand's pause-date rules kept (R95): the planner itself knows no rules, so this is the
+// code check after it. Notes are plain sentences about each move, omission or rule that could not be read.
+export async function keepPauseDates(
+  client: PoolClient,
+  brandId: string,
+  weekStart: string,
+  slots: PlanSlot[],
+): Promise<{ slots: PlanSlot[]; notes: string[] }> {
+  const rules = await client.query<{ text: string }>(
+    `select text from app.safety_rule where brand_id = $1 and kind = 'pause_dates' and active order by confirmed_at, id`,
+    [brandId],
+  )
+  const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+  return respectPauseDates(
+    slots,
+    week,
+    rules.rows.map((r) => r.text),
+  )
+}
+
 // The slots the approved brief calls for in a week, or null when there is no approved brief (or it holds no plan).
 export async function briefSlotsOf(
   client: PoolClient,
@@ -143,10 +167,28 @@ export async function briefSlotsOf(
   )
   if (!brief.rows[0]) return null
   try {
-    return planWeek(briefPlanOf(JSON.parse(brief.rows[0].payload_canonical)), weekStart)
+    const planned = planWeek(briefPlanOf(JSON.parse(brief.rows[0].payload_canonical)), weekStart)
+    return (await keepPauseDates(client, brandId, weekStart, planned)).slots
   } catch {
     return null
   }
+}
+
+// The plan (cadence and themes) of the brand's approved strategy brief; 409 no_brief when there is none.
+export async function approvedBriefPlan(
+  client: PoolClient,
+  brandId: string,
+): Promise<Pick<StrategyBrief, 'cadence' | 'themes'>> {
+  const brief = await client.query<{ payload_canonical: string }>(
+    `select v.payload_canonical
+       from app.content_item i
+       join app.content_version v on v.brand_id = i.brand_id and v.id = i.current_version_id
+       join app.content_version_state s on s.content_version_id = v.id
+      where i.brand_id = $1 and i.kind = 'strategy_brief' and s.state = 'approved'`,
+    [brandId],
+  )
+  if (!brief.rows[0]) throw new AppError(409, 'no_brief', 'The strategy brief is not approved yet.')
+  return briefPlanOf(JSON.parse(brief.rows[0].payload_canonical))
 }
 
 export async function planWeekFor(
@@ -210,7 +252,16 @@ async function planWeekWithin(
   if (!brief.rows[0]) {
     throw new AppError(409, 'no_brief', 'The strategy brief is not approved yet.')
   }
-  const slots = planWeek(briefPlanOf(JSON.parse(brief.rows[0].payload_canonical)), weekStart)
+  const raw = planWeek(briefPlanOf(JSON.parse(brief.rows[0].payload_canonical)), weekStart)
+  const kept = await keepPauseDates(client, brandId, weekStart, raw)
+  const slots = kept.slots
+  if (slots.length === 0) {
+    throw new AppError(
+      409,
+      'week_paused',
+      'Every working day of that week is paused by your pause rules, so no post was planned.',
+    )
+  }
   await postInputBase(client, brandId, isoDay(deps.now())) // refuses a brand with no fact in force
 
   const made = await client.query<{ id: string }>(
@@ -253,7 +304,13 @@ async function planWeekWithin(
     },
     client,
   )
-  return { planId, slots: started, alreadyPlanned: false, restarted: 0, planNote: duplicatesNote(slots) }
+  return {
+    planId,
+    slots: started,
+    alreadyPlanned: false,
+    restarted: 0,
+    planNote: [duplicatesNote(slots), ...kept.notes].filter((n) => n !== null).join(' ') || null,
+  }
 }
 
 export async function refuseIfStopped(client: PoolClient, brandId: string): Promise<void> {

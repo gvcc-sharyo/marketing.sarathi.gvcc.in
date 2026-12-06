@@ -276,3 +276,67 @@ describe('the Calendar screen, driven', () => {
     expect(dom.text()).toContain('Nothing is planned for this week.')
   })
 })
+
+describe('Plan the week again, on the Calendar', () => {
+  const dom = new Dom()
+  beforeEach(() => dom.start())
+  afterEach(() => dom.stop())
+
+  const stoppedWeek = (canReplan: boolean, extra: unknown[] = []) => ({
+    autoPlan: false,
+    autoPlanNote: null,
+    plans: [
+      {
+        id: 'p1',
+        weekStart: '2026-12-07',
+        planNote: null,
+        canReplan,
+        slots: [slot({ id: 'a', state: 'stopped' }), ...extra],
+      },
+    ],
+  })
+  const open = async (body: unknown, role: 'owner' | 'brand_admin' | 'approver' = 'owner') => {
+    dom.replies.unshift({ status: 200, body })
+    await dom.mount(<CalendarScreen brandId={brandId} today={TODAY} />, sessionAs(role))
+  }
+
+  it('offers the button to the owner when the week can be planned again', async () => {
+    await open(stoppedWeek(true))
+    expect(dom.buttons('Plan the week again')).toHaveLength(1)
+    expect(dom.button('Plan the week again').className).toContain('onb-touch')
+  })
+
+  it('hides it when any slot is live, and from everyone but the owner', async () => {
+    await open(stoppedWeek(false, [slot({ id: 'b', state: 'in_production' })]))
+    expect(dom.buttons('Plan the week again')).toHaveLength(0)
+    dom.stop()
+    dom.start()
+    await open(stoppedWeek(true), 'approver')
+    expect(dom.buttons('Plan the week again')).toHaveLength(0)
+  })
+
+  it('plans the shown week again and reads the calendar again', async () => {
+    await open(stoppedWeek(true))
+    dom.replies.push(
+      { status: 200, body: { planId: 'p1', slots: 1, replanned: true, planNote: null } },
+      {
+        status: 200,
+        body: stoppedWeek(false, [slot({ id: 'n', topic: 'Fresh topic', state: 'in_production' })]),
+      },
+    )
+    await dom.click('Plan the week again')
+    expect(dom.writes()).toEqual([
+      { url: `${base}/plan/replan`, method: 'POST', body: { weekStart: '2026-12-07' } },
+    ])
+    expect(dom.text()).toContain('The week is planned again: 1 new post. The stopped ones stay as they were.')
+    expect(dom.text()).toContain('Fresh topic')
+    expect(dom.buttons('Plan the week again')).toHaveLength(0)
+  })
+
+  it('shows a refusal in plain words', async () => {
+    await open(stoppedWeek(true))
+    dom.replies.push(refusal(409, 'not_replannable', 'Some posts are still live. Stop them first.'))
+    await dom.click('Plan the week again')
+    expect(dom.host.querySelector('[role="alert"]')?.textContent).toContain('Some posts are still live.')
+  })
+})

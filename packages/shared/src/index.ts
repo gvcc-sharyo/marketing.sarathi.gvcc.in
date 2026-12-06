@@ -97,7 +97,8 @@ export {
   type StrategyBriefResult,
 } from './strategy-brief.ts'
 export { registrableDomain } from './registrable-domain.ts'
-export { planSlotSchema, planWeek, type PlanSlot } from './content-plan.ts'
+export { planSlotSchema, planWeek, replanWeek, type PlanSlot } from './content-plan.ts'
+export { pausedDays, respectPauseDates, type PausedDays } from './pause-dates.ts'
 export {
   BULK_KINDS,
   CAPTION_MAX,

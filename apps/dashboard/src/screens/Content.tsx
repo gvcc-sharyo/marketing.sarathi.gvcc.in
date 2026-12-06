@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { z } from 'zod'
 import { api } from '../api/client'
 import { roleIn } from '../api/session'
-import { autoPlanReply, contentPlanReply, planStartedReply } from '../api/schemas'
+import { autoPlanReply, contentPlanReply, planAgainReply, planStartedReply } from '../api/schemas'
 import { useLoad } from '../api/use-load'
 import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
@@ -14,7 +14,9 @@ import {
   SLOT_STATES,
   channelName,
   dayName,
+  planAgainProblem,
   planProblem,
+  plannedAgainMessage,
   plannedMessage,
   switchProblem,
   weekName,
@@ -68,6 +70,21 @@ export function ContentScreen({ brandId }: { brandId: string }) {
       setProblem(planProblem(error))
     } finally {
       setBusy(false)
+    }
+  }
+
+  const planAgain = async (weekStart: string) => {
+    setBusy(true)
+    setDone(null)
+    setProblem(null)
+    try {
+      const reply = await api(planAgainReply, 'POST', `/brands/${brandId}/content/plan/replan`, { weekStart })
+      setDone(plannedAgainMessage(reply.slots, reply.planNote))
+    } catch (error) {
+      setProblem(planAgainProblem(error))
+    } finally {
+      setBusy(false)
+      await loaded.refresh()
     }
   }
 
@@ -154,6 +171,17 @@ export function ContentScreen({ brandId }: { brandId: string }) {
                     <h2 id={`week-${week.id}`} className="h3">
                       {weekName(week.weekStart)}
                     </h2>
+                    {isOwner && week.canReplan ? (
+                      <button
+                        className="btn primary onb-touch"
+                        type="button"
+                        disabled={busy}
+                        aria-describedby={`week-${week.id}`}
+                        onClick={() => void planAgain(week.weekStart)}
+                      >
+                        Plan the week again
+                      </button>
+                    ) : null}
                   </div>
                   {week.planNote ? <div className="callout warn mb-4">{week.planNote}</div> : null}
                   <ul className="list slots">

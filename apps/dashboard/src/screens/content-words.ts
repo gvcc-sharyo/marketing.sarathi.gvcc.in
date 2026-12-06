@@ -66,6 +66,11 @@ export function plannedMessage(slots: number, already: boolean, restarted = 0): 
   return `The week is planned: ${slots} ${slots === 1 ? 'post' : 'posts'}.`
 }
 
+export function plannedAgainMessage(slots: number, note: string | null): string {
+  const said = `The week is planned again: ${slots} new ${slots === 1 ? 'post' : 'posts'}. The stopped ones stay as they were.`
+  return note ? `${said} ${note}` : said
+}
+
 // The core's refusals to plan are already in plain words; they are shown as sent.
 const SHOWN_AS_SENT = new Set([
   'no_brief',
@@ -75,6 +80,9 @@ const SHOWN_AS_SENT = new Set([
   'agent_unavailable',
   'queue_busy',
   'week_start_invalid',
+  'week_paused',
+  'not_replannable',
+  'no_new_topics',
 ])
 
 export function planProblem(error: unknown): string {
@@ -84,6 +92,14 @@ export function planProblem(error: unknown): string {
     if (SHOWN_AS_SENT.has(error.code) && error.message) return error.message
   }
   return 'The week could not be planned. Try again in a moment.'
+}
+
+export function planAgainProblem(error: unknown): string {
+  if (error instanceof ApiError && error.status === 0) return 'The platform could not be reached. Try again.'
+  if (error instanceof ApiError && error.status === 403)
+    return 'Only the platform owner can plan the week again.'
+  if (error instanceof ApiError && SHOWN_AS_SENT.has(error.code) && error.message) return error.message
+  return 'The week could not be planned again. Try again in a moment.'
 }
 
 export function switchProblem(error: unknown): string {

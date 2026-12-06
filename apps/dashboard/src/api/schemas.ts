@@ -851,6 +851,8 @@ export const contentPlanReply = z.looseObject({
       weekStart: z.string(),
       // Two posts of one day and topic that the plan made one, in plain words.
       planNote: z.string().nullable().default(null),
+      // Every slot is stopped or has no live writer or post: the week may be planned again.
+      canReplan: z.boolean().default(false),
       slots: z.array(planSlot),
     }),
   ),
@@ -867,5 +869,10 @@ export const planStartedReply = z.looseObject({
   alreadyPlanned: z.boolean(),
   // Slots of an existing plan that were written again; an older answer has none.
   restarted: z.number().int().default(0),
+})
+export const planAgainReply = z.looseObject({
+  planId: z.string(),
+  slots: z.number().int(),
+  planNote: z.string().nullable().default(null),
 })
 export const autoPlanReply = z.looseObject({ autoPlan: z.boolean() })
