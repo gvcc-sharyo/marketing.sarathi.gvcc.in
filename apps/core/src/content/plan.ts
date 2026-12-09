@@ -12,6 +12,7 @@ import {
 } from '@mkt/shared'
 import { shareBrandRow } from '../approvals/requests.ts'
 import { AppError } from '../errors.ts'
+import { activePhotos } from '../photos/library.ts'
 import { createJob, createRun, type JobsDeps } from '../jobs/service.ts'
 import { buildBriefChoicesInput } from '../onboarding/brief-choices.ts'
 import { clip } from '../onboarding/input-text.ts'
@@ -394,7 +395,12 @@ async function postInputBase(client: PoolClient, brandId: string, today: string)
   }
   const base = await buildBriefChoicesInput(client, brandId)
   const tone = base.profile.find((item) => item.key === 'tone_of_voice' && item.status !== 'unknown')
+  // The photos the post may be built on: ids, products and descriptions only (no bytes). None: no key at all.
+  const library = await activePhotos(client, brandId)
   return {
+    ...(library.length === 0
+      ? {}
+      : { photos: library.map((photo) => ({ id: photo.id, subject: photo.subject, alt: photo.alt })) }),
     today,
     brandName: base.brandName,
     profile: base.profile,

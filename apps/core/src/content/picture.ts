@@ -1,0 +1,88 @@
+import {
+  choosePhoto,
+  renderPostSvg,
+  type PhotoMime,
+  type PostColours,
+  type VisualAssetRef,
+} from '@mkt/shared'
+import { createHash } from 'node:crypto'
+
+// The picture of a post: made by code from the headline, the brand's colours and, when the library has a photo of
+// the product the post is about, that photo. Nothing is fetched and no model draws anything.
+
+export const NO_PHOTO_WARNING =
+  'No photo yet. This post uses a text picture because no photo in your library shows its product. Add one on the Photos screen, or use Replace the photo.'
+
+// Instagram shows 4:5; the others stay square.
+export const aspectOf = (channel: string): 'square' | 'portrait' =>
+  channel.trim().toLowerCase() === 'instagram' ? 'portrait' : 'square'
+
+// The asset id of a picture is made from its content: the same picture always has the same id.
+export function assetIdOf(sha256: string): string {
+  const hex = sha256.slice(0, 32)
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+}
+
+export function assetRefOf(svg: string): VisualAssetRef {
+  const sha256 = createHash('sha256').update(svg).digest('hex')
+  return {
+    assetId: assetIdOf(sha256),
+    sha256,
+    byteLength: Buffer.byteLength(svg),
+    mediaType: 'image/svg+xml',
+  }
+}
+
+export interface PostPhoto {
+  id: string
+  subject: string
+  mediaType: PhotoMime
+  base64: string
+}
+
+export interface ChosenPhoto {
+  id: string
+  how: 'model' | 'subject'
+}
+
+// Which library photo a variant is about: the product its own words name, the model's suggestion honoured only
+// when that photo's product is named too. The text searched is the cited facts, the slot's topic and the picture words.
+export function choosePhotoFor(
+  library: readonly { id: string; subject: string }[],
+  variant: {
+    factIds: readonly string[]
+    visual: { headline: string; subline: string | null }
+    photoId?: string | null
+  },
+  context: { factStatements: ReadonlyMap<string, string>; topic: string },
+): ChosenPhoto | null {
+  const text = [
+    ...variant.factIds.map((id) => context.factStatements.get(id) ?? ''),
+    context.topic,
+    variant.visual.headline,
+    variant.visual.subline ?? '',
+  ].join(' ')
+  return choosePhoto(library, text, variant.photoId)
+}
+
+export function renderPicture(input: {
+  headline: string
+  subline: string | null
+  brandName: string
+  colours: PostColours
+  channel: string
+  photo: PostPhoto | null
+}): string {
+  return renderPostSvg({
+    headline: input.headline,
+    subline: input.subline,
+    brandName: input.brandName,
+    colours: input.colours,
+    ...(input.photo === null
+      ? {}
+      : {
+          photo: { mediaType: input.photo.mediaType, base64: input.photo.base64 },
+          aspect: aspectOf(input.channel),
+        }),
+  })
+}

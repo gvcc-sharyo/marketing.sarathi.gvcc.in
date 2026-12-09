@@ -59,6 +59,14 @@ export const postEditSchema = z.strictObject({
 })
 export type PostEdit = z.infer<typeof postEditSchema>
 
+// Replacing the photo of a waiting post: the version and hash the person was looking at, and the library photo.
+export const postPhotoSchema = z.strictObject({
+  versionId: z.uuid(),
+  hash: z.string().min(1).max(200),
+  photoId: z.uuid(),
+})
+export type PostPhotoChange = z.infer<typeof postPhotoSchema>
+
 // Kinds one button may approve together, and the ones that never may (a brief, a campaign, an ad, a correction;
 // budgets, contracts and verified facts are not content kinds, so no content route can ever carry them).
 export const BULK_KINDS = ['social_post', 'article'] as const

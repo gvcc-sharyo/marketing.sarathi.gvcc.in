@@ -36,7 +36,7 @@ export interface PostRevision {
 const notFound = () => new AppError(404, 'not_found', 'There is nothing at this address.')
 const UNDO_TOO_LATE = 'This post has already been sent or scheduled and can no longer be taken back.'
 
-interface Current {
+export interface Current {
   versionId: string
   hash: string
   number: number
@@ -46,7 +46,7 @@ interface Current {
 }
 
 // The item's lock, then its current version's state row, both FOR UPDATE; a post only (any other kind is a 400).
-async function lockPost(client: PoolClient, brandId: string, itemId: string): Promise<Current> {
+export async function lockPost(client: PoolClient, brandId: string, itemId: string): Promise<Current> {
   await shareBrandRow(client, brandId)
   const item = await client.query<{ kind: string; current_version_id: string | null }>(
     'select kind, current_version_id from app.content_item where brand_id = $1 and id = $2 for update',
@@ -87,7 +87,7 @@ async function currentOf(client: PoolClient, brandId: string, versionId: string 
 
 // The code checks on a version just made (draft): its state moves in_checks, the four results are kept, and it
 // waits for approval when all passed, or is check_failed with its reasons. Run for an edit and for an undo.
-async function recheck(
+export async function recheck(
   client: PoolClient,
   deps: VersionDeps,
   input: {
@@ -125,7 +125,7 @@ async function recheck(
   return { state: 'check_failed', failed }
 }
 
-const rejectedPayload = (error: PayloadRejected) =>
+export const rejectedPayload = (error: PayloadRejected) =>
   new AppError(400, 'payload_rejected', 'The text cannot be stored.', {
     path: error.path,
     message: error.message,

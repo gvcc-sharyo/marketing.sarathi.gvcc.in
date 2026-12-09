@@ -25,6 +25,8 @@ export interface TodayCard {
   day: string | null
   // The version's picture as an SVG text (made by code); null for anything that has none.
   thumbnail: string | null
+  // A plain warning that does not block approval (a post with no photo of its product); null when there is none.
+  warning: string | null
   check: { passed: boolean; reason: string | null }
   waitingSince: string
   overdue: boolean
@@ -63,6 +65,7 @@ interface VersionRow {
   hashtags: unknown
   call_to_action: string | null
   thumbnail: string | null
+  warning: string | null
   channel: string | null
   day: string | null
   requested_at: Date | string | null
@@ -121,6 +124,7 @@ export async function readToday(
             v.payload_canonical::jsonb -> 'hashtags' as hashtags,
             v.payload_canonical::jsonb ->> 'call_to_action' as call_to_action,
             v.provenance ->> 'visual_svg' as thumbnail,
+            v.provenance -> 'visual' ->> 'photoWarning' as warning,
             sl.channel, sl.day::text as day,
             r.requested_at, v.created_at, r.overdue,
             (select c.detail ->> 'reason' from app.check_result c
@@ -153,6 +157,7 @@ export async function readToday(
       channel: row.channel,
       day: row.day,
       thumbnail: row.thumbnail,
+      warning: row.warning ?? null,
       check: passed
         ? { passed: true, reason: null }
         : { passed: false, reason: row.reason ?? 'It did not pass the checks.' },
@@ -189,6 +194,7 @@ export async function readToday(
       channel: slot.channel,
       day: slot.day,
       thumbnail: null,
+      warning: null,
       check: { passed: false, reason: slot.reason ?? 'No post could be made for this slot.' },
       waitingSince: iso(slot.at),
       overdue: false,

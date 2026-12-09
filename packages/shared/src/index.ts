@@ -128,6 +128,8 @@ export {
   NEVER_BULK_KINDS,
   PASS_MARK,
   postEditSchema,
+  postPhotoSchema,
+  type PostPhotoChange,
   SCORE_KEYS,
   socialPostPayload,
   type CopywriterInput,

@@ -10,7 +10,6 @@ import {
   creativeDirectorReviewIssues,
   creativeDirectorResultSchema,
   DEFAULT_POST_COLOURS,
-  renderPostSvg,
   SCORE_KEYS,
   socialPostPayload,
   type CreativeDirectorResult,
@@ -18,13 +17,21 @@ import {
   type PostVariant,
   winnerProblems,
 } from '@mkt/shared'
-import { createHash } from 'node:crypto'
 import { AppError } from '../errors.ts'
 import type { ResultHandler } from '../jobs/results.ts'
 import type { SettledHook } from '../jobs/service.ts'
 import { clip } from '../onboarding/input-text.ts'
 import { refusalInSavepoint } from './change-handlers.ts'
+import { activePhotos, photoForPicture } from '../photos/library.ts'
 import { staleCitation } from './invalidate.ts'
+import {
+  aspectOf,
+  assetRefOf,
+  choosePhotoFor,
+  NO_PHOTO_WARNING,
+  renderPicture,
+  type PostPhoto,
+} from './picture.ts'
 import {
   commentOf,
   previousOf,
@@ -256,12 +263,6 @@ const SCORE_NAMES: Record<(typeof SCORE_KEYS)[number], string> = {
   visualQuality: 'visual_quality',
 }
 
-// The asset id of a picture is made from its content: the same picture always has the same id.
-function assetIdOf(sha256: string): string {
-  const hex = sha256.slice(0, 32)
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`
-}
-
 const reviewsText = (result: CreativeDirectorResult): string =>
   result.reviews.map((review) => `Variant ${review.index + 1}: ${review.note}`).join(' ')
 
@@ -345,7 +346,7 @@ async function makePost(
 }
 
 // The brand's own colours for the picture, when the owner set a valid set; the standard colours otherwise.
-async function coloursOfBrand(
+export async function coloursOfBrand(
   client: PoolClient,
   brandId: string,
 ): Promise<{ colours: PostColours; own: boolean }> {
@@ -426,29 +427,42 @@ async function writePost(
     )
     itemId = made.rows[0]!.id
   }
-  // The picture is built by code from the headline and the brand's name: no AI picture, nothing fetched. M15 turns
-  // it into a stored PNG; until then the SVG text is kept with the version and the asset id comes from its hash.
-  const pictureOf = (variant: PostVariant): string =>
-    renderPostSvg({
-      headline: variant.visual.headline,
-      subline: variant.visual.subline,
-      brandName: input.brandName,
-      colours: colours.colours,
-    })
-  const svg = pictureOf(winner)
-  const sha256 = createHash('sha256').update(svg).digest('hex')
+  // The picture is built by code from the headline, the brand's name and colours and, when the library holds a photo
+  // of the product the post is about, that photo: no AI picture, nothing fetched. M15 turns it into a stored PNG;
+  // until then the SVG text is kept with the version and the asset id comes from its hash.
+  const library = await activePhotos(client, ctx.brandId)
+  const factStatements = new Map(input.facts.map((fact) => [fact.id, fact.statement]))
+  const pictureOf = async (variant: PostVariant) => {
+    const chosen = choosePhotoFor(library, variant, { factStatements, topic: slot.topic })
+    const photo: (PostPhoto & { how: 'model' | 'subject' }) | null = chosen
+      ? await photoForPicture(client, ctx.brandId, chosen.id).then((found) =>
+          found === null ? null : { ...found, how: chosen.how },
+        )
+      : null
+    return {
+      photo,
+      svg: renderPicture({
+        headline: variant.visual.headline,
+        subline: variant.visual.subline,
+        brandName: input.brandName,
+        colours: colours.colours,
+        channel: input.slot.channel,
+        photo,
+      }),
+    }
+  }
+  const made = await pictureOf(winner)
+  const svg = made.svg
+  const others = new Map<number, string>()
+  for (const [index, variant] of input.variants.entries())
+    if (index !== winnerIndex) others.set(index, (await pictureOf(variant)).svg)
   const payload = socialPostPayload(winner, {
     brandId: ctx.brandId,
     contentItemId: itemId,
     channel: input.slot.channel,
     brandName: input.brandName,
     facts: facts.rows.map((row) => ({ id: row.id, statement: row.statement, factHash: row.fact_hash })),
-    visualAssetRef: {
-      assetId: assetIdOf(sha256),
-      sha256,
-      byteLength: Buffer.byteLength(svg),
-      mediaType: 'image/svg+xml',
-    },
+    visualAssetRef: assetRefOf(svg),
   })
   const actor = { kind: 'agent' as const, runId: ctx.runId }
   const version = await createVersion(client, deps, {
@@ -465,7 +479,7 @@ async function writePost(
           : [
               {
                 variant,
-                visual_svg: pictureOf(variant),
+                visual_svg: others.get(index) ?? '',
                 scores: review.scores,
                 unsupportedWording: review.unsupportedWording,
                 unsafe: review.unsafe,
@@ -488,7 +502,12 @@ async function writePost(
         headline: winner.visual.headline,
         subline: winner.visual.subline,
         colours: colours.own ? 'brand' : 'default',
-        photo: false,
+        palette: colours.colours,
+        photo: made.photo !== null,
+        ...(made.photo === null
+          ? { photoWarning: NO_PHOTO_WARNING }
+          : { photoId: made.photo.id, photoHow: made.photo.how, photoSubject: made.photo.subject }),
+        ...(made.photo === null ? {} : { aspect: aspectOf(input.slot.channel) }),
       },
     },
   })

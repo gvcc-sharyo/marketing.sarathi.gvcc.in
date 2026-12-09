@@ -253,7 +253,9 @@ describe('a post as the writers made it', () => {
       headline: 'Open since 2019',
       subline: 'Care for your car',
       colours: 'default',
+      palette: { background: '#14213d', text: '#ffffff', accent: '#fca311' },
       photo: false,
+      photoWarning: expect.stringMatching(/^No photo yet/),
     })
     expect(p.visual_svg).toContain('fill="#14213d"')
 
