@@ -586,22 +586,38 @@ export async function restoreCheck(target: string, env: Env): Promise<CheckResul
             // answers 404 for the other drill brand; the reads answer in the own brand, so the 404s mean something.
             const routes = declaredRoutes(coreEnv, pools, queue)
             const ids = async (brand: string) => {
-              const r = await admin.query<{ item: string | null; run: string | null; photo: string | null }>(
+              const r = await admin.query<{
+                item: string | null
+                run: string | null
+                photo: string | null
+                version: string | null
+              }>(
                 `select (select id from app.content_item where brand_id = $1 limit 1) as item,
+                      (select id from app.content_version where brand_id = $1 limit 1) as version,
                       (select id from app.run where brand_id = $1 limit 1) as run,
                       (select id from app.brand_photo where brand_id = $1 limit 1) as photo`,
                 [brand],
               )
-              return r.rows[0] ?? { item: null, run: null, photo: null }
+              return r.rows[0] ?? { item: null, run: null, photo: null, version: null }
             }
             const fillFor =
-              (brand: string, rows: { item: string | null; run: string | null; photo: string | null }) =>
+              (
+                brand: string,
+                rows: {
+                  item: string | null
+                  run: string | null
+                  photo: string | null
+                  version: string | null
+                },
+              ) =>
               (path: string) =>
                 path
                   .replace(':brandId', brand)
                   .replace(':itemId', rows.item ?? NO_ROW)
                   .replace(':runId', rows.run ?? NO_ROW)
                   .replace(':photoId', rows.photo ?? NO_ROW)
+                  .replace(':versionId', rows.version ?? NO_ROW)
+                  .replace(':index', '0')
                   .replace(/:[a-zA-Z]+/g, NO_ROW)
             const request = (method: string, path: string, body: unknown) =>
               session.request(method, path, body)
@@ -860,7 +876,26 @@ export async function seedDrill(target: string, env: Env): Promise<{ jobId: stri
     if (verify.status !== 200) throw new Refused(`confirming the second factor answered ${verify.status}`)
 
     for (const slug of Object.values(DRILL_BRANDS)) {
-      await pool.query(`insert into app.content_item (brand_id, kind) values ($1, 'article')`, [brands[slug]])
+      const item = await pool.query<{ id: string }>(
+        `insert into app.content_item (brand_id, kind) values ($1, 'article') returning id`,
+        [brands[slug]],
+      )
+      // One version with a stored picture and one other version, so the picture routes answer in the own brand.
+      await pool.query(
+        `with p as (
+           select jsonb_build_object('kind', 'social_post', 'brand_id', $1::uuid::text, 'content_item_id', $2::uuid::text)::text as t)
+         insert into app.content_version (brand_id, content_item_id, number, payload_canonical, hash, hash_scheme, provenance, created_by_kind)
+         select $1::uuid, $2::uuid, 1, p.t, 'sha256:' || encode(sha256(convert_to(p.t, 'UTF8')), 'hex'), 'cv1',
+                jsonb_build_object('pictureSha256', repeat('a', 64), 'alternatives',
+                  jsonb_build_array(jsonb_build_object('photoId', null, 'variant',
+                    jsonb_build_object('visual', jsonb_build_object('headline', 'Hello', 'subline', null))))),
+                'system' from p`,
+        [brands[slug], item.rows[0]?.id],
+      )
+      await pool.query(
+        `insert into app.post_picture (brand_id, sha256, svg) values ($1, repeat('a', 64), '<svg xmlns="http://www.w3.org/2000/svg"/>') on conflict do nothing`,
+        [brands[slug]],
+      )
     }
     await seedDrillDocument(pool, brands[DRILL_BRANDS.own] as string, userId)
     await seedDrillPhoto(pool, brands[DRILL_BRANDS.own] as string)
