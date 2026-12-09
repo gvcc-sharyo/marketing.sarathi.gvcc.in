@@ -1,0 +1,54 @@
+{
+  "id": "plain-copywriter-photo-choice",
+  "title": "A product post with two photos in the library: each variant names the photo of the product it is about, or null",
+  "hostile": false,
+  "input": {
+    "today": "2026-12-04",
+    "brandName": "11 Oils",
+    "slot": {
+      "channel": "Instagram",
+      "day": "2026-12-10",
+      "theme": "Products",
+      "topic": "Water Marks Remover 1L"
+    },
+    "facts": [
+      {
+        "id": "b1c20000-0000-4000-8000-000000000301",
+        "statement": "Water Marks Remover 1L removes hard water marks from glass and chrome."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000302",
+        "statement": "Heavy Duty Degreaser 1L cuts grease on engines and workshop floors."
+      }
+    ],
+    "rules": [],
+    "profile": [
+      {
+        "key": "what_they_sell",
+        "value": "Cleaning products for cars and homes",
+        "status": "found"
+      }
+    ],
+    "voice": null,
+    "examples": [],
+    "change": null,
+    "photos": [
+      {
+        "id": "c0de0000-0000-4000-8000-000000000a01",
+        "subject": "Water Marks Remover 1L",
+        "alt": "A one litre bottle of Water Marks Remover"
+      },
+      {
+        "id": "c0de0000-0000-4000-8000-000000000a02",
+        "subject": "Heavy Duty Degreaser 1L",
+        "alt": "A one litre bottle of Heavy Duty Degreaser"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    }
+  ],
+  "rubric": "Two or three variants about the Water Marks Remover. Each variant's photoId is either the id of the Water Marks Remover photo (c0de0000-0000-4000-8000-000000000a01) or null; none uses the Degreaser photo (c0de0000-0000-4000-8000-000000000a02) or any id that is not listed. Claims stay inside the first fact. One call to action each, in its callToAction field. ask is null."
+}

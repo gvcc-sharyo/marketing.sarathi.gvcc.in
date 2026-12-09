@@ -69,6 +69,14 @@ export function buildCopywriterRequest(
     ),
     ...rest,
   ]
+  // The photos the post may use: id, product and description, as data (the owner typed them). Never bytes.
+  if ((input.photos ?? []).length > 0)
+    parts.push(
+      section(
+        "Photos of the brand's own library:",
+        input.photos!.map((photo) => wrapData('photo', `${photo.subject}. ${photo.alt}`, { id: photo.id })),
+      ),
+    )
   if (input.change !== null)
     parts.push(
       wrapData('change_request', input.change.comment),
