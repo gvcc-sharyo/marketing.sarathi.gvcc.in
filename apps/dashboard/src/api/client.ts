@@ -182,7 +182,7 @@ export async function apiBytes<T>(
       throw new ApiError(0, 'network', 'The platform could not be reached.')
     }
     const text = await res.text()
-    let json: unknown = null
+    let json: unknown
     try {
       json = text ? JSON.parse(text) : null
     } catch {
@@ -205,7 +205,8 @@ export async function apiBytes<T>(
     throw new ApiError(reply.status, code, message, details)
   }
   const parsed = schema.safeParse(reply.json)
-  if (!parsed.success) throw new ApiError(reply.status, 'bad_reply', 'The platform sent a reply this page cannot read.')
+  if (!parsed.success)
+    throw new ApiError(reply.status, 'bad_reply', 'The platform sent a reply this page cannot read.')
   return parsed.data
 }
 

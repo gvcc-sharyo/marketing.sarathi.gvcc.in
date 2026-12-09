@@ -49,7 +49,7 @@ async function addPhoto(
       subject,
     ],
   )
-  return { id: made.rows ? made.rows[0].id : made[0].id, base64: bytes.toString('base64') }
+  return { id: made[0].id as string, base64: bytes.toString('base64') }
 }
 
 async function brandWithPlan() {

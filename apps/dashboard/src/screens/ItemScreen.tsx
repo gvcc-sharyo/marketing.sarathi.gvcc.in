@@ -178,7 +178,9 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
                 const latest = moved ? await reloadAfterWrite(brandId, itemId) : null
                 if (latest) setFresh(latest)
                 setError(
-                  e instanceof ApiError && ['photo_not_available', 'not_editable'].includes(e.code) && e.message
+                  e instanceof ApiError &&
+                    ['photo_not_available', 'not_editable'].includes(e.code) &&
+                    e.message
                     ? e.message
                     : e instanceof ApiError && e.code === 'stale_hash'
                       ? 'This post changed while you were looking. The screen now shows the latest version.'

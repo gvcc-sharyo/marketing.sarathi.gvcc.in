@@ -77,7 +77,7 @@ function webpSize(b: Uint8Array): { width: number; height: number } | null {
 export function sniffPhoto(bytes: Uint8Array): { mime: PhotoMime; width: number; height: number } | null {
   const mime = kindOf(bytes)
   if (mime === null) return null
-  let size: { width: number; height: number } | null = null
+  let size: { width: number; height: number } | null
   try {
     size =
       mime === 'image/jpeg'

@@ -43,7 +43,9 @@ function Words(props: {
           value={props.subject}
           onChange={(event) => props.onSubject(event.target.value)}
         />
-        <span className="hint">For example: Water Marks Remover 1L. Posts about this product use this photo.</span>
+        <span className="hint">
+          For example: Water Marks Remover 1L. Posts about this product use this photo.
+        </span>
       </div>
       <div className="field">
         <label htmlFor={`${props.idPrefix}-alt`}>Describe the photo in a few words</label>
@@ -55,7 +57,9 @@ function Words(props: {
           value={props.alt}
           onChange={(event) => props.onAlt(event.target.value)}
         />
-        <span className="hint">For people who cannot see it. For example: A white bottle on a glass shelf.</span>
+        <span className="hint">
+          For people who cannot see it. For example: A white bottle on a glass shelf.
+        </span>
       </div>
     </>
   )
@@ -136,7 +140,9 @@ function Upload(props: { brandId: string; onAdded: () => Promise<void> }) {
               setProblem(null)
             }}
           />
-          <span className="hint">Details such as the place a photo was taken are removed before it is kept.</span>
+          <span className="hint">
+            Details such as the place a photo was taken are removed before it is kept.
+          </span>
         </div>
         <Words idPrefix="up" subject={subject} alt={alt} onSubject={setSubject} onAlt={setAlt} />
         {problem ? (
@@ -197,7 +203,12 @@ function Candidate(props: { brandId: string; photo: Photo; onChanged: () => Prom
           </p>
         ) : null}
         <div className="row wrap">
-          <button className="btn primary onb-touch" type="button" disabled={busy} onClick={() => void run('confirm')}>
+          <button
+            className="btn primary onb-touch"
+            type="button"
+            disabled={busy}
+            onClick={() => void run('confirm')}
+          >
             Add to my library
           </button>
           <button className="btn onb-touch" type="button" disabled={busy} onClick={() => void run('discard')}>
@@ -271,8 +282,8 @@ function Website(props: {
             onChange={(event) => setUrl(event.target.value)}
           />
           <span className="hint">
-            Only your own website is read. For a page, the platform takes its main product pictures (up to 6). You
-            decide which to keep.
+            Only your own website is read. For a page, the platform takes its main product pictures (up to 6).
+            You decide which to keep.
           </span>
         </div>
         {problem ? (
@@ -348,12 +359,28 @@ function Own(props: { brandId: string; photo: Photo; onChanged: () => Promise<vo
       <div className="stack">
         {editing ? (
           <>
-            <Words idPrefix={`e-${photo.id}`} subject={subject} alt={alt} onSubject={setSubject} onAlt={setAlt} />
+            <Words
+              idPrefix={`e-${photo.id}`}
+              subject={subject}
+              alt={alt}
+              onSubject={setSubject}
+              onAlt={setAlt}
+            />
             <div className="row wrap">
-              <button className="btn primary onb-touch" type="button" disabled={busy} onClick={() => void run('save')}>
+              <button
+                className="btn primary onb-touch"
+                type="button"
+                disabled={busy}
+                onClick={() => void run('save')}
+              >
                 Save words
               </button>
-              <button className="btn onb-touch" type="button" disabled={busy} onClick={() => setEditing(false)}>
+              <button
+                className="btn onb-touch"
+                type="button"
+                disabled={busy}
+                onClick={() => setEditing(false)}
+              >
                 Cancel
               </button>
             </div>
@@ -365,7 +392,9 @@ function Own(props: { brandId: string; photo: Photo; onChanged: () => Promise<vo
             </p>
             <p className="muted small">{photo.alt}</p>
             <p className="muted small">
-              {photo.source === 'imported' ? `From ${photo.sourceHost ?? 'your website'}` : 'From your device'}
+              {photo.source === 'imported'
+                ? `From ${photo.sourceHost ?? 'your website'}`
+                : 'From your device'}
             </p>
             {retiring ? (
               <div className="callout warn" role="alert">
@@ -379,7 +408,12 @@ function Own(props: { brandId: string; photo: Photo; onChanged: () => Promise<vo
                   >
                     Yes, take it out of use
                   </button>
-                  <button className="btn onb-touch" type="button" disabled={busy} onClick={() => setRetiring(false)}>
+                  <button
+                    className="btn onb-touch"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setRetiring(false)}
+                  >
                     Keep it
                   </button>
                 </div>
@@ -418,7 +452,8 @@ export function PhotosScreen({ brandId }: { brandId: string }) {
         <div>
           <h1>Photos</h1>
           <p className="muted">
-            Your posts are made from these real photos. A post about a product uses your photo of that product.
+            Your posts are made from these real photos. A post about a product uses your photo of that
+            product.
           </p>
         </div>
       </div>
@@ -434,9 +469,7 @@ export function PhotosScreen({ brandId }: { brandId: string }) {
           <section className="sec" aria-labelledby="h-library">
             <div className="sec-head">
               <h2 id="h-library">Your photos</h2>
-              <span className="muted small">
-                {loaded.data.limits.live} in use
-              </span>
+              <span className="muted small">{loaded.data.limits.live} in use</span>
             </div>
             {loaded.data.photos.filter((photo) => photo.status === 'active').length === 0 ? (
               <div className="callout">

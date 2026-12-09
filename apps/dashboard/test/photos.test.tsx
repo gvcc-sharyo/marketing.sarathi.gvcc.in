@@ -70,7 +70,9 @@ describe('the Photos screen', () => {
   })
 
   it('shows hostile words as text, never as markup', async () => {
-    await open(library([photo(1, { subject: '<script>alert(1)</script>', alt: '"><img src=x onerror=alert(2)>' })]))
+    await open(
+      library([photo(1, { subject: '<script>alert(1)</script>', alt: '"><img src=x onerror=alert(2)>' })]),
+    )
     expect(dom.host.querySelector('script')).toBeNull()
     expect(dom.host.querySelectorAll('img[onerror]')).toHaveLength(0)
     expect(dom.text()).toContain('<script>alert(1)</script>')
@@ -95,7 +97,9 @@ describe('the Photos screen', () => {
     for (const control of dom.host.querySelectorAll('button.btn, input.input'))
       expect(control.className, control.outerHTML).toContain('onb-touch')
     const css = readFileSync(join(process.cwd(), 'apps/dashboard/src/styles/globals.css'), 'utf8')
-    expect(css).toMatch(/@media \(max-width: 640px\) \{\s*\.photo-card \{\s*grid-template-columns: minmax\(0, 1fr\);/)
+    expect(css).toMatch(
+      /@media \(max-width: 640px\) \{\s*\.photo-card \{\s*grid-template-columns: minmax\(0, 1fr\);/,
+    )
   })
 })
 
@@ -142,7 +146,13 @@ describe('adding a photo from the device', () => {
   it("shows the platform's sentence when it refuses the file", async () => {
     await open(library([]))
     fill(jpegFile(), 'X', 'Y')
-    dom.replies.push(refusal(409, 'duplicate_photo', 'This photo is already in your library (or waiting for you to confirm).'))
+    dom.replies.push(
+      refusal(
+        409,
+        'duplicate_photo',
+        'This photo is already in your library (or waiting for you to confirm).',
+      ),
+    )
     await dom.submit('Add photo')
     expect(dom.text()).toContain('already in your library')
   })
@@ -184,7 +194,9 @@ describe('adding from the website', () => {
   it("says in plain words when the address is not the brand's own website", async () => {
     await open(library([]))
     dom.type('site-url', 'https://evil.example/p')
-    dom.replies.push(refusal(400, 'address_refused', 'That address is not on your own website (aztek.example).'))
+    dom.replies.push(
+      refusal(400, 'address_refused', 'That address is not on your own website (aztek.example).'),
+    )
     await dom.submit('Look for photos')
     expect(dom.text()).toContain('not on your own website')
   })
@@ -223,7 +235,12 @@ describe('adding from the website', () => {
   })
 
   it('shows a failed search in words', async () => {
-    await open(library([], importing('failed', 'No photo could be added from that address. That page names no product picture.')))
+    await open(
+      library(
+        [],
+        importing('failed', 'No photo could be added from that address. That page names no product picture.'),
+      ),
+    )
     expect(dom.text()).toContain('That page names no product picture.')
   })
 })
@@ -233,10 +250,17 @@ describe('changing and retiring a photo', () => {
     await open(library([photo(1)]))
     await dom.click('Change the words')
     dom.type(`e-${photo(1).id}-subject`, 'Renamed product')
-    dom.replies.push({ status: 200, body: { photo: photo(1, { subject: 'Renamed product' }) } }, { status: 200, body: library([photo(1, { subject: 'Renamed product' })]) })
+    dom.replies.push(
+      { status: 200, body: { photo: photo(1, { subject: 'Renamed product' }) } },
+      { status: 200, body: library([photo(1, { subject: 'Renamed product' })]) },
+    )
     await dom.click('Save words')
     expect(dom.writes()).toEqual([
-      { url: `${base}/${photo(1).id}`, method: 'PATCH', body: { subject: 'Renamed product', alt: 'A bottle number 1' } },
+      {
+        url: `${base}/${photo(1).id}`,
+        method: 'PATCH',
+        body: { subject: 'Renamed product', alt: 'A bottle number 1' },
+      },
     ])
     expect(dom.text()).toContain('Renamed product')
   })

@@ -25,8 +25,8 @@ export function ReplacePhoto(props: {
         Replace the photo
       </h3>
       <p className="muted small">
-        Choose one of your photos. The words stay as they are, and the post is checked again before you can approve
-        it.
+        Choose one of your photos. The words stay as they are, and the post is checked again before you can
+        approve it.
       </p>
       {loaded.state === 'loading' ? <p className="muted">Loading…</p> : null}
       {loaded.state === 'error' ? (
