@@ -361,8 +361,8 @@ export const todayCard = z.strictObject({
   callToAction: z.string().nullable(),
   channel: z.string().nullable(),
   day: z.string().nullable(),
-  // The post's picture as svg text; shown only as an image.
-  thumbnail: z.string().nullable(),
+  // The address of the post's picture (an image the platform serves with headers that keep it inert).
+  picture: z.string().nullable().default(null),
   // A plain warning that does not stop approval ("No photo yet ..."); null when there is none.
   warning: z.string().nullable().default(null),
   check: z.strictObject({ passed: z.boolean(), reason: z.string().nullable() }),
@@ -789,14 +789,17 @@ export const postProvenance = z.looseObject({
           caption: z.string(),
           hashtags: z.array(z.string()).optional(),
           callToAction: z.string().optional(),
+          visual: z.looseObject({ headline: z.string().nullish(), subline: z.string().nullish() }).optional(),
         }),
         scores: postScores,
         unsupportedWording: z.boolean().optional(),
         unsafe: z.boolean().optional(),
         extraCallToAction: z.boolean().optional(),
         note: z.string().optional(),
-        // The picture of this version, made by code (M14 on; an older post has none).
-        visual_svg: z.string().optional(),
+        // The photo this version was drawn on, and its product; the picture itself is fetched by address.
+        photoId: z.string().nullish(),
+        photoSubject: z.string().nullish(),
+        picture: z.boolean().optional(),
       }),
     )
     .default([]),
@@ -806,7 +809,8 @@ export const postProvenance = z.looseObject({
     .array(z.looseObject({ id: z.string(), statement: z.string(), sources: z.array(z.string()).optional() }))
     .default([]),
   reason: z.string().optional(),
-  visual_svg: z.string().optional(),
+  // Whether this version has a picture to fetch (the core never sends its text).
+  picture: z.boolean().optional(),
   // How the picture was made: its words, and whether the brand's own colours were used (M14 on).
   visual: z
     .looseObject({
@@ -909,8 +913,17 @@ export const photoImportView = z.looseObject({
 export const photosReply = z.looseObject({
   photos: z.array(photoView),
   import: photoImportView.nullable(),
-  limits: z.looseObject({ live: z.number(), candidates: z.number() }),
+  // Where this brand's product pictures are kept besides its own website (set by the platform owner).
+  imageHost: z.string().nullish(),
+  limits: z.looseObject({
+    live: z.number(),
+    liveMax: z.number().default(40),
+    candidates: z.number(),
+    stored: z.number().default(0),
+    storedMax: z.number().default(100),
+  }),
 })
 export const photoReply = z.looseObject({ photo: photoView })
+export const imageHostReply = z.looseObject({ imageHost: z.string().nullable() })
 export const photoImportReply = z.looseObject({ import: photoImportView })
 export const okReply = z.looseObject({ ok: z.literal(true) })

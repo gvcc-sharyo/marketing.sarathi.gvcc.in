@@ -1,5 +1,5 @@
-// A social post as it will look on a phone. The picture is an SVG the platform made from the brand's own words
-// and colours. It is shown only as an image (its markup is never put into the page), so nothing inside it can run.
+// A social post as it will look on a phone. The picture is made by the platform from the brand's own words and
+// photo and shown only as an image fetched by address (its markup is never put into the page).
 
 export interface PostFields {
   caption?: string
@@ -8,14 +8,10 @@ export interface PostFields {
   title?: string
 }
 
-// An svg as an image address: every character that could end the address or the attribute is percent-encoded.
-export function svgDataUrl(svg: string): string {
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
-}
-
 export function PostPreview(props: {
   post: PostFields
-  svg: string | null
+  // The address of the picture (served by the platform as an inert image); null when there is none.
+  src: string | null
   // The brand's name when known; the label then names it, otherwise it says "the brand".
   brandName?: string
   alt?: string
@@ -29,7 +25,7 @@ export function PostPreview(props: {
   photo?: { subject: string | null } | null
   photoWarning?: string | null
 }) {
-  const { post, svg } = props
+  const { post, src } = props
   const tags = post.hashtags ?? []
   return (
     <figure className="phone" aria-label="Preview of the post">
@@ -38,12 +34,8 @@ export function PostPreview(props: {
         <span className="phone-dot" />
         <b>{props.brandName ?? 'Preview'}</b>
       </div>
-      {svg ? (
-        <img
-          className="phone-pic"
-          src={svgDataUrl(svg)}
-          alt={props.alt ?? post.title ?? 'The post picture'}
-        />
+      {src ? (
+        <img className="phone-pic" src={src} alt={props.alt ?? post.title ?? 'The post picture'} />
       ) : (
         <div className="phone-pic phone-nopic muted small">No picture was made for this version.</div>
       )}
@@ -53,13 +45,13 @@ export function PostPreview(props: {
         {tags.length > 0 ? <p className="phone-tags">{tags.join(' ')}</p> : null}
         {post.call_to_action ? <p className="phone-cta">{post.call_to_action}</p> : null}
       </figcaption>
-      {svg && props.photo ? (
+      {src && props.photo ? (
         <p className="phone-origin muted tiny" data-picture="photo">
           {props.photo.subject
             ? `Your own photo: ${props.photo.subject}. The words are added by code: no AI image`
             : 'Your own photo. The words are added by code: no AI image'}
         </p>
-      ) : svg ? (
+      ) : src ? (
         <p className="phone-origin muted tiny">
           {props.colours === 'brand'
             ? "Picture made by code in the brand's colours: no AI image"

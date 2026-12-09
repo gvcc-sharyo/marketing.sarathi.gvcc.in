@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { z } from 'zod'
 import { ApiError, api, apiBytes } from '../api/client'
 import { roleIn } from '../api/session'
-import { okReply, photoImportReply, photoReply, photosReply } from '../api/schemas'
+import { imageHostReply, okReply, photoImportReply, photoReply, photosReply } from '../api/schemas'
 import { useLoad } from '../api/use-load'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
@@ -71,8 +71,8 @@ function Thumb({ brandId, photo }: { brandId: string; photo: Photo }) {
       className="photo-thumb"
       src={photoAddress(brandId, photo)}
       alt={photo.alt || photo.title}
-      width={photo.width}
-      height={photo.height}
+      // No width or height here: the stored size is the file's, and a phone photo shows turned (EXIF orientation), so the
+      // browser takes its size from the picture itself and the style crops it.
       loading="lazy"
     />
   )
@@ -440,6 +440,149 @@ function Own(props: { brandId: string; photo: Photo; onChanged: () => Promise<vo
   )
 }
 
+// Where the brand's product pictures are kept when that is not its own website. Only the platform owner sees this
+// field: a brand admin can neither see it nor change it.
+function ImageHost(props: { brandId: string; current: string | null; onChanged: () => Promise<void> }) {
+  const [host, setHost] = useState(props.current ?? '')
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+  const save = async (value: string | null) => {
+    setBusy(true)
+    setProblem(null)
+    setSaved(false)
+    try {
+      const done = await api(imageHostReply, 'PUT', `/brands/${props.brandId}/photos/image-host`, {
+        host: value,
+      })
+      setHost(done.imageHost ?? '')
+      setSaved(true)
+      await props.onChanged()
+    } catch (error) {
+      setProblem(problemOf(error, 'That did not work.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="sec" aria-labelledby="h-image-host">
+      <div className="sec-head">
+        <h2 id="h-image-host">Image host</h2>
+      </div>
+      <form
+        className="panel pad stack"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save(host.trim() === '' ? null : host.trim())
+        }}
+      >
+        <div className="field">
+          <label htmlFor="image-host">
+            Where your product pictures are stored, if not on your own website
+          </label>
+          <input
+            id="image-host"
+            className="input onb-touch"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="images.example.com"
+            value={host}
+            onChange={(event) => setHost(event.target.value)}
+          />
+          <span className="hint">Only this exact host name. Pictures are read from it, never pages.</span>
+        </div>
+        {problem ? (
+          <p className="errtext" role="alert">
+            {problem}
+          </p>
+        ) : null}
+        <div className="row wrap">
+          <button className="btn primary onb-touch" type="submit" disabled={busy}>
+            Save the image host
+          </button>
+          {props.current !== null ? (
+            <button className="btn onb-touch" type="button" disabled={busy} onClick={() => void save(null)}>
+              Remove it
+            </button>
+          ) : null}
+          {saved ? (
+            <span className="muted small" role="status">
+              Saved.
+            </span>
+          ) : null}
+        </div>
+      </form>
+    </section>
+  )
+}
+
+// A photo taken out of use stays while any post made with it may be shown; the owner may delete it for good once no post
+// was made with it.
+function Retired(props: { brandId: string; photo: Photo; onChanged: () => Promise<void> }) {
+  const { brandId, photo } = props
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const remove = async () => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      await api(okReply, 'DELETE', `/brands/${brandId}/photos/${photo.id}`)
+      await props.onChanged()
+    } catch (error) {
+      setProblem(problemOf(error, 'That did not work.'))
+      setConfirming(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <li className="panel pad photo-card" data-photo={photo.id}>
+      <div className="stack">
+        <p>
+          <strong>{photo.subject}</strong>
+        </p>
+        <p className="muted small">Out of use. Posts already made with it keep it.</p>
+        {confirming ? (
+          <div className="callout warn" role="alert">
+            <p>This deletes the photo for good. It cannot be undone.</p>
+            <div className="row wrap">
+              <button
+                className="btn danger onb-touch"
+                type="button"
+                disabled={busy}
+                onClick={() => void remove()}
+              >
+                Yes, delete it
+              </button>
+              <button
+                className="btn onb-touch"
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirming(false)}
+              >
+                Keep it
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="row wrap">
+            <button className="btn onb-touch" type="button" onClick={() => setConfirming(true)}>
+              Delete for good
+            </button>
+          </div>
+        )}
+        {problem ? (
+          <p className="errtext" role="alert">
+            {problem}
+          </p>
+        ) : null}
+      </div>
+    </li>
+  )
+}
+
 export function PhotosScreen({ brandId }: { brandId: string }) {
   const { session } = useShell()
   const role = roleIn(session, brandId)
@@ -469,7 +612,9 @@ export function PhotosScreen({ brandId }: { brandId: string }) {
           <section className="sec" aria-labelledby="h-library">
             <div className="sec-head">
               <h2 id="h-library">Your photos</h2>
-              <span className="muted small">{loaded.data.limits.live} in use</span>
+              <span className="muted small">
+                {loaded.data.limits.live} in use (up to {loaded.data.limits.liveMax})
+              </span>
             </div>
             {loaded.data.photos.filter((photo) => photo.status === 'active').length === 0 ? (
               <div className="callout">
@@ -487,6 +632,28 @@ export function PhotosScreen({ brandId }: { brandId: string }) {
           </section>
           <Upload brandId={brandId} onAdded={refresh} />
           <Website brandId={brandId} data={loaded.data} onChanged={refresh} />
+          {session.platformOwner ? (
+            <ImageHost
+              key={loaded.data.imageHost ?? ''}
+              brandId={brandId}
+              current={loaded.data.imageHost ?? null}
+              onChanged={refresh}
+            />
+          ) : null}
+          {loaded.data.photos.some((photo) => photo.status === 'retired') ? (
+            <section className="sec" aria-labelledby="h-retired">
+              <div className="sec-head">
+                <h2 id="h-retired">Photos out of use</h2>
+              </div>
+              <ul className="photo-list">
+                {loaded.data.photos
+                  .filter((photo) => photo.status === 'retired')
+                  .map((photo) => (
+                    <Retired key={photo.id} brandId={brandId} photo={photo} onChanged={refresh} />
+                  ))}
+              </ul>
+            </section>
+          ) : null}
         </>
       ) : null}
     </main>

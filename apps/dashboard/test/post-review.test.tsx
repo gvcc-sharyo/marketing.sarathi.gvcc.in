@@ -15,7 +15,6 @@ const scores = (n: number) => ({
   callToAction: n,
   visualQuality: n,
 })
-const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><text>Paint, protected</text></svg>'
 
 const postVersion = (over: Partial<Version> = {}): Version => ({
   id: 'b0000000-0000-4000-8000-000000000001',
@@ -47,7 +46,7 @@ const postVersion = (over: Partial<Version> = {}): Version => ({
     scores: scores(5),
     facts: [{ id: 'f1', statement: 'The film is 8 mil thick.' }],
     reason: 'It reads most like the brand.',
-    visual_svg: SVG,
+    picture: true,
   },
   createdBy: { kind: 'agent', userId: null, runId: 'c0000000-0000-4000-8000-000000000001' },
   createdAt: '2026-12-07T10:00:00.000Z',
@@ -131,7 +130,10 @@ describe('reviewing a social post', () => {
   const html = review(postVersion())
 
   it('shows the preview as an image, never the svg itself', () => {
-    expect(html).toContain('src="data:image/svg+xml;utf8,')
+    expect(html).toContain(
+      'src="/api/v1/brands/6c77c301-7cb4-4c81-8551-1a0fbe6dce41/content/a0000000-0000-4000-8000-000000000001/versions/b0000000-0000-4000-8000-000000000001/picture"',
+    )
+    expect(html).not.toContain('data:image')
     expect(html).toContain('Protect your paint for years.')
     expect(html).not.toContain('<svg')
   })
@@ -192,7 +194,7 @@ const edited = (over: Partial<Version> = {}) =>
       source: 'copywriter',
       alternatives: [],
       facts: [],
-      visual_svg: SVG,
+      picture: true,
       edited: { fromVersionId: 'b0000000-0000-4000-8000-000000000001', at: '2026-12-07T11:00:00.000Z' },
     },
     ...over,
@@ -425,7 +427,7 @@ describe('the versions the writers made, as tabs', () => {
       variant: { caption, hashtags: [], callToAction: 'Call us', factIds: [] },
       scores: scores(3),
       note: `Note for ${caption}`,
-      visual_svg: SVG,
+      picture: true,
     })
     return { ...base, alternatives: [alt('Second caption.'), alt('Third caption.')] }
   }
@@ -636,7 +638,7 @@ describe('editing, undoing and reading a post on the screen', () => {
     const alt = {
       variant: { caption: 'Second caption.', hashtags: [], callToAction: 'Call us', factIds: [] },
       scores: scores(3),
-      visual_svg: SVG,
+      picture: true,
     }
     await open(itemOf(postVersion({ provenance: { ...base, alternatives: [alt] } })))
     const panels = () => [...dom.host.querySelectorAll('[role="tabpanel"]')] as HTMLElement[]
@@ -645,6 +647,43 @@ describe('editing, undoing and reading a post on the screen', () => {
     expect(panels().map((p) => p.hidden)).toEqual([true, false])
     expect(panels()[1]?.textContent).toContain('Second caption.')
     expect(dom.host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Version 2')
+  })
+
+  it('draws each other version by its own address and labels it by its own photo, not the chosen one', async () => {
+    const base = postVersion().provenance as Record<string, unknown>
+    const withPhoto = {
+      variant: { caption: 'Second caption.', hashtags: [], callToAction: 'Call us', factIds: [] },
+      scores: scores(3),
+      picture: true,
+      photoId: 'd0000000-0000-4000-8000-000000000002',
+      photoSubject: 'Degreaser 1L',
+    }
+    const noPhoto = {
+      variant: { caption: 'Third caption.', hashtags: [], callToAction: 'Call us', factIds: [] },
+      scores: scores(3),
+      picture: true,
+      photoId: null,
+    }
+    const chosen = {
+      ...base,
+      visual: {
+        headline: 'H',
+        photo: true,
+        photoId: 'd0000000-0000-4000-8000-000000000001',
+        photoSubject: 'Water Marks Remover 1L',
+      },
+      alternatives: [withPhoto, noPhoto],
+    }
+    await open(itemOf(postVersion({ provenance: chosen })))
+    const panels = [...dom.host.querySelectorAll('[role="tabpanel"]')] as HTMLElement[]
+    const srcs = panels.map((p) => p.querySelector('img.post-pic, img')?.getAttribute('src') ?? '')
+    expect(srcs[1]).toMatch(/\/alternatives\/0\/picture$/)
+    expect(srcs[2]).toMatch(/\/alternatives\/1\/picture$/)
+    expect(panels[0]?.textContent).toContain('Water Marks Remover 1L')
+    expect(panels[1]?.textContent).toContain('Degreaser 1L')
+    expect(panels[1]?.textContent).not.toContain('Water Marks Remover 1L')
+    expect(panels[2]?.textContent).not.toContain('Water Marks Remover 1L')
+    expect(panels[2]?.textContent).toContain('No photo yet')
   })
 
   it('takes an approval back, then shows the post waiting again as a new version', async () => {

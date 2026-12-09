@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { EditForm } from './EditForm'
 import { formatTime, stateLabel, words } from './format'
-import { PostBody, PostFacts, provenanceOf } from './PostReview'
+import { PostBody, PostFacts, provenanceOf, versionAddress } from './PostReview'
 import { PostEditForm } from './PostEditForm'
 import { ReplacePhoto } from './ReplacePhoto'
 import {
@@ -327,7 +327,7 @@ export function ItemReview(props: {
               As it will appear
             </h2>
             {isPost ? (
-              <PostBody version={shown} />
+              <PostBody version={shown} brandId={brandId} itemId={item.id} />
             ) : (
               <article className="panel pad preview">
                 {payload.title ? <h3 className="preview-title">{payload.title}</h3> : null}
@@ -448,7 +448,9 @@ export function ItemReview(props: {
           {canDecide && isPost && editable && mode === 'edit' ? (
             <PostEditForm
               payload={payload}
-              svg={provenanceOf(shown)?.visual_svg ?? null}
+              src={
+                provenanceOf(shown)?.picture ? `${versionAddress(brandId, item.id, shown.id)}/picture` : null
+              }
               busy={busy}
               onSave={(values) => props.onEditPost(shown, values)}
               onCancel={() => setMode('none')}

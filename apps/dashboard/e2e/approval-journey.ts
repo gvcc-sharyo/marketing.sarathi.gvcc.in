@@ -115,7 +115,8 @@ export async function approvalJourney(
     await expect(picture).toBeVisible()
     expect(await picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
     // The picture is in the brand's colours.
-    expect(decodeURIComponent((await picture.getAttribute('src'))!).toLowerCase()).toContain(BACKGROUND)
+    const served = await page.request.get((await picture.getAttribute('src'))!)
+    expect((await served.text()).toLowerCase()).toContain(BACKGROUND)
   }
   // What the one-tap Approve covers is on the card: the whole caption and the call to action.
   await expect(cards.locator('.today-caption')).toHaveCount(SLOTS)
@@ -141,7 +142,9 @@ export async function approvalJourney(
   // The review has the picture in the brand's colours, the other version as a tab, and the fact with where it comes from.
   const reviewPicture = page.getByRole('figure', { name: 'Preview of the post' }).getByRole('img')
   await expect(reviewPicture).toBeVisible()
-  expect(decodeURIComponent((await reviewPicture.getAttribute('src'))!).toLowerCase()).toContain(BACKGROUND)
+  expect(
+    (await (await page.request.get((await reviewPicture.getAttribute('src'))!)).text()).toLowerCase(),
+  ).toContain(BACKGROUND)
   await expect(page.getByRole('tab')).toHaveCount(2)
   await expect(page.getByRole('heading', { name: 'Facts it relies on' })).toBeVisible()
   await expect(page.getByText('Open since 2019.')).toBeVisible()

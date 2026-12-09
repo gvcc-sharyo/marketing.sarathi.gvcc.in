@@ -24,10 +24,17 @@ const photo = (n: number, over: Record<string, unknown> = {}) => ({
   createdAt: '2026-12-09T10:00:00.000Z',
   ...over,
 })
-const library = (photos: unknown[], importState: unknown = null) => ({
+const library = (photos: unknown[], importState: unknown = null, imageHost: string | null = null) => ({
   photos,
   import: importState,
-  limits: { live: photos.filter((p) => (p as { status: string }).status === 'active').length, candidates: 0 },
+  imageHost,
+  limits: {
+    live: photos.filter((p) => (p as { status: string }).status === 'active').length,
+    liveMax: 40,
+    candidates: 0,
+    stored: photos.length,
+    storedMax: 100,
+  },
 })
 const refusal = (status: number, code: string, message: string) => ({
   status,
@@ -282,5 +289,60 @@ describe('changing and retiring a photo', () => {
     await dom.click('Keep it')
     expect(dom.writes()).toEqual([])
     expect(dom.text()).toContain('Take out of use')
+  })
+})
+
+describe('the count and the image host', () => {
+  it('shows how many photos are in use, not the limit', async () => {
+    await open(library([photo(1), photo(2), photo(3, { status: 'retired' })]))
+    expect(dom.text()).toContain('2 in use (up to 40)')
+    expect(dom.text()).not.toContain('40 in use')
+  })
+
+  it('shows the image host field to the platform owner only, with its sentence', async () => {
+    await open(library([photo(1)], null, 'pub-abc123.r2.dev'), 'owner')
+    expect(dom.text()).toContain('Where your product pictures are stored, if not on your own website')
+    expect((dom.field('image-host') as HTMLInputElement).value).toBe('pub-abc123.r2.dev')
+    dom.stop()
+    dom.start()
+    await open(library([photo(1)], null, 'pub-abc123.r2.dev'), 'brand_admin')
+    expect(dom.field('image-host')).toBeNull()
+    expect(dom.text()).not.toContain('Where your product pictures are stored')
+    expect(dom.text()).not.toContain('pub-abc123.r2.dev')
+  })
+
+  it('saves the host with a PUT and shows a refusal in the words the platform gave', async () => {
+    await open(library([photo(1)]))
+    dom.type('image-host', 'r2.dev')
+    dom.replies.push(
+      refusal(400, 'image_host_refused', 'r2.dev is shared by many people. Use your own host name.'),
+    )
+    await dom.submit('Save the image host')
+    expect(dom.writes().at(-1)).toMatchObject({
+      method: 'PUT',
+      url: `${base}/image-host`,
+      body: { host: 'r2.dev' },
+    })
+    expect(dom.text()).toContain('r2.dev is shared by many people')
+  })
+
+  it('lists photos out of use and deletes one only after a second click', async () => {
+    await open(library([photo(1), photo(2, { status: 'retired' })]))
+    expect(dom.text()).toContain('Photos out of use')
+    await dom.click('Delete for good')
+    expect(dom.writes()).toHaveLength(0)
+    dom.replies.push({ status: 200, body: { ok: true } }, { status: 200, body: library([photo(1)]) })
+    await dom.click('Yes, delete it')
+    expect(dom.writes().at(-1)).toMatchObject({ method: 'DELETE', url: `${base}/${photo(2).id}` })
+  })
+
+  it('says why a photo cannot be deleted when a post was made with it', async () => {
+    await open(library([photo(2, { status: 'retired' })]))
+    await dom.click('Delete for good')
+    dom.replies.push(
+      refusal(409, 'photo_in_use', 'A post was made with this photo, so it cannot be deleted.'),
+    )
+    await dom.click('Yes, delete it')
+    expect(dom.text()).toContain('A post was made with this photo')
   })
 })

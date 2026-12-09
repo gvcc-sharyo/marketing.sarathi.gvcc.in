@@ -119,7 +119,17 @@ test('photo posts: add photos, see one on Today and in review, replace it and ap
   for (const picture of await today.locator('img.today-pic').all()) {
     await expect(picture).toBeVisible()
     expect(await picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
-    const src = decodeURIComponent((await picture.getAttribute('src'))!)
+    // The page holds an address, never the picture's text; the address serves an inert image with the photo in it.
+    const address = (await picture.getAttribute('src'))!
+    expect(address).toMatch(
+      /^\/api\/v1\/brands\/[0-9a-f-]+\/content\/[0-9a-f-]+\/versions\/[0-9a-f-]+\/picture$/,
+    )
+    const served = await page.request.get(address)
+    expect(served.status()).toBe(200)
+    expect(served.headers()['content-type']).toMatch(/^image\/svg\+xml/)
+    expect(served.headers()['x-content-type-options']).toBe('nosniff')
+    expect(served.headers()['content-security-policy']).toBe("default-src 'none'; sandbox")
+    const src = await served.text()
     expect(src).toContain('data:image/jpeg;base64,')
     // Nothing in the picture reaches outside it: no address other than its own data.
     expect(src).not.toMatch(/href="https?:/)
@@ -131,7 +141,9 @@ test('photo posts: add photos, see one on Today and in review, replace it and ap
   await today.first().getByRole('link', { name: 'Look closer' }).click()
   const figure = page.getByRole('figure', { name: 'Preview of the post' })
   await expect(figure.getByText('Your own photo: Protection.')).toBeVisible()
-  const before = decodeURIComponent((await figure.getByRole('img').getAttribute('src'))!)
+  const pictureText = async () =>
+    (await page.request.get((await figure.getByRole('img').getAttribute('src'))!)).text()
+  const before = await pictureText()
   const caption = await figure.locator('.phone-caption').innerText()
   await page.getByRole('button', { name: 'Replace the photo' }).click()
   await expect(page.getByRole('heading', { name: 'Replace the photo' })).toBeVisible()
@@ -142,7 +154,7 @@ test('photo posts: add photos, see one on Today and in review, replace it and ap
     page.getByRole('status').filter({ hasText: 'The photo is replaced. Saved as version 2.' }),
   ).toBeVisible()
   await expect(figure.getByText('Your own photo: Fitting.')).toBeVisible()
-  const after = decodeURIComponent((await figure.getByRole('img').getAttribute('src'))!)
+  const after = await pictureText()
   expect(after).not.toBe(before)
   expect(after).toContain('data:image/jpeg;base64,')
   await expect(figure.locator('.phone-caption')).toHaveText(caption)
