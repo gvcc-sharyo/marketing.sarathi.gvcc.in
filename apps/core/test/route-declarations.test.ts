@@ -113,6 +113,9 @@ describe('every route declares the access it needs (acceptance test 13, SEC-2)',
       'post /worker/approvals/tick': 'worker',
       'post /worker/content/plan-due': 'worker',
       'post /worker/dead/unmarked': 'worker',
+      'post /worker/photo-imports/claim': 'worker',
+      'post /worker/photo-imports/:importId/candidates': 'worker',
+      'post /worker/photo-imports/:importId/finish': 'worker',
     })
   })
 

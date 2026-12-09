@@ -16,6 +16,7 @@ import { registerApprovalRoutes } from './routes/approvals.ts'
 import { registerContentSlotsRoutes } from './routes/content-slots.ts'
 import { registerContentTodayRoutes } from './routes/content-today.ts'
 import { registerPostColoursRoutes } from './routes/post-colours.ts'
+import { registerPhotoRoutes, registerPhotoWorkerRoutes } from './routes/photos.ts'
 import { registerApprovalSettingsRoutes } from './routes/approval-settings.ts'
 import { registerOnboardingRoutes } from './routes/onboarding.ts'
 import { registerContentPlanRoutes } from './routes/content-plan.ts'
@@ -121,6 +122,7 @@ export function createApi(
   registerApprovalRoutes(table, { pool: deps.pool, audit: deps.audit, changeHandlers: deps.changeHandlers })
   registerApprovalSettingsRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerPostColoursRoutes(table, { pool: deps.pool, audit: deps.audit })
+  registerPhotoRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerOnboardingRoutes(table, { pool: deps.pool, audit: deps.audit, jobs: deps.jobs, now: deps.now })
   registerDocumentRoutes(table, { pool: deps.pool, audit: deps.audit, logger: deps.logger })
   registerKillSwitchRoutes(table, {
@@ -144,6 +146,7 @@ export function createApi(
 
   if (deps.jobs) {
     registerWorkerRoutes(table, deps.jobs, deps.notify)
+    registerPhotoWorkerRoutes(table, { pool: deps.pool, audit: deps.audit })
     registerJobRoutes(table, deps.jobs)
     registerAgentRoutes(table, deps.jobs)
   }
