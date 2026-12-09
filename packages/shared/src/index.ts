@@ -100,15 +100,20 @@ export { registrableDomain } from './registrable-domain.ts'
 export {
   choosePhoto,
   isPublicIPv4,
+  normaliseImageHost,
+  SHARED_PLATFORM_HOSTS,
   ownSiteHost,
   photoUrlProblem,
   PHOTO_MAX_BYTES,
   PHOTO_MAX_CANDIDATES,
   PHOTO_MAX_LIVE,
+  PHOTO_MAX_STORED,
   productImageUrls,
   sniffPhoto,
   stripPhotoMetadata,
   type PhotoMime,
+  packSizes,
+  photoOrientation,
 } from './photo.ts'
 export { planSlotSchema, planWeek, replanWeek, type PlanSlot } from './content-plan.ts'
 export { pausedDays, respectPauseDates, type PausedDays } from './pause-dates.ts'
@@ -147,6 +152,8 @@ export {
   coloursProblem,
   contrastRatio,
   DEFAULT_POST_COLOURS,
+  coverBox,
   renderPostSvg,
+  type PhotoInput,
   type PostColours,
 } from './post-visual.ts'

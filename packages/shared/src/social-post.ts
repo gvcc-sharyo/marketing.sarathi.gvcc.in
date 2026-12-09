@@ -342,6 +342,8 @@ export function socialPostPayload(
     brandName: string
     facts: { id: string; statement: string; factHash: string }[]
     visualAssetRef: VisualAssetRef | null
+    // The owner's own description of the photo, used as the picture's alt text in place of the headline.
+    visualAlt?: string | null
   },
 ): ContentPayload {
   const facts = new Map(ctx.facts.map((fact) => [fact.id, fact]))
@@ -351,7 +353,10 @@ export function socialPostPayload(
     return fact
   })
   const asset = ctx.visualAssetRef
-  const alt = [variant.visual.headline, variant.visual.subline].filter((part) => part !== null).join('. ')
+  const alt =
+    ctx.visualAlt && ctx.visualAlt.trim() !== ''
+      ? ctx.visualAlt.trim()
+      : [variant.visual.headline, variant.visual.subline].filter((part) => part !== null).join('. ')
   return {
     schema: PAYLOAD_SCHEMA,
     brand_id: ctx.brandId,

@@ -4,6 +4,8 @@
 
 export const PHOTO_MAX_BYTES = 1_572_864
 export const PHOTO_MAX_LIVE = 40
+// Photos kept in all, in force and retired (a retired photo stays while a post version may show it).
+export const PHOTO_MAX_STORED = 100
 export const PHOTO_MAX_CANDIDATES = 12
 export const PHOTO_MIN_SIDE = 200
 export const PHOTO_MAX_SIDE = 8000
@@ -97,9 +99,73 @@ export function sniffPhoto(bytes: Uint8Array): { mime: PhotoMime; width: number;
 
 // ---- Metadata: removed by copying only what draws the picture ----
 
+// The EXIF Orientation of a JPEG (1 to 8; 1 when there is none or it cannot be read). It is the one tag kept, because
+// without it a phone photo taken upright shows on its side.
+export function photoOrientation(bytes: Uint8Array): number {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length)
+  if (kindOf(b) !== 'image/jpeg') return 1
+  let i = 2
+  while (i + 3 < b.length && b[i] === 0xff) {
+    const m = b[i + 1]!
+    if (m === 0xff) {
+      i += 1
+      continue
+    }
+    if (m === 0xd9 || m === 0xda) return 1
+    if (m === 0x01 || (m >= 0xd0 && m <= 0xd7)) {
+      i += 2
+      continue
+    }
+    const len = u16be(b, i + 2)
+    if (len < 2 || i + 2 + len > b.length) return 1
+    if (m === 0xe1) {
+      const found = orientationOfExif(b.subarray(i + 4, i + 2 + len))
+      if (found !== null) return found
+    }
+    i += 2 + len
+  }
+  return 1
+}
+
+function orientationOfExif(d: Buffer): number | null {
+  if (d.length < 14 || d.subarray(0, 6).toString('latin1') !== 'Exif\0\0') return null
+  const t = d.subarray(6)
+  const little = t.toString('latin1', 0, 2) === 'II'
+  if (!little && t.toString('latin1', 0, 2) !== 'MM') return null
+  const u16 = (o: number) => (o + 2 <= t.length ? (little ? t.readUInt16LE(o) : t.readUInt16BE(o)) : -1)
+  const u32 = (o: number) => (o + 4 <= t.length ? (little ? t.readUInt32LE(o) : t.readUInt32BE(o)) : -1)
+  if (u16(2) !== 42) return null
+  const ifd = u32(4)
+  if (ifd < 8) return null
+  const count = u16(ifd)
+  if (count < 1 || count > 200) return null
+  for (let n = 0; n < count; n++) {
+    const e = ifd + 2 + n * 12
+    if (u16(e) === 0x0112 && u16(e + 2) === 3 && u32(e + 4) === 1) {
+      const v = u16(e + 8)
+      return v >= 1 && v <= 8 ? v : null
+    }
+  }
+  return null
+}
+
+// The smallest EXIF that holds an orientation and nothing else (34 bytes, byte for byte).
+function orientationSegment(orientation: number): Buffer {
+  return Buffer.concat([
+    Buffer.from([0xff, 0xe1, 0x00, 0x22]),
+    Buffer.from('Exif\0\0', 'latin1'),
+    Buffer.from('4d4d002a00000008', 'hex'), // "MM", 42, the first directory at 8
+    Buffer.from([0x00, 0x01]), // one entry
+    Buffer.from([0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, orientation, 0x00, 0x00]),
+    Buffer.from([0x00, 0x00, 0x00, 0x00]), // no next directory
+  ])
+}
+
 const ICC = 'ICC_PROFILE\0'
 function stripJpeg(b: Buffer): Buffer | null {
   const out: Buffer[] = [Buffer.from([0xff, 0xd8])]
+  const orientation = photoOrientation(b)
+  let pending: Buffer | null = orientation > 1 ? orientationSegment(orientation) : null
   let i = 2
   for (;;) {
     if (i + 1 >= b.length || b[i] !== 0xff) return null
@@ -121,6 +187,11 @@ function stripJpeg(b: Buffer): Buffer | null {
     const len = u16be(b, i + 2)
     if (len < 2 || i + 2 + len > b.length) return null
     const data = b.subarray(i + 4, i + 2 + len)
+    // The orientation goes right after the JFIF header, before anything that draws.
+    if (pending !== null && m !== 0xe0) {
+      out.push(pending)
+      pending = null
+    }
     const keep =
       m === 0xe2
         ? data.subarray(0, ICC.length).toString('latin1') === ICC
@@ -271,8 +342,13 @@ export function ownSiteHost(website: string | null | undefined): string | null {
 const URL_MAX = 2000
 
 // Plain words about an address that may not be fetched, or null: https only, no user name or password, no port,
-// and a host that is the brand's own website or a subdomain of it.
-export function photoUrlProblem(raw: string, ownHost: string): string | null {
+// and a host that is the brand's own website or a subdomain of it. For a picture (not a page) the brand's image host
+// is allowed too, that exact host and nothing under it.
+export function photoUrlProblem(
+  raw: string,
+  ownHost: string,
+  imageHost: string | null = null,
+): string | null {
   if (raw.length > URL_MAX) return 'That address is too long.'
   let u: URL
   try {
@@ -285,9 +361,108 @@ export function photoUrlProblem(raw: string, ownHost: string): string | null {
   if (u.port !== '') return 'The address must not name a port.'
   const host = u.hostname.toLowerCase().replace(/\.$/, '')
   const own = ownHost.toLowerCase()
-  if (looksNumeric(host) || !(host === own || host.endsWith('.' + own)))
-    return `Use an address on your own website (${own}).`
-  return null
+  if (looksNumeric(host)) return `Use an address on your own website (${own}).`
+  if (host === own || host.endsWith('.' + own)) return null
+  if (imageHost !== null && host === imageHost.toLowerCase()) return null
+  return imageHost === null
+    ? `Use an address on your own website (${own}).`
+    : `Use an address on your own website (${own}) or on your image host (${imageHost}).`
+}
+
+// ---- The brand's image host: where its product pictures are kept when that is not its own website ----
+
+// Names many unrelated people share. A host that is exactly one of these is refused (the picture could be anyone's);
+// a host of one's own under one of them, such as pub-<id>.r2.dev or shop.github.io, is fine.
+export const SHARED_PLATFORM_HOSTS: readonly string[] = [
+  'r2.dev',
+  'r2.cloudflarestorage.com',
+  'amazonaws.com',
+  's3.amazonaws.com',
+  'cloudfront.net',
+  'github.io',
+  'githubusercontent.com',
+  'raw.githubusercontent.com',
+  'pages.dev',
+  'workers.dev',
+  'vercel.app',
+  'netlify.app',
+  'herokuapp.com',
+  'firebaseapp.com',
+  'web.app',
+  'appspot.com',
+  'blob.core.windows.net',
+  'azurewebsites.net',
+  'googleusercontent.com',
+  'storage.googleapis.com',
+  'googleapis.com',
+  'imgur.com',
+  'i.imgur.com',
+  'wixstatic.com',
+  'squarespace.com',
+  'shopify.com',
+  'cdn.shopify.com',
+  'wordpress.com',
+  'blogspot.com',
+  'fbcdn.net',
+  'cdninstagram.com',
+  'dropboxusercontent.com',
+  'ngrok.io',
+  'trycloudflare.com',
+  'onrender.com',
+  'fly.dev',
+  'surge.sh',
+  'glitch.me',
+  'repl.co',
+]
+
+const PRIVATE_SUFFIXES = [
+  '.internal',
+  '.local',
+  '.localhost',
+  '.lan',
+  '.home',
+  '.corp',
+  '.intranet',
+  '.test',
+  '.invalid',
+  '.example',
+]
+
+// The image host as it is kept (lower case, punycode), or the plain reason it is refused. The owner may type the bare
+// host or an https address of it. Only the host is kept, exact: never a path, port, user, or the names under it.
+export function normaliseImageHost(raw: string): { host: string } | { problem: string } {
+  const text = raw.trim()
+  if (text === '') return { problem: 'Type the address of the place your pictures are kept.' }
+  if (text.length > 253) return { problem: 'That address is too long.' }
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text) && !/^https:\/\//i.test(text))
+    return { problem: 'Use an https address (it starts with https://), or just the host name.' }
+  let u: URL
+  try {
+    u = new URL(/^https:\/\//i.test(text) ? text : `https://${text}`)
+  } catch {
+    return { problem: 'That is not a host name.' }
+  }
+  if (u.username !== '' || u.password !== '')
+    return { problem: 'The address must not hold a user name or a password.' }
+  if (u.port !== '') return { problem: 'The address must not name a port.' }
+  if (
+    u.pathname !== '/' ||
+    u.search !== '' ||
+    u.hash !== '' ||
+    /[/?#]/.test(text.replace(/^https:\/\//i, '').replace(/\/$/, ''))
+  )
+    return { problem: 'Give only the host name, without a folder or anything after it.' }
+  const host = u.hostname.toLowerCase().replace(/\.$/, '')
+  if (host.startsWith('[') || looksNumeric(host)) return { problem: 'Use a host name, not a number.' }
+  if (!HOST_CHARS.test(host) || !host.includes('.') || host.length < 4)
+    return { problem: 'That is not a host name (it needs a dot, such as images.example.com).' }
+  if (host === 'localhost' || PRIVATE_SUFFIXES.some((x) => host.endsWith(x)))
+    return { problem: 'That is not a public host name.' }
+  if (SHARED_PLATFORM_HOSTS.includes(host))
+    return {
+      problem: `${host} is shared by many people. Use your own host name under it, such as pub-12345.r2.dev.`,
+    }
+  return { host }
 }
 
 // ---- The product pictures a page names ----
@@ -328,14 +503,25 @@ export function productImageUrls(html: string, pageUrl: string): string[] {
     const key = (a.get('property') ?? a.get('name') ?? '').toLowerCase()
     if (OG_IMAGE.has(key) && a.get('content')) raw.push(a.get('content')!)
   }
-  for (const m of html.matchAll(
-    /<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
-  )) {
-    try {
-      raw.push(...productImages(JSON.parse(m[1]!)))
-    } catch {
-      // Not JSON: it names nothing.
+  // The data blocks are found by plain scanning (indexOf), never by a pattern that can backtrack on a hostile page.
+  const lower = html.toLowerCase()
+  let at = 0
+  for (let n = 0; n < 200; n++) {
+    const open = lower.indexOf('<script', at)
+    if (open === -1) break
+    const openEnd = lower.indexOf('>', open)
+    if (openEnd === -1) break
+    const close = lower.indexOf('</script', openEnd)
+    const end = close === -1 ? lower.length : close
+    const attributes = attrsOf(html.slice(open, openEnd + 1))
+    if ((attributes.get('type') ?? '').toLowerCase() === 'application/ld+json') {
+      try {
+        raw.push(...productImages(JSON.parse(html.slice(openEnd + 1, end))))
+      } catch {
+        // Not JSON: it names nothing.
+      }
     }
+    at = close === -1 ? lower.length : close + 8
   }
   const found: string[] = []
   for (const text of raw) {
@@ -364,21 +550,70 @@ const tokensOf = (text: string): string[] =>
 const subjectTokens = (subject: string): string[] =>
   tokensOf(subject).filter((t) => t.length >= 2 && !STOP.has(t) && !SIZE.test(t))
 
+// Pack sizes written the usual ways (1L, 1 l, 1 ltr, 1 litre, 1000ml, 1000 ml, 2.5 kg) come out as one form each, so
+// 1L and 1000 ml are the same size and 1L and 5L are not.
+const SIZE_IN_TEXT =
+  /(\d+(?:[.,]\d+)?)\s*(ml|millilitres?|milliliters?|ltrs?|litres?|liters?|l|kg|kgs|grams?|gm|g|pcs?|pieces?)(?![a-z0-9])/gi
+export function packSizes(text: string): string[] {
+  const found = new Set<string>()
+  for (const m of text.toLowerCase().matchAll(SIZE_IN_TEXT)) {
+    const amount = Number(m[1]!.replace(',', '.'))
+    if (!Number.isFinite(amount) || amount <= 0) continue
+    const unit = m[2]!
+    if (/^(ml|milli)/.test(unit)) found.add(`${Math.round(amount)}ml`)
+    else if (/^(l|ltr|litre|liter)/.test(unit)) found.add(`${Math.round(amount * 1000)}ml`)
+    else if (/^(kg)/.test(unit)) found.add(`${Math.round(amount * 1000)}g`)
+    else if (/^(g|gm|gram)/.test(unit)) found.add(`${Math.round(amount)}g`)
+    else found.add(`${Math.round(amount)}pcs`)
+  }
+  return [...found]
+}
+
 // The photo of the product a post is about: one whose subject (the product the owner named) has every one of its
-// words in the post's own text. The model's pick is honoured only when it is among those; with none, no photo.
+// words in the post's own text. A photo of a pack size the text does not name is refused when the text names another
+// size (a 5L photo never goes on a 1L post). Among the photos that fit, the one whose product is named in
+// `priorityText` (the slot's topic and the picture's headline) comes before one named only by the facts, then the
+// one of the same size, then the one with more words. The model's pick is honoured only when it is among those that
+// fit; with none, no photo.
 export function choosePhoto(
   photos: readonly { id: string; subject: string }[],
   text: string,
   preferredId?: string | null,
+  priorityText = '',
 ): { id: string; how: 'model' | 'subject' } | null {
-  const words = new Set(tokensOf(text))
+  const words = new Set(tokensOf(text + ' ' + priorityText))
+  const priorityWords = new Set(tokensOf(priorityText))
+  const sizesNamed = packSizes(text + ' ' + priorityText)
   const matches = photos
-    .map((photo) => ({ id: photo.id, tokens: subjectTokens(photo.subject) }))
+    .map((photo) => ({
+      id: photo.id,
+      tokens: subjectTokens(photo.subject),
+      sizes: packSizes(photo.subject),
+    }))
     .filter((photo) => photo.tokens.length > 0 && photo.tokens.every((t) => words.has(t)))
+    .filter(
+      (photo) =>
+        photo.sizes.length === 0 ||
+        sizesNamed.length === 0 ||
+        photo.sizes.some((z) => sizesNamed.includes(z)),
+    )
+    .map((photo) => ({
+      ...photo,
+      inPriority: photo.tokens.every((t) => priorityWords.has(t)) ? 1 : 0,
+      sameSize: photo.sizes.length > 0 && photo.sizes.some((z) => sizesNamed.includes(z)) ? 1 : 0,
+    }))
   if (matches.length === 0) return null
   if (preferredId != null && matches.some((m) => m.id === preferredId))
     return { id: preferredId, how: 'model' }
   let best = matches[0]!
-  for (const m of matches) if (m.tokens.length > best.tokens.length) best = m
+  for (const m of matches) {
+    const better =
+      m.inPriority !== best.inPriority
+        ? m.inPriority > best.inPriority
+        : m.sameSize !== best.sameSize
+          ? m.sameSize > best.sameSize
+          : m.tokens.length > best.tokens.length
+    if (better) best = m
+  }
   return { id: best.id, how: 'subject' }
 }

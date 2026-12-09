@@ -83,6 +83,15 @@ const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 // The post's picture: a 1080 by 1080 SVG of the headline, the subline and the brand's name on the brand's
 // colours. Code builds it from text only: no font, image or link is fetched, and every text is escaped.
+export interface PhotoInput {
+  mediaType: 'image/jpeg' | 'image/png' | 'image/webp'
+  base64: string
+  width?: number
+  height?: number
+  // EXIF orientation 1 to 8; 5 to 8 show the photo turned a quarter, so its width and height trade places.
+  orientation?: number
+}
+
 export function renderPostSvg(input: {
   headline: string
   subline?: string | null
@@ -90,7 +99,8 @@ export function renderPostSvg(input: {
   colours?: Partial<PostColours> | null
   // With a photo the picture holds it on the top 60 percent and the headline on a band below. Nothing is fetched:
   // the photo travels inside the picture as a data address.
-  photo?: { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string } | null
+  // With its pixel size and EXIF orientation the photo is cropped to the area above the band by the template itself.
+  photo?: PhotoInput | null
   // The frame of a picture made on a photo: square, or 4:5 for a portrait post (Instagram).
   aspect?: 'square' | 'portrait'
 }): string {
@@ -142,13 +152,39 @@ export function renderPostSvg(input: {
   ].join('\n')
 }
 
-// The photo template: the photo fills the whole frame (cropped to fit its ratio), and the words sit on a solid band
-// of the background colour at the foot, with a fade above it so the photo meets the band softly. The text colour is
+const FADE = 70
+
+// Where the photo goes so that it covers the area above the band (like CSS cover): its box keeps the ratio of the
+// photo as it is shown, which for EXIF orientations 5 to 8 is the stored width and height traded. Without a size the
+// box is the whole area and the renderer crops by `slice`.
+export function coverBox(
+  photo: { width?: number; height?: number; orientation?: number },
+  areaWidth: number,
+  areaHeight: number,
+): { x: string; y: string; w: string; h: string } {
+  const turned = (photo.orientation ?? 1) >= 5 && (photo.orientation ?? 1) <= 8
+  const sw = turned ? photo.height : photo.width
+  const sh = turned ? photo.width : photo.height
+  if (!sw || !sh || sw < 1 || sh < 1)
+    return { x: 'x="0"', y: 'y="0"', w: `width="${areaWidth}"`, h: `height="${areaHeight}"` }
+  const scale = Math.max(areaWidth / sw, areaHeight / sh)
+  const w = Math.round(sw * scale)
+  const h = Math.round(sh * scale)
+  return {
+    x: `x="${Math.round((areaWidth - w) / 2)}"`,
+    y: `y="${Math.round((areaHeight - h) / 2)}"`,
+    w: `width="${w}"`,
+    h: `height="${h}"`,
+  }
+}
+
+// The photo template: the photo covers the area above the band (cropped to fit its ratio), and the words sit on a solid
+// band of the background colour at the foot, with a short fade at the photo's lower edge so it meets the band softly. The text colour is
 // read on that band (the colours were checked for it), never on the photo. The brand's name is small, in the accent.
 function renderWithPhoto(
   input: { headline: string; subline?: string | null; brandName: string },
   colours: PostColours,
-  photo: { mediaType: string; base64: string },
+  photo: PhotoInput,
   height: number,
 ): string {
   const headlineSize = 56
@@ -175,12 +211,14 @@ function renderWithPhoto(
     ),
   )
   const name = escapeXml(stripUnsafe(input.brandName).slice(0, 60))
+  const cover = coverBox(photo, SIZE, top)
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${height}" viewBox="0 0 ${SIZE} ${height}" font-family="Helvetica, Arial, sans-serif">`,
     `<defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${colours.background}" stop-opacity="0"/><stop offset="1" stop-color="${colours.background}" stop-opacity="1"/></linearGradient></defs>`,
     `<rect width="${SIZE}" height="${height}" fill="${colours.background}"/>`,
-    `<image x="0" y="0" width="${SIZE}" height="${height}" preserveAspectRatio="xMidYMid slice" href="data:${photo.mediaType};base64,${photo.base64}"/>`,
-    `<rect x="0" y="${top - 160}" width="${SIZE}" height="160" fill="url(#fade)"/>`,
+    `<clipPath id="above"><rect x="0" y="0" width="${SIZE}" height="${top}"/></clipPath>`,
+    `<image clip-path="url(#above)" ${cover.x} ${cover.y} ${cover.w} ${cover.h} preserveAspectRatio="xMidYMid slice" href="data:${photo.mediaType};base64,${photo.base64}"/>`,
+    `<rect x="0" y="${top - FADE}" width="${SIZE}" height="${FADE}" fill="url(#fade)"/>`,
     `<rect x="0" y="${top}" width="${SIZE}" height="${bandHeight}" fill="${colours.background}"/>`,
     `<rect x="${MARGIN}" y="${top + 36}" width="120" height="10" fill="${colours.accent}"/>`,
     ...texts,

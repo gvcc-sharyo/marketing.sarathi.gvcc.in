@@ -38,12 +38,51 @@ export const GPS_MARK = 'GPS-LATITUDE-12.97-LONGITUDE-77.59'
 export function makeJpeg(
   width = 800,
   height = 600,
-  options: { exif?: boolean; comment?: string; icc?: boolean; trailing?: Buffer; progressive?: boolean } = {},
+  options: {
+    exif?: boolean
+    orientation?: number
+    comment?: string
+    icc?: boolean
+    trailing?: Buffer
+    progressive?: boolean
+  } = {},
 ): Buffer {
   const parts: Buffer[] = [Buffer.from([0xff, 0xd8])]
   parts.push(segment(0xe0, Buffer.from('JFIF\0\x01\x01\0\0\x01\0\x01\0\0', 'latin1')))
   if (options.exif)
     parts.push(segment(0xe1, Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), Buffer.from(GPS_MARK)])))
+  if (options.orientation !== undefined) {
+    // A real EXIF: orientation, a Make string that holds the place mark, in either byte order.
+    const little = options.orientation % 2 === 0
+    const w16 = (n: number) => (little ? Buffer.from([n & 255, n >> 8]) : u16(n))
+    const w32 = (n: number) => {
+      const x = Buffer.alloc(4)
+      if (little) x.writeUInt32LE(n)
+      else x.writeUInt32BE(n)
+      return x
+    }
+    const make = Buffer.from(GPS_MARK + '\0', 'latin1')
+    const ifdAt = 8
+    const dataAt = ifdAt + 2 + 2 * 12 + 4
+    const tiff = Buffer.concat([
+      Buffer.from(little ? 'II' : 'MM', 'latin1'),
+      w16(42),
+      w32(ifdAt),
+      w16(2),
+      w16(0x010f),
+      w16(2),
+      w32(make.length),
+      w32(dataAt),
+      w16(0x0112),
+      w16(3),
+      w32(1),
+      w16(options.orientation),
+      w16(0),
+      w32(0),
+      make,
+    ])
+    parts.push(segment(0xe1, Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff])))
+  }
   if (options.icc) parts.push(segment(0xe2, Buffer.from('ICC_PROFILE\0\x01\x01profile-bytes', 'latin1')))
   if (options.comment !== undefined) parts.push(segment(0xfe, Buffer.from(options.comment)))
   parts.push(segment(0xdb, Buffer.concat([Buffer.from([0]), Buffer.alloc(64, 8)])))

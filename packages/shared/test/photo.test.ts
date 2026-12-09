@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest'
 import {
   choosePhoto,
   isPublicIPv4,
+  normaliseImageHost,
   ownSiteHost,
   photoUrlProblem,
   PHOTO_MAX_BYTES,
   productImageUrls,
   sniffPhoto,
+  packSizes,
+  photoOrientation,
   stripPhotoMetadata,
 } from '../src/index.ts'
 import { GPS_MARK, makeJpeg, makePng, makeWebp, pngChunk } from './photo-fixtures.ts'
@@ -112,6 +115,47 @@ describe('stripPhotoMetadata: the location and the camera never reach the librar
     expect(stripPhotoMetadata(Buffer.from('garbage'), 'image/png')).toBeNull()
     expect(stripPhotoMetadata(Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0x00, 0x20]), 'image/jpeg')).toBeNull()
     expect(stripPhotoMetadata(pngChunk('IEND', Buffer.alloc(0)), 'image/png')).toBeNull()
+  })
+})
+
+describe('EXIF orientation: the one tag that is kept, so a phone photo stays upright', () => {
+  const KEPT = (n: number) =>
+    Buffer.concat([
+      Buffer.from('ffe10022', 'hex'),
+      Buffer.from('Exif\0\0', 'latin1'),
+      Buffer.from('4d4d002a000000080001', 'hex'),
+      Buffer.from([0x01, 0x12, 0x00, 0x03, 0, 0, 0, 1, 0, n, 0, 0]),
+      Buffer.alloc(4),
+    ])
+  it.each([2, 3, 5, 6, 7, 8])(
+    'keeps orientation %i as a 34 byte EXIF of its own, with nothing else from the original',
+    (n) => {
+      const dirty = makeJpeg(800, 600, { orientation: n })
+      expect(photoOrientation(dirty)).toBe(n)
+      expect(dirty.includes(Buffer.from(GPS_MARK))).toBe(true)
+      const clean = stripPhotoMetadata(dirty, 'image/jpeg')!
+      expect(clean.includes(Buffer.from(GPS_MARK))).toBe(false)
+      expect(clean.includes(KEPT(n))).toBe(true)
+      expect(clean.indexOf('Exif', 0, 'latin1')).toBe(clean.lastIndexOf('Exif', undefined, 'latin1'))
+      expect(photoOrientation(clean)).toBe(n)
+      expect(sniffPhoto(clean)).toEqual({ mime: 'image/jpeg', width: 800, height: 600 })
+      // Stripped twice, it is the same file.
+      expect(stripPhotoMetadata(clean, 'image/jpeg')!.equals(clean)).toBe(true)
+    },
+  )
+  it('keeps no EXIF at all for the upright orientation, a missing one and a nonsense one', () => {
+    for (const o of [1, 9, 0]) {
+      const clean = stripPhotoMetadata(makeJpeg(800, 600, { orientation: o }), 'image/jpeg')!
+      expect(clean.includes(Buffer.from('Exif'))).toBe(false)
+      expect(photoOrientation(clean)).toBe(1)
+    }
+    expect(photoOrientation(makeJpeg(800, 600, { exif: true }))).toBe(1)
+    expect(photoOrientation(makePng(800, 600))).toBe(1)
+  })
+  it('reads a damaged EXIF as upright rather than failing', () => {
+    const bad = makeJpeg(800, 600, { orientation: 6 })
+    for (let cut = 20; cut < 80; cut += 3) photoOrientation(bad.subarray(0, cut))
+    expect(photoOrientation(Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0x00, 0x05, 1, 2, 3, 0xff, 0xd9]))).toBe(1)
   })
 })
 
@@ -269,6 +313,135 @@ describe('productImageUrls: only the images a page names as its product picture'
       [],
     )
     expect(productImageUrls('<meta property="og:image" content="">', page)).toEqual([])
+  })
+})
+
+describe('normaliseImageHost: the one extra host a brand may keep its pictures on', () => {
+  const R2 = 'pub-a92d96a05d4a41ef89c194d4046bb634.r2.dev'
+  it('keeps the host, lower case and punycode, from a bare host or an https address of it', () => {
+    expect(normaliseImageHost(R2)).toEqual({ host: R2 })
+    expect(normaliseImageHost(`  https://${R2.toUpperCase()}/ `)).toEqual({ host: R2 })
+    expect(normaliseImageHost('images.Example.COM')).toEqual({ host: 'images.example.com' })
+    expect(normaliseImageHost('bücher.example.com')).toEqual({ host: 'xn--bcher-kva.example.com' })
+  })
+  it.each([
+    ['http://images.example.com', 'https'],
+    ['ftp://images.example.com', 'https'],
+    ['https://user:pw@images.example.com', 'user name'],
+    ['https://images.example.com:8443', 'port'],
+    ['images.example.com:8443', 'port'],
+    ['https://images.example.com/pics', 'folder'],
+    ['images.example.com/pics', 'folder'],
+    ['images.example.com?x=1', 'folder'],
+    ['images.example.com#top', 'folder'],
+    ['127.0.0.1', 'number'],
+    ['10.0.0.5', 'number'],
+    ['2130706433', 'number'],
+    ['0x7f.1', 'number'],
+    ['[::1]', 'number'],
+    ['localhost', 'dot'],
+    ['intranet', 'dot'],
+    ['db.internal', 'public'],
+    ['printer.local', 'public'],
+    ['app.localhost', 'public'],
+    ['', 'Type'],
+    ['has space.example.com', 'host name'],
+  ])('refuses %s', (input, word) => {
+    const got = normaliseImageHost(input)
+    expect('problem' in got, JSON.stringify(got)).toBe(true)
+    expect((got as { problem: string }).problem).toContain(word)
+  })
+  it.each([
+    'r2.dev',
+    'amazonaws.com',
+    'cloudfront.net',
+    'github.io',
+    'pages.dev',
+    'workers.dev',
+    'vercel.app',
+    'netlify.app',
+    'blob.core.windows.net',
+    'googleusercontent.com',
+    'R2.DEV',
+    'https://github.io',
+  ])("refuses the shared name %s, but not a host of one's own under it", (shared) => {
+    const got = normaliseImageHost(shared)
+    expect('problem' in got && got.problem).toMatch(/shared by many people/)
+  })
+  it("allows a host of one's own under a shared name", () => {
+    for (const own of [
+      'pub-abc123.r2.dev',
+      'shop.github.io',
+      'd111111abcdef8.cloudfront.net',
+      'myapp.vercel.app',
+    ])
+      expect(normaliseImageHost(own)).toEqual({ host: own })
+  })
+})
+
+describe('photoUrlProblem with an image host', () => {
+  const IMG = 'pub-abc123.r2.dev'
+  it('allows the exact image host for a picture, and never a name under it or beside it', () => {
+    expect(photoUrlProblem(`https://${IMG}/a.jpg`, '11oils.com', IMG)).toBeNull()
+    expect(photoUrlProblem(`https://x.${IMG}/a.jpg`, '11oils.com', IMG)).not.toBeNull()
+    expect(photoUrlProblem('https://pub-other.r2.dev/a.jpg', '11oils.com', IMG)).not.toBeNull()
+    expect(photoUrlProblem('https://cdn.11oils.com/a.jpg', '11oils.com', IMG)).toBeNull()
+  })
+  it('does not allow the image host for a page (no image host given)', () => {
+    expect(photoUrlProblem(`https://${IMG}/page`, '11oils.com')).toMatch(/own website/)
+  })
+  it('still refuses a port, credentials, http and numbers on the image host', () => {
+    expect(photoUrlProblem(`https://${IMG}:8443/a.jpg`, '11oils.com', IMG)).toMatch(/port/)
+    expect(photoUrlProblem(`https://u:p@${IMG}/a.jpg`, '11oils.com', IMG)).toMatch(/user name/)
+    expect(photoUrlProblem(`http://${IMG}/a.jpg`, '11oils.com', IMG)).toMatch(/https/)
+    expect(photoUrlProblem('https://127.0.0.1/a.jpg', '11oils.com', '127.0.0.1')).not.toBeNull()
+  })
+})
+
+describe('pack sizes', () => {
+  it.each([
+    ['1L', ['1000ml']],
+    ['1 l', ['1000ml']],
+    ['1 ltr', ['1000ml']],
+    ['1 litre bottle', ['1000ml']],
+    ['1000ml', ['1000ml']],
+    ['1000 ML', ['1000ml']],
+    ['5L drum', ['5000ml']],
+    ['500ml', ['500ml']],
+    ['250 ml', ['250ml']],
+    ['2.5 kg', ['2500g']],
+    ['no size here', []],
+    ['Heavy Duty Degreaser 1L and 5L', ['1000ml', '5000ml']],
+  ])('reads %s', (text, expected) => expect(packSizes(text)).toEqual(expected))
+})
+
+describe('choosePhoto and pack sizes', () => {
+  const oils = [
+    { id: 'one', subject: 'Water Marks Remover 1L' },
+    { id: 'five', subject: 'Water Marks Remover 5L' },
+    { id: 'half', subject: 'Water Marks Remover 500ml' },
+  ]
+  it('takes the photo of the size the post names, whichever way the size is written', () => {
+    expect(choosePhoto(oils, 'Water Marks Remover 5L is the workshop drum')?.id).toBe('five')
+    expect(choosePhoto(oils, 'Water Marks Remover 1 litre for the home')?.id).toBe('one')
+    expect(choosePhoto(oils, 'Water Marks Remover 1000 ml for the home')?.id).toBe('one')
+    expect(choosePhoto(oils, 'Water Marks Remover 500 ml travel size')?.id).toBe('half')
+  })
+  it('refuses a photo of another size when the post names a size and the library has only that other one', () => {
+    expect(choosePhoto([oils[1]!], 'Water Marks Remover 1L for the home')).toBeNull()
+    expect(choosePhoto([oils[1]!, oils[2]!], 'Water Marks Remover 1L for the home')).toBeNull()
+  })
+  it('keeps a photo whose product has a size when the post names no size at all', () => {
+    expect(choosePhoto([oils[1]!], 'Water Marks Remover removes marks')?.id).toBe('five')
+  })
+  it('puts the product in the slot topic or headline before one only a fact names', () => {
+    const two = [
+      { id: 'degreaser', subject: 'Heavy Duty Degreaser' },
+      { id: 'remover', subject: 'Water Marks Remover' },
+    ]
+    const facts = 'Water Marks Remover and Heavy Duty Degreaser are sold together.'
+    expect(choosePhoto(two, `${facts} Degreaser weekend`, null, 'Degreaser weekend')?.id).toBe('degreaser')
+    expect(choosePhoto(two, `${facts} Remover tip`, null, 'Water Marks Remover tip')?.id).toBe('remover')
   })
 })
 

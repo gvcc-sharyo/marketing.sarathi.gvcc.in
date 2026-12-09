@@ -182,12 +182,88 @@ describe('brand photo schema (migration 0035)', () => {
         ).toBe('42501')
         await c.query('rollback to savepoint s')
       }
+      // A retired photo may be deleted (the core refuses one a post still shows); an active one may not.
+      const live = (await photo(c, A, { sha: '9'.repeat(64) })).rows[0].id
       await c.query('savepoint d')
-      expect(await code(() => c.query('delete from app.brand_photo where id = $1', [active]))).toBe('P0001')
+      expect(await code(() => c.query('delete from app.brand_photo where id = $1', [live]))).toBe('P0001')
       await c.query('rollback to savepoint d')
+      await c.query('savepoint r')
+      expect((await c.query('delete from app.brand_photo where id = $1', [active])).rowCount).toBe(1)
+      await c.query('rollback to savepoint r')
       const cand = (await photo(c, A, { status: 'candidate', sha: 'f'.repeat(64), subject: '', alt: '' }))
         .rows[0].id
       expect((await c.query('delete from app.brand_photo where id = $1', [cand])).rowCount).toBe(1)
+    })
+  })
+
+  it('lets a photo move only candidate to active and active to retired, and a retired one never change', async () => {
+    await inTx(A, async (c) => {
+      const cand = (await photo(c, A, { status: 'candidate', sha: '1'.repeat(64), subject: '', alt: '' }))
+        .rows[0].id
+      const act = (await photo(c, A, { sha: '2'.repeat(64) })).rows[0].id
+      const gone = (await photo(c, A, { sha: '3'.repeat(64) })).rows[0].id
+      await c.query("update app.brand_photo set status = 'retired' where id = $1", [gone])
+      const attempts: [string, string][] = [
+        [`update app.brand_photo set status = 'retired' where id = '${cand}'`, 'candidate to retired'],
+        [`update app.brand_photo set status = 'candidate' where id = '${act}'`, 'active to candidate'],
+        [`update app.brand_photo set status = 'active' where id = '${gone}'`, 'retired to active'],
+        [`update app.brand_photo set subject = 'x' where id = '${gone}'`, 'words of a retired photo'],
+      ]
+      for (const [sql, what] of attempts) {
+        await c.query('savepoint t')
+        expect(await code(() => c.query(sql)), what).toBe('P0001')
+        await c.query('rollback to savepoint t')
+      }
+      await c.query(`update app.brand_photo set status = 'active', subject = 'S', alt = 'A' where id = $1`, [
+        cand,
+      ])
+    })
+  })
+
+  it('stores each picture once per brand, hides it from another brand, and never changes it', async () => {
+    const sha = 'a'.repeat(64)
+    await inTx(A, async (c) => {
+      await c.query(`insert into app.post_picture (brand_id, sha256, svg) values ($1, $2, '<svg/>')`, [
+        A,
+        sha,
+      ])
+      await c.query('savepoint d')
+      expect(
+        await code(() =>
+          c.query(`insert into app.post_picture (brand_id, sha256, svg) values ($1, $2, '<svg/>')`, [A, sha]),
+        ),
+      ).toBe('23505')
+      await c.query('rollback to savepoint d')
+      await c.query('savepoint w')
+      expect(
+        await code(() =>
+          c.query(`insert into app.post_picture (brand_id, sha256, svg) values ($1, $2, '<svg/>')`, [B, sha]),
+        ),
+      ).toBe('42501')
+      await c.query('rollback to savepoint w')
+      await c.query('savepoint u')
+      expect(await code(() => c.query(`update app.post_picture set svg = 'x'`))).toBe('42501')
+      await c.query('rollback to savepoint u')
+    })
+    await inTx(B, async (c) => {
+      expect((await c.query('select 1 from app.post_picture')).rowCount).toBe(0)
+    })
+  })
+
+  it('keeps one image host per brand, lower case with a dot, and only that brand sees it', async () => {
+    await inTx(A, async (c) => {
+      await c.query(`insert into app.brand_image_host (brand_id, host) values ($1, 'pub-1.r2.dev')`, [A])
+      for (const host of ['PUB.R2.DEV', 'nodot']) {
+        await c.query('savepoint h')
+        expect(await code(() => c.query(`update app.brand_image_host set host = $1`, [host])), host).toBe(
+          '23514',
+        )
+        await c.query('rollback to savepoint h')
+      }
+      await c.query(`update app.brand_image_host set host = 'cdn.example.com'`)
+    })
+    await inTx(B, async (c) => {
+      expect((await c.query('select 1 from app.brand_image_host')).rowCount).toBe(0)
     })
   })
 
@@ -237,7 +313,7 @@ describe('brand photo schema (migration 0035)', () => {
         count: 1,
       })
       const left = await own.admin.query(
-        `select (select count(*)::int from pg_tables where schemaname = 'app' and tablename in ('brand_photo','photo_import')) as tables,
+        `select (select count(*)::int from pg_tables where schemaname = 'app' and tablename in ('brand_photo','photo_import','post_picture','brand_image_host')) as tables,
                 (select count(*)::int from pg_proc where proname = 'brands_with_photo_imports') as fns`,
       )
       expect(left.rows[0]).toEqual({ tables: 0, fns: 0 })

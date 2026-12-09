@@ -1,6 +1,8 @@
 -- Up Migration
 -- Photo posts (docs/plans/2026-12-09-photo-posts.md): the brand's photo library and the queue of "add from my
--- website" imports. New tables only: nothing existing is altered, so no lock is taken on a busy table.
+-- website" imports, the pictures drawn for posts (stored once each) and the image host a brand may import from.
+-- New tables only: nothing existing is altered. Their foreign keys briefly take SHARE ROW EXCLUSIVE on app.brand
+-- and auth."user" (a few milliseconds each), so deploy when the platform is idle.
 -- Photos are stored in the database like brand documents (0023): at most 1.5 MB each, and the core caps the count.
 
 create table app.brand_photo (
@@ -49,10 +51,30 @@ create table app.photo_import (
 );
 create unique index photo_import_one_open on app.photo_import (brand_id) where status in ('requested','working');
 
+-- The picture drawn for a post (an SVG that may embed the photo), stored once per brand by the hash of its text; a
+-- version's provenance holds only the hash. A picture is never changed or deleted.
+create table app.post_picture (
+  brand_id uuid not null,
+  sha256 text not null check (sha256 ~ '^[0-9a-f]{64}$'),
+  svg text not null check (char_length(svg) between 1 and 2200000),
+  created_at timestamptz not null default now(),
+  primary key (brand_id, sha256),
+  foreign key (brand_id) references app.brand (id)
+);
+
+-- The one other host a brand's product pictures may be fetched from (a bucket or a CDN), saved by the platform owner.
+create table app.brand_image_host (
+  brand_id uuid primary key,
+  host text not null check (host = lower(host) and char_length(host) between 4 and 253 and host like '%.%'),
+  set_by uuid references auth."user" (id),
+  set_at timestamptz not null default now(),
+  foreign key (brand_id) references app.brand (id)
+);
+
 do $$
 declare t text;
 begin
-  foreach t in array array['brand_photo','photo_import']
+  foreach t in array array['brand_photo','photo_import','post_picture','brand_image_host']
   loop
     execute format('alter table app.%I enable row level security', t);
     execute format('alter table app.%I force row level security', t);
@@ -68,17 +90,37 @@ grant select, insert, delete on app.brand_photo to mkt_app;
 grant update (status, title, alt, subject, decided_at) on app.brand_photo to mkt_app;
 grant select, insert on app.photo_import to mkt_app;
 grant update (status, message, found, claimed_at, finished_at) on app.photo_import to mkt_app;
-grant select on app.brand_photo, app.photo_import to mkt_readonly;
+grant select, insert on app.post_picture to mkt_app;
+grant select, insert, delete on app.brand_image_host to mkt_app;
+grant update (host, set_by, set_at) on app.brand_image_host to mkt_app;
+grant select on app.brand_photo, app.photo_import, app.post_picture, app.brand_image_host to mkt_readonly;
 
+-- Only a candidate that nobody confirmed, or a photo that was retired, may be deleted (the core also refuses a retired
+-- photo that a post version still shows).
 create function app.brand_photo_delete_guard() returns trigger language plpgsql as $$
 begin
-  if old.status <> 'candidate' then
-    raise exception 'only a candidate photo can be deleted; retire it instead';
+  if old.status = 'active' then
+    raise exception 'an active photo cannot be deleted; retire it first';
   end if;
   return old;
 end $$;
 create trigger brand_photo_delete_guard before delete on app.brand_photo
   for each row execute function app.brand_photo_delete_guard();
+
+-- A photo moves one way: candidate to active (confirmed), active to retired. A retired photo changes no more.
+create function app.brand_photo_update_guard() returns trigger language plpgsql as $$
+begin
+  if old.status = 'retired' then
+    raise exception 'a retired photo cannot be changed';
+  end if;
+  if new.status <> old.status and not (old.status = 'candidate' and new.status = 'active'
+                                       or old.status = 'active' and new.status = 'retired') then
+    raise exception 'a photo cannot move from % to %', old.status, new.status;
+  end if;
+  return new;
+end $$;
+create trigger brand_photo_update_guard before update on app.brand_photo
+  for each row execute function app.brand_photo_update_guard();
 
 -- The worker's import poller has no brand context: a definer function returns only the ids of brands with an import
 -- waiting (or one whose worker went away more than three minutes ago), and changes nothing (as 0017 and 0033).
@@ -101,5 +143,8 @@ drop function app.brands_with_photo_imports();
 drop policy definer_read_photo_import on app.photo_import;
 revoke select on app.photo_import from mkt_definer;
 drop table app.photo_import;
+drop table app.brand_image_host;
+drop table app.post_picture;
 drop table app.brand_photo;
+drop function app.brand_photo_update_guard();
 drop function app.brand_photo_delete_guard();

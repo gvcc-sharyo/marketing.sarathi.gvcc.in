@@ -94,20 +94,67 @@ describe('the M13 picture is unchanged without a photo', () => {
 describe('the photo template', () => {
   const base = { headline: 'Tough <script>alert(1)</script> & proud', subline: 'Five years', brandName: 'B' }
   const photo = { mediaType: 'image/png' as const, base64: PNG }
-  it('fills the whole frame with the photo, cropped to fit, and still parses', () => {
-    const svg = renderPostSvg({ ...base, photo })
+  const bandTop = (svg: string): number =>
+    Number([...svg.matchAll(/<rect x="0" y="(\d+)" width="1080" height="\d+" fill="#14213d"\/>/g)][0]![1])
+  const colours = { background: '#14213d', text: '#ffffff', accent: '#fca311' }
+  it('places the photo above the text band, so the band never hides the product, and still parses', () => {
+    const svg = renderPostSvg({ ...base, photo, colours })
     expect(svg.match(/<image /g)).toHaveLength(1)
     expect(svg).toContain(`href="data:image/png;base64,${PNG}"`)
-    expect(svg).toMatch(/<image x="0" y="0" width="1080" height="1080" preserveAspectRatio="xMidYMid slice"/)
+    const top = bandTop(svg)
+    expect(svg).toContain(`<clipPath id="above"><rect x="0" y="0" width="1080" height="${top}"/></clipPath>`)
+    expect(svg).toMatch(
+      /<image clip-path="url\(#above\)" x="0" y="0" width="1080" height="\d+" preserveAspectRatio="xMidYMid slice"/,
+    )
+    expect(top).toBeLessThan(1080)
     expect(wellFormed(svg)).toBe(true)
     expect(svg).toMatch(/^<svg [^>]*width="1080" height="1080"/)
   })
-  it('is 4:5 for a portrait post, the photo filling all of it', () => {
-    const svg = renderPostSvg({ ...base, photo, aspect: 'portrait' })
+  it('is 4:5 for a portrait post, the photo covering the area above the band', () => {
+    const svg = renderPostSvg({ ...base, photo, aspect: 'portrait', colours })
     expect(svg).toMatch(/^<svg [^>]*width="1080" height="1350" viewBox="0 0 1080 1350"/)
-    expect(svg).toMatch(/<image x="0" y="0" width="1080" height="1350" preserveAspectRatio="xMidYMid slice"/)
+    expect(svg).toContain(`height="${bandTop(svg)}"/></clipPath>`)
     expect(wellFormed(svg)).toBe(true)
   })
+  const imageBox = (svg: string) => {
+    const m = svg.match(
+      /<image clip-path="url\(#above\)" x="(-?\d+)" y="(-?\d+)" width="(\d+)" height="(\d+)"/,
+    )!
+    return { x: +m[1]!, y: +m[2]!, w: +m[3]!, h: +m[4]! }
+  }
+  it('crops a photo of known size to cover the area above the band, centred', () => {
+    const svg = renderPostSvg({ ...base, photo: { ...photo, width: 1600, height: 800 }, colours })
+    const top = bandTop(svg)
+    const box = imageBox(svg)
+    expect(box.h).toBe(top)
+    expect(box.w).toBe(Math.round(1600 * (top / 800)))
+    expect(box.x).toBe(Math.round((1080 - box.w) / 2))
+  })
+  it.each([1, 2, 3, 4])('keeps the stored width and height for orientation %i', (orientation) => {
+    const svg = renderPostSvg({
+      ...base,
+      photo: { ...photo, width: 1600, height: 800, orientation },
+      colours,
+    })
+    const box = imageBox(svg)
+    expect(box.w / box.h).toBeCloseTo(2, 1)
+  })
+  it.each([5, 6, 7, 8])(
+    'swaps the stored width and height for orientation %i (the photo is shown turned)',
+    (orientation) => {
+      const svg = renderPostSvg({
+        ...base,
+        photo: { ...photo, width: 1600, height: 800, orientation },
+        colours,
+      })
+      const top = bandTop(svg)
+      const box = imageBox(svg)
+      // Shown as 800 wide by 1600 tall: it covers the width, so it is taller than the area and cropped top and bottom.
+      expect(box.w).toBe(1080)
+      expect(box.h).toBe(Math.round(1600 * (1080 / 800)))
+      expect(box.y).toBe(Math.round((top - box.h) / 2))
+    },
+  )
   it('puts the words on a solid band of the brand background, text readable on it', () => {
     const colours = { background: '#14213d', text: '#ffffff', accent: '#fca311' }
     const svg = renderPostSvg({ ...base, photo, colours })
