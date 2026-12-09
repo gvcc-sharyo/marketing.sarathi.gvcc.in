@@ -586,19 +586,22 @@ export async function restoreCheck(target: string, env: Env): Promise<CheckResul
             // answers 404 for the other drill brand; the reads answer in the own brand, so the 404s mean something.
             const routes = declaredRoutes(coreEnv, pools, queue)
             const ids = async (brand: string) => {
-              const r = await admin.query<{ item: string | null; run: string | null }>(
+              const r = await admin.query<{ item: string | null; run: string | null; photo: string | null }>(
                 `select (select id from app.content_item where brand_id = $1 limit 1) as item,
-                      (select id from app.run where brand_id = $1 limit 1) as run`,
+                      (select id from app.run where brand_id = $1 limit 1) as run,
+                      (select id from app.brand_photo where brand_id = $1 limit 1) as photo`,
                 [brand],
               )
-              return r.rows[0] ?? { item: null, run: null }
+              return r.rows[0] ?? { item: null, run: null, photo: null }
             }
             const fillFor =
-              (brand: string, rows: { item: string | null; run: string | null }) => (path: string) =>
+              (brand: string, rows: { item: string | null; run: string | null; photo: string | null }) =>
+              (path: string) =>
                 path
                   .replace(':brandId', brand)
                   .replace(':itemId', rows.item ?? NO_ROW)
                   .replace(':runId', rows.run ?? NO_ROW)
+                  .replace(':photoId', rows.photo ?? NO_ROW)
                   .replace(/:[a-zA-Z]+/g, NO_ROW)
             const request = (method: string, path: string, body: unknown) =>
               session.request(method, path, body)
@@ -750,6 +753,18 @@ async function seedDrillDocument(pool: Pool, brand: string, uploadedBy: string):
   )
 }
 
+// One photo row in the drill's own brand, once, so the read of a photo answers in the own brand (the 404s for the
+// other brand then mean something). The bytes are a PNG signature only: the drill reads the route's status.
+const DRILL_PHOTO = Buffer.from('89504e470d0a1a0a', 'hex')
+async function seedDrillPhoto(pool: Pool, brand: string): Promise<void> {
+  await pool.query(
+    `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source)
+     select $1, 'active', $2, $3, 'image/png', 800, 600, $4, 'drill photo', 'A drill photo', 'Drill product', 'uploaded'
+      where not exists (select 1 from app.brand_photo where brand_id = $1 and title = 'drill photo')`,
+    [brand, DRILL_PHOTO, DRILL_PHOTO.length, sha256Hex(DRILL_PHOTO)],
+  )
+}
+
 export async function seedDrill(target: string, env: Env): Promise<{ jobId: string }> {
   const {
     AUTH_SECRET: secret,
@@ -778,6 +793,7 @@ export async function seedDrill(target: string, env: Env): Promise<{ jobId: stri
       const own = await brandId(pool, DRILL_BRANDS.own)
       if (!own) throw new Refused('the drill user exists without its brand')
       await seedDrillDocument(pool, own, drillUser)
+      await seedDrillPhoto(pool, own)
       const { jobId } = await startSummaryRun(pool, jobsDeps(pool, queue, new DbAudit(pool), '', ''), {
         brandId: own,
         brief: DRILL_BRIEF,
@@ -847,6 +863,7 @@ export async function seedDrill(target: string, env: Env): Promise<{ jobId: stri
       await pool.query(`insert into app.content_item (brand_id, kind) values ($1, 'article')`, [brands[slug]])
     }
     await seedDrillDocument(pool, brands[DRILL_BRANDS.own] as string, userId)
+    await seedDrillPhoto(pool, brands[DRILL_BRANDS.own] as string)
     const { jobId } = await startSummaryRun(pool, jobsDeps(pool, queue, audit, '', ''), {
       brandId: brands[DRILL_BRANDS.own] as string,
       brief: DRILL_BRIEF,
