@@ -97,6 +97,19 @@ export {
   type StrategyBriefResult,
 } from './strategy-brief.ts'
 export { registrableDomain } from './registrable-domain.ts'
+export {
+  choosePhoto,
+  isPublicIPv4,
+  ownSiteHost,
+  photoUrlProblem,
+  PHOTO_MAX_BYTES,
+  PHOTO_MAX_CANDIDATES,
+  PHOTO_MAX_LIVE,
+  productImageUrls,
+  sniffPhoto,
+  stripPhotoMetadata,
+  type PhotoMime,
+} from './photo.ts'
 export { planSlotSchema, planWeek, replanWeek, type PlanSlot } from './content-plan.ts'
 export { pausedDays, respectPauseDates, type PausedDays } from './pause-dates.ts'
 export {
