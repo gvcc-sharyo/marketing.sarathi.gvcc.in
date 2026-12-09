@@ -257,3 +257,176 @@ describe('one import', () => {
     expect(r.finished()).toMatchObject({ failed: true })
   })
 })
+
+describe('the brand image host', () => {
+  const IMG = 'pub-abc123.r2.dev'
+  const withHost = { ...OPTS, imageHost: IMG }
+
+  it('fetches a picture from exactly the image host, connecting to the address it checked', async () => {
+    const { deps, calls } = site({ [`https://${IMG}/a.jpg`]: jpeg() })
+    const got = await fetchOwnSite(`https://${IMG}/a.jpg`, 'aztek.example', deps, withHost)
+    expect(got.contentType).toBe('image/jpeg')
+    expect(calls).toEqual([{ url: `https://${IMG}/a.jpg`, address: '93.184.216.34' }])
+  })
+
+  it.each([
+    [`https://x.${IMG}/a.jpg`, 'a name under the image host'],
+    ['https://pub-other.r2.dev/a.jpg', 'another host of the same platform'],
+    [`https://${IMG}:8443/a.jpg`, 'a port'],
+    [`http://${IMG}/a.jpg`, 'plain http'],
+    [`https://u:p@${IMG}/a.jpg`, 'credentials'],
+  ])('refuses %s (%s) before any connection', async (address) => {
+    const { deps, calls } = site({})
+    await expect(fetchOwnSite(address, 'aztek.example', deps, withHost)).rejects.toBeInstanceOf(Refused)
+    expect(calls).toEqual([])
+  })
+
+  it('refuses the image host when none is set, and for a page', async () => {
+    const { deps, calls } = site({ [`https://${IMG}/a.jpg`]: jpeg() })
+    await expect(fetchOwnSite(`https://${IMG}/a.jpg`, 'aztek.example', deps, OPTS)).rejects.toBeInstanceOf(
+      Refused,
+    )
+    const runJob: ImportJob = {
+      id: 'i',
+      brandId: 'b',
+      url: `https://${IMG}/page`,
+      host: 'aztek.example',
+      imageHost: IMG,
+    }
+    let finished: { failed: boolean; message: string } | null = null
+    await runPhotoImport(
+      runJob,
+      {
+        claimPhotoImport: async () => null,
+        photoCandidate: async () => ({ added: true }),
+        finishPhotoImport: async (_j, r) => {
+          finished = r
+        },
+      },
+      deps,
+    )
+    expect(finished).toMatchObject({ failed: true, message: expect.stringMatching(/own website/) })
+    expect(calls).toEqual([])
+  })
+
+  it('judges every hop: a redirect from the image host stays on that exact host', async () => {
+    const away = site({
+      [`https://${IMG}/a.jpg`]: reply({
+        status: 302,
+        headers: { location: 'https://aztek.example/b.jpg' },
+        body: Buffer.alloc(0),
+      }),
+      'https://aztek.example/b.jpg': jpeg(),
+    })
+    await expect(fetchOwnSite(`https://${IMG}/a.jpg`, 'aztek.example', away.deps, withHost)).rejects.toThrow(
+      /another host/,
+    )
+    const sibling = site({
+      [`https://${IMG}/a.jpg`]: reply({
+        status: 302,
+        headers: { location: 'https://pub-other.r2.dev/b.jpg' },
+        body: Buffer.alloc(0),
+      }),
+    })
+    await expect(
+      fetchOwnSite(`https://${IMG}/a.jpg`, 'aztek.example', sibling.deps, withHost),
+    ).rejects.toBeInstanceOf(Refused)
+    const same = site({
+      [`https://${IMG}/a.jpg`]: reply({
+        status: 301,
+        headers: { location: `/b.jpg` },
+        body: Buffer.alloc(0),
+      }),
+      [`https://${IMG}/b.jpg`]: jpeg(),
+    })
+    expect((await fetchOwnSite(`https://${IMG}/a.jpg`, 'aztek.example', same.deps, withHost)).url).toBe(
+      `https://${IMG}/b.jpg`,
+    )
+  })
+
+  it('refuses a name of the image host that resolves to a private address', async () => {
+    const { deps } = site({ [`https://${IMG}/a.jpg`]: jpeg() }, { [IMG]: ['10.0.0.5'] })
+    await expect(fetchOwnSite(`https://${IMG}/a.jpg`, 'aztek.example', deps, withHost)).rejects.toThrow(
+      /public web server/,
+    )
+  })
+
+  it('imports the pictures of an own-site page that are kept on the image host, with a stand-in', async () => {
+    const page = html(
+      `<meta property="og:image" content="https://${IMG}/a.jpg"><meta property="og:image" content="https://elsewhere.example/c.jpg">`,
+    )
+    const { deps, calls } = site({
+      'https://aztek.example/product/x': reply({ body: page }),
+      [`https://${IMG}/a.jpg`]: jpeg(),
+    })
+    const given: string[] = []
+    let finished: { failed: boolean; message: string } | null = null
+    await runPhotoImport(
+      {
+        id: 'i',
+        brandId: 'b',
+        url: 'https://aztek.example/product/x',
+        host: 'aztek.example',
+        imageHost: IMG,
+      },
+      {
+        claimPhotoImport: async () => null,
+        photoCandidate: async (_j, url) => {
+          given.push(url)
+          return { added: true }
+        },
+        finishPhotoImport: async (_j, r) => {
+          finished = r
+        },
+      },
+      deps,
+    )
+    expect(given).toEqual([`https://${IMG}/a.jpg`])
+    expect(finished).toMatchObject({ failed: false, message: expect.stringMatching(/^Found 1 photo/) })
+    expect(calls.map((c) => c.url)).not.toContain('https://elsewhere.example/c.jpg')
+  })
+})
+
+describe('deadlines and the body', () => {
+  it('ends a fetch whose transport never answers, and says so in words', async () => {
+    const deps: SiteDeps = {
+      resolve: async () => ['93.184.216.34'],
+      transport: { get: () => new Promise<Fetched>(() => undefined) },
+    }
+    const controller = new AbortController()
+    const started = Date.now()
+    const pending = fetchOwnSite('https://aztek.example/a.jpg', 'aztek.example', deps, {
+      ...OPTS,
+      signal: controller.signal,
+    })
+    setTimeout(() => controller.abort(), 20)
+    await expect(pending).rejects.toThrow(/did not answer/)
+    expect(Date.now() - started).toBeLessThan(2_000)
+  })
+
+  it('refuses a body that is not the length the server declared', async () => {
+    const { deps } = site({
+      'https://aztek.example/a.jpg': jpeg({
+        headers: { 'content-type': 'image/jpeg', 'content-length': '999999' },
+      }),
+    })
+    await expect(fetchOwnSite('https://aztek.example/a.jpg', 'aztek.example', deps, OPTS)).rejects.toThrow(
+      /whole/,
+    )
+  })
+})
+
+describe('reading a hostile page', () => {
+  it('finds the data block by scanning, in time, on a page built to make a pattern backtrack', async () => {
+    const { productImageUrls } = await import('@mkt/shared')
+    const evil = '<script type="application/ld+json">' + '<script '.repeat(20_000) + 'x'
+    const started = Date.now()
+    expect(productImageUrls(evil, 'https://aztek.example/')).toEqual([])
+    expect(Date.now() - started).toBeLessThan(1_000)
+    const ok =
+      '<SCRIPT TYPE="application/ld+json">' +
+      JSON.stringify({ '@type': 'Product', image: 'https://aztek.example/a.jpg' }) +
+      '</SCRIPT><script>var x = 1</script>'
+    expect(productImageUrls(ok, 'https://aztek.example/')).toEqual(['https://aztek.example/a.jpg'])
+  })
+})
