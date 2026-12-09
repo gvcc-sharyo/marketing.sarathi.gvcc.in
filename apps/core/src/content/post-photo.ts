@@ -3,6 +3,7 @@ import { withBrand, type Pool } from '@mkt/db'
 import { DEFAULT_POST_COLOURS, type PostColours, type PostPhotoChange } from '@mkt/shared'
 import { AppError } from '../errors.ts'
 import { photoForPicture } from '../photos/library.ts'
+import { compactProvenance, storePicture } from '../photos/pictures.ts'
 import { coloursOfBrand } from './plan-results.ts'
 import { aspectOf, assetIdOf, assetRefOf, renderPicture } from './picture.ts'
 import { channelOfPayload, variantOfPayload } from './post-checks.ts'
@@ -74,7 +75,10 @@ export async function replacePhoto(
       const assets = Array.isArray(current.payload.assets)
         ? (current.payload.assets as Record<string, unknown>[])
         : []
-      const alt = [variant.visual.headline, variant.visual.subline].filter((part) => part !== null).join('. ')
+      const alt =
+        photo.alt.trim() !== ''
+          ? photo.alt.trim()
+          : [variant.visual.headline, variant.visual.subline].filter((part) => part !== null).join('. ')
       const visualAsset = {
         asset_id: assetIdOf(ref.sha256),
         sha256: 'sha256:' + ref.sha256,
@@ -85,15 +89,15 @@ export async function replacePhoto(
       const payload: Record<string, unknown> = {
         ...current.payload,
         assets: assets.some((a) => a.role === 'visual')
-          ? assets.map((a) => (a.role === 'visual' ? { ...a, ...visualAsset } : a))
+          ? assets.map((a) => (a.role === 'visual' ? { ...a, ...visualAsset, alt } : a))
           : [...assets, { ...visualAsset, alt }],
       }
       const { photoWarning: _gone, ...kept } = before as { photoWarning?: unknown } & Record<string, unknown>
       void _gone
       const provenance: Record<string, unknown> = {
-        ...current.provenance,
+        ...(await compactProvenance(client, brandId, current.provenance)),
         source: 'copywriter',
-        visual_svg: svg,
+        pictureSha256: await storePicture(client, brandId, svg),
         visual: {
           ...kept,
           headline: variant.visual.headline,

@@ -12,6 +12,7 @@ import { VERSION_STATES } from '../content/states.ts'
 import { createVersion } from '../content/versions.ts'
 import { AppError } from '../errors.ts'
 import type { AuditSink } from '../ports.ts'
+import { publicProvenance } from '../photos/pictures.ts'
 import { inputOf, validate } from '../validate.ts'
 
 export interface ContentRouteDeps {
@@ -185,7 +186,7 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
             hash: v.hash,
             hashScheme: v.hash_scheme,
             payload: JSON.parse(v.payload_canonical as string),
-            provenance: v.provenance ?? null,
+            provenance: publicProvenance(v.provenance),
             createdBy: { kind: v.created_by_kind, userId: v.created_by_user, runId: v.created_by_run },
             createdAt: v.created_at,
             checks: checksOf(v.id as string),

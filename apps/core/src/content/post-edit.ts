@@ -4,6 +4,7 @@ import type { Actor as Role } from '../access/permissions.ts'
 import { lockForDecision } from '../approvals/service.ts'
 import { shareBrandRow } from '../approvals/requests.ts'
 import { AppError } from '../errors.ts'
+import { compactProvenance } from '../photos/pictures.ts'
 import { staleCitation } from './invalidate.ts'
 import { checkContext } from './plan-results.ts'
 import { channelOfPayload, failedChecks, postChecks, variantOfPayload } from './post-checks.ts'
@@ -166,7 +167,7 @@ export async function editPost(
       if (edit.hashtags.length === 0) delete payload.hashtags
       else payload.hashtags = edit.hashtags
       // The writers' scores and reasons are about the text they wrote, so they are not carried over.
-      const provenance: Record<string, unknown> = { ...current.provenance }
+      const provenance: Record<string, unknown> = await compactProvenance(client, brandId, current.provenance)
       delete provenance.scores
       delete provenance.reason
       Object.assign(provenance, {
@@ -252,7 +253,11 @@ export async function undoApproval(
     if ((cancelled.rowCount ?? 0) === 0)
       throw new AppError(409, 'cannot_undo', 'There is no approval to take back.')
     const payload = shown.payload
-    const provenance = { ...shown.provenance, source: 'copywriter', undoneFrom: input.versionId }
+    const provenance = {
+      ...(await compactProvenance(client, brandId, shown.provenance)),
+      source: 'copywriter',
+      undoneFrom: input.versionId,
+    }
     const created = await createVersion(client, deps, {
       brandId,
       contentItemId: itemId,

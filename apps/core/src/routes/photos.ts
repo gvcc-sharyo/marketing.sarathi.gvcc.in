@@ -13,6 +13,7 @@ import {
   ALT_MAX,
   claimImport,
   confirmCandidate,
+  deleteRetiredPhoto,
   discardCandidate,
   editPhoto,
   finishImport,
@@ -21,9 +22,11 @@ import {
   readPhotoFile,
   requestImport,
   retirePhoto,
+  setImageHost,
   SUBJECT_MAX,
   TITLE_MAX,
 } from '../photos/library.ts'
+import { alternativePicture, versionPicture } from '../photos/pictures.ts'
 import { inputOf, validate } from '../validate.ts'
 
 export interface PhotoRouteDeps {
@@ -193,6 +196,64 @@ export function registerPhotoRoutes(table: RouteTable, deps: PhotoRouteDeps): vo
     ],
   })
 
+  // The picture of a post version, as an image: the same people who may read the post may read it.
+  const sendPicture = (res: express.Response, svg: string | null) => {
+    if (svg === null) throw new AppError(404, 'not_found', 'There is nothing at this address.')
+    res.set({
+      'Content-Type': 'image/svg+xml; charset=utf-8',
+      'Content-Length': String(Buffer.byteLength(svg)),
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'Cache-Control': 'private, max-age=86400',
+    })
+    res.end(svg)
+  }
+  const versionParams = z.strictObject({ brandId: z.uuid(), itemId: z.uuid(), versionId: z.uuid() })
+  table.add({
+    method: 'get',
+    path: '/brands/:brandId/content/:itemId/versions/:versionId/picture',
+    access: { kind: 'permission', permission: 'view_content' },
+    summary: 'The picture of one version of a post, as an image that cannot run anything',
+    handlers: [
+      validate({ params: versionParams }),
+      async (_req, res) => {
+        const { params } = inputOf<{ params: z.infer<typeof versionParams> }>(res)
+        sendPicture(
+          res,
+          await versionPicture(deps.pool, brandContextOf(res).brandId, params.itemId, params.versionId),
+        )
+      },
+    ],
+  })
+  const alternativeParams = z.strictObject({
+    brandId: z.uuid(),
+    itemId: z.uuid(),
+    versionId: z.uuid(),
+    index: z.coerce.number().int().min(0).max(9),
+  })
+  table.add({
+    method: 'get',
+    path: '/brands/:brandId/content/:itemId/versions/:versionId/alternatives/:index/picture',
+    access: { kind: 'permission', permission: 'view_content' },
+    summary: 'The picture of another version the writers made, drawn when it is asked for',
+    handlers: [
+      validate({ params: alternativeParams }),
+      async (_req, res) => {
+        const { params } = inputOf<{ params: z.infer<typeof alternativeParams> }>(res)
+        sendPicture(
+          res,
+          await alternativePicture(
+            deps.pool,
+            brandContextOf(res).brandId,
+            params.itemId,
+            params.versionId,
+            params.index,
+          ),
+        )
+      },
+    ],
+  })
+
   table.add({
     method: 'post',
     path: '/brands/:brandId/photos/:photoId/confirm',
@@ -258,6 +319,50 @@ export function registerPhotoRoutes(table: RouteTable, deps: PhotoRouteDeps): vo
       },
     ],
   })
+
+  // Registered last of the photo routes: the isolation tests call every route in order in the person's own brand,
+  // and this one removes the photo the earlier routes use.
+  table.add({
+    method: 'delete',
+    path: '/brands/:brandId/photos/:photoId',
+    access: { kind: 'permission', permission: 'edit_profile' },
+    summary: 'Delete, for good, a photo that was taken out of use, when no post was made with it',
+    handlers: [
+      validate({ params: photoParams }),
+      async (_req, res) => {
+        const { params } = inputOf<{ params: z.infer<typeof photoParams> }>(res)
+        await deleteRetiredPhoto(deps.pool, deps, {
+          brandId: brandContextOf(res).brandId,
+          actorId: principalOf(res).userId,
+          photoId: params.photoId,
+        })
+        res.json({ ok: true })
+      },
+    ],
+  })
+
+  // Where this brand's product pictures are kept when that is not its own website: set by the platform owner only.
+  const imageHostBody = z.strictObject({ host: z.string().max(300).nullable() })
+  table.add({
+    method: 'put',
+    path: '/brands/:brandId/photos/image-host',
+    access: { kind: 'permission', permission: 'onboard_brand' },
+    summary:
+      'Set or clear the one host, besides the brand’s own website, that its product pictures may be read from (platform owner only)',
+    handlers: [
+      validate({ params: brandParams, body: imageHostBody }),
+      async (_req, res) => {
+        const { body } = inputOf<{ body: z.infer<typeof imageHostBody> }>(res)
+        res.json(
+          await setImageHost(deps.pool, deps, {
+            brandId: brandContextOf(res).brandId,
+            actorId: principalOf(res).userId,
+            host: body.host,
+          }),
+        )
+      },
+    ],
+  })
 }
 
 // The worker's side. It is the only part of the platform that reaches the internet; the core queues the request,
@@ -271,7 +376,7 @@ export function registerPhotoWorkerRoutes(table: RouteTable, deps: PhotoRouteDep
     handlers: [
       validate({ body: emptyBody }),
       async (_req, res) => {
-        res.json({ import: await claimImport(deps.pool) })
+        res.json({ import: await claimImport(deps.pool, deps) })
       },
     ],
   })
@@ -293,7 +398,7 @@ export function registerPhotoWorkerRoutes(table: RouteTable, deps: PhotoRouteDep
         const brand = brandHeader.safeParse(headerText(req, 'x-brand-id'))
         if (!brand.success) throw new AppError(400, 'brand_needed', 'Send the brand in X-Brand-Id.')
         res.json(
-          await acceptCandidate(deps.pool, {
+          await acceptCandidate(deps.pool, deps, {
             brandId: brand.data,
             importId: params.importId,
             sourceUrl,

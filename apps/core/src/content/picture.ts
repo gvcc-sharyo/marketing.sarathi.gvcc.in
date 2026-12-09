@@ -36,8 +36,12 @@ export function assetRefOf(svg: string): VisualAssetRef {
 export interface PostPhoto {
   id: string
   subject: string
+  alt: string
   mediaType: PhotoMime
   base64: string
+  width: number
+  height: number
+  orientation: number
 }
 
 export interface ChosenPhoto {
@@ -56,13 +60,10 @@ export function choosePhotoFor(
   },
   context: { factStatements: ReadonlyMap<string, string>; topic: string },
 ): ChosenPhoto | null {
-  const text = [
-    ...variant.factIds.map((id) => context.factStatements.get(id) ?? ''),
-    context.topic,
-    variant.visual.headline,
-    variant.visual.subline ?? '',
-  ].join(' ')
-  return choosePhoto(library, text, variant.photoId)
+  const facts = variant.factIds.map((id) => context.factStatements.get(id) ?? '').join(' ')
+  // The slot's topic and the picture's own words say which product the post is about; the facts only support it.
+  const about = [context.topic, variant.visual.headline, variant.visual.subline ?? ''].join(' ')
+  return choosePhoto(library, `${facts} ${about}`, variant.photoId, about)
 }
 
 export function renderPicture(input: {
@@ -81,7 +82,13 @@ export function renderPicture(input: {
     ...(input.photo === null
       ? {}
       : {
-          photo: { mediaType: input.photo.mediaType, base64: input.photo.base64 },
+          photo: {
+            mediaType: input.photo.mediaType,
+            base64: input.photo.base64,
+            width: input.photo.width,
+            height: input.photo.height,
+            orientation: input.photo.orientation,
+          },
           aspect: aspectOf(input.channel),
         }),
   })

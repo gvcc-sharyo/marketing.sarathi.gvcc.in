@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto'
 import { withBrand, type Pool, type PoolClient } from '@mkt/db'
 import {
+  normaliseImageHost,
   ownSiteHost,
   PHOTO_MAX_BYTES,
   PHOTO_MAX_CANDIDATES,
   PHOTO_MAX_LIVE,
+  PHOTO_MAX_STORED,
   photoUrlProblem,
+  photoOrientation,
   sniffPhoto,
   stripPhotoMetadata,
   type PhotoMime,
@@ -96,6 +99,30 @@ export function photoWord(value: unknown, max: number, what: string): string {
   return text
 }
 
+// A title from the last part of a picture's address: percent-escapes undone when they are well formed (a bad one is
+// kept as it is), one line, the same rules as words an owner types, and a plain word when nothing usable is left.
+export function titleOfAddress(address: string): string {
+  let last = 'photo'
+  try {
+    last = new URL(address).pathname.split('/').pop() || 'photo'
+  } catch {
+    // Keep the plain word.
+  }
+  let text = last
+  try {
+    text = decodeURIComponent(last)
+  } catch {
+    // A broken escape: the name as it is.
+  }
+  const clean = text
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, TITLE_MAX)
+  return clean === '' ? 'photo' : clean
+}
+
 export interface Checked {
   bytes: Buffer
   mime: PhotoMime
@@ -140,10 +167,14 @@ async function lockLibrary(client: PoolClient, brandId: string): Promise<void> {
   ])
 }
 
-async function counts(client: PoolClient, brandId: string): Promise<{ live: number; candidates: number }> {
-  const found = await client.query<{ live: number; candidates: number }>(
+async function counts(
+  client: PoolClient,
+  brandId: string,
+): Promise<{ live: number; candidates: number; stored: number }> {
+  const found = await client.query<{ live: number; candidates: number; stored: number }>(
     `select count(*) filter (where status = 'active')::int as live,
-            count(*) filter (where status = 'candidate')::int as candidates
+            count(*) filter (where status = 'candidate')::int as candidates,
+            count(*) filter (where status in ('active','retired'))::int as stored
        from app.brand_photo where brand_id = $1`,
     [brandId],
   )
@@ -155,6 +186,12 @@ const libraryFull = () =>
     409,
     'library_full',
     `The library holds ${PHOTO_MAX_LIVE} photos, the most it can. Retire one you no longer use first.`,
+  )
+const storeFull = () =>
+  new AppError(
+    409,
+    'library_store_full',
+    `The library keeps ${PHOTO_MAX_STORED} photos in all, including the ones taken out of use. Delete a photo you took out of use first.`,
   )
 const duplicate = () =>
   new AppError(
@@ -179,7 +216,9 @@ export async function addUpload(
   const picture = checkPicture(input.bytes)
   return withBrand(pool, input.brandId, async (client) => {
     await lockLibrary(client, input.brandId)
-    if ((await counts(client, input.brandId)).live >= PHOTO_MAX_LIVE) throw libraryFull()
+    const held = await counts(client, input.brandId)
+    if (held.live >= PHOTO_MAX_LIVE) throw libraryFull()
+    if (held.stored >= PHOTO_MAX_STORED) throw storeFull()
     if (await alreadyHeld(client, input.brandId, picture.sha256)) throw duplicate()
     const made = await client.query<PhotoRow>(
       `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source, created_by, decided_at)
@@ -224,12 +263,24 @@ export async function addUpload(
 export async function listPhotos(
   pool: Pool,
   brandId: string,
-): Promise<{ photos: PhotoView[]; import: ImportView | null; limits: { live: number; candidates: number } }> {
+): Promise<{
+  photos: PhotoView[]
+  import: ImportView | null
+  imageHost: string | null
+  limits: {
+    live: number
+    liveMax: number
+    candidates: number
+    candidatesMax: number
+    stored: number
+    storedMax: number
+  }
+}> {
   return withBrand(pool, brandId, async (client) => {
     const rows = await client.query<PhotoRow>(
       `select ${COLUMNS} from app.brand_photo
-        where brand_id = $1 and (status = 'active' or (status = 'candidate' and created_at > now() - make_interval(days => $2)))
-        order by (status = 'candidate') desc, created_at, id`,
+        where brand_id = $1 and (status in ('active','retired') or (status = 'candidate' and created_at > now() - make_interval(days => $2)))
+        order by (status = 'candidate') desc, (status = 'retired'), created_at, id`,
       [brandId, CANDIDATE_DAYS],
     )
     const latest = await client.query<{
@@ -251,6 +302,7 @@ export async function listPhotos(
       Date.now() - i.created_at.getTime() > IMPORT_STALE_MINUTES * 60_000
     return {
       photos: rows.rows.map(viewOf),
+      imageHost: await imageHostOf(client, brandId),
       import:
         i === undefined
           ? null
@@ -262,12 +314,19 @@ export async function listPhotos(
               found: i.found,
               createdAt: i.created_at.toISOString(),
             },
-      limits: { live: PHOTO_MAX_LIVE, candidates: PHOTO_MAX_CANDIDATES },
+      limits: {
+        live: rows.rows.filter((r) => r.status === 'active').length,
+        liveMax: PHOTO_MAX_LIVE,
+        candidates: rows.rows.filter((r) => r.status === 'candidate').length,
+        candidatesMax: PHOTO_MAX_CANDIDATES,
+        stored: rows.rows.filter((r) => r.status !== 'candidate').length,
+        storedMax: PHOTO_MAX_STORED,
+      },
     }
   })
 }
 
-// The bytes of a photo that is in force or waiting for the owner (never a retired one), in this brand only.
+// The bytes of a photo that is in force or waiting for the owner (and a retired one, for the list the owner may delete from), in this brand only.
 export async function readPhotoFile(
   pool: Pool,
   brandId: string,
@@ -275,7 +334,7 @@ export async function readPhotoFile(
 ): Promise<{ mime: string; bytes: Buffer }> {
   return withBrand(pool, brandId, async (client) => {
     const found = await client.query<{ mime: string; bytes: Buffer }>(
-      `select mime, bytes from app.brand_photo where brand_id = $1 and id = $2 and status in ('active','candidate')`,
+      `select mime, bytes from app.brand_photo where brand_id = $1 and id = $2 and status in ('active','candidate','retired')`,
       [brandId, photoId],
     )
     if (!found.rows[0]) throw notFound()
@@ -357,6 +416,44 @@ export async function retirePhoto(
   })
 }
 
+// Deletes a photo that was taken out of use, for good, when no version of any post shows it. Audited without bytes.
+export async function deleteRetiredPhoto(
+  pool: Pool,
+  deps: PhotoDeps,
+  input: { brandId: string; actorId: string; photoId: string },
+): Promise<void> {
+  await withBrand(pool, input.brandId, async (client) => {
+    const before = await lockPhoto(client, input.brandId, input.photoId)
+    if (before.status !== 'retired')
+      throw new AppError(409, 'not_retired', 'Take the photo out of use first. Only then can it be deleted.')
+    const shown = await client.query(
+      `select 1 from app.content_version where brand_id = $1 and provenance::text like '%' || $2::text || '%' limit 1`,
+      [input.brandId, input.photoId],
+    )
+    if ((shown.rowCount ?? 0) > 0)
+      throw new AppError(
+        409,
+        'photo_in_use',
+        'A post was made with this photo, so it cannot be deleted. It stays out of use.',
+      )
+    await client.query('delete from app.brand_photo where brand_id = $1 and id = $2', [
+      input.brandId,
+      input.photoId,
+    ])
+    await deps.audit.record(
+      {
+        action: 'photo.deleted',
+        actor: input.actorId,
+        brandId: input.brandId,
+        subject: input.photoId,
+        outcome: 'success',
+        detail: { photoId: input.photoId, subject: before.subject },
+      },
+      client,
+    )
+  })
+}
+
 export async function confirmCandidate(
   pool: Pool,
   deps: PhotoDeps,
@@ -374,7 +471,9 @@ export async function confirmCandidate(
     const before = await lockPhoto(client, input.brandId, input.photoId)
     if (before.status !== 'candidate')
       throw new AppError(409, 'not_a_candidate', 'This photo is not waiting for you to confirm.')
-    if ((await counts(client, input.brandId)).live >= PHOTO_MAX_LIVE) throw libraryFull()
+    const held = await counts(client, input.brandId)
+    if (held.live >= PHOTO_MAX_LIVE) throw libraryFull()
+    if (held.stored >= PHOTO_MAX_STORED) throw storeFull()
     const made = await client.query<PhotoRow>(
       `update app.brand_photo set status = 'active', title = $3, subject = $4, alt = $5, decided_at = now()
         where brand_id = $1 and id = $2 returning ${COLUMNS}`,
@@ -439,6 +538,59 @@ async function ownHostOf(client: PoolClient, brandId: string): Promise<string | 
   return ownSiteHost(found.rows[0]?.website)
 }
 
+// ---- The brand's image host (set by the platform owner only) ----
+
+export async function imageHostOf(client: PoolClient, brandId: string): Promise<string | null> {
+  const found = await client.query<{ host: string }>(
+    'select host from app.brand_image_host where brand_id = $1',
+    [brandId],
+  )
+  return found.rows[0]?.host ?? null
+}
+
+export async function setImageHost(
+  pool: Pool,
+  deps: PhotoDeps,
+  input: { brandId: string; actorId: string; host: string | null },
+): Promise<{ imageHost: string | null }> {
+  let host: string | null = null
+  if (input.host !== null && input.host.trim() !== '') {
+    const checked = normaliseImageHost(input.host)
+    if ('problem' in checked) throw new AppError(400, 'image_host_refused', checked.problem)
+    host = checked.host
+  }
+  return withBrand(pool, input.brandId, async (client) => {
+    await lockLibrary(client, input.brandId)
+    const before = await imageHostOf(client, input.brandId)
+    if (before === host) return { imageHost: host }
+    if (host === null)
+      await client.query('delete from app.brand_image_host where brand_id = $1', [input.brandId])
+    else if (before === null)
+      await client.query('insert into app.brand_image_host (brand_id, host, set_by) values ($1, $2, $3)', [
+        input.brandId,
+        host,
+        input.actorId,
+      ])
+    else
+      await client.query(
+        'update app.brand_image_host set host = $2, set_by = $3, set_at = now() where brand_id = $1',
+        [input.brandId, host, input.actorId],
+      )
+    await deps.audit.record(
+      {
+        action: 'brand.image_host_set',
+        actor: input.actorId,
+        brandId: input.brandId,
+        subject: input.brandId,
+        outcome: 'success',
+        detail: { from: before, to: host },
+      },
+      client,
+    )
+    return { imageHost: host }
+  })
+}
+
 export async function requestImport(
   pool: Pool,
   deps: PhotoDeps,
@@ -456,11 +608,25 @@ export async function requestImport(
     const problem = photoUrlProblem(input.url, host)
     if (problem !== null) throw new AppError(400, 'address_refused', problem)
     // An import that never finished (the worker went away) must not block the next one for ever.
-    await client.query(
+    const stale = await client.query<{ id: string }>(
       `update app.photo_import set status = 'failed', message = 'The import took too long.', finished_at = now()
-        where brand_id = $1 and status in ('requested','working') and created_at < now() - make_interval(mins => $2)`,
+        where brand_id = $1 and status in ('requested','working') and created_at < now() - make_interval(mins => $2)
+        returning id`,
       [input.brandId, IMPORT_STALE_MINUTES],
     )
+    for (const { id } of stale.rows)
+      await deps.audit.record(
+        {
+          action: 'photo.import_finished',
+          actor: null,
+          actorKind: 'system',
+          brandId: input.brandId,
+          subject: id,
+          outcome: 'failure',
+          detail: { importId: id, found: 0, message: 'The import took too long.', at: 'stale' },
+        },
+        client,
+      )
     await client.query(
       `delete from app.brand_photo where brand_id = $1 and status = 'candidate' and created_at < now() - make_interval(days => $2)`,
       [input.brandId, CANDIDATE_DAYS],
@@ -513,11 +679,13 @@ export interface ClaimedImport {
   brandId: string
   url: string
   host: string
+  // The one other host the pictures may come from (exactly it), or null.
+  imageHost: string | null
 }
 
 // The worker takes the oldest waiting import (or one whose worker went away). The host is worked out again here,
 // from what the brand's onboarding holds now, and an address that no longer qualifies fails the import.
-export async function claimImport(pool: Pool): Promise<ClaimedImport | null> {
+export async function claimImport(pool: Pool, deps: PhotoDeps): Promise<ClaimedImport | null> {
   const brands = await pool.query<{ id: string }>('select app.brands_with_photo_imports() as id')
   for (const { id: brandId } of brands.rows) {
     const claimed = await withBrand(pool, brandId, async (client): Promise<ClaimedImport | null> => {
@@ -533,9 +701,22 @@ export async function claimImport(pool: Pool): Promise<ClaimedImport | null> {
       const problem =
         host === null ? 'The brand’s website address is not saved.' : photoUrlProblem(row.url, host)
       if (host === null || problem !== null) {
+        const why = problem ?? 'The address is not on your own website.'
         await client.query(
           `update app.photo_import set status = 'failed', message = $3, finished_at = now() where brand_id = $1 and id = $2`,
-          [brandId, row.id, problem ?? 'The address is not on your own website.'],
+          [brandId, row.id, why],
+        )
+        await deps.audit.record(
+          {
+            action: 'photo.import_finished',
+            actor: null,
+            actorKind: 'system',
+            brandId,
+            subject: row.id,
+            outcome: 'failure',
+            detail: { importId: row.id, found: 0, message: why, at: 'claim' },
+          },
+          client,
         )
         return null
       }
@@ -543,7 +724,20 @@ export async function claimImport(pool: Pool): Promise<ClaimedImport | null> {
         `update app.photo_import set status = 'working', claimed_at = now() where brand_id = $1 and id = $2`,
         [brandId, row.id],
       )
-      return { id: row.id, brandId, url: row.url, host }
+      const imageHost = await imageHostOf(client, brandId)
+      await deps.audit.record(
+        {
+          action: 'photo.import_claimed',
+          actor: null,
+          actorKind: 'system',
+          brandId,
+          subject: row.id,
+          outcome: 'success',
+          detail: { importId: row.id, host, imageHost },
+        },
+        client,
+      )
+      return { id: row.id, brandId, url: row.url, host, imageHost }
     })
     if (claimed) return claimed
   }
@@ -556,6 +750,7 @@ export type CandidateOutcome = { added: true; photoId: string } | { added: false
 // to the worker in words and the import goes on. A source address that is not on the brand's own site is refused.
 export async function acceptCandidate(
   pool: Pool,
+  deps: PhotoDeps,
   input: { brandId: string; importId: string; sourceUrl: string; bytes: Buffer },
 ): Promise<CandidateOutcome> {
   let picture: Checked
@@ -575,7 +770,10 @@ export async function acceptCandidate(
     if (job.rows[0].status !== 'working')
       throw new AppError(409, 'import_not_working', 'This search is not running any more.')
     const host = await ownHostOf(client, input.brandId)
-    const problem = host === null ? 'no website' : photoUrlProblem(input.sourceUrl, host)
+    // A picture may come from the own site or from exactly the brand's image host; a page never does (that is the
+    // worker's own rule, and the page address was checked when the import was claimed).
+    const imageHost = await imageHostOf(client, input.brandId)
+    const problem = host === null ? 'no website' : photoUrlProblem(input.sourceUrl, host, imageHost)
     if (host === null || problem !== null)
       throw new AppError(400, 'address_refused', problem ?? 'The address is not on your own website.')
     if (await alreadyHeld(client, input.brandId, picture.sha256))
@@ -584,9 +782,7 @@ export async function acceptCandidate(
     if (held.candidates >= PHOTO_MAX_CANDIDATES)
       return { added: false as const, reason: 'Too many photos are waiting for you.' }
     const sourceHost = new URL(input.sourceUrl).hostname.toLowerCase().replace(/\.$/, '')
-    const title =
-      decodeURIComponent(new URL(input.sourceUrl).pathname.split('/').pop() || 'photo').slice(0, TITLE_MAX) ||
-      'photo'
+    const title = titleOfAddress(input.sourceUrl)
     const made = await client.query<{ id: string }>(
       `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source, source_host, source_url, created_by)
        values ($1, 'candidate', $2, $3, $4, $5, $6, $7, $8, '', '', 'imported', $9, $10, $11) returning id`,
@@ -608,6 +804,18 @@ export async function acceptCandidate(
       input.brandId,
       input.importId,
     ])
+    await deps.audit.record(
+      {
+        action: 'photo.candidate_added',
+        actor: null,
+        actorKind: 'system',
+        brandId: input.brandId,
+        subject: made.rows[0]!.id,
+        outcome: 'success',
+        detail: { importId: input.importId, photoId: made.rows[0]!.id, sourceHost },
+      },
+      client,
+    )
     return { added: true as const, photoId: made.rows[0]!.id }
   })
 }
@@ -667,18 +875,47 @@ export async function activePhotos(client: PoolClient, brandId: string): Promise
   return found.rows
 }
 
-// The bytes of one photo of this brand that is in force, as base64 for a picture; null when it is not.
+// One photo of this brand as a picture needs it (its bytes as base64, its size and EXIF orientation). A photo that is
+// in force by default; `retiredToo` also reads a retired one, for redrawing a picture a post was already made on.
 export async function photoForPicture(
   client: PoolClient,
   brandId: string,
   photoId: string,
-): Promise<{ id: string; subject: string; mediaType: PhotoMime; base64: string } | null> {
-  const found = await client.query<{ id: string; subject: string; mime: PhotoMime; bytes: Buffer }>(
-    `select id, subject, mime, bytes from app.brand_photo where brand_id = $1 and id = $2 and status = 'active'`,
-    [brandId, photoId],
+  options: { retiredToo?: boolean } = {},
+): Promise<{
+  id: string
+  subject: string
+  alt: string
+  mediaType: PhotoMime
+  base64: string
+  width: number
+  height: number
+  orientation: number
+} | null> {
+  const found = await client.query<{
+    id: string
+    subject: string
+    alt: string
+    mime: PhotoMime
+    bytes: Buffer
+    width: number
+    height: number
+  }>(
+    `select id, subject, alt, mime, bytes, width, height from app.brand_photo
+      where brand_id = $1 and id = $2 and status = any($3::text[])`,
+    [brandId, photoId, options.retiredToo ? ['active', 'retired'] : ['active']],
   )
   const row = found.rows[0]
   return row
-    ? { id: row.id, subject: row.subject, mediaType: row.mime, base64: row.bytes.toString('base64') }
+    ? {
+        id: row.id,
+        subject: row.subject,
+        alt: row.alt,
+        mediaType: row.mime,
+        base64: row.bytes.toString('base64'),
+        width: row.width,
+        height: row.height,
+        orientation: photoOrientation(row.bytes),
+      }
     : null
 }

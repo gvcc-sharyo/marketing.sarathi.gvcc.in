@@ -23,6 +23,7 @@ import type { SettledHook } from '../jobs/service.ts'
 import { clip } from '../onboarding/input-text.ts'
 import { refusalInSavepoint } from './change-handlers.ts'
 import { activePhotos, photoForPicture } from '../photos/library.ts'
+import { storePicture } from '../photos/pictures.ts'
 import { staleCitation } from './invalidate.ts'
 import {
   aspectOf,
@@ -453,9 +454,15 @@ async function writePost(
   }
   const made = await pictureOf(winner)
   const svg = made.svg
-  const others = new Map<number, string>()
-  for (const [index, variant] of input.variants.entries())
-    if (index !== winnerIndex) others.set(index, (await pictureOf(variant)).svg)
+  // Each other variant is drawn when someone looks at it; only the photo it would use is kept (small).
+  const otherPhotos = new Map<number, { id: string; subject: string } | null>()
+  for (const [index, variant] of input.variants.entries()) {
+    if (index === winnerIndex) continue
+    const chosen = choosePhotoFor(library, variant, { factStatements, topic: slot.topic })
+    const found = chosen ? await photoForPicture(client, ctx.brandId, chosen.id) : null
+    otherPhotos.set(index, found ? { id: found.id, subject: found.subject } : null)
+  }
+  const pictureSha256 = await storePicture(client, ctx.brandId, svg)
   const payload = socialPostPayload(winner, {
     brandId: ctx.brandId,
     contentItemId: itemId,
@@ -463,6 +470,7 @@ async function writePost(
     brandName: input.brandName,
     facts: facts.rows.map((row) => ({ id: row.id, statement: row.statement, factHash: row.fact_hash })),
     visualAssetRef: assetRefOf(svg),
+    visualAlt: made.photo?.alt ?? null,
   })
   const actor = { kind: 'agent' as const, runId: ctx.runId }
   const version = await createVersion(client, deps, {
@@ -479,7 +487,8 @@ async function writePost(
           : [
               {
                 variant,
-                visual_svg: others.get(index) ?? '',
+                photoId: otherPhotos.get(index)?.id ?? null,
+                photoSubject: otherPhotos.get(index)?.subject ?? null,
                 scores: review.scores,
                 unsupportedWording: review.unsupportedWording,
                 unsafe: review.unsafe,
@@ -496,7 +505,7 @@ async function writePost(
         sources: sources.get(row.id) ?? [],
       })),
       reason: result.reason,
-      visual_svg: svg,
+      pictureSha256,
       // How the picture was made, for the labels the owner reads: by code, in the brand's colours or the standard ones.
       visual: {
         headline: winner.visual.headline,

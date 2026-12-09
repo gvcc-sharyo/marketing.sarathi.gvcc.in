@@ -53,7 +53,8 @@ describe('GET content/today', () => {
     expect(passed.caption).toBe('A caption that passed.')
     expect(passed.hashtags).toEqual(expect.any(Array))
     expect(passed.callToAction).toBe('Book a fitting')
-    expect(passed.thumbnail).toMatch(/^<svg /)
+    expect(passed.picture).toMatch(/\/versions\/[0-9a-f-]+\/picture$/)
+    expect(passed.thumbnail).toBeUndefined()
     expect(passed.day).toMatch(/^2026-12-0\d$/)
     expect(passed.waitingSince).toEqual(expect.any(String))
     // Passed first; then the ones that need a person.
@@ -208,7 +209,7 @@ describe('GET content/today', () => {
             body: [{ type: 'paragraph', text: 'Hi' }],
           },
           createdBy: { kind: 'system' },
-          provenance: { visual_svg: `<svg>${'x'.repeat(2000)}</svg>` },
+          provenance: { pictureSha256: 'a'.repeat(64), photoId: null },
         })
         await moveState(client, w.jobs, made.versionId, 'in_checks', { kind: 'system' })
         await moveState(client, w.jobs, made.versionId, 'awaiting_approval', { kind: 'system' })
@@ -220,7 +221,8 @@ describe('GET content/today', () => {
       const query = client.query.bind(client) as (...args: unknown[]) => Promise<{ rows: unknown[] }>
       ;(client as unknown as { query: unknown }).query = async (...args: unknown[]) => {
         const result = await query(...args)
-        if (typeof args[0] === 'string' && args[0].includes('visual_svg')) pictureRows += result.rows.length
+        if (typeof args[0] === 'string' && args[0].includes('payload_canonical'))
+          pictureRows += result.rows.length
         return result
       }
       return readToday(client, { brandId, now: TEST_NOW, seesBriefs: true })
@@ -228,5 +230,13 @@ describe('GET content/today', () => {
     expect(read.cards).toHaveLength(30)
     expect(read.more).toBe(3)
     expect(pictureRows).toBeLessThanOrEqual(30)
+    // Thirty cards with pictures are a small reply: addresses, never picture text or photo bytes.
+    const body = JSON.stringify(read)
+    expect(body.length).toBeLessThan(40_000)
+    expect(body).not.toContain('<svg')
+    expect(body).not.toContain('base64')
+    expect(
+      read.cards.every((c) => /\/content\/[0-9a-f-]+\/versions\/[0-9a-f-]+\/picture$/.test(c.picture ?? '')),
+    ).toBe(true)
   })
 })

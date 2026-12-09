@@ -36,6 +36,7 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
   const facts = new Map<string, string>()
   const slots = new Map<string, string>()
   const photos = new Map<string, string>()
+  const versions = new Map<string, string>()
   const rules = new Map<string, string>()
 
   beforeAll(async () => {
@@ -59,6 +60,23 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
         [brand],
       )
       items.set(brand, made.rows[0].id as string)
+      // A version with a stored picture and one other version, so the picture routes answer in the own brand.
+      const version = await stack.db.admin.query(
+        `with p as (
+           select jsonb_build_object('kind', 'social_post', 'brand_id', $1::uuid::text, 'content_item_id', $2::uuid::text)::text as t)
+         insert into app.content_version (brand_id, content_item_id, number, payload_canonical, hash, hash_scheme, provenance, created_by_kind)
+         select $1::uuid, $2::uuid, 1, p.t, 'sha256:' || encode(sha256(convert_to(p.t, 'UTF8')), 'hex'), 'cv1',
+                jsonb_build_object('pictureSha256', repeat('a', 64), 'alternatives',
+                  jsonb_build_array(jsonb_build_object('photoId', null, 'variant',
+                    jsonb_build_object('visual', jsonb_build_object('headline', 'Hello', 'subline', null))))),
+                'system' from p returning id`,
+        [brand, made.rows[0].id],
+      )
+      versions.set(brand, version.rows[0].id as string)
+      await stack.db.admin.query(
+        `insert into app.post_picture (brand_id, sha256, svg) values ($1, repeat('a', 64), '<svg xmlns="http://www.w3.org/2000/svg"/>')`,
+        [brand],
+      )
       const alert = await stack.db.admin.query(
         `insert into app.alert (brand_id, severity, kind) values ($1, 3, 'test') returning id`,
         [brand],
@@ -142,6 +160,8 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
       .replace(':ruleId', rules.get(brand) ?? SOME_USER)
       .replace(':slotId', slots.get(brand) ?? SOME_USER)
       .replace(':photoId', photos.get(brand) ?? SOME_USER)
+      .replace(':versionId', versions.get(brand) ?? SOME_USER)
+      .replace(':index', '0')
       .replace(/:[a-zA-Z]+/g, SOME_USER)
 
   it('finds the brand-scoped routes, so the checks below cannot pass on an empty list', () => {

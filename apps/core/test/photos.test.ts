@@ -211,12 +211,22 @@ describe('who may do what', () => {
     ).toBe(400)
     expect((await w.owner.request('POST', `${base(brandId)}/${id}/retire`, { body: {} })).status).toBe(200)
     expect((await w.owner.request('POST', `${base(brandId)}/${id}/retire`, { body: {} })).status).toBe(409)
+    const listed = (await w.owner.request('GET', base(brandId))).json
+    expect(listed.photos.map((x: { status: string }) => x.status)).toEqual(['retired'])
+    expect(listed.limits).toMatchObject({ live: 0, stored: 1 })
+    // A retired photo is deleted for good by its owner, and the audit says so.
+    expect((await w.owner.request('DELETE', `${base(brandId)}/${id}`)).status).toBe(200)
     expect((await w.owner.request('GET', base(brandId))).json.photos).toEqual([])
     const audit = await w.q(
       `select action from audit.log where brand_id = $1 and action like 'photo.%' order by seq`,
       [brandId],
     )
-    expect(audit.map((a) => a.action)).toEqual(['photo.added', 'photo.edited', 'photo.retired'])
+    expect(audit.map((a) => a.action)).toEqual([
+      'photo.added',
+      'photo.edited',
+      'photo.retired',
+      'photo.deleted',
+    ])
   })
 })
 
@@ -242,5 +252,21 @@ describe('one brand never sees another brand photo', () => {
     expect((await w.owner.request('GET', `${base(a.brandId)}/${id}/file`)).status).toBe(200)
     // The same picture may be in both libraries.
     expect((await upload(w.owner, b.brandId, makeJpeg())).status).toBe(201)
+  })
+
+  it('refuses a new photo once the library stores its total, retired ones included, and says so plainly', async () => {
+    const { brandId } = await w.fresh({ team: true })
+    const bytes = makeJpeg(900, 700, { comment: 'seed' })
+    await w.q(
+      `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source)
+       select $1, case when n <= 30 then 'active' else 'retired' end, $2::bytea, $3, 'image/jpeg', 900, 700,
+              md5(n::text) || md5(n::text), 'p', 'a', 'Product ' || n, 'uploaded' from generate_series(1, 100) n`,
+      [brandId, bytes, bytes.length],
+    )
+    const more = await upload(w.owner, brandId, makeJpeg(901, 701, { comment: 'one more' }))
+    expect(more.status).toBe(409)
+    expect(more.json.message ?? more.json.error?.message ?? JSON.stringify(more.json)).toMatch(
+      /100 photos in all/,
+    )
   })
 })

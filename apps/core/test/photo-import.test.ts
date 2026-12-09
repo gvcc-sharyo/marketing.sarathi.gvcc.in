@@ -210,6 +210,9 @@ describe('the worker side', () => {
     )
     expect(actions.map((a) => a.action)).toEqual([
       'photo.import_requested',
+      'photo.import_claimed',
+      'photo.candidate_added',
+      'photo.candidate_added',
       'photo.import_finished',
       'photo.added',
       'photo.candidate_discarded',
@@ -259,5 +262,156 @@ describe('the worker side', () => {
       first.id,
     ])
     expect((await claim()).import?.id).toBe(first.id)
+  })
+})
+
+describe('the brand image host', () => {
+  const IMG = 'pub-abc123.r2.dev'
+  const put = (client: ContentWorld['owner'], brandId: string, host: string | null) =>
+    client.request('PUT', `${base(brandId)}/image-host`, { body: { host } })
+  const hostOf = async (brandId: string) =>
+    (await w.owner.request('GET', base(brandId))).json.imageHost as string | null
+
+  beforeEach(async () => {
+    await w.q(
+      "update app.photo_import set status = 'failed', finished_at = now() where status in ('requested','working')",
+    )
+  })
+
+  it('is set by the platform owner only, kept lower case, and audited with from and to', async () => {
+    const { brandId } = await w.fresh({ team: true })
+    expect(await hostOf(brandId)).toBeNull()
+    for (const who of [w.admin, w.approver]) expect((await put(who, brandId, IMG)).status).toBe(403)
+    expect(await hostOf(brandId)).toBeNull()
+    const set = await put(w.owner, brandId, `https://${IMG.toUpperCase()}/`)
+    expect(set.status, JSON.stringify(set.json)).toBe(200)
+    expect(set.json.imageHost).toBe(IMG)
+    expect(await hostOf(brandId)).toBe(IMG)
+    // The same value again writes nothing; a change and a clear are audited.
+    expect((await put(w.owner, brandId, IMG)).status).toBe(200)
+    expect((await put(w.owner, brandId, 'images.example.com')).status).toBe(200)
+    expect((await put(w.owner, brandId, null)).status).toBe(200)
+    expect(await hostOf(brandId)).toBeNull()
+    const audit = await w.q(
+      `select detail from audit.log where brand_id = $1 and action = 'brand.image_host_set' order by seq`,
+      [brandId],
+    )
+    expect(audit.map((a) => a.detail)).toEqual([
+      { from: null, to: IMG },
+      { from: IMG, to: 'images.example.com' },
+      { from: 'images.example.com', to: null },
+    ])
+  })
+
+  it.each([
+    ['http://images.example.com', /https/],
+    ['https://u:p@images.example.com', /user name/],
+    ['images.example.com:8443', /port/],
+    ['images.example.com/pics', /folder/],
+    ['127.0.0.1', /number/],
+    ['localhost', /dot/],
+    ['db.internal', /public/],
+    ['r2.dev', /shared by many people/],
+    ['amazonaws.com', /shared by many people/],
+    ['github.io', /shared by many people/],
+  ])('refuses %s in plain words and keeps the old value', async (host, words) => {
+    const { brandId } = await w.fresh({ team: true })
+    const r = await put(w.owner, brandId, host)
+    expect(r.status).toBe(400)
+    expect(r.json.error.code).toBe('image_host_refused')
+    expect(r.json.error.message).toMatch(words)
+    expect(await hostOf(brandId)).toBeNull()
+  })
+
+  it("is one brand's own: another brand does not see it, and the column cannot be changed by the app role directly", async () => {
+    const a = await w.fresh({ team: true })
+    const b = await w.fresh({ team: true })
+    await put(w.owner, a.brandId, IMG)
+    expect(await hostOf(b.brandId)).toBeNull()
+    expect(
+      await w.q(`select count(*)::int as n from app.brand_image_host where brand_id = $1`, [b.brandId]),
+    ).toEqual([{ n: 0 }])
+  })
+
+  it('goes with the claim, and a candidate from exactly that host is taken, any other host is refused', async () => {
+    const { brandId } = await w.fresh({ team: true })
+    await put(w.owner, brandId, IMG)
+    await w.owner.request('POST', `${base(brandId)}/import`, {
+      body: { url: 'https://aztek.example/product/x' },
+    })
+    const claimed = (await (await workerFetch('/photo-imports/claim')).json()) as {
+      import: { id: string; imageHost: string | null; host: string }
+    }
+    expect(claimed.import).toMatchObject({ host: 'aztek.example', imageHost: IMG })
+    const ok = await give(
+      claimed.import.id,
+      brandId,
+      `https://${IMG}/a%20pic.jpg`,
+      makeJpeg(900, 700, { comment: 'one' }),
+    )
+    expect(ok.status).toBe(200)
+    expect(await ok.json()).toMatchObject({ added: true })
+    for (const bad of [
+      `https://x.${IMG}/a.jpg`,
+      'https://pub-other.r2.dev/a.jpg',
+      `https://${IMG}:8443/a.jpg`,
+      'https://evil.example/a.jpg',
+    ]) {
+      const r = await give(claimed.import.id, brandId, bad, makeJpeg(901, 700, { comment: 'two' }))
+      expect(r.status, bad).toBe(400)
+    }
+    const titles = await w.q(`select title, source_host from app.brand_photo where brand_id = $1`, [brandId])
+    expect(titles).toEqual([{ title: 'a pic.jpg', source_host: IMG }])
+  })
+
+  it('refuses a candidate from the image host when the brand has none set', async () => {
+    const { brandId } = await w.fresh({ team: true })
+    await w.owner.request('POST', `${base(brandId)}/import`, {
+      body: { url: 'https://aztek.example/product/x' },
+    })
+    const claimed = (await claim()).import!
+    const r = await give(
+      claimed.id,
+      brandId,
+      `https://${IMG}/a.jpg`,
+      makeJpeg(900, 700, { comment: 'three' }),
+    )
+    expect(r.status).toBe(400)
+  })
+
+  it('audits the claim, each candidate, and an import that went stale', async () => {
+    const { brandId } = await w.fresh({ team: true })
+    await w.owner.request('POST', `${base(brandId)}/import`, {
+      body: { url: 'https://aztek.example/product/x' },
+    })
+    const job = (await claim()).import!
+    await give(
+      job.id,
+      brandId,
+      'https://aztek.example/a%E0%A4%A.jpg',
+      makeJpeg(900, 700, { comment: 'four' }),
+    )
+    const actions = (
+      await w.q(`select action from audit.log where brand_id = $1 and action like 'photo.%' order by seq`, [
+        brandId,
+      ])
+    ).map((a) => a.action)
+    expect(actions).toEqual(['photo.import_requested', 'photo.import_claimed', 'photo.candidate_added'])
+    // A broken percent-escape in the address is kept as it is, not a crash.
+    expect((await w.q(`select title from app.brand_photo where brand_id = $1`, [brandId]))[0].title).toBe(
+      'a%E0%A4%A.jpg',
+    )
+    await w.q(`update app.photo_import set created_at = now() - interval '2 hours' where brand_id = $1`, [
+      brandId,
+    ])
+    const again = await w.owner.request('POST', `${base(brandId)}/import`, {
+      body: { url: 'https://aztek.example/q' },
+    })
+    expect(again.status).toBe(202)
+    const stale = await w.q(
+      `select detail from audit.log where brand_id = $1 and action = 'photo.import_finished'`,
+      [brandId],
+    )
+    expect(stale[0].detail).toMatchObject({ at: 'stale' })
   })
 })

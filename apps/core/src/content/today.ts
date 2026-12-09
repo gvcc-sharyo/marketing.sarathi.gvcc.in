@@ -23,8 +23,8 @@ export interface TodayCard {
   callToAction: string | null
   channel: string | null
   day: string | null
-  // The version's picture as an SVG text (made by code); null for anything that has none.
-  thumbnail: string | null
+  // The address of the version's picture (an image the platform serves with safe headers); null when it has none.
+  picture: string | null
   // A plain warning that does not block approval (a post with no photo of its product); null when there is none.
   warning: string | null
   check: { passed: boolean; reason: string | null }
@@ -64,7 +64,7 @@ interface VersionRow {
   first_text: string | null
   hashtags: unknown
   call_to_action: string | null
-  thumbnail: string | null
+  has_picture: boolean
   warning: string | null
   channel: string | null
   day: string | null
@@ -123,7 +123,7 @@ export async function readToday(
             v.payload_canonical::jsonb -> 'body' -> 0 ->> 'text' as first_text,
             v.payload_canonical::jsonb -> 'hashtags' as hashtags,
             v.payload_canonical::jsonb ->> 'call_to_action' as call_to_action,
-            v.provenance ->> 'visual_svg' as thumbnail,
+            (v.provenance ? 'pictureSha256' or v.provenance ? 'visual_svg') as has_picture,
             v.provenance -> 'visual' ->> 'photoWarning' as warning,
             sl.channel, sl.day::text as day,
             r.requested_at, v.created_at, r.overdue,
@@ -156,7 +156,9 @@ export async function readToday(
       callToAction: row.call_to_action,
       channel: row.channel,
       day: row.day,
-      thumbnail: row.thumbnail,
+      picture: row.has_picture
+        ? `/api/v1/brands/${brandId}/content/${row.item_id}/versions/${row.version_id}/picture`
+        : null,
       warning: row.warning ?? null,
       check: passed
         ? { passed: true, reason: null }
@@ -193,7 +195,7 @@ export async function readToday(
       callToAction: null,
       channel: slot.channel,
       day: slot.day,
-      thumbnail: null,
+      picture: null,
       warning: null,
       check: { passed: false, reason: slot.reason ?? 'No post could be made for this slot.' },
       waitingSince: iso(slot.at),
