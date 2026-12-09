@@ -114,6 +114,8 @@ export function PostBody({ version }: { version: Version }) {
         badge={edited ? undefined : 'Chosen'}
         writtenBy={edited ? EDITED : AI_WRITER}
         colours={colours}
+        photo={origin?.visual?.photo ? { subject: origin.visual.photoSubject ?? null } : null}
+        photoWarning={origin?.visual?.photoWarning ?? null}
       />
       <div className="stack">
         {origin?.reason ? (
@@ -150,6 +152,7 @@ export function PostBody({ version }: { version: Version }) {
             alt={alt}
             writtenBy={AI_WRITER}
             colours={colours}
+            photo={origin?.visual?.photo ? { subject: origin.visual.photoSubject ?? null } : null}
           />
           <div className="stack">
             <div>

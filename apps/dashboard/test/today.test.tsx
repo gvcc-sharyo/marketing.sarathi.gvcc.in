@@ -25,6 +25,7 @@ const card = (n: number, over: Record<string, unknown> = {}) => ({
   channel: 'instagram',
   day: '2026-12-08',
   thumbnail: SVG,
+  warning: null,
   check: { passed: true, reason: null },
   waitingSince: T,
   overdue: false,
@@ -95,6 +96,15 @@ describe('the Today block: cards', () => {
     expect(dom.text()).toContain('Needs your decision: It has a second call to action.')
     expect(dom.buttons('Approve')).toHaveLength(0)
     expect(dom.text()).toContain('Look closer')
+  })
+
+  it('says "No photo yet" on a post that has a text picture, and still lets it be approved', async () => {
+    await mountToday(today([card(1, { warning: 'No photo yet. This post uses a text picture because no photo in your library shows its product.' }), card(2)]))
+    const first = dom.host.querySelector('[data-item="a0000000-0000-4000-8000-000000000001"]')!
+    const second = dom.host.querySelector('[data-item="a0000000-0000-4000-8000-000000000002"]')!
+    expect(first.textContent).toContain('No photo yet')
+    expect(second.textContent).not.toContain('No photo yet')
+    expect(first.textContent).toContain('Approve')
   })
 
   it('gives a brief or any card that is not one-tap Look closer only', async () => {

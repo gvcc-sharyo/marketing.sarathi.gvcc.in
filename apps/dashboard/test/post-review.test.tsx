@@ -277,6 +277,112 @@ describe('the labels on a post review', () => {
   })
 })
 
+describe('the photo of a post', () => {
+  const withVisual = (visual: Record<string, unknown>) =>
+    postVersion({
+      provenance: { ...(postVersion().provenance as Record<string, unknown>), visual },
+    })
+
+  it('says the picture is the brand own photo, naming the product', () => {
+    const html = review(
+      withVisual({ headline: 'H', subline: null, colours: 'default', photo: true, photoId: 'p1', photoSubject: 'Degreaser 1L' }),
+    )
+    expect(html).toContain('Your own photo: Degreaser 1L. The words are added by code: no AI image')
+    expect(html).not.toContain('Picture made by code in')
+  })
+
+  it('shows the plain warning on a post with a text picture', () => {
+    const html = review(
+      withVisual({ headline: 'H', subline: null, colours: 'default', photo: false, photoWarning: 'No photo yet. Add one.' }),
+    )
+    expect(html).toContain('No photo yet. Add one.')
+    expect(html).toContain('data-picture="no-photo"')
+  })
+})
+
+describe('replacing the photo of a post, on the screen', () => {
+  const dom = new Dom()
+  beforeEach(() => dom.start())
+  afterEach(() => dom.stop())
+  const PHOTO = (n: number, over: Record<string, unknown> = {}) => ({
+    id: `d0000000-0000-4000-8000-00000000000${n}`,
+    status: 'active',
+    title: 't',
+    alt: `Alt ${n}`,
+    subject: `Product ${n}`,
+    mime: 'image/jpeg',
+    width: 800,
+    height: 600,
+    sizeBytes: 1,
+    source: 'uploaded',
+    sourceHost: null,
+    sourceUrl: null,
+    ...over,
+  })
+  const library = (photos: unknown[]) => ({ photos, import: null, limits: { live: photos.length, candidates: 0 } })
+  const current = () =>
+    postVersion({
+      provenance: {
+        ...(postVersion().provenance as Record<string, unknown>),
+        visual: { headline: 'H', subline: null, colours: 'default', photo: true, photoId: PHOTO(1).id, photoSubject: 'Product 1' },
+      },
+    })
+  const open = async (version: Version, role: 'approver' | 'owner' = 'approver') => {
+    dom.replies.push({ status: 200, body: itemOf(version) })
+    await dom.mount(<ItemScreen brandId={brandId} itemId={ITEM} />, sessionAs(role))
+  }
+
+  it('shows the library as pictures, marks the one in use, and sends only the version, hash and photo', async () => {
+    await open(current())
+    dom.replies.push({ status: 200, body: library([PHOTO(1), PHOTO(2)]) })
+    await dom.click('Replace the photo')
+    expect(dom.host.querySelectorAll('.photo-pick img')).toHaveLength(2)
+    expect(dom.text()).toContain('In use now')
+    expect((dom.host.querySelector(`[data-photo="${PHOTO(1).id}"]`) as HTMLButtonElement).disabled).toBe(true)
+    expect(dom.button('Use this photo').disabled).toBe(true)
+    ;(dom.host.querySelector(`[data-photo="${PHOTO(2).id}"]`) as HTMLButtonElement).click()
+    await dom.settle()
+    dom.replies.push(
+      { status: 201, body: { versionId: V2, number: 2, state: 'awaiting_approval', failed: [] } },
+      { status: 200, body: itemOf({ ...current(), state: 'superseded' }, postVersion({ id: V2, number: 2, state: 'awaiting_approval' })) },
+    )
+    await dom.click('Use this photo')
+    expect(dom.writes()).toEqual([
+      {
+        url: expect.stringContaining(`/content/${ITEM}/post-photo`),
+        method: 'POST',
+        body: { versionId: V1, hash: postVersion().hash, photoId: PHOTO(2).id },
+      },
+    ])
+    expect(dom.text()).toContain('The photo is replaced. Saved as version 2. All checks passed.')
+  })
+
+  it('says so when the library has no photo, and when the photo is gone', async () => {
+    await open(current())
+    dom.replies.push({ status: 200, body: library([]) })
+    await dom.click('Replace the photo')
+    expect(dom.text()).toContain('Your library has no photos yet.')
+    await dom.click('Cancel')
+
+    dom.replies.push({ status: 200, body: library([PHOTO(1), PHOTO(2)]) })
+    await dom.click('Replace the photo')
+    ;(dom.host.querySelector(`[data-photo="${PHOTO(2).id}"]`) as HTMLButtonElement).click()
+    await dom.settle()
+    dom.replies.push({
+      status: 409,
+      body: { error: { code: 'photo_not_available', message: 'That photo is not in your library any more. Choose another.' } },
+    })
+    await dom.click('Use this photo')
+    expect(dom.text()).toContain('That photo is not in your library any more.')
+  })
+
+  it('is not offered to a viewer', async () => {
+    dom.replies.push({ status: 200, body: itemOf(current()) })
+    await dom.mount(<ItemScreen brandId={brandId} itemId={ITEM} />, sessionAs('viewer'))
+    expect(dom.buttons('Replace the photo')).toHaveLength(0)
+  })
+})
+
 describe('the versions the writers made, as tabs', () => {
   const twoAlternatives = () => {
     const base = postVersion().provenance as { alternatives: Array<Record<string, unknown>> }

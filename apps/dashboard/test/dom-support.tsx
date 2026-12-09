@@ -31,6 +31,7 @@ export interface Call {
   url: string
   method: string
   body: unknown
+  headers?: Record<string, string>
 }
 
 export class Dom {
@@ -48,8 +49,15 @@ export class Dom {
     document.body.append(this.host)
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string, init: { method: string; body?: string }) => {
-        this.calls.push({ url, method: init.method, body: init.body ? JSON.parse(init.body) : undefined })
+      vi.fn(async (url: string, init: { method: string; body?: string | Blob; headers?: Record<string, string> }) => {
+        // A photo goes as raw bytes: its size is recorded, not its content.
+        const body =
+          typeof init.body === 'string'
+            ? JSON.parse(init.body)
+            : init.body
+              ? { bytes: init.body.size }
+              : undefined
+        this.calls.push({ url, method: init.method, body, ...(init.body && typeof init.body !== 'string' ? { headers: init.headers } : {}) })
         const next = this.replies.shift() ?? failure
         // A 204 has no body at all.
         return new Response(next.status === 204 ? null : JSON.stringify(next.body), { status: next.status })

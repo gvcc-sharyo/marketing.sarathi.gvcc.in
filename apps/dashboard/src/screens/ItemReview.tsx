@@ -5,6 +5,7 @@ import { EditForm } from './EditForm'
 import { formatTime, stateLabel, words } from './format'
 import { PostBody, PostFacts, provenanceOf } from './PostReview'
 import { PostEditForm } from './PostEditForm'
+import { ReplacePhoto } from './ReplacePhoto'
 import {
   BRIEF_KIND,
   BRIEF_OWNER_ONLY,
@@ -161,7 +162,7 @@ function failedReasons(version: Version): string[] {
     })
 }
 
-type Mode = 'none' | 'reject' | 'comment' | 'changes' | 'edit'
+type Mode = 'none' | 'reject' | 'comment' | 'changes' | 'edit' | 'photo'
 
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
@@ -210,6 +211,8 @@ export function ItemReview(props: {
   onEditPost: (shown: Version, values: PostEditValues) => void
   // Takes back an approval of a post while nothing has been sent.
   onUndo: (shown: Version) => void
+  // Puts another photo of the library on a post that waits; when left out the control is not offered.
+  onReplacePhoto?: (shown: Version, photoId: string) => void
 }) {
   const { brandId, item, canDecide, busy } = props
   const [mode, setMode] = useState<Mode>('none')
@@ -255,6 +258,11 @@ export function ItemReview(props: {
       Edit
     </button>
   )
+  const photoButton = props.onReplacePhoto ? (
+    <button className="btn" type="button" disabled={busy} onClick={() => toggle('photo')}>
+      Replace the photo
+    </button>
+  ) : null
   const rejectButton = (
     <button
       className="btn danger"
@@ -447,6 +455,16 @@ export function ItemReview(props: {
             />
           ) : null}
 
+          {canDecide && isPost && editable && mode === 'photo' && props.onReplacePhoto ? (
+            <ReplacePhoto
+              brandId={brandId}
+              currentPhotoId={provenanceOf(shown)?.visual?.photoId ?? null}
+              busy={busy}
+              onChoose={(photoId) => props.onReplacePhoto?.(shown, photoId)}
+              onCancel={() => setMode('none')}
+            />
+          ) : null}
+
           {canDecide && !isBrief && !isPost && mode === 'edit' ? (
             <EditForm
               initial={editValues(payload)}
@@ -492,6 +510,7 @@ export function ItemReview(props: {
                 {approveButton}
                 {changesButton}
                 {editable ? editButton : null}
+                {editable ? photoButton : null}
                 {rejectButton}
                 {commentButton}
                 {approvedPost ? undoButton : null}

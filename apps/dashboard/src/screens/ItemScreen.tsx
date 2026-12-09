@@ -17,6 +17,8 @@ import {
   reloadAfterWrite,
   RELOAD_HINT,
   postEditNotice,
+  postPhotoNotice,
+  replacePostPhoto,
   saveEdit,
   undoApproval,
   type ChangesReply,
@@ -157,6 +159,31 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
                 if (latest) setFresh(latest)
                 const said = e instanceof ApiError && e.code === 'stale_hash' ? STALE_EDIT : failure(e)
                 setError(moved && !latest ? `${said} ${RELOAD_HINT}` : said)
+                setBusy(false)
+              },
+            )
+          }}
+          onReplacePhoto={(shown, photoId) => {
+            setBusy(true)
+            setError(null)
+            replacePostPhoto(brandId, itemId, shown, photoId).then(
+              ({ revision, item: next }) => {
+                void reloadOverdue()
+                show(next, postPhotoNotice(revision))
+                setBusy(false)
+              },
+              async (e: unknown) => {
+                const moved =
+                  e instanceof ApiError && e.status === 409 && ['stale_hash', 'not_editable'].includes(e.code)
+                const latest = moved ? await reloadAfterWrite(brandId, itemId) : null
+                if (latest) setFresh(latest)
+                setError(
+                  e instanceof ApiError && ['photo_not_available', 'not_editable'].includes(e.code) && e.message
+                    ? e.message
+                    : e instanceof ApiError && e.code === 'stale_hash'
+                      ? 'This post changed while you were looking. The screen now shows the latest version.'
+                      : failure(e),
+                )
                 setBusy(false)
               },
             )

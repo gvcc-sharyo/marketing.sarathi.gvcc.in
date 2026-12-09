@@ -363,6 +363,8 @@ export const todayCard = z.strictObject({
   day: z.string().nullable(),
   // The post's picture as svg text; shown only as an image.
   thumbnail: z.string().nullable(),
+  // A plain warning that does not stop approval ("No photo yet ..."); null when there is none.
+  warning: z.string().nullable().default(null),
   check: z.strictObject({ passed: z.boolean(), reason: z.string().nullable() }),
   waitingSince: iso,
   overdue: z.boolean(),
@@ -813,6 +815,11 @@ export const postProvenance = z.looseObject({
       subline: z.string().nullish(),
       colours: z.enum(['brand', 'default']).optional(),
       photo: z.boolean().optional(),
+      // Which library photo the picture shows, how it was chosen, and the warning when none could be used.
+      photoId: z.string().optional(),
+      photoHow: z.enum(['model', 'subject', 'owner']).optional(),
+      photoSubject: z.string().optional(),
+      photoWarning: z.string().optional(),
     })
     .optional(),
   // Set on a version the person edited, and on the one an undo made.
@@ -876,3 +883,34 @@ export const planAgainReply = z.looseObject({
   planNote: z.string().nullable().default(null),
 })
 export const autoPlanReply = z.looseObject({ autoPlan: z.boolean() })
+
+// The photo library of a brand (GET /photos) and what one photo and one website search look like.
+export const photoView = z.looseObject({
+  id: z.string(),
+  status: z.enum(['candidate', 'active', 'retired']),
+  title: z.string(),
+  alt: z.string(),
+  subject: z.string(),
+  mime: z.string(),
+  width: z.number(),
+  height: z.number(),
+  sizeBytes: z.number(),
+  source: z.enum(['uploaded', 'imported']),
+  sourceHost: z.string().nullable(),
+  sourceUrl: z.string().nullable(),
+})
+export const photoImportView = z.looseObject({
+  id: z.string(),
+  url: z.string(),
+  status: z.enum(['requested', 'working', 'done', 'failed']),
+  message: z.string().nullable(),
+  found: z.number(),
+})
+export const photosReply = z.looseObject({
+  photos: z.array(photoView),
+  import: photoImportView.nullable(),
+  limits: z.looseObject({ live: z.number(), candidates: z.number() }),
+})
+export const photoReply = z.looseObject({ photo: photoView })
+export const photoImportReply = z.looseObject({ import: photoImportView })
+export const okReply = z.looseObject({ ok: z.literal(true) })

@@ -98,6 +98,11 @@ function CardRow(props: {
           </span>
           <span className="muted small">{`Waiting ${waitedFor(card.waitingSince, props.now)}`}</span>
         </div>
+        {card.warning ? (
+          <p className="small warntext" data-warning="photo">
+            {card.warning.startsWith('No photo yet') ? 'No photo yet' : card.warning}
+          </p>
+        ) : null}
         {props.note ? (
           <p className="small" role="status">
             {props.note}

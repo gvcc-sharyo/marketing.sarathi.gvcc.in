@@ -25,6 +25,9 @@ export function PostPreview(props: {
   writtenBy?: string
   // Whether the picture used the brand's own colours; a post made before the colour setting used the standard ones.
   colours?: 'brand' | 'default'
+  // The picture is the brand's own photo (the product it shows), and the warning when no photo could be used.
+  photo?: { subject: string | null } | null
+  photoWarning?: string | null
 }) {
   const { post, svg } = props
   const tags = post.hashtags ?? []
@@ -50,11 +53,22 @@ export function PostPreview(props: {
         {tags.length > 0 ? <p className="phone-tags">{tags.join(' ')}</p> : null}
         {post.call_to_action ? <p className="phone-cta">{post.call_to_action}</p> : null}
       </figcaption>
-      {svg ? (
+      {svg && props.photo ? (
+        <p className="phone-origin muted tiny" data-picture="photo">
+          {props.photo.subject
+            ? `Your own photo: ${props.photo.subject}. The words are added by code: no AI image`
+            : 'Your own photo. The words are added by code: no AI image'}
+        </p>
+      ) : svg ? (
         <p className="phone-origin muted tiny">
           {props.colours === 'brand'
             ? "Picture made by code in the brand's colours: no AI image"
             : 'Picture made by code in the standard colours: no AI image'}
+        </p>
+      ) : null}
+      {props.photoWarning ? (
+        <p className="callout warn small phone-warning" data-picture="no-photo">
+          {props.photoWarning}
         </p>
       ) : null}
     </figure>
