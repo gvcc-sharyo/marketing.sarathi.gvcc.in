@@ -2202,3 +2202,87 @@ a.inherit {
   object-fit: cover;
   border-radius: var(--radius-m);
 }
+
+/* Folded panels of the review screen (checks, facts, history): a clear heading, closed until asked for. */
+details.fold > summary.ph {
+  cursor: pointer;
+  list-style: none;
+  min-height: 44px;
+  border-bottom: 0;
+}
+details.fold > summary.ph::-webkit-details-marker {
+  display: none;
+}
+details.fold > summary.ph::after {
+  content: '+';
+  font-weight: 600;
+  margin-left: 4px;
+}
+details.fold[open] > summary.ph {
+  border-bottom: 1px solid var(--line-2);
+}
+details.fold[open] > summary.ph::after {
+  content: '\2212';
+}
+details.fold > summary.ph:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: -2px;
+}
+
+/* The version history: a version is a button that shows it; a comment stays under its version. */
+.history .hist-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.history .hist-pick {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 4px 6px;
+  border-radius: var(--radius-s, 6px);
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.history .hist-pick:hover,
+.history .hist.active .hist-pick {
+  background: var(--panel-2, rgba(0, 0, 0, 0.05));
+}
+.history .hist-comment {
+  margin: 2px 6px 6px;
+  overflow-wrap: anywhere;
+}
+.history > li.hist {
+  display: block;
+}
+
+/* Two versions side by side; stacked on a phone. */
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+@media (max-width: 760px) {
+  .compare-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.compare-words {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.compare-words mark {
+  background: #fde68a;
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+.new-after-comment {
+  display: inline-block;
+  font-size: 12px;
+}

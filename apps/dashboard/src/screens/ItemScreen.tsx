@@ -18,7 +18,11 @@ import {
   RELOAD_HINT,
   postEditNotice,
   postFinishedNotice,
+  platformPictureNotice,
   postPhotoNotice,
+  reuseNotice,
+  reuseVersion,
+  usePlatformPostPicture,
   replacePostPhoto,
   saveEdit,
   undoApproval,
@@ -216,6 +220,58 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
                     ? e.message
                     : e instanceof ApiError && e.code === 'stale_hash'
                       ? 'This post changed while you were looking. The screen now shows the latest version.'
+                      : failure(e),
+                )
+                setBusy(false)
+              },
+            )
+          }}
+          onUsePlatformPicture={(shown) => {
+            setBusy(true)
+            setError(null)
+            usePlatformPostPicture(brandId, itemId, shown).then(
+              ({ revision, item: next }) => {
+                void reloadOverdue()
+                show(next, platformPictureNotice(revision))
+                setBusy(false)
+              },
+              async (e: unknown) => {
+                const moved =
+                  e instanceof ApiError && e.status === 409 && ['stale_hash', 'not_editable'].includes(e.code)
+                const latest = moved ? await reloadAfterWrite(brandId, itemId) : null
+                if (latest) setFresh(latest)
+                setError(
+                  e instanceof ApiError && e.code === 'stale_hash'
+                    ? 'This post changed while you were looking. The screen now shows the latest version.'
+                    : e instanceof ApiError && ['not_editable', 'not_finished'].includes(e.code) && e.message
+                      ? e.message
+                      : failure(e),
+                )
+                setBusy(false)
+              },
+            )
+          }}
+          onReuse={(newest, from) => {
+            setBusy(true)
+            setError(null)
+            reuseVersion(brandId, itemId, newest, from).then(
+              ({ revision, item: next }) => {
+                void reloadOverdue()
+                show(next, reuseNotice(revision, from.number))
+                setBusy(false)
+              },
+              async (e: unknown) => {
+                const moved =
+                  e instanceof ApiError && e.status === 409 && ['stale_hash', 'not_editable'].includes(e.code)
+                const latest = moved ? await reloadAfterWrite(brandId, itemId) : null
+                if (latest) setFresh(latest)
+                setError(
+                  e instanceof ApiError && e.code === 'stale_hash'
+                    ? 'This post changed while you were looking. The screen now shows the latest version.'
+                    : e instanceof ApiError &&
+                        ['not_editable', 'already_newest'].includes(e.code) &&
+                        e.message
+                      ? e.message
                       : failure(e),
                 )
                 setBusy(false)

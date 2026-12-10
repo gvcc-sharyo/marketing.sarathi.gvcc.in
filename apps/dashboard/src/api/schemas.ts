@@ -283,6 +283,7 @@ export const contentListItem = z.strictObject({
   overdue: z.boolean(),
   requestedAt: iso.nullable(),
   createdAt: iso.nullable(),
+  afterComment: z.boolean().optional(),
 })
 
 export const contentListReply = z.strictObject({ items: z.array(contentListItem) })
@@ -328,6 +329,8 @@ export const contentVersion = z.strictObject({
   }),
   createdAt: iso,
   checks: z.array(checkResult),
+  // What the approver wrote when they asked for changes to this version, if they did.
+  changeRequest: z.strictObject({ comment: z.string(), at: iso, by: z.string() }).nullable().optional(),
 })
 
 export const contentItemReply = z.strictObject({
@@ -367,6 +370,8 @@ export const todayCard = z.strictObject({
   warning: z.string().nullable().default(null),
   // The picture is a finished picture of the owner's: its words are in it and the platform did not check them.
   finished: z.boolean().default(false),
+  // The version was written after the owner's comment on the one before it.
+  afterComment: z.boolean().optional(),
   check: z.strictObject({ passed: z.boolean(), reason: z.string().nullable() }),
   waitingSince: iso,
   overdue: z.boolean(),
@@ -829,6 +834,14 @@ export const postProvenance = z.looseObject({
       // A finished picture of the owner's (made elsewhere, its words in it), used exactly as it is.
       finished: z.boolean().optional(),
       finishedId: z.string().optional(),
+      // The platform's own picture options in force (fixed lists), and, on a post that kept the owner's finished
+      // picture after a comment about the picture, what the comment asked for.
+      background: z.string().optional(),
+      layout: z.string().optional(),
+      finishedKept: z.boolean().optional(),
+      asked: z
+        .object({ background: z.string().nullable().optional(), layout: z.string().nullable().optional() })
+        .optional(),
     })
     .optional(),
   // Set on a version the person edited, and on the one an undo made.

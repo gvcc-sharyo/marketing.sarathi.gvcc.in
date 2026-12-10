@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { EditForm } from './EditForm'
 import { formatTime, stateLabel, words } from './format'
+import { ItemCompare } from './ItemCompare'
 import { PostBody, PostFacts, provenanceOf, versionAddress } from './PostReview'
 import { PostEditForm } from './PostEditForm'
 import { FinishedPicture } from './FinishedPicture'
@@ -11,6 +12,7 @@ import {
   BRIEF_KIND,
   BRIEF_OWNER_ONLY,
   POST_KIND,
+  POST_WRITER_WORKING,
   editValues,
   keywordsOf,
   TEXT_MAX,
@@ -72,15 +74,15 @@ function author(version: Version): string {
 function Checks({ version }: { version: Version }) {
   const failed = version.checks.some((c) => c.passed === false)
   return (
-    <div className="panel">
-      <div className="ph">
+    <details className="panel fold" open={failed}>
+      <summary className="ph">
         <h3>Checks</h3>
         {version.checks.length > 0 ? (
           <span className={`tag sp ${failed ? 'danger' : 'ok'}`}>
             {failed ? 'Checks failed' : 'All passed'}
           </span>
         ) : null}
-      </div>
+      </summary>
       <div className="pb">
         {version.checks.length === 0 ? (
           <p className="muted small">No check has run on this version yet.</p>
@@ -121,31 +123,65 @@ function Checks({ version }: { version: Version }) {
           })
         )}
       </div>
-    </div>
+    </details>
   )
 }
 
-function History({ item }: { item: ContentItem }) {
+// The version history: every version can be looked at (it is shown in place of the newest, clearly labelled) and,
+// for a post, put beside another one. What the approver wrote when they asked for changes stays under its version.
+function History(props: {
+  item: ContentItem
+  viewedId: string
+  compareId: string | null
+  canCompare: boolean
+  onView: (id: string) => void
+  onCompare: (id: string) => void
+}) {
+  const { item } = props
   const newest = [...item.versions].reverse()
+  const latest = shownVersion(item)
   return (
-    <div className="panel">
-      <div className="ph">
+    <details className="panel fold">
+      <summary className="ph">
         <h3>Version history</h3>
-      </div>
-      <ul className="list">
+        <span className="tag plain sp">{`${item.versions.length} ${item.versions.length === 1 ? 'version' : 'versions'}`}</span>
+      </summary>
+      <ul className="list history">
         {newest.map((v) => (
-          <li key={v.id}>
-            <div>
-              <b>{`Version ${v.number}`}</b>
-              <div className="muted small">
-                {`${stateLabel(v.state)} · ${author(v)} · ${formatTime(v.createdAt)}`}
-              </div>
+          <li key={v.id} className={v.id === props.viewedId ? 'hist active' : 'hist'}>
+            <div className="hist-row">
+              <button
+                className="hist-pick"
+                type="button"
+                aria-pressed={v.id === props.viewedId}
+                onClick={() => props.onView(v.id)}
+              >
+                <b>{`Version ${v.number}`}</b>
+                {v.id === latest?.id ? <span className="tag plain">Newest</span> : null}
+                <span className="muted small block">
+                  {`${stateLabel(v.state)} · ${author(v)} · ${formatTime(v.createdAt)}`}
+                </span>
+              </button>
+              {props.canCompare && v.id !== props.viewedId ? (
+                <button
+                  className="btn sm"
+                  type="button"
+                  aria-pressed={v.id === props.compareId}
+                  aria-label={`Compare version ${v.number}`}
+                  onClick={() => props.onCompare(v.id)}
+                >
+                  Compare
+                </button>
+              ) : null}
+              <code className="small">{hashPrefix(v.hash)}</code>
             </div>
-            <code className="sp small">{hashPrefix(v.hash)}</code>
+            {v.changeRequest ? (
+              <p className="muted small hist-comment">{`Change request: "${v.changeRequest.comment}"`}</p>
+            ) : null}
           </li>
         ))}
       </ul>
-    </div>
+    </details>
   )
 }
 
@@ -161,6 +197,27 @@ function failedReasons(version: Version): string[] {
           : null
       return typeof reason === 'string' && reason ? reason : (CHECK_NAMES[c.name] ?? words(c.name))
     })
+}
+
+const BACKGROUND_WORDS: Record<string, string> = {
+  brand: "the brand's dark background",
+  light: 'a light background',
+  accent: "the brand's amber background",
+  navy: 'a deep navy background',
+}
+const LAYOUT_WORDS: Record<string, string> = {
+  photo_band: 'the photo big with the words on a band at the foot',
+  studio: 'the headline on top with the product centred',
+  split: 'the photo on the left with the words on the right',
+  photo_only: 'the photo alone with a small caption strip',
+}
+// What a comment about the picture asked for, in plain words; null when it asked for nothing.
+function asksOf(asked: { background?: string | null; layout?: string | null } | undefined): string | null {
+  const parts = [
+    asked?.background ? BACKGROUND_WORDS[asked.background] : undefined,
+    asked?.layout ? LAYOUT_WORDS[asked.layout] : undefined,
+  ].filter((part): part is string => part !== undefined)
+  return parts.length === 0 ? null : parts.join(' and ')
 }
 
 type Mode = 'none' | 'reject' | 'comment' | 'changes' | 'edit' | 'photo' | 'finished'
@@ -218,12 +275,19 @@ export function ItemReview(props: {
   onReplacePhoto?: (shown: Version, photoId: string) => void
   // Uses a finished picture of the library exactly as it is; when left out the control is not offered.
   onUseFinished?: (shown: Version, photoId: string) => void
+  // "Make this post with the platform's own picture instead", for a post that kept the owner's finished picture.
+  onUsePlatformPicture?: (shown: Version) => void
+  // "Use this version again": the older version becomes the next one, through the same checks.
+  onReuse?: (newest: Version, from: Version) => void
 }) {
   const { brandId, item, canDecide, busy } = props
   const [mode, setMode] = useState<Mode>('none')
   const [reason, setReason] = useState('')
   const [comment, setComment] = useState('')
   const [changes, setChanges] = useState('')
+  // A version of the history looked at in place of the newest, and one put beside it (reading only).
+  const [viewing, setViewing] = useState<string | null>(null)
+  const [compare, setCompare] = useState<string | null>(null)
   // After a decision the result is at the top of a long page while the person pressed a button at the bottom:
   // bring it into view and put the focus on it, so the screen never looks as if it had not answered.
   const said = useRef<HTMLDivElement>(null)
@@ -251,9 +315,15 @@ export function ItemReview(props: {
     return <p className="muted">This item has no version yet.</p>
   }
   const payload = shown.payload
+  // What is on screen to read: the newest version, or the one picked in the history. Everything that decides or
+  // changes (the bar, the forms) stays on the newest: an older version can never be approved from here.
+  const viewed = (viewing === null ? undefined : item.versions.find((v) => v.id === viewing)) ?? shown
+  const looking = viewed.id !== shown.id
+  const beside = compare === null ? null : (item.versions.find((v) => v.id === compare) ?? null)
+  const seen = viewed.payload
   const isBrief = item.kind === BRIEF_KIND
   const isPost = item.kind === POST_KIND
-  const keywords = keywordsOf(payload)
+  const keywords = keywordsOf(seen)
   const awaiting = shown.state === 'awaiting_approval'
   // A post can be edited while it waits or failed its checks; after that it is decided, sent or replaced.
   const editable = shown.state === 'awaiting_approval' || shown.state === 'check_failed'
@@ -350,11 +420,11 @@ export function ItemReview(props: {
       </div>
       <div className="page-head">
         <div>
-          <h1>{payload.title ?? 'Untitled item'}</h1>
-          <p>{`${words(item.kind)} · version ${shown.number} of ${item.versions.length} · ${author(shown)}`}</p>
+          <h1>{seen.title ?? 'Untitled item'}</h1>
+          <p>{`${words(item.kind)} · version ${viewed.number} of ${item.versions.length} · ${author(viewed)}`}</p>
         </div>
         <div className="actions">
-          <span className={`tag ${stateTone(shown.state)}`}>{stateLabel(shown.state)}</span>
+          <span className={`tag ${stateTone(viewed.state)}`}>{stateLabel(viewed.state)}</span>
         </div>
       </div>
       {props.notice ? (
@@ -380,21 +450,87 @@ export function ItemReview(props: {
         </div>
       ) : null}
 
+      {isPost && shown.state === 'rejected' && (shown.changeRequest ?? null) !== null && !looking ? (
+        <div className="callout mb-4" role="status" data-testid="writer-working">
+          {POST_WRITER_WORKING}
+        </div>
+      ) : null}
+
+      {looking ? (
+        <div className="callout warn mb-4 old-version" role="status" data-testid="old-version">
+          <b>{`Version ${viewed.number}, not the one waiting.`}</b>
+          <span className="block">
+            {`The newest is version ${shown.number} (${stateLabel(shown.state).toLowerCase()}). Nothing can be approved from this view.`}
+          </span>
+          <span className="row mt-2">
+            <button
+              className="btn sm"
+              type="button"
+              onClick={() => {
+                setViewing(null)
+                setCompare(null)
+              }}
+            >
+              Back to the newest
+            </button>
+            {canDecide && isPost && editable && props.onReuse ? (
+              <button
+                className="btn sm"
+                type="button"
+                disabled={busy}
+                onClick={() => props.onReuse?.(shown, viewed)}
+              >
+                Use this version again
+              </button>
+            ) : null}
+          </span>
+        </div>
+      ) : null}
+
+      {!looking && isPost && editable && provenanceOf(shown)?.visual?.finishedKept === true ? (
+        <div className="callout mb-4" role="status" data-testid="finished-kept">
+          <b>Your finished picture was kept.</b>
+          <span className="block">
+            {asksOf(provenanceOf(shown)?.visual?.asked) !== null
+              ? `Your comment asked for ${asksOf(provenanceOf(shown)?.visual?.asked)}. The platform does not draw over a finished picture. To change a finished picture, upload another one with Use a finished picture, or let the platform make the picture.`
+              : 'The platform does not draw over a finished picture. To change a finished picture, upload another one with Use a finished picture, or let the platform make the picture.'}
+          </span>
+          {canDecide && props.onUsePlatformPicture ? (
+            <button
+              className="btn sm mt-2"
+              type="button"
+              disabled={busy}
+              onClick={() => props.onUsePlatformPicture?.(shown)}
+            >
+              Make this post with the platform&apos;s own picture instead
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="split wide-r">
         <div className="stack-l">
           <section aria-labelledby="h-preview">
             <h2 id="h-preview" className="subhead">
               As it will appear
             </h2>
-            {isPost ? (
-              <PostBody version={shown} brandId={brandId} itemId={item.id} />
+            {isPost && beside !== null ? (
+              <ItemCompare
+                brandId={brandId}
+                itemId={item.id}
+                left={viewed}
+                right={beside}
+                onClose={() => setCompare(null)}
+              />
+            ) : isPost ? (
+              <PostBody key={viewed.id} version={viewed} brandId={brandId} itemId={item.id} />
             ) : (
               <article className="panel pad preview">
-                {payload.title ? <h3 className="preview-title">{payload.title}</h3> : null}
+                {seen.title ? <h3 className="preview-title">{seen.title}</h3> : null}
                 {/* A brief's one-line positioning statement: part of what the owner approves, so always shown. */}
-                {isBrief && payload.summary ? <p className="strong">{payload.summary}</p> : null}
-                {isBrief ? <BriefBody body={payload.body ?? []} /> : null}
-                {!isBrief && payload.summary ? <p>{payload.summary}</p> : null}
+                {isBrief && seen.summary ? <p className="strong">{seen.summary}</p> : null}
+                {isBrief ? <BriefBody body={seen.body ?? []} /> : null}
+                {!isBrief && seen.summary ? <p>{seen.summary}</p> : null}
                 {!isBrief && keywords.length > 0 ? (
                   <>
                     <p className="muted small mt-4">Keywords</p>
@@ -563,13 +699,39 @@ export function ItemReview(props: {
         </div>
 
         <div className="stack-l">
-          <Checks version={shown} />
-          {isPost ? <PostFacts version={shown} /> : null}
-          <History item={item} />
+          <Checks version={viewed} />
+          {isPost ? <PostFacts version={viewed} /> : null}
+          <History
+            item={item}
+            viewedId={viewed.id}
+            compareId={beside?.id ?? null}
+            canCompare={isPost}
+            onView={(id) => {
+              setViewing(id === shown.id ? null : id)
+              setCompare(null)
+            }}
+            onCompare={(id) => setCompare((now) => (now === id ? null : id))}
+          />
         </div>
       </div>
 
-      {canDecide ? (
+      {canDecide && looking ? (
+        <div className="actionbar post-actions">
+          <span className="muted small">{`You are looking at version ${viewed.number}. It is not the one waiting for a decision.`}</span>
+          <span className="sp row">
+            <button
+              className="btn sm"
+              type="button"
+              onClick={() => {
+                setViewing(null)
+                setCompare(null)
+              }}
+            >
+              Back to the newest
+            </button>
+          </span>
+        </div>
+      ) : canDecide ? (
         <div className={isPost ? 'actionbar post-actions' : 'actionbar'}>
           <span className="muted small">
             {isPost ? (

@@ -98,6 +98,11 @@ function CardRow(props: {
           </span>
           <span className="muted small">{`Waiting ${waitedFor(card.waitingSince, props.now)}`}</span>
         </div>
+        {card.afterComment ? (
+          <span className="tag ok new-after-comment" data-marker="after-comment">
+            New version after your comment
+          </span>
+        ) : null}
         {card.finished ? (
           <p className="small warntext" data-warning="finished">
             Check the words in the picture yourself.

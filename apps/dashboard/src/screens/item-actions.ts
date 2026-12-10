@@ -61,9 +61,14 @@ export function changesNotice(kind: string, reply: ChangesReply): string {
   return `Comment saved. The next version could not be started${why ? ` (${why})` : ''}. Write it again from onboarding.`
 }
 
+// Said after an ask for changes on a post, and for as long as the post waits for the writer (the screen shows it
+// from the data too, so a reload still says it).
+export const POST_WRITER_WORKING =
+  'The writer is working on your comment. A new version will appear here and in the inbox.'
+
 // A post written again from the comment, or why it was not: the owner then plans the week again or writes it.
 function postChangesNotice(reply: ChangesReply): string {
-  if (reply.runId) return 'Your comment was sent. A new version of the post will come back to your inbox.'
+  if (reply.runId) return POST_WRITER_WORKING
   if (reply.notStarted === REVISION_LIMIT)
     return 'Comment saved. You have asked for changes three times. Write this one yourself or plan the week again.'
   const why = reply.notStarted ? POST_NOT_STARTED[reply.notStarted] : undefined
@@ -363,6 +368,57 @@ export async function useFinishedPostPicture(
     },
   )
   return { revision, item: await reloadAfterWrite(brandId, itemId) }
+}
+
+// Makes a post on a finished picture with the platform's own picture, with the choices from the fixed lists (or the
+// ones the comment asked, when none are given): a new version, checked again.
+export async function usePlatformPostPicture(
+  brandId: string,
+  itemId: string,
+  shown: Pick<Version, 'id' | 'hash'>,
+  choice: { background?: string | null; layout?: string | null } = {},
+): Promise<{ revision: PostRevision; item: ContentItem | null }> {
+  const revision = await api(
+    postRevisionReply,
+    'POST',
+    `${itemPath(brandId, itemId)}/post-platform-picture`,
+    {
+      versionId: shown.id,
+      hash: shown.hash,
+      ...choice,
+    },
+  )
+  return { revision, item: await reloadAfterWrite(brandId, itemId) }
+}
+
+// Makes an older version the next one: through the same checks, nothing approved. `newest` is the version the person
+// saw as waiting; `from` the older one.
+export async function reuseVersion(
+  brandId: string,
+  itemId: string,
+  newest: Pick<Version, 'id' | 'hash'>,
+  from: Pick<Version, 'id'>,
+): Promise<{ revision: PostRevision; item: ContentItem | null }> {
+  const revision = await api(postRevisionReply, 'POST', `${itemPath(brandId, itemId)}/post-reuse`, {
+    versionId: newest.id,
+    hash: newest.hash,
+    fromVersionId: from.id,
+  })
+  return { revision, item: await reloadAfterWrite(brandId, itemId) }
+}
+
+export function platformPictureNotice(revision: PostRevision): string {
+  if (revision.state === 'awaiting_approval')
+    return `The post now has the platform's own picture. Saved as version ${revision.number}. All checks passed.`
+  const why = revision.failed.length > 0 ? `: ${revision.failed.join(' ')}` : ''
+  return `The post now has the platform's own picture. Saved as version ${revision.number}, but it needs your decision${why}`
+}
+
+export function reuseNotice(revision: PostRevision, from: number): string {
+  if (revision.state === 'awaiting_approval')
+    return `Version ${from} is used again. Saved as version ${revision.number}. The checks ran again and all passed. Nothing is approved yet.`
+  const why = revision.failed.length > 0 ? `: ${revision.failed.join(' ')}` : ''
+  return `Version ${from} is used again. Saved as version ${revision.number}, but it needs your decision${why}`
 }
 
 export function postFinishedNotice(revision: PostRevision): string {

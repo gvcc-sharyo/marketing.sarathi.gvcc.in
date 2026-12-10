@@ -92,9 +92,9 @@ test('the platform owner plans the week, reads a post and approves it', async ({
   await page.getByLabel('What should change?').fill('Make it shorter.')
   await page.getByRole('button', { name: 'Send the comment' }).click()
   await expect(
-    page
-      .getByRole('status')
-      .filter({ hasText: 'Your comment was sent. A new version of the post will come back to your inbox.' }),
+    page.getByRole('status').filter({
+      hasText: 'The writer is working on your comment. A new version will appear here and in the inbox.',
+    }),
   ).toBeVisible()
   await expect(async () => {
     await page.goto(`/b/${brandId}/content`)
