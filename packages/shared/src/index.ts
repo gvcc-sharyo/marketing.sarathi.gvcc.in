@@ -105,6 +105,7 @@ export {
   ownSiteHost,
   photoUrlProblem,
   PHOTO_MAX_BYTES,
+  FINISHED_MAX_BYTES,
   PHOTO_MAX_CANDIDATES,
   PHOTO_MAX_LIVE,
   PHOTO_MAX_STORED,
@@ -154,6 +155,8 @@ export {
   DEFAULT_POST_COLOURS,
   coverBox,
   renderPostSvg,
+  renderFinishedSvg,
+  FINISHED_MAX_BASE64,
   type PhotoInput,
   type PostColours,
 } from './post-visual.ts'

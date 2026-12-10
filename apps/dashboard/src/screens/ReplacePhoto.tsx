@@ -18,7 +18,8 @@ export function ReplacePhoto(props: {
   const { brandId } = props
   const loaded = useLoad(() => api(photosReply, 'GET', `/brands/${brandId}/photos`), brandId)
   const [picked, setPicked] = useState<string | null>(null)
-  const active = loaded.data?.photos.filter((photo) => photo.status === 'active') ?? []
+  const active =
+    loaded.data?.photos.filter((photo) => photo.status === 'active' && photo.kind === 'photo') ?? []
   return (
     <section className="panel pad stack" aria-labelledby="h-replace-photo">
       <h3 id="h-replace-photo" className="strong">

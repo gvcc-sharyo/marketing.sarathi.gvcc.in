@@ -152,6 +152,34 @@ export function renderPostSvg(input: {
   ].join('\n')
 }
 
+// A finished picture (made elsewhere, with its words already in it) may be this long once encoded: 3 MB of file.
+export const FINISHED_MAX_BASE64 = 4_300_000
+
+// The finished picture, used exactly as it is: it covers the whole frame (cropped like CSS cover when its ratio is
+// not the frame's; the frame itself clips what overflows) and nothing is drawn over it: no band, no fade, no line, no text. It travels inside the SVG as a data address.
+export function renderFinishedSvg(input: {
+  mediaType: PhotoInput['mediaType']
+  base64: string
+  width?: number
+  height?: number
+  orientation?: number
+  aspect?: 'square' | 'portrait'
+}): string {
+  if (
+    !PHOTO_TYPES.has(input.mediaType) ||
+    input.base64.length > FINISHED_MAX_BASE64 ||
+    !BASE64.test(input.base64)
+  )
+    throw new Error('not a picture that can be used')
+  const height = input.aspect === 'portrait' ? 1350 : SIZE
+  const cover = coverBox(input, SIZE, height)
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${height}" viewBox="0 0 ${SIZE} ${height}">`,
+    `<image ${cover.x} ${cover.y} ${cover.w} ${cover.h} preserveAspectRatio="xMidYMid slice" href="data:${input.mediaType};base64,${input.base64}"/>`,
+    `</svg>`,
+  ].join('\n')
+}
+
 const FADE = 70
 
 // Where the photo goes so that it covers the area above the band (like CSS cover): its box keeps the ratio of the

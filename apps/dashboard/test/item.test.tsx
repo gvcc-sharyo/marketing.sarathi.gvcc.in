@@ -483,3 +483,17 @@ describe('editing', () => {
     ])
   })
 })
+
+describe('the bar of a decided brief', () => {
+  it('says what became of it, in plain words', () => {
+    for (const [state, words] of [
+      ['approved', 'Approved. Nothing is published in this phase.'],
+      ['rejected', 'Rejected. The reason is kept with the decision.'],
+      ['superseded', 'Replaced by a newer version.'],
+    ] as const) {
+      const html = review(state)
+      expect(html, state).toContain(words)
+      expect(html, state).not.toContain('You are deciding on')
+    }
+  })
+})

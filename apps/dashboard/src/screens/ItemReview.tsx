@@ -1,10 +1,11 @@
 'use client'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { EditForm } from './EditForm'
 import { formatTime, stateLabel, words } from './format'
 import { PostBody, PostFacts, provenanceOf, versionAddress } from './PostReview'
 import { PostEditForm } from './PostEditForm'
+import { FinishedPicture } from './FinishedPicture'
 import { ReplacePhoto } from './ReplacePhoto'
 import {
   BRIEF_KIND,
@@ -162,7 +163,7 @@ function failedReasons(version: Version): string[] {
     })
 }
 
-type Mode = 'none' | 'reject' | 'comment' | 'changes' | 'edit' | 'photo'
+type Mode = 'none' | 'reject' | 'comment' | 'changes' | 'edit' | 'photo' | 'finished'
 
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
@@ -200,6 +201,8 @@ export function ItemReview(props: {
   item: ContentItem
   canDecide: boolean
   busy: boolean
+  // The approval itself is on its way: the Approve button says so.
+  approving?: boolean
   notice: string | null
   error: string | null
   onApprove: (shown: Version) => void
@@ -213,12 +216,22 @@ export function ItemReview(props: {
   onUndo: (shown: Version) => void
   // Puts another photo of the library on a post that waits; when left out the control is not offered.
   onReplacePhoto?: (shown: Version, photoId: string) => void
+  // Uses a finished picture of the library exactly as it is; when left out the control is not offered.
+  onUseFinished?: (shown: Version, photoId: string) => void
 }) {
   const { brandId, item, canDecide, busy } = props
   const [mode, setMode] = useState<Mode>('none')
   const [reason, setReason] = useState('')
   const [comment, setComment] = useState('')
   const [changes, setChanges] = useState('')
+  // After a decision the result is at the top of a long page while the person pressed a button at the bottom:
+  // bring it into view and put the focus on it, so the screen never looks as if it had not answered.
+  const said = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (props.notice === null && props.error === null) return
+    said.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    said.current?.focus({ preventScroll: true })
+  }, [props.notice, props.error])
   const shown = shownVersion(item)
   if (!shown) {
     return <p className="muted">This item has no version yet.</p>
@@ -233,24 +246,42 @@ export function ItemReview(props: {
   const failedPost = isPost && shown.state === 'check_failed'
   const approvedPost = isPost && shown.state === 'approved'
   const toggle = (next: Mode) => setMode((now) => (now === next ? 'none' : next))
+  // Once the shown version is no longer waiting, the bar says what became of it instead of "You are deciding on...".
+  const decided: string | null =
+    shown.state === 'approved'
+      ? isBrief
+        ? 'Approved. Nothing is published in this phase.'
+        : 'Approved. Nothing is published in this phase. You can take this back until it is sent.'
+      : shown.state === 'rejected'
+        ? 'Rejected. The reason is kept with the decision.'
+        : shown.state === 'superseded'
+          ? 'Replaced by a newer version. This screen shows the latest one.'
+          : shown.state === 'awaiting_approval' || shown.state === 'check_failed'
+            ? null
+            : stateLabel(shown.state)
   const approveButton = (
     <button
-      className="btn ok"
+      className={isPost ? (awaiting ? 'btn primary' : 'btn') : 'btn ok'}
       type="button"
       disabled={busy || !awaiting}
       onClick={() => props.onApprove(shown)}
     >
-      Approve
+      {props.approving ? 'Approving…' : 'Approve'}
     </button>
   )
   const changesButton = (
-    <button className="btn" type="button" disabled={busy || !awaiting} onClick={() => toggle('changes')}>
+    <button
+      className={isPost ? 'btn sm' : 'btn'}
+      type="button"
+      disabled={busy || !awaiting}
+      onClick={() => toggle('changes')}
+    >
       Ask for changes
     </button>
   )
   const editButton = (
     <button
-      className={failedPost ? 'btn primary' : 'btn'}
+      className={failedPost ? 'btn primary' : isPost ? 'btn sm' : 'btn'}
       type="button"
       disabled={busy}
       onClick={() => toggle('edit')}
@@ -259,13 +290,18 @@ export function ItemReview(props: {
     </button>
   )
   const photoButton = props.onReplacePhoto ? (
-    <button className="btn" type="button" disabled={busy} onClick={() => toggle('photo')}>
+    <button className="btn sm" type="button" disabled={busy} onClick={() => toggle('photo')}>
       Replace the photo
+    </button>
+  ) : null
+  const finishedButton = props.onUseFinished ? (
+    <button className="btn sm" type="button" disabled={busy} onClick={() => toggle('finished')}>
+      Use a finished picture
     </button>
   ) : null
   const rejectButton = (
     <button
-      className="btn danger"
+      className={isPost ? 'btn sm danger-quiet' : 'btn danger'}
       type="button"
       disabled={busy || !awaiting}
       onClick={() => toggle('reject')}
@@ -274,12 +310,22 @@ export function ItemReview(props: {
     </button>
   )
   const commentButton = (
-    <button className="btn" type="button" disabled={busy} onClick={() => toggle('comment')}>
+    <button
+      className={isPost ? 'btn sm' : 'btn'}
+      type="button"
+      disabled={busy}
+      onClick={() => toggle('comment')}
+    >
       Comment
     </button>
   )
   const undoButton = (
-    <button className="btn" type="button" disabled={busy} onClick={() => props.onUndo(shown)}>
+    <button
+      className={isPost ? 'btn sm' : 'btn'}
+      type="button"
+      disabled={busy}
+      onClick={() => props.onUndo(shown)}
+    >
       Undo approval
     </button>
   )
@@ -298,12 +344,12 @@ export function ItemReview(props: {
         </div>
       </div>
       {props.notice ? (
-        <div className="callout warn mb-4" role="status">
+        <div className="callout warn mb-4" role="status" tabIndex={-1} ref={said}>
           {props.notice}
         </div>
       ) : null}
       {props.error ? (
-        <div className="callout danger mb-4" role="alert">
+        <div className="callout danger mb-4" role="alert" tabIndex={-1} ref={said}>
           {props.error}
         </div>
       ) : null}
@@ -467,6 +513,16 @@ export function ItemReview(props: {
             />
           ) : null}
 
+          {canDecide && isPost && editable && mode === 'finished' && props.onUseFinished ? (
+            <FinishedPicture
+              brandId={brandId}
+              currentId={provenanceOf(shown)?.visual?.finishedId ?? null}
+              busy={busy}
+              onChoose={(photoId) => props.onUseFinished?.(shown, photoId)}
+              onCancel={() => setMode('none')}
+            />
+          ) : null}
+
           {canDecide && !isBrief && !isPost && mode === 'edit' ? (
             <EditForm
               initial={editValues(payload)}
@@ -490,11 +546,15 @@ export function ItemReview(props: {
             {isPost ? (
               approvedPost ? (
                 'Approved. You can take this back until it is sent.'
+              ) : decided !== null ? (
+                decided
               ) : failedPost ? (
                 'It cannot be approved until its checks pass. Edit it to make a new version.'
               ) : (
                 `You are deciding on version ${shown.number}. If a newer version appears, this screen reloads and nothing is approved.`
               )
+            ) : decided !== null ? (
+              decided
             ) : (
               <>
                 You are deciding on version {shown.number}, fingerprint{' '}
@@ -513,6 +573,7 @@ export function ItemReview(props: {
                 {changesButton}
                 {editable ? editButton : null}
                 {editable ? photoButton : null}
+                {editable ? finishedButton : null}
                 {rejectButton}
                 {commentButton}
                 {approvedPost ? undoButton : null}

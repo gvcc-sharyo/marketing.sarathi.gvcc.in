@@ -7,6 +7,7 @@ import { imageHostReply, okReply, photoImportReply, photoReply, photosReply } fr
 import { useLoad } from '../api/use-load'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
+import { FINISHED_MAX_BYTES, FINISHED_TOO_LARGE, FINISHED_WORDS, uploadFinished } from './finished-upload'
 
 // The photo library of a brand: the real photos its posts are made from (owner and brand admin). A photo comes
 // from the device, or from the brand's own website, where the owner confirms each one found. Nothing is drawn by AI.
@@ -30,7 +31,41 @@ function Words(props: {
   alt: string
   onSubject: (value: string) => void
   onAlt: (value: string) => void
+  // A finished picture: no product, but the post it is for (optional) and what its words say.
+  finished?: boolean
 }) {
+  if (props.finished)
+    return (
+      <>
+        <div className="field">
+          <label htmlFor={`${props.idPrefix}-alt`}>Describe the picture in a few words</label>
+          <input
+            id={`${props.idPrefix}-alt`}
+            className="input onb-touch"
+            autoComplete="off"
+            maxLength={300}
+            value={props.alt}
+            onChange={(event) => props.onAlt(event.target.value)}
+          />
+          <span className="hint">
+            For people who cannot see it. Say what its words say. For example: Diwali offer, 20 percent off a
+            ceramic coating.
+          </span>
+        </div>
+        <div className="field">
+          <label htmlFor={`${props.idPrefix}-subject`}>Which post is it for? (optional)</label>
+          <input
+            id={`${props.idPrefix}-subject`}
+            className="input onb-touch"
+            autoComplete="off"
+            maxLength={120}
+            value={props.subject}
+            onChange={(event) => props.onSubject(event.target.value)}
+          />
+          <span className="hint">A note for you. It does not choose where the picture is used.</span>
+        </div>
+      </>
+    )
   return (
     <>
       <div className="field">
@@ -78,7 +113,9 @@ function Thumb({ brandId, photo }: { brandId: string; photo: Photo }) {
   )
 }
 
-function Upload(props: { brandId: string; onAdded: () => Promise<void> }) {
+function Upload(props: { brandId: string; onAdded: () => Promise<void>; finished?: boolean }) {
+  const finished = props.finished === true
+  const noun = finished ? 'picture' : 'photo'
   const [file, setFile] = useState<File | null>(null)
   const [subject, setSubject] = useState('')
   const [alt, setAlt] = useState('')
@@ -89,35 +126,44 @@ function Upload(props: { brandId: string; onAdded: () => Promise<void> }) {
 
   const submit = async () => {
     setDone(null)
-    if (!file) return setProblem('Choose a photo from your device first.')
-    if (file.size > MAX_BYTES) return setProblem('That photo is larger than 1.5 MB. Choose a smaller one.')
-    if (subject.trim() === '' || alt.trim() === '')
-      return setProblem('Say which product it shows and describe it in a few words.')
+    if (!file) return setProblem(`Choose a ${noun} from your device first.`)
+    if (file.size > (finished ? FINISHED_MAX_BYTES : MAX_BYTES))
+      return setProblem(
+        finished ? FINISHED_TOO_LARGE : 'That photo is larger than 1.5 MB. Choose a smaller one.',
+      )
+    if (alt.trim() === '' || (!finished && subject.trim() === ''))
+      return setProblem(
+        finished ? FINISHED_WORDS : 'Say which product it shows and describe it in a few words.',
+      )
     setBusy(true)
     setProblem(null)
     try {
-      await apiBytes(photoReply, `/brands/${props.brandId}/photos`, file, {
-        'x-file-name': encodeURIComponent(file.name.slice(0, 80)),
-        'x-photo-subject': encodeURIComponent(subject.trim()),
-        'x-photo-alt': encodeURIComponent(alt.trim()),
-      })
+      if (finished) await uploadFinished(props.brandId, file, alt, subject)
+      else
+        await apiBytes(photoReply, `/brands/${props.brandId}/photos`, file, {
+          'x-file-name': encodeURIComponent(file.name.slice(0, 80)),
+          'x-photo-subject': encodeURIComponent(subject.trim()),
+          'x-photo-alt': encodeURIComponent(alt.trim()),
+        })
       setFile(null)
       setSubject('')
       setAlt('')
       if (input.current) input.current.value = ''
-      setDone('The photo is in your library.')
+      setDone(`The ${noun} is in your library.`)
       await props.onAdded()
     } catch (error) {
-      setProblem(problemOf(error, 'The photo could not be added.'))
+      setProblem(problemOf(error, `The ${noun} could not be added.`))
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <section className="sec" aria-labelledby="h-upload">
+    <section className="sec" aria-labelledby={finished ? 'h-upload-finished' : 'h-upload'}>
       <div className="sec-head">
-        <h2 id="h-upload">Add a photo from this device</h2>
+        <h2 id={finished ? 'h-upload-finished' : 'h-upload'}>
+          {finished ? 'Add a finished picture from this device' : 'Add a photo from this device'}
+        </h2>
       </div>
       <form
         className="panel pad stack"
@@ -128,9 +174,13 @@ function Upload(props: { brandId: string; onAdded: () => Promise<void> }) {
         }}
       >
         <div className="field">
-          <label htmlFor="photo-file">Photo (JPEG, PNG or WebP, up to 1.5 MB)</label>
+          <label htmlFor={finished ? 'finished-file' : 'photo-file'}>
+            {finished
+              ? 'Finished picture (JPEG, PNG or WebP, up to 3 MB)'
+              : 'Photo (JPEG, PNG or WebP, up to 1.5 MB)'}
+          </label>
           <input
-            id="photo-file"
+            id={finished ? 'finished-file' : 'photo-file'}
             ref={input}
             className="input onb-touch"
             type="file"
@@ -141,10 +191,19 @@ function Upload(props: { brandId: string; onAdded: () => Promise<void> }) {
             }}
           />
           <span className="hint">
-            Details such as the place a photo was taken are removed before it is kept.
+            {finished
+              ? 'Made elsewhere, for example in Canva, with its words already in it. It is used exactly as it is: nothing is drawn over it. Details such as the place it was made are removed before it is kept.'
+              : 'Details such as the place a photo was taken are removed before it is kept.'}
           </span>
         </div>
-        <Words idPrefix="up" subject={subject} alt={alt} onSubject={setSubject} onAlt={setAlt} />
+        <Words
+          idPrefix={finished ? 'upf' : 'up'}
+          finished={finished}
+          subject={subject}
+          alt={alt}
+          onSubject={setSubject}
+          onAlt={setAlt}
+        />
         {problem ? (
           <p className="errtext" role="alert">
             {problem}
@@ -152,7 +211,7 @@ function Upload(props: { brandId: string; onAdded: () => Promise<void> }) {
         ) : null}
         <div className="row wrap">
           <button className="btn primary onb-touch" type="submit" disabled={busy}>
-            Add photo
+            {finished ? 'Add finished picture' : 'Add photo'}
           </button>
           {done ? (
             <span className="muted small" role="status">
@@ -331,9 +390,12 @@ function Own(props: { brandId: string; photo: Photo; onChanged: () => Promise<vo
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
+  const finished = photo.kind === 'finished'
   const run = async (what: 'save' | 'retire') => {
-    if (what === 'save' && (subject.trim() === '' || alt.trim() === ''))
-      return setProblem('Say which product it shows and describe it in a few words.')
+    if (what === 'save' && (alt.trim() === '' || (!finished && subject.trim() === '')))
+      return setProblem(
+        finished ? FINISHED_WORDS : 'Say which product it shows and describe it in a few words.',
+      )
     setBusy(true)
     setProblem(null)
     try {
@@ -361,6 +423,7 @@ function Own(props: { brandId: string; photo: Photo; onChanged: () => Promise<vo
           <>
             <Words
               idPrefix={`e-${photo.id}`}
+              finished={finished}
               subject={subject}
               alt={alt}
               onSubject={setSubject}
@@ -388,9 +451,15 @@ function Own(props: { brandId: string; photo: Photo; onChanged: () => Promise<vo
         ) : (
           <>
             <p>
-              <strong>{photo.subject}</strong>
+              <strong>{finished ? photo.alt : photo.subject}</strong>
             </p>
-            <p className="muted small">{photo.alt}</p>
+            {finished ? (
+              photo.subject ? (
+                <p className="muted small">{`For: ${photo.subject}`}</p>
+              ) : null
+            ) : (
+              <p className="muted small">{photo.alt}</p>
+            )}
             <p className="muted small">
               {photo.source === 'imported'
                 ? `From ${photo.sourceHost ?? 'your website'}`
@@ -398,7 +467,7 @@ function Own(props: { brandId: string; photo: Photo; onChanged: () => Promise<vo
             </p>
             {retiring ? (
               <div className="callout warn" role="alert">
-                <p>Posts will stop using this photo. Posts already made keep it.</p>
+                <p>{`Posts will stop using this ${finished ? 'picture' : 'photo'}. Posts already made keep it.`}</p>
                 <div className="row wrap">
                   <button
                     className="btn danger onb-touch"
@@ -541,12 +610,15 @@ function Retired(props: { brandId: string; photo: Photo; onChanged: () => Promis
     <li className="panel pad photo-card" data-photo={photo.id}>
       <div className="stack">
         <p>
-          <strong>{photo.subject}</strong>
+          <strong>{photo.kind === 'finished' ? photo.alt : photo.subject}</strong>
         </p>
-        <p className="muted small">Out of use. Posts already made with it keep it.</p>
+        <p className="muted small">
+          {photo.kind === 'finished' ? 'Finished picture. ' : ''}Out of use. Posts already made with it keep
+          it.
+        </p>
         {confirming ? (
           <div className="callout warn" role="alert">
-            <p>This deletes the photo for good. It cannot be undone.</p>
+            <p>{`This deletes the ${photo.kind === 'finished' ? 'picture' : 'photo'} for good. It cannot be undone.`}</p>
             <div className="row wrap">
               <button
                 className="btn danger onb-touch"
@@ -616,14 +688,15 @@ export function PhotosScreen({ brandId }: { brandId: string }) {
                 {loaded.data.limits.live} in use (up to {loaded.data.limits.liveMax})
               </span>
             </div>
-            {loaded.data.photos.filter((photo) => photo.status === 'active').length === 0 ? (
+            {loaded.data.photos.filter((photo) => photo.status === 'active' && photo.kind === 'photo')
+              .length === 0 ? (
               <div className="callout">
                 No photos yet. Posts use a plain text picture until you add one below.
               </div>
             ) : (
               <ul className="photo-list">
                 {loaded.data.photos
-                  .filter((photo) => photo.status === 'active')
+                  .filter((photo) => photo.status === 'active' && photo.kind === 'photo')
                   .map((photo) => (
                     <Own key={photo.id} brandId={brandId} photo={photo} onChanged={refresh} />
                   ))}
@@ -631,6 +704,28 @@ export function PhotosScreen({ brandId }: { brandId: string }) {
             )}
           </section>
           <Upload brandId={brandId} onAdded={refresh} />
+          <section className="sec" aria-labelledby="h-finished">
+            <div className="sec-head">
+              <h2 id="h-finished">Finished pictures</h2>
+              <span className="muted small">{loaded.data.limits.finished} in use</span>
+            </div>
+            <p className="muted small">
+              Pictures you made elsewhere, such as in Canva, with their words already in them. A post uses one
+              exactly as it is. Choose it on the post itself with Use a finished picture.
+            </p>
+            {loaded.data.photos.some((photo) => photo.status === 'active' && photo.kind === 'finished') ? (
+              <ul className="photo-list">
+                {loaded.data.photos
+                  .filter((photo) => photo.status === 'active' && photo.kind === 'finished')
+                  .map((photo) => (
+                    <Own key={photo.id} brandId={brandId} photo={photo} onChanged={refresh} />
+                  ))}
+              </ul>
+            ) : (
+              <div className="callout">No finished pictures yet.</div>
+            )}
+          </section>
+          <Upload brandId={brandId} onAdded={refresh} finished />
           <Website brandId={brandId} data={loaded.data} onChanged={refresh} />
           {session.platformOwner ? (
             <ImageHost
@@ -643,7 +738,7 @@ export function PhotosScreen({ brandId }: { brandId: string }) {
           {loaded.data.photos.some((photo) => photo.status === 'retired') ? (
             <section className="sec" aria-labelledby="h-retired">
               <div className="sec-head">
-                <h2 id="h-retired">Photos out of use</h2>
+                <h2 id="h-retired">Pictures out of use</h2>
               </div>
               <ul className="photo-list">
                 {loaded.data.photos

@@ -7,6 +7,7 @@ import type { RouteTable } from '../access/routes.ts'
 import { principalOf } from '../auth/session.ts'
 import { approveBulk } from '../content/bulk.ts'
 import { editPost } from '../content/post-edit.ts'
+import { useFinishedPicture } from '../content/post-finished.ts'
 import { replacePhoto } from '../content/post-photo.ts'
 import { VERSION_STATES } from '../content/states.ts'
 import { createVersion } from '../content/versions.ts'
@@ -268,6 +269,32 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
         }>(res)
         const context = brandContextOf(res)
         const revised = await replacePhoto(deps.pool, deps, {
+          brandId: context.brandId,
+          itemId: params.itemId,
+          actor: { kind: 'user', userId: principalOf(res).userId },
+          role: context.actor,
+          change: body,
+        })
+        res.status(201).json(revised)
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/content/:itemId/post-finished-picture',
+    access: { kind: 'permission', permission: 'approve_content' },
+    summary:
+      'Use a finished picture of the brand library for a post exactly as it is (its words are in it): a new version, checked again, and nothing else changes',
+    handlers: [
+      validate({ params: itemParams, body: postPhotoSchema }),
+      async (_req, res) => {
+        const { params, body } = inputOf<{
+          params: z.infer<typeof itemParams>
+          body: z.infer<typeof postPhotoSchema>
+        }>(res)
+        const context = brandContextOf(res)
+        const revised = await useFinishedPicture(deps.pool, deps, {
           brandId: context.brandId,
           itemId: params.itemId,
           actor: { kind: 'user', userId: principalOf(res).userId },

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { contrastRatio, coloursProblem, DEFAULT_POST_COLOURS, renderPostSvg } from '../src/index.ts'
+import {
+  contrastRatio,
+  coloursProblem,
+  DEFAULT_POST_COLOURS,
+  renderFinishedSvg,
+  renderPostSvg,
+} from '../src/index.ts'
 
 // A small well-formedness check: tags nest and close, attributes are quoted, entities are the five XML ones.
 function wellFormed(xml: string): boolean {
@@ -234,5 +240,53 @@ describe('contrast', () => {
     expect(coloursProblem({ background: '#14213d', text: '#ffffff', accent: 'url(x)' })).toMatch(
       /written like #[0-9a-f]{6}/,
     )
+  })
+})
+
+describe('renderFinishedSvg', () => {
+  const png = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64')
+  const svg = renderFinishedSvg({
+    mediaType: 'image/png',
+    base64: png,
+    width: 1080,
+    height: 1350,
+    aspect: 'portrait',
+  })
+
+  it('draws the picture over the whole frame and nothing else: no band, no gradient, no accent line, no text', () => {
+    expect(wellFormed(svg)).toBe(true)
+    expect(svg).toContain('width="1080" height="1350"')
+    expect(svg).toContain(`href="data:image/png;base64,${png}"`)
+    expect(svg.match(/<image /g)).toHaveLength(1)
+    expect(svg).not.toMatch(/<text|linearGradient|<rect /)
+  })
+
+  it('crops a picture of another ratio to cover the frame, and honours its orientation', () => {
+    const wide = renderFinishedSvg({
+      mediaType: 'image/jpeg',
+      base64: png,
+      width: 2000,
+      height: 1000,
+      aspect: 'portrait',
+    })
+    expect(wide).toContain('height="1350"')
+    expect(wide).toContain('width="2700"')
+    const turned = renderFinishedSvg({
+      mediaType: 'image/jpeg',
+      base64: png,
+      width: 1350,
+      height: 1080,
+      orientation: 6,
+      aspect: 'portrait',
+    })
+    expect(turned).toContain('width="1080" height="1350"')
+  })
+
+  it('keeps a square frame for a square channel and refuses a bad type or text that is not base64', () => {
+    expect(renderFinishedSvg({ mediaType: 'image/png', base64: png, width: 1080, height: 1080 })).toContain(
+      'height="1080" viewBox="0 0 1080 1080"',
+    )
+    expect(() => renderFinishedSvg({ mediaType: 'image/svg+xml' as 'image/png', base64: png })).toThrow()
+    expect(() => renderFinishedSvg({ mediaType: 'image/png', base64: 'a"b' })).toThrow()
   })
 })

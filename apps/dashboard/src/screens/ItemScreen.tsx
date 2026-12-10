@@ -17,10 +17,12 @@ import {
   reloadAfterWrite,
   RELOAD_HINT,
   postEditNotice,
+  postFinishedNotice,
   postPhotoNotice,
   replacePostPhoto,
   saveEdit,
   undoApproval,
+  useFinishedPostPicture,
   type ChangesReply,
   type ContentItem,
   type Outcome,
@@ -52,6 +54,7 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [approving, setApproving] = useState(false)
   // Each finished action remounts the review, which closes any open form.
   const [round, setRound] = useState(0)
 
@@ -118,14 +121,16 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
           item={item}
           canDecide={canDecide}
           busy={busy || outdated}
+          approving={approving}
           notice={notice}
           error={error}
-          onApprove={(shown) =>
+          onApprove={(shown) => {
+            setApproving(true)
             void finish(
               () => approveShown(brandId, itemId, shown),
               'Approved. Nothing is published in this phase.',
-            )
-          }
+            ).finally(() => setApproving(false))
+          }}
           onReject={(shown, reason) =>
             void finish(
               () => rejectShown(brandId, itemId, shown, reason),
@@ -170,6 +175,33 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
               ({ revision, item: next }) => {
                 void reloadOverdue()
                 show(next, postPhotoNotice(revision))
+                setBusy(false)
+              },
+              async (e: unknown) => {
+                const moved =
+                  e instanceof ApiError && e.status === 409 && ['stale_hash', 'not_editable'].includes(e.code)
+                const latest = moved ? await reloadAfterWrite(brandId, itemId) : null
+                if (latest) setFresh(latest)
+                setError(
+                  e instanceof ApiError &&
+                    ['photo_not_available', 'not_editable'].includes(e.code) &&
+                    e.message
+                    ? e.message
+                    : e instanceof ApiError && e.code === 'stale_hash'
+                      ? 'This post changed while you were looking. The screen now shows the latest version.'
+                      : failure(e),
+                )
+                setBusy(false)
+              },
+            )
+          }}
+          onUseFinished={(shown, photoId) => {
+            setBusy(true)
+            setError(null)
+            useFinishedPostPicture(brandId, itemId, shown, photoId).then(
+              ({ revision, item: next }) => {
+                void reloadOverdue()
+                show(next, postFinishedNotice(revision))
                 setBusy(false)
               },
               async (e: unknown) => {

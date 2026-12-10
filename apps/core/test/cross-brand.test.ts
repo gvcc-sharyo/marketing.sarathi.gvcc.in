@@ -143,6 +143,12 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
         [brand, brand.replaceAll('-', '').padEnd(64, '0')],
       )
       photos.set(brand, photo.rows[0].id as string)
+      // A finished picture beside the photo: the photo routes read it too, and no brand reads another's.
+      await stack.db.admin.query(
+        `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source, kind)
+         values ($1, 'active', '\\x89504e47', 4, 'image/png', 1080, 1350, $2, 'finished', 'The words are in it', '', 'uploaded', 'finished')`,
+        [brand, brand.replaceAll('-', '').padEnd(63, '0') + '1'],
+      )
     }
   })
   afterAll(async () => stack?.close())

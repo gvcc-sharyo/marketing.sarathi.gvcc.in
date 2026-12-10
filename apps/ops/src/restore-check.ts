@@ -772,12 +772,20 @@ async function seedDrillDocument(pool: Pool, brand: string, uploadedBy: string):
 // One photo row in the drill's own brand, once, so the read of a photo answers in the own brand (the 404s for the
 // other brand then mean something). The bytes are a PNG signature only: the drill reads the route's status.
 const DRILL_PHOTO = Buffer.from('89504e470d0a1a0a', 'hex')
+const DRILL_FINISHED = Buffer.from('89504e470d0a1a0a00', 'hex')
 async function seedDrillPhoto(pool: Pool, brand: string): Promise<void> {
   await pool.query(
     `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source)
      select $1, 'active', $2, $3, 'image/png', 800, 600, $4, 'drill photo', 'A drill photo', 'Drill product', 'uploaded'
       where not exists (select 1 from app.brand_photo where brand_id = $1 and title = 'drill photo')`,
     [brand, DRILL_PHOTO, DRILL_PHOTO.length, sha256Hex(DRILL_PHOTO)],
+  )
+  // A finished picture beside the photo, so the restored library is checked with both kinds.
+  await pool.query(
+    `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source, kind)
+     select $1, 'active', $2, $3, 'image/png', 800, 600, $4, 'drill finished', 'A drill finished picture', '', 'uploaded', 'finished'
+      where not exists (select 1 from app.brand_photo where brand_id = $1 and title = 'drill finished')`,
+    [brand, DRILL_FINISHED, DRILL_FINISHED.length, sha256Hex(DRILL_FINISHED)],
   )
 }
 

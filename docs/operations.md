@@ -792,3 +792,15 @@ Migration 0035 creates four tables (`app.brand_photo`, `app.photo_import`, `app.
 - [ ] **Posts made before this work** keep their text cards and open as before (they have no `photoId` in their provenance); they can be given a photo with Replace the photo.
 - [ ] **Import steps if something is wrong:** an import stuck as "working" is taken over after 3 minutes and shown as failed on the screen after 10 minutes; if the worker log (`photo_import_failed` or `photo_import_poll_failed`) shows errors, they carry only the error's name, never an address. A bad candidate can be discarded; a photo that should no longer be used is taken out of use (the posts already made keep it).
 
+## Production steps for finished pictures
+
+A finished picture (a PNG or JPEG made in Canva with its words already in it, used for a post exactly as it is) adds one migration, 0036, and changes three images: **core, worker (no change in behaviour; rebuilt with the shared package) and dashboard**. No agent changes: `copywriter` and `creative_director` stay as they are and nothing is released.
+
+Migration 0036 adds the `kind` column to `app.brand_photo` (a constant default: no table rewrite), replaces two check constraints, adds a third and widens the picture text limit on `app.post_picture`. It takes brief locks on those two tables only; deploy when the platform is idle all the same. The down migration deletes finished pictures (and the pictures drawn on them), so take the backup first.
+
+- [ ] **Take the database backup first** (`systemctl start mkt-backup.service`).
+- [ ] **Deploy** the merged commit: `infra/prod/scripts/deploy.sh <commit> core worker dashboard`. `ops prepare` applies 0036 and finds no agent change.
+- [ ] **Smoke and firewall checks**, as in "First deployment": `node infra/prod/smoke.mjs <origin>` passes and `/opt/mkt/firewall/mkt-egress.sh check` prints `mkt-egress: ok`. Nothing new is fetched from outside.
+- [ ] **Try one finished picture on a waiting post** with the owner: on a post's review screen press "Use a finished picture", add a 1080 by 1350 PNG from the device with a description, and see that the post shows it whole, says "Your own finished picture", asks to check the words, passes its checks and can be approved; undo the approval; the Photos screen then lists it under "Finished pictures". Replace the photo puts a photo on the post again.
+- [ ] **Existing photos and posts are untouched**: every photo has kind `photo`, posts made before open as before, the copywriter still sees only photos.
+- [ ] **If something is wrong with the new screens only**, deploy the previous dashboard image; the migration is additive and the old core ignores the kind (it would list finished pictures among photos, so roll back core too).

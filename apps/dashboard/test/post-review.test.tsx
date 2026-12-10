@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
+import { act } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ItemReview } from '../src/screens/ItemReview'
 import { ItemScreen } from '../src/screens/ItemScreen'
 import type { ContentItem, Version } from '../src/screens/item-actions'
@@ -724,5 +725,319 @@ describe('editing, undoing and reading a post on the screen', () => {
     expect(dom.text()).toContain('Protect your paint for years.')
     expect(dom.buttons('Approve')).toHaveLength(0)
     expect(dom.buttons('Edit')).toHaveLength(0)
+  })
+})
+
+describe('using a finished picture for a post, on the screen', () => {
+  const dom = new Dom()
+  beforeEach(() => dom.start())
+  afterEach(() => dom.stop())
+  const FIN = (n: number, over: Record<string, unknown> = {}) => ({
+    id: `e0000000-0000-4000-8000-00000000000${n}`,
+    kind: 'finished',
+    status: 'active',
+    title: 'post.png',
+    alt: `Diwali offer ${n}`,
+    subject: '',
+    mime: 'image/png',
+    width: 1080,
+    height: 1350,
+    sizeBytes: 1,
+    source: 'uploaded',
+    sourceHost: null,
+    sourceUrl: null,
+    ...over,
+  })
+  const PHOTO = {
+    id: 'd0000000-0000-4000-8000-000000000001',
+    kind: 'photo',
+    status: 'active',
+    title: 't',
+    alt: 'A bottle',
+    subject: 'Product 1',
+    mime: 'image/jpeg',
+    width: 800,
+    height: 600,
+    sizeBytes: 1,
+    source: 'uploaded',
+    sourceHost: null,
+    sourceUrl: null,
+  }
+  const library = (photos: unknown[]) => ({
+    photos,
+    import: null,
+    limits: { live: 0, candidates: 0 },
+  })
+  const waiting = () => postVersion()
+  const open = async (version: Version, role: 'approver' | 'owner' | 'viewer' = 'approver') => {
+    dom.replies.push({ status: 200, body: itemOf(version) })
+    await dom.mount(<ItemScreen brandId={brandId} itemId={ITEM} />, sessionAs(role))
+  }
+
+  it('lists only finished pictures, marks the one in use, and sends only the version, hash and picture', async () => {
+    await open(waiting())
+    dom.replies.push({ status: 200, body: library([PHOTO, FIN(1), FIN(2)]) })
+    await dom.click('Use a finished picture')
+    expect(dom.host.querySelectorAll('.photo-pick img')).toHaveLength(2)
+    expect(dom.text()).not.toContain('Product 1')
+    expect(dom.button('Use this picture').disabled).toBe(true)
+    ;(dom.host.querySelector(`[data-photo="${FIN(2).id}"]`) as HTMLButtonElement).click()
+    await dom.settle()
+    dom.replies.push(
+      { status: 201, body: { versionId: V2, number: 2, state: 'awaiting_approval', failed: [] } },
+      {
+        status: 200,
+        body: itemOf({ ...waiting(), state: 'superseded' }, postVersion({ id: V2, number: 2 })),
+      },
+    )
+    await dom.click('Use this picture')
+    expect(dom.writes()).toEqual([
+      {
+        url: expect.stringContaining(`/content/${ITEM}/post-finished-picture`),
+        method: 'POST',
+        body: { versionId: V1, hash: postVersion().hash, photoId: FIN(2).id },
+      },
+    ])
+    expect(dom.text()).toContain('The finished picture is in place. Saved as version 2. All checks passed.')
+    expect(dom.text()).toContain('Check the words in the picture yourself.')
+  })
+
+  it('marks the finished picture the post uses now and does not offer it again', async () => {
+    const inUse = postVersion({
+      provenance: {
+        ...(postVersion().provenance as Record<string, unknown>),
+        visual: { headline: 'H', subline: null, photo: false, finished: true, finishedId: FIN(1).id },
+      },
+    })
+    await open(inUse)
+    dom.replies.push({ status: 200, body: library([FIN(1), FIN(2)]) })
+    await dom.click('Use a finished picture')
+    expect(dom.text()).toContain('In use now')
+    expect((dom.host.querySelector(`[data-photo="${FIN(1).id}"]`) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('adds a picture from the device and uses it, with its description in a header', async () => {
+    await open(waiting())
+    dom.replies.push({ status: 200, body: library([]) })
+    await dom.click('Use a finished picture')
+    expect(dom.text()).toContain('Your library has no finished pictures yet.')
+    const field = dom.field('finished-pick-file') as HTMLInputElement
+    const file = new File([new Uint8Array(2_000_000)], 'diwali.png', { type: 'image/png' })
+    Object.defineProperty(field, 'files', { value: [file], configurable: true })
+    act(() => {
+      field.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    dom.type('finished-pick-alt', 'Diwali offer: 20 percent off')
+    dom.replies.push(
+      { status: 201, body: { photo: FIN(3) } },
+      { status: 201, body: { versionId: V2, number: 2, state: 'awaiting_approval', failed: [] } },
+      {
+        status: 200,
+        body: itemOf({ ...waiting(), state: 'superseded' }, postVersion({ id: V2, number: 2 })),
+      },
+    )
+    await dom.submit('Add and use this picture')
+    const [upload, use] = dom.writes()
+    expect(upload?.body).toEqual({ bytes: 2_000_000 })
+    expect(upload?.headers).toMatchObject({
+      'x-photo-kind': 'finished',
+      'x-photo-alt': encodeURIComponent('Diwali offer: 20 percent off'),
+    })
+    expect(upload?.headers).not.toHaveProperty('x-photo-subject')
+    expect(use?.body).toEqual({ versionId: V1, hash: postVersion().hash, photoId: FIN(3).id })
+  })
+
+  it('refuses a picture over 3 MB, and one without a description, before anything is sent', async () => {
+    await open(waiting())
+    dom.replies.push({ status: 200, body: library([]) })
+    await dom.click('Use a finished picture')
+    const field = dom.field('finished-pick-file') as HTMLInputElement
+    const big = new File([new Uint8Array(3_200_000)], 'big.png', { type: 'image/png' })
+    Object.defineProperty(field, 'files', { value: [big], configurable: true })
+    act(() => {
+      field.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    dom.type('finished-pick-alt', 'Words')
+    await dom.submit('Add and use this picture')
+    expect(dom.text()).toContain('larger than 3 MB')
+    const ok = new File([new Uint8Array(1000)], 'ok.png', { type: 'image/png' })
+    Object.defineProperty(field, 'files', { value: [ok], configurable: true })
+    act(() => {
+      field.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    dom.type('finished-pick-alt', '  ')
+    await dom.submit('Add and use this picture')
+    expect(dom.text()).toContain('Describe the picture in a few words')
+    expect(dom.writes()).toHaveLength(0)
+  })
+
+  it('says so when the picture is gone, and is not offered to a viewer', async () => {
+    await open(waiting())
+    dom.replies.push({ status: 200, body: library([FIN(1)]) })
+    await dom.click('Use a finished picture')
+    ;(dom.host.querySelector(`[data-photo="${FIN(1).id}"]`) as HTMLButtonElement).click()
+    await dom.settle()
+    dom.replies.push({
+      status: 409,
+      body: {
+        error: {
+          code: 'photo_not_available',
+          message: 'That picture is not in your library any more. Choose another.',
+        },
+      },
+    })
+    await dom.click('Use this picture')
+    expect(dom.text()).toContain('That picture is not in your library any more.')
+    dom.stop()
+    dom.start()
+    dom.replies.push({ status: 200, body: itemOf(waiting()) })
+    await dom.mount(<ItemScreen brandId={brandId} itemId={ITEM} />, sessionAs('viewer'))
+    expect(dom.buttons('Use a finished picture')).toHaveLength(0)
+  })
+})
+
+describe('the finished picture in its phone frame', () => {
+  const finishedVersion = () =>
+    postVersion({
+      provenance: {
+        ...(postVersion().provenance as Record<string, unknown>),
+        visual: { headline: 'H', subline: null, photo: false, finished: true, finishedId: 'e0' },
+      },
+    })
+
+  it('says it is the owner own picture, that the platform did not check its words, and asks for a check', () => {
+    const html = review(finishedVersion())
+    expect(html).toContain('Your own finished picture')
+    expect(html).toContain('The words in the picture were put there by you; the platform did not check them')
+    expect(html).toContain('Check the words in the picture yourself.')
+    expect(html).toContain('data-picture="check-words"')
+    // It is no AI picture and no picture made by code, and says neither.
+    expect(html).not.toContain('no AI image')
+    expect(html).not.toContain('Picture made by code')
+    expect(html).not.toContain('Your own photo')
+  })
+
+  it('shows no such words for an ordinary post', () => {
+    const html = review(postVersion())
+    expect(html).not.toContain('Check the words in the picture yourself')
+    expect(html).not.toContain('Your own finished picture')
+  })
+})
+
+describe('the look of the post review', () => {
+  const long = 'A long caption about paint protection. '.repeat(8)
+  const withCaption = (caption: string) =>
+    postVersion({ payload: { ...postVersion().payload, caption } as Version['payload'] })
+
+  it('folds a long caption behind Read the whole caption, with the whole text still in the page', () => {
+    const html = review(withCaption(long))
+    expect(html).toContain('Read the whole caption')
+    expect(html).toContain('class="phone-caption clamped"')
+    expect(html).toContain(long.trim())
+    expect(html).toContain('aria-expanded="false"')
+  })
+
+  it('shows a short caption as it is, with no fold', () => {
+    const html = review(postVersion())
+    expect(html).not.toContain('Read the whole caption')
+    expect(html).not.toContain('clamped')
+  })
+
+  it('has one primary button, Approve, and the rest smaller', () => {
+    const html = review(postVersion())
+    const bar = html.slice(html.indexOf('post-actions'))
+    expect([...bar.matchAll(/class="btn primary"[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual(['Approve'])
+    for (const label of ['Ask for changes', 'Edit', 'Reject', 'Comment'])
+      expect(bar).toMatch(new RegExp(`class="btn sm[^"]*"[^>]*>${label}<`))
+  })
+
+  it('makes Edit the one primary button when the post failed its checks and cannot be approved', () => {
+    const html = review(postVersion({ state: 'check_failed' }))
+    const bar = html.slice(html.indexOf('post-actions'))
+    expect([...bar.matchAll(/class="btn primary"[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual(['Edit'])
+  })
+
+  it('opens and closes the fold on the screen', async () => {
+    const dom = new Dom()
+    dom.start()
+    try {
+      dom.replies.push({ status: 200, body: itemOf(withCaption(long)) })
+      await dom.mount(<ItemScreen brandId={brandId} itemId={ITEM} />, sessionAs('owner'))
+      expect(dom.host.querySelector('.phone-caption')?.className).toContain('clamped')
+      await dom.click('Read the whole caption')
+      expect(dom.host.querySelector('.phone-caption')?.className).not.toContain('clamped')
+      expect(dom.button('Show less').getAttribute('aria-expanded')).toBe('true')
+      await dom.click('Show less')
+      expect(dom.host.querySelector('.phone-caption')?.className).toContain('clamped')
+    } finally {
+      dom.stop()
+    }
+  })
+})
+
+describe('after a decision the screen answers where the person is looking', () => {
+  const item = (state: Version['state']) => itemOf(postVersion({ state }))
+  const render = (state: Version['state'], busy = false, approving = false) => {
+    const noop = () => {}
+    return renderToStaticMarkup(
+      <ItemReview
+        brandId={brandId}
+        item={item(state)}
+        canDecide
+        busy={busy}
+        approving={approving}
+        notice={null}
+        error={null}
+        onApprove={noop}
+        onReject={noop}
+        onComment={noop}
+        onAskChanges={noop}
+        onEdit={noop}
+        onEditPost={noop}
+        onUndo={noop}
+      />,
+    )
+  }
+
+  it('says what became of a version that no longer waits, instead of "You are deciding on"', () => {
+    for (const [state, words] of [
+      ['rejected', 'Rejected. The reason is kept with the decision.'],
+      ['superseded', 'Replaced by a newer version.'],
+      ['approved', 'Approved. You can take this back until it is sent.'],
+    ] as const) {
+      const html = render(state)
+      expect(html, state).toContain(words)
+      expect(html, state).not.toContain('You are deciding on')
+    }
+    expect(render('awaiting_approval')).toContain('You are deciding on version 1')
+  })
+
+  it('shows Approving… on the Approve button while a decision is on its way', () => {
+    expect(render('awaiting_approval', true, true)).toContain('Approving…')
+    expect(render('awaiting_approval', true, false)).not.toContain('Approving…')
+    expect(render('awaiting_approval', false)).not.toContain('Approving…')
+  })
+
+  it('brings the notice into view and puts the focus on it, and the bar shows the result', async () => {
+    const dom = new Dom()
+    dom.start()
+    const seen = vi.fn()
+    Element.prototype.scrollIntoView = seen
+    try {
+      dom.replies.push({ status: 200, body: item('awaiting_approval') })
+      await dom.mount(<ItemScreen brandId={brandId} itemId={ITEM} />, sessionAs('owner'))
+      dom.replies.push({ status: 201, body: { approvalId: 'ap-1' } }, { status: 200, body: item('approved') })
+      await dom.click('Approve')
+      const notice = dom.host.querySelector('[role="status"]') as HTMLElement
+      expect(notice.textContent).toContain('Approved. Nothing is published in this phase.')
+      expect(seen).toHaveBeenCalled()
+      expect(document.activeElement).toBe(notice)
+      expect(dom.host.querySelector('.actionbar')?.textContent).toContain(
+        'Approved. You can take this back until it is sent.',
+      )
+      expect(dom.host.querySelector('.actionbar')?.textContent).not.toContain('You are deciding on')
+    } finally {
+      dom.stop()
+    }
   })
 })

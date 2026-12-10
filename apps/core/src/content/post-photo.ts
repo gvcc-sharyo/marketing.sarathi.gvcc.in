@@ -92,8 +92,16 @@ export async function replacePhoto(
           ? assets.map((a) => (a.role === 'visual' ? { ...a, ...visualAsset, alt } : a))
           : [...assets, { ...visualAsset, alt }],
       }
-      const { photoWarning: _gone, ...kept } = before as { photoWarning?: unknown } & Record<string, unknown>
-      void _gone
+      const {
+        photoWarning: _warning,
+        finished: _finished,
+        finishedId: _finishedId,
+        ...kept
+      } = before as { photoWarning?: unknown; finished?: unknown; finishedId?: unknown } & Record<
+        string,
+        unknown
+      >
+      void [_warning, _finished, _finishedId]
       const provenance: Record<string, unknown> = {
         ...(await compactProvenance(client, brandId, current.provenance)),
         source: 'copywriter',

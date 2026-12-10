@@ -247,7 +247,7 @@ describe('migration 0018 down and up', () => {
         log: () => undefined,
       }
       // 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0022, 0021, 0020 and 0019 sit on top of 0018: all seventeen come off, and 0018 with them (eighteen in all).
-      await runner({ ...base, direction: 'down', count: 18 })
+      await runner({ ...base, direction: 'down', count: 19 })
       const gone = await own.admin.query(
         "select to_regclass('app.trigger_nonce') as n, to_regclass('app.duty_run') as d, to_regprocedure('audit.search(text,uuid,text,timestamptz,timestamptz,bigint,integer)') as s, (select count(*) from app.agent_definition_version where agent = 'summary') as defs",
       )

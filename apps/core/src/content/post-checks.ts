@@ -138,6 +138,20 @@ export function variantOfPayload(
   }
 }
 
+// The variant the code checks read. A finished picture has no headline of its own (its words are in the picture and
+// the platform cannot read them), so the owner's description of it stands in for the headline: the never-say list and
+// the one-call-to-action check read it, and the headline-present check cannot fail on the words being absent.
+export function checkedVariantOf(
+  payload: Record<string, unknown>,
+  provenance: Record<string, unknown> | null,
+): PostVariant {
+  const variant = variantOfPayload(payload, provenance)
+  if (record(provenance?.visual).finished !== true) return variant
+  const assets = Array.isArray(payload.assets) ? payload.assets : []
+  const visual = assets.map(record).find((asset) => asset.role === 'visual')
+  return { ...variant, visual: { headline: text(visual?.alt) || variant.visual.headline, subline: null } }
+}
+
 // The channel a stored post was made for: its title reads "<channel> post: <headline>".
 export function channelOfPayload(payload: Record<string, unknown>): string {
   const title = text(payload.title)

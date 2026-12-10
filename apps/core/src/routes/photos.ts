@@ -1,6 +1,6 @@
 import express, { type RequestHandler } from 'express'
 import type { Pool } from '@mkt/db'
-import { PHOTO_MAX_BYTES } from '@mkt/shared'
+import { FINISHED_MAX_BYTES } from '@mkt/shared'
 import { z } from 'zod'
 import { brandContextOf } from '../access/brand-access.ts'
 import type { RouteTable } from '../access/routes.ts'
@@ -53,7 +53,11 @@ const headerText = (req: express.Request, name: string): string | undefined => {
 
 // The upload is the file's own bytes; the type it declares is not read at all (the bytes decide). The parser reads
 // one byte past the limit so a file over it is measured and named by the checker; past even that it is turned away.
-const reader: RequestHandler = express.raw({ type: () => true, limit: PHOTO_MAX_BYTES + 1, inflate: false })
+const reader: RequestHandler = express.raw({
+  type: () => true,
+  limit: FINISHED_MAX_BYTES + 1,
+  inflate: false,
+})
 const rawBody: RequestHandler = (req, res, next) => {
   reader(req, res, (error?: unknown) => {
     if ((error as { type?: string } | undefined)?.type === 'entity.too.large')
@@ -61,7 +65,7 @@ const rawBody: RequestHandler = (req, res, next) => {
         new AppError(
           413,
           'too_large',
-          'This photo is over the limit of 1.5 MB. Save it smaller and add it again.',
+          'This picture is over the limit of 3 MB. Save it smaller and add it again.',
         ),
       )
     next(error)
@@ -110,7 +114,10 @@ export function registerPhotoRoutes(table: RouteTable, deps: PhotoRouteDeps): vo
       rawBody,
       async (req, res) => {
         const fileName = headerText(req, 'x-file-name')
+        const kind = headerText(req, 'x-photo-kind') === 'finished' ? 'finished' : 'photo'
+        const subjectText = headerText(req, 'x-photo-subject')
         const photo = await addUpload(deps.pool, deps, {
+          kind,
           brandId: brandContextOf(res).brandId,
           actorId: principalOf(res).userId,
           bytes: bodyOf(req),
@@ -119,7 +126,11 @@ export function registerPhotoRoutes(table: RouteTable, deps: PhotoRouteDeps): vo
             TITLE_MAX,
             'title',
           ),
-          subject: photoWord(headerText(req, 'x-photo-subject'), SUBJECT_MAX, 'product'),
+          // A finished picture needs no product: what is written there is the post it is for, and may be left out.
+          subject:
+            kind === 'finished' && (subjectText === undefined || subjectText.trim() === '')
+              ? ''
+              : photoWord(subjectText, SUBJECT_MAX, kind === 'finished' ? 'post' : 'product'),
           alt: photoWord(headerText(req, 'x-photo-alt'), ALT_MAX, 'description'),
         })
         res.status(201).json({ photo })
@@ -163,7 +174,9 @@ export function registerPhotoRoutes(table: RouteTable, deps: PhotoRouteDeps): vo
         }>(res)
         const change: { title?: string; subject?: string; alt?: string } = {}
         if (body.title !== undefined) change.title = photoWord(body.title, TITLE_MAX, 'title')
-        if (body.subject !== undefined) change.subject = photoWord(body.subject, SUBJECT_MAX, 'product')
+        // An empty text is passed on: only the library knows whether this one is a photo (needs a product) or not.
+        if (body.subject !== undefined)
+          change.subject = body.subject.trim() === '' ? '' : photoWord(body.subject, SUBJECT_MAX, 'product')
         if (body.alt !== undefined) change.alt = photoWord(body.alt, ALT_MAX, 'description')
         res.json({
           photo: await editPhoto(deps.pool, deps, {

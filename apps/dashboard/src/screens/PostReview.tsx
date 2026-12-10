@@ -128,6 +128,7 @@ export function PostBody({
         colours={colours}
         photo={origin?.visual?.photo ? { subject: origin.visual.photoSubject ?? null } : null}
         photoWarning={origin?.visual?.photoWarning ?? null}
+        finished={origin?.visual?.finished === true}
       />
       <div className="stack">
         {origin?.reason ? (

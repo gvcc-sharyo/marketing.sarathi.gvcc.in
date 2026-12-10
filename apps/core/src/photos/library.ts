@@ -4,6 +4,7 @@ import {
   normaliseImageHost,
   ownSiteHost,
   PHOTO_MAX_BYTES,
+  FINISHED_MAX_BYTES,
   PHOTO_MAX_CANDIDATES,
   PHOTO_MAX_LIVE,
   PHOTO_MAX_STORED,
@@ -30,8 +31,11 @@ export const ALT_MAX = 300
 const CANDIDATE_DAYS = 1
 const IMPORT_STALE_MINUTES = 10
 
+export type PictureKind = 'photo' | 'finished'
+
 export interface PhotoView {
   id: string
+  kind: PictureKind
   status: 'candidate' | 'active' | 'retired'
   title: string
   alt: string
@@ -57,6 +61,7 @@ export interface ImportView {
 
 interface PhotoRow {
   id: string
+  kind: PictureKind
   status: PhotoView['status']
   title: string
   alt: string
@@ -70,9 +75,10 @@ interface PhotoRow {
   source_url: string | null
   created_at: Date
 }
-const COLUMNS = `id, status, title, alt, subject, mime, width, height, size_bytes, source, source_host, source_url, created_at`
+const COLUMNS = `id, kind, status, title, alt, subject, mime, width, height, size_bytes, source, source_host, source_url, created_at`
 const viewOf = (r: PhotoRow): PhotoView => ({
   id: r.id,
+  kind: r.kind,
   status: r.status,
   title: r.title,
   alt: r.alt,
@@ -135,12 +141,13 @@ export interface Checked {
 const megabytes = (n: number) => Math.max(0.1, Math.ceil((n / 1_048_576) * 10) / 10)
 
 // The one gate every picture passes, from the owner or from a worker: size, type by magic bytes, metadata removed.
-export function checkPicture(bytes: Buffer): Checked {
-  if (bytes.length > PHOTO_MAX_BYTES)
+export function checkPicture(bytes: Buffer, kind: PictureKind = 'photo'): Checked {
+  const limit = kind === 'finished' ? FINISHED_MAX_BYTES : PHOTO_MAX_BYTES
+  if (bytes.length > limit)
     throw new AppError(
       413,
       'too_large',
-      `This photo is ${megabytes(bytes.length)} MB; the limit is 1.5 MB. Save it smaller and add it again.`,
+      `This ${kind === 'finished' ? 'picture' : 'photo'} is ${megabytes(bytes.length)} MB; the limit is ${kind === 'finished' ? '3' : '1.5'} MB. Save it smaller and add it again.`,
     )
   const seen = sniffPhoto(bytes)
   const clean = seen === null ? null : stripPhotoMetadata(bytes, seen.mime)
@@ -170,9 +177,10 @@ async function lockLibrary(client: PoolClient, brandId: string): Promise<void> {
 async function counts(
   client: PoolClient,
   brandId: string,
-): Promise<{ live: number; candidates: number; stored: number }> {
-  const found = await client.query<{ live: number; candidates: number; stored: number }>(
-    `select count(*) filter (where status = 'active')::int as live,
+): Promise<{ live: number; finished: number; candidates: number; stored: number }> {
+  const found = await client.query<{ live: number; finished: number; candidates: number; stored: number }>(
+    `select count(*) filter (where status = 'active' and kind = 'photo')::int as live,
+            count(*) filter (where status = 'active' and kind = 'finished')::int as finished,
             count(*) filter (where status = 'candidate')::int as candidates,
             count(*) filter (where status in ('active','retired'))::int as stored
        from app.brand_photo where brand_id = $1`,
@@ -181,11 +189,13 @@ async function counts(
   return found.rows[0]!
 }
 
-const libraryFull = () =>
+const libraryFull = (kind: PictureKind = 'photo') =>
   new AppError(
     409,
     'library_full',
-    `The library holds ${PHOTO_MAX_LIVE} photos, the most it can. Retire one you no longer use first.`,
+    kind === 'finished'
+      ? `The library holds ${PHOTO_MAX_LIVE} finished pictures, the most it can. Retire one you no longer use first.`
+      : `The library holds ${PHOTO_MAX_LIVE} photos, the most it can. Retire one you no longer use first.`,
   )
 const storeFull = () =>
   new AppError(
@@ -211,18 +221,27 @@ async function alreadyHeld(client: PoolClient, brandId: string, sha256: string):
 export async function addUpload(
   pool: Pool,
   deps: PhotoDeps,
-  input: { brandId: string; actorId: string; bytes: Buffer; title: string; subject: string; alt: string },
+  input: {
+    brandId: string
+    actorId: string
+    bytes: Buffer
+    title: string
+    subject: string
+    alt: string
+    kind?: PictureKind
+  },
 ): Promise<PhotoView> {
-  const picture = checkPicture(input.bytes)
+  const kind = input.kind ?? 'photo'
+  const picture = checkPicture(input.bytes, kind)
   return withBrand(pool, input.brandId, async (client) => {
     await lockLibrary(client, input.brandId)
     const held = await counts(client, input.brandId)
-    if (held.live >= PHOTO_MAX_LIVE) throw libraryFull()
+    if ((kind === 'finished' ? held.finished : held.live) >= PHOTO_MAX_LIVE) throw libraryFull(kind)
     if (held.stored >= PHOTO_MAX_STORED) throw storeFull()
     if (await alreadyHeld(client, input.brandId, picture.sha256)) throw duplicate()
     const made = await client.query<PhotoRow>(
-      `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source, created_by, decided_at)
-       values ($1, 'active', $2, $3, $4, $5, $6, $7, $8, $9, $10, 'uploaded', $11, now()) returning ${COLUMNS}`,
+      `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source, created_by, decided_at, kind)
+       values ($1, 'active', $2, $3, $4, $5, $6, $7, $8, $9, $10, 'uploaded', $11, now(), $12) returning ${COLUMNS}`,
       [
         input.brandId,
         picture.bytes,
@@ -235,6 +254,7 @@ export async function addUpload(
         input.alt,
         input.subject,
         input.actorId,
+        kind,
       ],
     )
     const photo = viewOf(made.rows[0]!)
@@ -247,6 +267,7 @@ export async function addUpload(
         outcome: 'success',
         detail: {
           photoId: photo.id,
+          kind,
           source: 'uploaded',
           mime: photo.mime,
           sizeBytes: photo.sizeBytes,
@@ -269,6 +290,7 @@ export async function listPhotos(
   imageHost: string | null
   limits: {
     live: number
+    finished: number
     liveMax: number
     candidates: number
     candidatesMax: number
@@ -315,7 +337,8 @@ export async function listPhotos(
               createdAt: i.created_at.toISOString(),
             },
       limits: {
-        live: rows.rows.filter((r) => r.status === 'active').length,
+        live: rows.rows.filter((r) => r.status === 'active' && r.kind === 'photo').length,
+        finished: rows.rows.filter((r) => r.status === 'active' && r.kind === 'finished').length,
         liveMax: PHOTO_MAX_LIVE,
         candidates: rows.rows.filter((r) => r.status === 'candidate').length,
         candidatesMax: PHOTO_MAX_CANDIDATES,
@@ -367,6 +390,8 @@ export async function editPhoto(
     const before = await lockPhoto(client, input.brandId, input.photoId)
     if (before.status !== 'active') throw notInForce()
     const next = { ...{ title: before.title, subject: before.subject, alt: before.alt }, ...input.change }
+    if (before.kind === 'photo' && next.subject === '')
+      throw new AppError(400, 'photo_words', `${WORDS} (product: 1 to ${SUBJECT_MAX} characters.)`)
     const made = await client.query<PhotoRow>(
       `update app.brand_photo set title = $3, subject = $4, alt = $5 where brand_id = $1 and id = $2 returning ${COLUMNS}`,
       [input.brandId, input.photoId, next.title, next.subject, next.alt],
@@ -869,7 +894,7 @@ export async function activePhotos(client: PoolClient, brandId: string): Promise
     height: number
   }>(
     `select id, subject, alt, mime, width, height from app.brand_photo
-      where brand_id = $1 and status = 'active' order by created_at, id`,
+      where brand_id = $1 and status = 'active' and kind = 'photo' order by created_at, id`,
     [brandId],
   )
   return found.rows
@@ -881,7 +906,7 @@ export async function photoForPicture(
   client: PoolClient,
   brandId: string,
   photoId: string,
-  options: { retiredToo?: boolean } = {},
+  options: { retiredToo?: boolean; kind?: PictureKind } = {},
 ): Promise<{
   id: string
   subject: string
@@ -902,8 +927,8 @@ export async function photoForPicture(
     height: number
   }>(
     `select id, subject, alt, mime, bytes, width, height from app.brand_photo
-      where brand_id = $1 and id = $2 and status = any($3::text[])`,
-    [brandId, photoId, options.retiredToo ? ['active', 'retired'] : ['active']],
+      where brand_id = $1 and id = $2 and kind = $4 and status = any($3::text[])`,
+    [brandId, photoId, options.retiredToo ? ['active', 'retired'] : ['active'], options.kind ?? 'photo'],
   )
   const row = found.rows[0]
   return row

@@ -1779,7 +1779,7 @@ a.inherit {
   position: relative;
   margin: 0;
   width: 100%;
-  max-width: 340px;
+  max-width: 440px;
   border: 8px solid var(--ink);
   border-radius: 28px;
   background: var(--surface);
@@ -1807,11 +1807,12 @@ a.inherit {
 .phone-pic {
   display: block;
   width: 100%;
-  aspect-ratio: 1 / 1;
-  object-fit: cover;
+  /* The picture keeps its own shape (a square, or 4:5 for Instagram, or a finished picture): nothing is cropped. */
+  height: auto;
   background: var(--line-2);
 }
 .phone-nopic {
+  aspect-ratio: 1 / 1;
   display: grid;
   place-items: center;
   padding: 16px;
@@ -1826,6 +1827,23 @@ a.inherit {
 .phone-caption {
   white-space: pre-wrap;
 }
+/* A long caption shows its first lines; the whole text stays in the page. */
+.phone-caption.clamped,
+.today-caption.clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.caption-toggle {
+  justify-self: start;
+}
+@media (max-width: 640px) {
+  .caption-toggle {
+    min-height: 44px;
+  }
+}
 .phone-tags {
   color: var(--primary-dark);
   font-size: 14px;
@@ -1838,7 +1856,7 @@ a.inherit {
 }
 .post-pair {
   display: grid;
-  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
@@ -1881,15 +1899,17 @@ a.inherit {
 }
 .today-card {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-columns: 132px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
 .today-pic {
   display: block;
-  width: 112px;
-  height: 112px;
-  object-fit: cover;
+  width: 132px;
+  height: auto;
+  min-height: 132px;
+  max-height: 180px;
+  object-fit: contain;
   border-radius: var(--radius-m);
   background: var(--line-2);
 }
@@ -1907,6 +1927,12 @@ a.inherit {
 .today-actions .btn,
 .today-head .btn {
   min-height: 44px;
+}
+.today-actions .btn.sm {
+  min-height: 36px;
+}
+.btn.danger-quiet {
+  color: var(--danger);
 }
 .today-skipped {
   margin: 6px 0 0;
@@ -1946,8 +1972,11 @@ a.inherit {
   .today-pic {
     width: 100%;
     height: auto;
-    aspect-ratio: 1 / 1;
-    max-height: 280px;
+    min-height: 0;
+    max-height: 440px;
+  }
+  .today-actions .btn.sm {
+    min-height: 44px;
   }
   .today-actions .btn,
   .today-head .btn {
@@ -1997,9 +2026,15 @@ a.inherit {
   }
   .post-actions .btn {
     min-height: 44px;
-    flex: 1 1 40%;
+    flex: 1 1 28%;
+    padding-inline: 8px;
   }
-  .post-actions .btn.ok {
+  /* A tapped control is never left under the bar at the foot of the screen. */
+  html {
+    scroll-padding-bottom: 240px;
+  }
+  .post-actions .btn.ok,
+  .post-actions .btn.primary {
     flex: 1 1 100%;
   }
 }

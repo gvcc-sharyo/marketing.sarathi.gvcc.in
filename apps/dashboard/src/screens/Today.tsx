@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import { planStartedReply, todayReply, type todayCard } from '../api/schemas'
 import { useLoad } from '../api/use-load'
 import { LoadError } from '../frame/LoadError'
+import { Caption } from './Caption'
 import { planProblem, plannedMessage } from './content-words'
 import { waitedFor } from './format'
 import { approveBulk, approveShown, undoApproval, type BulkCard } from './item-actions'
@@ -59,7 +60,7 @@ function Picture({ card }: { card: Card }) {
 function PostText({ card }: { card: Card }) {
   return (
     <>
-      {card.caption ? <p className="today-caption">{card.caption}</p> : null}
+      {card.caption ? <Caption className="today-caption" text={card.caption} /> : null}
       {card.hashtags.length > 0 ? (
         <p className="small today-line">
           <span className="strong">Hashtags:</span> {card.hashtags.join(' ')}
@@ -97,6 +98,11 @@ function CardRow(props: {
           </span>
           <span className="muted small">{`Waiting ${waitedFor(card.waitingSince, props.now)}`}</span>
         </div>
+        {card.finished ? (
+          <p className="small warntext" data-warning="finished">
+            Check the words in the picture yourself.
+          </p>
+        ) : null}
         {card.warning ? (
           <p className="small warntext" data-warning="photo">
             {card.warning.startsWith('No photo yet') ? 'No photo yet' : card.warning}
@@ -110,7 +116,7 @@ function CardRow(props: {
         <div className="today-actions">
           {props.canApprove && card.oneTap && actionable(card) ? (
             <button
-              className="btn ok"
+              className="btn primary"
               type="button"
               disabled={props.busy}
               onClick={() => props.onApprove(card)}
@@ -119,11 +125,11 @@ function CardRow(props: {
             </button>
           ) : null}
           {card.itemId ? (
-            <Link className="btn" href={`/b/${brandId}/inbox/${card.itemId}`}>
+            <Link className="btn sm" href={`/b/${brandId}/inbox/${card.itemId}`}>
               Look closer
             </Link>
           ) : (
-            <Link className="btn" href={`/b/${brandId}/content`}>
+            <Link className="btn sm" href={`/b/${brandId}/content`}>
               Open the plan
             </Link>
           )}
@@ -148,7 +154,7 @@ function ApprovedRow(props: { card: Card; busy: boolean; note: string | null; on
           </p>
         ) : null}
         <div className="today-actions">
-          <button className="btn" type="button" disabled={props.busy} onClick={props.onUndo}>
+          <button className="btn sm" type="button" disabled={props.busy} onClick={props.onUndo}>
             Undo
           </button>
         </div>
