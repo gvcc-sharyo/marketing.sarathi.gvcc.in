@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { photoForPicture } from './library.ts'
 import { renderPicture } from '../content/picture.ts'
 import { channelOfPayload } from '../content/post-checks.ts'
+import { pictureChoice } from '../content/visual-choice.ts'
 
 // The picture drawn for a post is stored once per brand, by the hash of its text (app.post_picture); a version's
 // provenance keeps only that hash, and each alternative keeps the photo it was drawn on. Nothing big is copied
@@ -120,6 +121,7 @@ export async function alternativePicture(
       colours,
       channel: channelOfPayload(payload),
       photo,
+      ...pictureChoice(variant.visualChange, null),
     })
   })
 }

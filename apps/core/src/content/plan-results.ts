@@ -43,6 +43,7 @@ import {
   type SlotToWrite,
 } from './plan.ts'
 import { failedChecks, postChecks, type CheckOutcome } from './post-checks.ts'
+import { askedOf, choiceFields, pictureChoice, type PictureChoice } from './visual-choice.ts'
 import { createVersion, moveState } from './versions.ts'
 
 // The copywriter's and the Creative Director's results (Phase 3 design 5.3 to 5.5). Variants live in the slot's
@@ -362,6 +363,33 @@ export async function coloursOfBrand(
 }
 
 const SOURCE_MAX = 200
+const NO_CHOICE: PictureChoice = { background: null, layout: null }
+
+const record = (value: unknown): Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+
+// The owner's finished picture of the post's last version (its stored picture and the owner's description of it), or
+// null when that version was not made on one.
+async function finishedOf(
+  client: PoolClient,
+  brandId: string,
+  earlier: { provenance: Record<string, unknown> | null; payload_canonical: string } | null,
+): Promise<{ svg: string; alt: string } | null> {
+  if (earlier === null || record(earlier.provenance?.visual).finished !== true) return null
+  const sha = earlier.provenance?.pictureSha256
+  if (typeof sha !== 'string') return null
+  const found = await client.query<{ svg: string }>(
+    'select svg from app.post_picture where brand_id = $1 and sha256 = $2',
+    [brandId, sha],
+  )
+  if (!found.rows[0]) return null
+  const payload = JSON.parse(earlier.payload_canonical) as Record<string, unknown>
+  const assets = Array.isArray(payload.assets) ? payload.assets.map(record) : []
+  const alt = assets.find((asset) => asset.role === 'visual')?.alt
+  return { svg: found.rows[0].svg, alt: typeof alt === 'string' ? alt : '' }
+}
 
 // Where each fact came from, in words the owner reads: the page's address, the document's name, or "Your own word".
 async function sourcesOfFacts(
@@ -432,8 +460,25 @@ async function writePost(
   // of the product the post is about, that photo: no AI picture, nothing fetched. M15 turns it into a stored PNG;
   // until then the SVG text is kept with the version and the asset id comes from its hash.
   const library = await activePhotos(client, ctx.brandId)
+  // The post's last version, when the owner asked for changes to it: its picture choices carry over (a change of
+  // words keeps what the comment does not touch), and a finished picture is never dropped (R131).
+  const earlier =
+    itemId === null
+      ? null
+      : ((
+          await client.query<{ provenance: Record<string, unknown> | null; payload_canonical: string }>(
+            `select provenance, payload_canonical from app.content_version
+              where brand_id = $1 and content_item_id = $2 order by number desc limit 1`,
+            [ctx.brandId, itemId],
+          )
+        ).rows[0] ?? null)
+  const earlierVisual = record(earlier?.provenance?.visual)
+  const keptFinished = await finishedOf(client, ctx.brandId, earlier)
+  const { asked: _askedBefore, finishedKept: _keptBefore, ...earlierCarried } = earlierVisual
+  void [_askedBefore, _keptBefore]
   const factStatements = new Map(input.facts.map((fact) => [fact.id, fact.statement]))
   const pictureOf = async (variant: PostVariant) => {
+    const choice = pictureChoice(variant.visualChange, earlierVisual)
     const chosen = choosePhotoFor(library, variant, { factStatements, topic: slot.topic })
     const photo: (PostPhoto & { how: 'model' | 'subject' }) | null = chosen
       ? await photoForPicture(client, ctx.brandId, chosen.id).then((found) =>
@@ -442,7 +487,9 @@ async function writePost(
       : null
     return {
       photo,
+      choice,
       svg: renderPicture({
+        ...choice,
         headline: variant.visual.headline,
         subline: variant.visual.subline,
         brandName: input.brandName,
@@ -452,8 +499,10 @@ async function writePost(
       }),
     }
   }
-  const made = await pictureOf(winner)
-  const svg = made.svg
+  const drawn = await pictureOf(winner)
+  // The owner's finished picture stays as it is; the comment's picture choices wait for the owner's decision.
+  const made = keptFinished === null ? drawn : { ...drawn, photo: null, choice: NO_CHOICE }
+  const svg = keptFinished === null ? drawn.svg : keptFinished.svg
   // Each other variant is drawn when someone looks at it; only the photo it would use is kept (small).
   const otherPhotos = new Map<number, { id: string; subject: string } | null>()
   for (const [index, variant] of input.variants.entries()) {
@@ -470,7 +519,7 @@ async function writePost(
     brandName: input.brandName,
     facts: facts.rows.map((row) => ({ id: row.id, statement: row.statement, factHash: row.fact_hash })),
     visualAssetRef: assetRefOf(svg),
-    visualAlt: made.photo?.alt ?? null,
+    visualAlt: keptFinished === null ? (made.photo?.alt ?? null) : keptFinished.alt,
   })
   const actor = { kind: 'agent' as const, runId: ctx.runId }
   const version = await createVersion(client, deps, {
@@ -507,17 +556,28 @@ async function writePost(
       reason: result.reason,
       pictureSha256,
       // How the picture was made, for the labels the owner reads: by code, in the brand's colours or the standard ones.
-      visual: {
-        headline: winner.visual.headline,
-        subline: winner.visual.subline,
-        colours: colours.own ? 'brand' : 'default',
-        palette: colours.colours,
-        photo: made.photo !== null,
-        ...(made.photo === null
-          ? { photoWarning: NO_PHOTO_WARNING }
-          : { photoId: made.photo.id, photoHow: made.photo.how, photoSubject: made.photo.subject }),
-        ...(made.photo === null ? {} : { aspect: aspectOf(input.slot.channel) }),
-      },
+      visual:
+        keptFinished === null
+          ? {
+              headline: winner.visual.headline,
+              subline: winner.visual.subline,
+              colours: colours.own ? 'brand' : 'default',
+              palette: colours.colours,
+              photo: made.photo !== null,
+              ...(made.photo === null
+                ? { photoWarning: NO_PHOTO_WARNING }
+                : { photoId: made.photo.id, photoHow: made.photo.how, photoSubject: made.photo.subject }),
+              ...(made.photo === null ? {} : { aspect: aspectOf(input.slot.channel) }),
+              ...choiceFields(made.choice),
+            }
+          : {
+              // The earlier version's picture facts stay; the words of the new version are the writer's.
+              ...earlierCarried,
+              headline: winner.visual.headline,
+              subline: winner.visual.subline,
+              finishedKept: true,
+              ...(askedOf(winner.visualChange) === null ? {} : { asked: askedOf(winner.visualChange) }),
+            },
     },
   })
   await moveState(client, deps, version.versionId, 'in_checks', actor)

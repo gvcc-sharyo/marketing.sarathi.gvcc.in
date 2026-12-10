@@ -1,6 +1,12 @@
 import { PayloadRejected } from '@mkt/canonical'
 import { withBrand, type Pool } from '@mkt/db'
-import { contentPayloadSchema, postEditSchema, postPhotoSchema } from '@mkt/shared'
+import {
+  contentPayloadSchema,
+  postEditSchema,
+  postPhotoSchema,
+  postPlatformPictureSchema,
+  postReuseSchema,
+} from '@mkt/shared'
 import { z } from 'zod'
 import { brandContextOf } from '../access/brand-access.ts'
 import type { RouteTable } from '../access/routes.ts'
@@ -8,6 +14,8 @@ import { principalOf } from '../auth/session.ts'
 import { approveBulk } from '../content/bulk.ts'
 import { editPost } from '../content/post-edit.ts'
 import { useFinishedPicture } from '../content/post-finished.ts'
+import { usePlatformPicture } from '../content/post-platform-picture.ts'
+import { reusePostVersion } from '../content/post-reuse.ts'
 import { replacePhoto } from '../content/post-photo.ts'
 import { VERSION_STATES } from '../content/states.ts'
 import { createVersion } from '../content/versions.ts'
@@ -88,7 +96,14 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
           const found = await client.query(
             `select i.id, i.kind, i.current_version_id, v.number, s.state, v.created_at,
                     v.payload_canonical::jsonb ->> 'title' as title,
-                    coalesce(r.overdue, false) as overdue, r.requested_at
+                    coalesce(r.overdue, false) as overdue, r.requested_at,
+                    s.state = 'awaiting_approval' and exists (
+                      select 1 from app.content_version pv
+                        join app.approval a on a.brand_id = pv.brand_id and a.content_version_id = pv.id
+                       where pv.brand_id = i.brand_id and pv.content_item_id = i.id
+                         and pv.number = v.number - 1 and a.decision = 'changes_requested'
+                         and v.provenance ->> 'source' = 'copywriter'
+                    ) as after_comment
                from app.content_item i
                left join app.content_version v on v.id = i.current_version_id
                left join app.content_version_state s on s.content_version_id = v.id
@@ -120,6 +135,8 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
             overdue: r.overdue,
             requestedAt: r.requested_at,
             createdAt: r.created_at,
+            // The newest version was written after the owner's comment on the one before it (R134).
+            afterComment: r.after_comment === true,
           })),
         })
       },
@@ -159,7 +176,15 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
               order by c.created_at, c.id`,
             [brandId, params.itemId],
           )
-          return { item: item.rows[0], versions: versions.rows, checks: checks.rows }
+          const asked = await client.query(
+            `select a.content_version_id, a.comment, a.decided_at, a.decided_by
+               from app.approval a
+               join app.content_version v on v.brand_id = a.brand_id and v.id = a.content_version_id
+              where a.brand_id = $1 and v.content_item_id = $2 and a.decision = 'changes_requested'
+              order by a.decided_at, a.id`,
+            [brandId, params.itemId],
+          )
+          return { item: item.rows[0], versions: versions.rows, checks: checks.rows, asked: asked.rows }
         })
         if (!result) throw notFound()
         const checksOf = (versionId: string) =>
@@ -174,6 +199,16 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
               detail: c.detail,
               at: c.created_at,
             }))
+        const changeOf = (versionId: string) => {
+          const asked = result.asked.filter((a) => a.content_version_id === versionId).at(-1)
+          return asked === undefined
+            ? null
+            : {
+                comment: (asked.comment as string | null) ?? '',
+                at: asked.decided_at as string,
+                by: asked.decided_by as string,
+              }
+        }
         res.json({
           id: result.item.id,
           kind: result.item.kind,
@@ -191,6 +226,8 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
             createdBy: { kind: v.created_by_kind, userId: v.created_by_user, runId: v.created_by_run },
             createdAt: v.created_at,
             checks: checksOf(v.id as string),
+            // What the approver wrote when they asked for changes to this version, if they did (the latest one).
+            changeRequest: changeOf(v.id as string),
           })),
         })
       },
@@ -295,6 +332,58 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
         }>(res)
         const context = brandContextOf(res)
         const revised = await useFinishedPicture(deps.pool, deps, {
+          brandId: context.brandId,
+          itemId: params.itemId,
+          actor: { kind: 'user', userId: principalOf(res).userId },
+          role: context.actor,
+          change: body,
+        })
+        res.status(201).json(revised)
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/content/:itemId/post-platform-picture',
+    access: { kind: 'permission', permission: 'approve_content' },
+    summary:
+      "Make a post on a finished picture with the platform's own picture instead, with the background and layout from the fixed lists: a new version, checked again",
+    handlers: [
+      validate({ params: itemParams, body: postPlatformPictureSchema }),
+      async (_req, res) => {
+        const { params, body } = inputOf<{
+          params: z.infer<typeof itemParams>
+          body: z.infer<typeof postPlatformPictureSchema>
+        }>(res)
+        const context = brandContextOf(res)
+        const revised = await usePlatformPicture(deps.pool, deps, {
+          brandId: context.brandId,
+          itemId: params.itemId,
+          actor: { kind: 'user', userId: principalOf(res).userId },
+          role: context.actor,
+          change: body,
+        })
+        res.status(201).json(revised)
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/content/:itemId/post-reuse',
+    access: { kind: 'permission', permission: 'approve_content' },
+    summary:
+      'Use an older version of a post again: it becomes the next version, checked again, and the approval is of the new hash',
+    handlers: [
+      validate({ params: itemParams, body: postReuseSchema }),
+      async (_req, res) => {
+        const { params, body } = inputOf<{
+          params: z.infer<typeof itemParams>
+          body: z.infer<typeof postReuseSchema>
+        }>(res)
+        const context = brandContextOf(res)
+        const revised = await reusePostVersion(deps.pool, deps, {
           brandId: context.brandId,
           itemId: params.itemId,
           actor: { kind: 'user', userId: principalOf(res).userId },
