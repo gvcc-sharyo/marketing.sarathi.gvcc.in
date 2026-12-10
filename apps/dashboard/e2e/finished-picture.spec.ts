@@ -129,6 +129,7 @@ test('a finished picture: add it on the post, see it as it is, check the words, 
 
   // ---- approve, then undo: the finished picture is still the post's picture
   await card.getByRole('link', { name: 'Look closer' }).click()
+  await expect(page.getByRole('figure', { name: 'Preview of the post' })).toBeVisible()
   await page.getByRole('button', { name: 'Approve', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Approved.')
   await page.getByRole('button', { name: 'Undo approval' }).click()

@@ -1924,7 +1924,7 @@ a.inherit {
   flex-wrap: wrap;
   gap: 10px;
 }
-.today-actions .btn.primary,
+.today-actions .btn,
 .today-head .btn {
   min-height: 44px;
 }
