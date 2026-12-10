@@ -325,3 +325,39 @@ describe('bulk kinds', () => {
     for (const kind of BULK_KINDS) expect((CONTENT_KINDS as readonly string[]).includes(kind)).toBe(true)
   })
 })
+
+describe('photos in the writers input and output (photo posts)', () => {
+  const photoId = '3f2b8c1e-5a4d-4e6f-8a7b-9c0d1e2f3a4b'
+  it('lets a variant name a photo of the library, or none, and an old variant without one still reads', async () => {
+    const { copywriterResultSchema } = await import('../src/index.ts')
+    const variant = (extra: object) => ({
+      caption: 'c',
+      hashtags: [],
+      callToAction: 'Visit us',
+      factIds: [photoId],
+      visual: { headline: 'h', subline: null },
+      ...extra,
+    })
+    for (const extra of [{}, { photoId }, { photoId: null }])
+      expect(
+        copywriterResultSchema.safeParse({ variants: [variant(extra), variant(extra)], ask: null }).success,
+      ).toBe(true)
+    expect(
+      copywriterResultSchema.safeParse({ variants: [variant({ photoId: 'x' }), variant({})], ask: null })
+        .success,
+    ).toBe(false)
+  })
+  it('carries the photos as ids, subjects and descriptions only, never bytes, and at most 40', async () => {
+    const { copywriterInputSchema } = await import('../src/index.ts')
+    const base = { ...common, profile: [], change: null }
+    expect(copywriterInputSchema.safeParse(base).success).toBe(true)
+    const ok = { id: photoId, subject: 'Water Marks Remover 1L', alt: 'A bottle' }
+    expect(copywriterInputSchema.safeParse({ ...base, photos: [ok] }).success).toBe(true)
+    expect(copywriterInputSchema.safeParse({ ...base, photos: [{ ...ok, bytes: 'AAAA' }] }).success).toBe(
+      false,
+    )
+    expect(
+      copywriterInputSchema.safeParse({ ...base, photos: Array.from({ length: 41 }, () => ok) }).success,
+    ).toBe(false)
+  })
+})

@@ -1,7 +1,13 @@
 import type { PoolClient } from '@mkt/db'
 import { clip } from '../onboarding/input-text.ts'
 import { refusalInSavepoint, type ChangeHandler, type ChangeHandlers } from './change-handlers.ts'
-import { commentOf, startCopywriterWithin, type ContentDeps, type SlotToWrite } from './plan.ts'
+import {
+  assertCopywriterReleased,
+  commentOf,
+  startCopywriterWithin,
+  type ContentDeps,
+  type SlotToWrite,
+} from './plan.ts'
 
 // "Ask for changes" on a social post (app flow 5.6): the approver's comment closes the version (approvals/service.ts
 // askForChanges) and then, here, the copywriter writes the post again with the comment and the caption it replaces.
@@ -53,6 +59,9 @@ export function socialPostChangeHandler(deps: ContentDeps): ChangeHandler {
     const slot = found.rows[0]
     // A post that no plan made has nothing to start from.
     if (!slot) return null
+
+    // Refused up front, with the owner's comment not taken: the post waits as it was until the writer is released.
+    await assertCopywriterReleased(client)
 
     const asked = await client.query<{ n: number }>(
       `select count(*)::int as n from app.approval a

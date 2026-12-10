@@ -338,7 +338,8 @@ describe('GET /content/:itemId for a post', () => {
     const provenance = reply.json.versions[0].provenance
     expect(provenance.source).toBe('copywriter')
     expect(provenance.alternatives).toHaveLength(1)
-    expect(provenance.visual_svg).toMatch(/^<svg/)
+    expect(provenance.visual_svg).toBeUndefined()
+    expect(provenance.picture).toBe(true)
     expect(provenance.facts).toHaveLength(1)
     expect(provenance.facts[0]).toMatchObject({ id: factId, statement: expect.any(String) })
   })

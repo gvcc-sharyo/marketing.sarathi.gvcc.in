@@ -4,6 +4,7 @@ import type { Actor as Role } from '../access/permissions.ts'
 import { lockForDecision } from '../approvals/service.ts'
 import { shareBrandRow } from '../approvals/requests.ts'
 import { AppError } from '../errors.ts'
+import { compactProvenance } from '../photos/pictures.ts'
 import { staleCitation } from './invalidate.ts'
 import { checkContext } from './plan-results.ts'
 import { channelOfPayload, failedChecks, postChecks, variantOfPayload } from './post-checks.ts'
@@ -36,7 +37,7 @@ export interface PostRevision {
 const notFound = () => new AppError(404, 'not_found', 'There is nothing at this address.')
 const UNDO_TOO_LATE = 'This post has already been sent or scheduled and can no longer be taken back.'
 
-interface Current {
+export interface Current {
   versionId: string
   hash: string
   number: number
@@ -46,7 +47,7 @@ interface Current {
 }
 
 // The item's lock, then its current version's state row, both FOR UPDATE; a post only (any other kind is a 400).
-async function lockPost(client: PoolClient, brandId: string, itemId: string): Promise<Current> {
+export async function lockPost(client: PoolClient, brandId: string, itemId: string): Promise<Current> {
   await shareBrandRow(client, brandId)
   const item = await client.query<{ kind: string; current_version_id: string | null }>(
     'select kind, current_version_id from app.content_item where brand_id = $1 and id = $2 for update',
@@ -87,7 +88,7 @@ async function currentOf(client: PoolClient, brandId: string, versionId: string 
 
 // The code checks on a version just made (draft): its state moves in_checks, the four results are kept, and it
 // waits for approval when all passed, or is check_failed with its reasons. Run for an edit and for an undo.
-async function recheck(
+export async function recheck(
   client: PoolClient,
   deps: VersionDeps,
   input: {
@@ -125,7 +126,7 @@ async function recheck(
   return { state: 'check_failed', failed }
 }
 
-const rejectedPayload = (error: PayloadRejected) =>
+export const rejectedPayload = (error: PayloadRejected) =>
   new AppError(400, 'payload_rejected', 'The text cannot be stored.', {
     path: error.path,
     message: error.message,
@@ -166,7 +167,7 @@ export async function editPost(
       if (edit.hashtags.length === 0) delete payload.hashtags
       else payload.hashtags = edit.hashtags
       // The writers' scores and reasons are about the text they wrote, so they are not carried over.
-      const provenance: Record<string, unknown> = { ...current.provenance }
+      const provenance: Record<string, unknown> = await compactProvenance(client, brandId, current.provenance)
       delete provenance.scores
       delete provenance.reason
       Object.assign(provenance, {
@@ -252,7 +253,11 @@ export async function undoApproval(
     if ((cancelled.rowCount ?? 0) === 0)
       throw new AppError(409, 'cannot_undo', 'There is no approval to take back.')
     const payload = shown.payload
-    const provenance = { ...shown.provenance, source: 'copywriter', undoneFrom: input.versionId }
+    const provenance = {
+      ...(await compactProvenance(client, brandId, shown.provenance)),
+      source: 'copywriter',
+      undoneFrom: input.versionId,
+    }
     const created = await createVersion(client, deps, {
       brandId,
       contentItemId: itemId,

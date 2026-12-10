@@ -330,6 +330,28 @@ export async function editPostText(
   return { revision, item: await reloadAfterWrite(brandId, itemId) }
 }
 
+// Replaces the photo of a post with another of the library: a new version, checked again, with the same words.
+export async function replacePostPhoto(
+  brandId: string,
+  itemId: string,
+  shown: Pick<Version, 'id' | 'hash'>,
+  photoId: string,
+): Promise<{ revision: PostRevision; item: ContentItem | null }> {
+  const revision = await api(postRevisionReply, 'POST', `${itemPath(brandId, itemId)}/post-photo`, {
+    versionId: shown.id,
+    hash: shown.hash,
+    photoId,
+  })
+  return { revision, item: await reloadAfterWrite(brandId, itemId) }
+}
+
+export function postPhotoNotice(revision: PostRevision): string {
+  if (revision.state === 'awaiting_approval')
+    return `The photo is replaced. Saved as version ${revision.number}. All checks passed.`
+  const why = revision.failed.length > 0 ? `: ${revision.failed.join(' ')}` : ''
+  return `The photo is replaced. Saved as version ${revision.number}, but it needs your decision${why}`
+}
+
 // What the screen says after an edit: the new version's number and whether it can be approved.
 export function postEditNotice(revision: PostRevision): string {
   if (revision.state === 'awaiting_approval') return `Saved as version ${revision.number}. All checks passed.`

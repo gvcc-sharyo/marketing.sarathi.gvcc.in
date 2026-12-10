@@ -2110,3 +2110,60 @@ a.inherit {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The photo library (Photos screen) */
+.photo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.photo-card {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.photo-thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--line-2);
+}
+@media (max-width: 640px) {
+  .photo-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.warntext {
+  color: var(--warn-text, #8a5a00);
+  font-weight: 600;
+}
+.phone-warning {
+  margin: 8px 12px 12px;
+}
+.photo-pick {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.photo-pick button {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  padding: 8px;
+}
+.photo-pick img {
+  display: block;
+  width: 100%;
+  height: 110px;
+  object-fit: cover;
+  border-radius: var(--radius-m);
+}

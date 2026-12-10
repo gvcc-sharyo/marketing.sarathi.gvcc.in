@@ -40,6 +40,9 @@ const variantSchema = z.strictObject({
     .max(6)
     .refine((ids) => new Set(ids).size === ids.length, { message: 'a fact is cited once' }),
   visual: z.strictObject({ headline: oneLine(80), subline: oneLine(120).nullable() }),
+  // The id of a photo of the brand's library the writer chose from the input's `photos`; the core uses it only when
+  // the photo is the brand's, in force, and its product is named in the post. Absent from older writers.
+  photoId: z.uuid().nullable().optional(),
 })
 export type PostVariant = z.infer<typeof variantSchema>
 
@@ -56,6 +59,14 @@ export const postEditSchema = z.strictObject({
 })
 export type PostEdit = z.infer<typeof postEditSchema>
 
+// Replacing the photo of a waiting post: the version and hash the person was looking at, and the library photo.
+export const postPhotoSchema = z.strictObject({
+  versionId: z.uuid(),
+  hash: z.string().min(1).max(200),
+  photoId: z.uuid(),
+})
+export type PostPhotoChange = z.infer<typeof postPhotoSchema>
+
 // Kinds one button may approve together, and the ones that never may (a brief, a campaign, an ad, a correction;
 // budgets, contracts and verified facts are not content kinds, so no content route can ever carry them).
 export const BULK_KINDS = ['social_post', 'article'] as const
@@ -64,6 +75,11 @@ export const NEVER_BULK_KINDS = ['strategy_brief', 'campaign', 'ad', 'correction
 export const copywriterInputSchema = z.strictObject({
   ...common,
   profile: briefChoicesInputSchema.shape.profile,
+  // The photos of the brand's library the post may use: ids, the product each shows and a description. No bytes.
+  photos: z
+    .array(z.strictObject({ id: z.uuid(), subject: given(120), alt: given(300) }))
+    .max(40)
+    .optional(),
   // Set when the owner asked for changes: what they said, and the variant they saw.
   change: z.strictObject({ comment: given(2000), previous: given(30000) }).nullable(),
 })
@@ -326,6 +342,8 @@ export function socialPostPayload(
     brandName: string
     facts: { id: string; statement: string; factHash: string }[]
     visualAssetRef: VisualAssetRef | null
+    // The owner's own description of the photo, used as the picture's alt text in place of the headline.
+    visualAlt?: string | null
   },
 ): ContentPayload {
   const facts = new Map(ctx.facts.map((fact) => [fact.id, fact]))
@@ -335,7 +353,10 @@ export function socialPostPayload(
     return fact
   })
   const asset = ctx.visualAssetRef
-  const alt = [variant.visual.headline, variant.visual.subline].filter((part) => part !== null).join('. ')
+  const alt =
+    ctx.visualAlt && ctx.visualAlt.trim() !== ''
+      ? ctx.visualAlt.trim()
+      : [variant.visual.headline, variant.visual.subline].filter((part) => part !== null).join('. ')
   return {
     schema: PAYLOAD_SCHEMA,
     brand_id: ctx.brandId,
@@ -365,6 +386,8 @@ export function socialPostPayload(
   }
 }
 
+type PostColoursLike = { background: string; text: string; accent: string }
+
 // What a social post's version keeps beside its payload (the core writes it; the dashboard reads it leniently).
 export type PostProvenance = {
   source: 'copywriter'
@@ -381,7 +404,21 @@ export type PostProvenance = {
   facts: { id: string; statement: string; sources?: string[] }[]
   reason?: string
   visual_svg?: string
-  visual?: { headline: string; subline: string | null; colours: 'brand' | 'default'; photo: boolean }
-  edited?: { fromVersionId: string; at: string }
+  visual?: {
+    headline: string
+    subline: string | null
+    colours: 'brand' | 'default'
+    // The colours drawn, kept so a new picture of the same post (a replaced photo) uses the same ones.
+    palette?: PostColoursLike
+    photo: boolean
+    // The library photo the picture is made on, and how it was chosen: by the writer or by the product it shows.
+    photoId?: string
+    photoHow?: 'model' | 'subject' | 'owner'
+    photoSubject?: string
+    aspect?: 'square' | 'portrait'
+    // Plain words shown to the approver when the post has no photo of its product.
+    photoWarning?: string
+  }
+  edited?: { fromVersionId: string; at: string; what?: 'photo' }
   undoneFrom?: string
 }

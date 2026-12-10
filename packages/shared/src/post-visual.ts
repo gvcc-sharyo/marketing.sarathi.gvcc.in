@@ -77,12 +77,21 @@ export function coloursProblem(c: PostColours): string | null {
 }
 
 // A photo may be this long once encoded, or it is ignored (the picture stays small enough to travel with the post).
-export const PHOTO_MAX_BASE64 = 400_000
+export const PHOTO_MAX_BASE64 = 2_100_000
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/
-const PHOTO_TYPES = new Set(['image/jpeg', 'image/png'])
+const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 // The post's picture: a 1080 by 1080 SVG of the headline, the subline and the brand's name on the brand's
 // colours. Code builds it from text only: no font, image or link is fetched, and every text is escaped.
+export interface PhotoInput {
+  mediaType: 'image/jpeg' | 'image/png' | 'image/webp'
+  base64: string
+  width?: number
+  height?: number
+  // EXIF orientation 1 to 8; 5 to 8 show the photo turned a quarter, so its width and height trade places.
+  orientation?: number
+}
+
 export function renderPostSvg(input: {
   headline: string
   subline?: string | null
@@ -90,7 +99,10 @@ export function renderPostSvg(input: {
   colours?: Partial<PostColours> | null
   // With a photo the picture holds it on the top 60 percent and the headline on a band below. Nothing is fetched:
   // the photo travels inside the picture as a data address.
-  photo?: { mediaType: 'image/jpeg' | 'image/png'; base64: string } | null
+  // With its pixel size and EXIF orientation the photo is cropped to the area above the band by the template itself.
+  photo?: PhotoInput | null
+  // The frame of a picture made on a photo: square, or 4:5 for a portrait post (Instagram).
+  aspect?: 'square' | 'portrait'
 }): string {
   const colours = {
     background: colour(input.colours?.background, DEFAULT_POST_COLOURS.background),
@@ -106,7 +118,7 @@ export function renderPostSvg(input: {
     photo.base64.length <= PHOTO_MAX_BASE64 &&
     BASE64.test(photo.base64)
   )
-    return renderWithPhoto(input, colours, photo)
+    return renderWithPhoto(input, colours, photo, input.aspect === 'portrait' ? 1350 : SIZE)
   const perLine = (size: number) => Math.floor(width / (size * CHAR_WIDTH))
   const headline = wrap(stripUnsafe(input.headline), perLine(HEADLINE_SIZE))
   const subline = wrap(stripUnsafe(input.subline ?? ''), perLine(SUBLINE_SIZE))
@@ -140,44 +152,77 @@ export function renderPostSvg(input: {
   ].join('\n')
 }
 
-// The photo template: the photo fills the top 60 percent (cropped to fit), the headline sits on a solid band of the
-// background colour below it, with the brand's name at the foot.
+const FADE = 70
+
+// Where the photo goes so that it covers the area above the band (like CSS cover): its box keeps the ratio of the
+// photo as it is shown, which for EXIF orientations 5 to 8 is the stored width and height traded. Without a size the
+// box is the whole area and the renderer crops by `slice`.
+export function coverBox(
+  photo: { width?: number; height?: number; orientation?: number },
+  areaWidth: number,
+  areaHeight: number,
+): { x: string; y: string; w: string; h: string } {
+  const turned = (photo.orientation ?? 1) >= 5 && (photo.orientation ?? 1) <= 8
+  const sw = turned ? photo.height : photo.width
+  const sh = turned ? photo.width : photo.height
+  if (!sw || !sh || sw < 1 || sh < 1)
+    return { x: 'x="0"', y: 'y="0"', w: `width="${areaWidth}"`, h: `height="${areaHeight}"` }
+  const scale = Math.max(areaWidth / sw, areaHeight / sh)
+  const w = Math.round(sw * scale)
+  const h = Math.round(sh * scale)
+  return {
+    x: `x="${Math.round((areaWidth - w) / 2)}"`,
+    y: `y="${Math.round((areaHeight - h) / 2)}"`,
+    w: `width="${w}"`,
+    h: `height="${h}"`,
+  }
+}
+
+// The photo template: the photo covers the area above the band (cropped to fit its ratio), and the words sit on a solid
+// band of the background colour at the foot, with a short fade at the photo's lower edge so it meets the band softly. The text colour is
+// read on that band (the colours were checked for it), never on the photo. The brand's name is small, in the accent.
 function renderWithPhoto(
   input: { headline: string; subline?: string | null; brandName: string },
   colours: PostColours,
-  photo: { mediaType: string; base64: string },
+  photo: PhotoInput,
+  height: number,
 ): string {
-  const photoHeight = Math.round(SIZE * 0.6)
-  const headlineSize = 52
-  const sublineSize = 30
+  const headlineSize = 56
+  const sublineSize = 32
+  const nameSize = 30
   const width = SIZE - 2 * MARGIN
   const perLine = (size: number) => Math.floor(width / (size * CHAR_WIDTH))
   const headline = wrap(stripUnsafe(input.headline), perLine(headlineSize)).slice(0, 3)
   const subline = wrap(stripUnsafe(input.subline ?? ''), perLine(sublineSize)).slice(0, 2)
+  const headlineEnd = 100 + (headline.length - 1) * 70
+  const sublineEnd = subline.length === 0 ? headlineEnd : headlineEnd + 52 + (subline.length - 1) * 40
+  const nameAt = sublineEnd + 64
+  const bandHeight = nameAt + 36
+  const top = height - bandHeight
   const texts: string[] = []
-  let y = photoHeight + 94
-  for (const line of headline) {
+  headline.forEach((line, i) =>
     texts.push(
-      `<text x="${MARGIN}" y="${y}" font-size="${headlineSize}" font-weight="700" fill="${colours.text}">${escapeXml(line)}</text>`,
-    )
-    y += 65
-  }
-  y += 5
-  for (const line of subline) {
+      `<text x="${MARGIN}" y="${top + 100 + i * 70}" font-size="${headlineSize}" font-weight="700" fill="${colours.text}">${escapeXml(line)}</text>`,
+    ),
+  )
+  subline.forEach((line, i) =>
     texts.push(
-      `<text x="${MARGIN}" y="${y}" font-size="${sublineSize}" fill="${colours.text}" fill-opacity="0.85">${escapeXml(line)}</text>`,
-    )
-    y += 36
-  }
+      `<text x="${MARGIN}" y="${top + headlineEnd + 52 + i * 40}" font-size="${sublineSize}" fill="${colours.text}" fill-opacity="0.9">${escapeXml(line)}</text>`,
+    ),
+  )
   const name = escapeXml(stripUnsafe(input.brandName).slice(0, 60))
+  const cover = coverBox(photo, SIZE, top)
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}" font-family="Helvetica, Arial, sans-serif">`,
-    `<rect width="${SIZE}" height="${SIZE}" fill="${colours.background}"/>`,
-    `<image x="0" y="0" width="${SIZE}" height="${photoHeight}" preserveAspectRatio="xMidYMid slice" href="data:${photo.mediaType};base64,${photo.base64}"/>`,
-    `<rect x="${MARGIN}" y="${photoHeight + 30}" width="120" height="12" fill="${colours.accent}"/>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${height}" viewBox="0 0 ${SIZE} ${height}" font-family="Helvetica, Arial, sans-serif">`,
+    `<defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${colours.background}" stop-opacity="0"/><stop offset="1" stop-color="${colours.background}" stop-opacity="1"/></linearGradient></defs>`,
+    `<rect width="${SIZE}" height="${height}" fill="${colours.background}"/>`,
+    `<clipPath id="above"><rect x="0" y="0" width="${SIZE}" height="${top}"/></clipPath>`,
+    `<image clip-path="url(#above)" ${cover.x} ${cover.y} ${cover.w} ${cover.h} preserveAspectRatio="xMidYMid slice" href="data:${photo.mediaType};base64,${photo.base64}"/>`,
+    `<rect x="0" y="${top - FADE}" width="${SIZE}" height="${FADE}" fill="url(#fade)"/>`,
+    `<rect x="0" y="${top}" width="${SIZE}" height="${bandHeight}" fill="${colours.background}"/>`,
+    `<rect x="${MARGIN}" y="${top + 36}" width="120" height="10" fill="${colours.accent}"/>`,
     ...texts,
-    `<rect x="${MARGIN}" y="${SIZE - 90}" width="${width}" height="4" fill="${colours.accent}"/>`,
-    `<text x="${MARGIN}" y="${SIZE - 40}" font-size="${NAME_SIZE}" font-weight="600" fill="${colours.accent}">${name}</text>`,
+    `<text x="${MARGIN}" y="${top + nameAt}" font-size="${nameSize}" font-weight="600" fill="${colours.accent}">${name}</text>`,
     `</svg>`,
   ].join('\n')
 }

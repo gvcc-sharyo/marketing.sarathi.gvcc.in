@@ -24,9 +24,14 @@ afterAll(async () => w?.stack.close())
 
 interface Prov {
   visual: { headline: string; subline: string | null; colours: string; photo: boolean }
-  visual_svg: string
-  alternatives: { visual_svg: string; variant: { visual: { headline: string } } }[]
+  pictureSha256: string
+  alternatives: { photoId: string | null; variant: { visual: { headline: string } } }[]
   facts: { sources: unknown }[]
+}
+
+async function svgOf(sha: string): Promise<string> {
+  expect(sha).toMatch(/^[0-9a-f]{64}$/)
+  return (await w.q('select svg from app.post_picture where sha256 = $1', [sha]))[0].svg as string
 }
 
 describe('editing a waiting post', () => {
@@ -61,7 +66,8 @@ describe('editing a waiting post', () => {
     expect(provenance.edited).toMatchObject({ fromVersionId: post.versionId })
     expect(provenance.scores).toBeUndefined()
     expect(provenance.reason).toBeUndefined()
-    expect(provenance.visual_svg).toBe((versions[0]!.provenance as Record<string, unknown>).visual_svg)
+    expect(provenance.pictureSha256).toBe((versions[0]!.provenance as Record<string, unknown>).pictureSha256)
+    expect(provenance.visual_svg).toBeUndefined()
     expect(provenance.alternatives).toEqual((versions[0]!.provenance as Record<string, unknown>).alternatives)
     expect(provenance.facts).toEqual((versions[0]!.provenance as Record<string, unknown>).facts)
     // The facts and the picture are the writer's: the payload cites the same facts.
@@ -253,9 +259,11 @@ describe('a post as the writers made it', () => {
       headline: 'Open since 2019',
       subline: 'Care for your car',
       colours: 'default',
+      palette: { background: '#14213d', text: '#ffffff', accent: '#fca311' },
       photo: false,
+      photoWarning: expect.stringMatching(/^No photo yet/),
     })
-    expect(p.visual_svg).toContain('fill="#14213d"')
+    expect(await svgOf(p.pictureSha256)).toContain('fill="#14213d"')
 
     // Colours set before the week is written (as the owner does in Settings).
     const made = await w.approvedBrief({ team: true })
@@ -272,13 +280,20 @@ describe('a post as the writers made it', () => {
     const ownVersions = await versionsOf(w, own)
     const q = ownVersions[0]!.provenance as unknown as Prov
     expect(q.visual.colours).toBe('brand')
-    expect(q.visual_svg).toContain('fill="#112233"')
-    expect(q.visual_svg).not.toContain('#14213d')
-    // The alternative has its own picture, in the same colours.
+    const qSvg = await svgOf(q.pictureSha256)
+    expect(qSvg).toContain('fill="#112233"')
+    expect(qSvg).not.toContain('#14213d')
+    // The alternative keeps no picture; it is drawn when asked for, in the same colours.
     expect(q.alternatives).toHaveLength(1)
     const alternative = q.alternatives[0]!
-    expect(alternative.visual_svg).toContain('fill="#112233"')
-    expect(alternative.visual_svg).toContain(alternative.variant.visual.headline)
+    expect((alternative as Record<string, unknown>).visual_svg).toBeUndefined()
+    const drawn = await w.owner.request(
+      'GET',
+      `/api/v1/brands/${made.brandId}/content/${own.itemId}/versions/${own.versionId}/alternatives/0/picture`,
+    )
+    expect(drawn.status).toBe(200)
+    expect(drawn.text).toContain('fill="#112233"')
+    expect(drawn.text).toContain(alternative.variant.visual.headline)
     // Each fact says where it came from.
     expect(q.facts).toHaveLength(1)
     const sources = q.facts[0]!.sources

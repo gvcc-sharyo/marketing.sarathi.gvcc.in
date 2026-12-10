@@ -1,16 +1,18 @@
 import { PayloadRejected } from '@mkt/canonical'
 import { withBrand, type Pool } from '@mkt/db'
-import { contentPayloadSchema, postEditSchema } from '@mkt/shared'
+import { contentPayloadSchema, postEditSchema, postPhotoSchema } from '@mkt/shared'
 import { z } from 'zod'
 import { brandContextOf } from '../access/brand-access.ts'
 import type { RouteTable } from '../access/routes.ts'
 import { principalOf } from '../auth/session.ts'
 import { approveBulk } from '../content/bulk.ts'
 import { editPost } from '../content/post-edit.ts'
+import { replacePhoto } from '../content/post-photo.ts'
 import { VERSION_STATES } from '../content/states.ts'
 import { createVersion } from '../content/versions.ts'
 import { AppError } from '../errors.ts'
 import type { AuditSink } from '../ports.ts'
+import { publicProvenance } from '../photos/pictures.ts'
 import { inputOf, validate } from '../validate.ts'
 
 export interface ContentRouteDeps {
@@ -184,7 +186,7 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
             hash: v.hash,
             hashScheme: v.hash_scheme,
             payload: JSON.parse(v.payload_canonical as string),
-            provenance: v.provenance ?? null,
+            provenance: publicProvenance(v.provenance),
             createdBy: { kind: v.created_by_kind, userId: v.created_by_user, runId: v.created_by_run },
             createdAt: v.created_at,
             checks: checksOf(v.id as string),
@@ -247,6 +249,32 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
           }
           throw error
         }
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/content/:itemId/post-photo',
+    access: { kind: 'permission', permission: 'approve_content' },
+    summary:
+      'Replace the photo of a post with another photo of the brand library: a new version, checked again, and nothing else changes',
+    handlers: [
+      validate({ params: itemParams, body: postPhotoSchema }),
+      async (_req, res) => {
+        const { params, body } = inputOf<{
+          params: z.infer<typeof itemParams>
+          body: z.infer<typeof postPhotoSchema>
+        }>(res)
+        const context = brandContextOf(res)
+        const revised = await replacePhoto(deps.pool, deps, {
+          brandId: context.brandId,
+          itemId: params.itemId,
+          actor: { kind: 'user', userId: principalOf(res).userId },
+          role: context.actor,
+          change: body,
+        })
+        res.status(201).json(revised)
       },
     ],
   })

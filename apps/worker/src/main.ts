@@ -20,6 +20,7 @@ import { COPYWRITER_DIR, copywriterHandler } from './agents/copywriter.ts'
 import { CREATIVE_DIRECTOR_DIR, creativeDirectorHandler } from './agents/creative-director.ts'
 import { QUESTIONNAIRE_DIR, questionnaireHandler } from './agents/questionnaire.ts'
 import { SUMMARY_DIR, summaryHandler } from './agents/summary.ts'
+import { httpPhotoImportClient, startPhotoImports, type PhotoImportClient } from './photo-import.ts'
 
 export interface WorkerOptions {
   core: CoreClient
@@ -33,6 +34,8 @@ export interface WorkerOptions {
   // How often the model-call sweep and the watchdog read run (default 300).
   reconcileIntervalSeconds?: number
   maxWaitSeconds?: Record<JobClass, number>
+  // "Add from my website": when given, the worker also polls for photo imports (production only).
+  photoImports?: PhotoImportClient
   log?: (line: Record<string, unknown>) => void
 }
 
@@ -77,9 +80,11 @@ export async function startWorker(
     maxWaitSeconds: options.maxWaitSeconds ?? DEFAULT_MAX_WAIT_SECONDS,
     log,
   })
+  const imports = options.photoImports ? startPhotoImports({ client: options.photoImports, log }) : null
   return {
     stop: async (stopOptions) => {
       maintenance.stop()
+      imports?.stop()
       await queue.stop(stopOptions)
     },
   }
@@ -164,6 +169,7 @@ if (import.meta.main) {
   const model = await chooseModel(config)
   const worker = await startWorker({
     core: httpCoreClient(config.coreUrl, config.workerSecret),
+    photoImports: httpPhotoImportClient(config.coreUrl, config.workerSecret),
     model,
     handlers,
     queueUrl: config.queueUrl,

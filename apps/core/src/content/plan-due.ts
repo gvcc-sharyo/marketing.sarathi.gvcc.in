@@ -33,6 +33,8 @@ const REFUSALS: Record<string, string> = {
   no_brief: 'The strategy brief is not approved yet, so the week was not planned.',
   brand_stopped: 'Everything is stopped for this brand, so the week was not planned.',
   agent_unavailable: 'The writing agents are not available, so the week was not planned.',
+  agent_not_released:
+    'The writer is being updated, so the week was not planned. It is tried again when the owner has released it.',
   facts_needed: 'No fact is confirmed yet, so the week was not planned. Confirm one first.',
   brand_not_active: 'This brand is not active, so the week was not planned.',
 }

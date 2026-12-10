@@ -99,7 +99,19 @@ function Tabs({ tabs }: { tabs: Tab[] }) {
   )
 }
 
-export function PostBody({ version }: { version: Version }) {
+// Where the picture of a version, and of each other version the writers made, is served.
+export const versionAddress = (brandId: string, itemId: string, versionId: string): string =>
+  `/api/v1/brands/${brandId}/content/${itemId}/versions/${versionId}`
+
+export function PostBody({
+  version,
+  brandId,
+  itemId,
+}: {
+  version: Version
+  brandId: string
+  itemId: string
+}) {
   const { payload } = version
   const origin = provenanceOf(version)
   const alt = payload.assets?.find((a) => a.role === 'visual')?.alt
@@ -109,11 +121,13 @@ export function PostBody({ version }: { version: Version }) {
     <div className="post-pair">
       <PostPreview
         post={payload}
-        svg={origin?.visual_svg ?? null}
+        src={origin?.picture ? `${versionAddress(brandId, itemId, version.id)}/picture` : null}
         alt={alt}
         badge={edited ? undefined : 'Chosen'}
         writtenBy={edited ? EDITED : AI_WRITER}
         colours={colours}
+        photo={origin?.visual?.photo ? { subject: origin.visual.photoSubject ?? null } : null}
+        photoWarning={origin?.visual?.photoWarning ?? null}
       />
       <div className="stack">
         {origin?.reason ? (
@@ -146,10 +160,16 @@ export function PostBody({ version }: { version: Version }) {
               call_to_action: other.variant.callToAction,
               title: payload.title,
             }}
-            svg={other.visual_svg ?? null}
-            alt={alt}
+            src={
+              other.picture
+                ? `${versionAddress(brandId, itemId, version.id)}/alternatives/${i}/picture`
+                : null
+            }
+            alt={other.variant.visual?.headline ?? alt}
             writtenBy={AI_WRITER}
             colours={colours}
+            photo={other.photoId ? { subject: other.photoSubject ?? null } : null}
+            photoWarning={other.photoId === null ? 'No photo yet. This version uses a text picture.' : null}
           />
           <div className="stack">
             <div>

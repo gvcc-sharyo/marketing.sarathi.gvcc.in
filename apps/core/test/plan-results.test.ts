@@ -249,8 +249,12 @@ describe('the Creative Director result', () => {
       version.provenance.alternatives.map((a: { variant: { caption: string } }) => a.variant.caption),
     ).toEqual([vs[0]!.caption, vs[2]!.caption])
     expect(version.provenance.alternatives[0].scores.brandVoice).toBe(5)
-    expect(version.provenance.visual_svg).toMatch(/^<svg /)
-    expect(version.provenance.visual_svg).toContain('Shine for years')
+    expect(version.provenance.visual_svg).toBeUndefined()
+    const [stored] = await w.q('select svg from app.post_picture where sha256 = $1', [
+      version.provenance.pictureSha256,
+    ])
+    expect(stored.svg).toMatch(/^<svg /)
+    expect(stored.svg).toContain('Shine for years')
 
     const checks = await w.q(
       `select check_name, kind, passed, score from app.check_result where content_version_id = $1 order by kind, check_name`,

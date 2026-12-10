@@ -8,7 +8,7 @@ beforeEach(() => dom.start())
 afterEach(() => dom.stop())
 
 const T = '2026-12-07T08:00:00.000Z'
-const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><text>Paint, protected</text></svg>'
+const PICTURE = (n: number) => `/api/v1/brands/${brandId}/content/a/versions/b${n}/picture`
 const idOf = (n: number) => `a0000000-0000-4000-8000-00000000000${n}`
 const versionOf = (n: number) => `b0000000-0000-4000-8000-00000000000${n}`
 
@@ -24,7 +24,8 @@ const card = (n: number, over: Record<string, unknown> = {}) => ({
   callToAction: 'Book a slot today',
   channel: 'instagram',
   day: '2026-12-08',
-  thumbnail: SVG,
+  picture: PICTURE(n),
+  warning: null,
   check: { passed: true, reason: null },
   waitingSince: T,
   overdue: false,
@@ -62,7 +63,7 @@ describe('the Today block: cards', () => {
     const look = [...dom.host.querySelectorAll('a')].find((a) => a.textContent === 'Look closer')
     expect(look?.getAttribute('href')).toBe(`/b/${brandId}/inbox/${idOf(1)}`)
     const img = dom.host.querySelector('img')
-    expect(img?.getAttribute('src')).toMatch(/^data:image\/svg\+xml;utf8,/)
+    expect(img?.getAttribute('src')).toBe(PICTURE(1))
   })
 
   it('shows everything the approval covers: the whole caption with its line breaks, the hashtags and the call to action', async () => {
@@ -97,6 +98,23 @@ describe('the Today block: cards', () => {
     expect(dom.text()).toContain('Look closer')
   })
 
+  it('says "No photo yet" on a post that has a text picture, and still lets it be approved', async () => {
+    await mountToday(
+      today([
+        card(1, {
+          warning:
+            'No photo yet. This post uses a text picture because no photo in your library shows its product.',
+        }),
+        card(2),
+      ]),
+    )
+    const first = dom.host.querySelector('[data-item="a0000000-0000-4000-8000-000000000001"]')!
+    const second = dom.host.querySelector('[data-item="a0000000-0000-4000-8000-000000000002"]')!
+    expect(first.textContent).toContain('No photo yet')
+    expect(second.textContent).not.toContain('No photo yet')
+    expect(first.textContent).toContain('Approve')
+  })
+
   it('gives a brief or any card that is not one-tap Look closer only', async () => {
     await mountToday(today([card(1, { kind: 'strategy_brief', title: 'The brief', oneTap: false })]))
     expect(dom.buttons('Approve')).toHaveLength(0)
@@ -111,7 +129,7 @@ describe('the Today block: cards', () => {
           versionId: null,
           hash: null,
           hashScheme: null,
-          thumbnail: null,
+          picture: null,
           oneTap: false,
           check: { passed: false, reason: 'The writer could not finish this one.' },
         }),
@@ -122,12 +140,11 @@ describe('the Today block: cards', () => {
     expect(dom.host.querySelector('img')).toBeNull()
   })
 
-  it('renders a hostile picture as an image only, never as a script', async () => {
-    const evil =
-      '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><text>"><script>x</script></text></svg>'
-    await mountToday(today([card(1, { thumbnail: evil, title: '<script>alert(2)</script>' })]))
+  it('shows each picture as an image by address and never puts picture text in the page', async () => {
+    await mountToday(today([card(1, { title: '<script>alert(2)</script>' })]))
     expect(dom.host.querySelector('script')).toBeNull()
     expect(dom.host.querySelectorAll('img')).toHaveLength(1)
+    expect(dom.host.innerHTML).not.toContain('data:image')
   })
 
   it('says how many more there are beyond the cards shown', async () => {

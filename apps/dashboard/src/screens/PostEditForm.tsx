@@ -1,6 +1,5 @@
 'use client'
 import { useState } from 'react'
-import { svgDataUrl } from './PostPreview'
 import { postEditValues, type Payload, type PostEditValues } from './item-actions'
 
 const CAPTION_MAX = 2200
@@ -31,7 +30,7 @@ export function postEditProblems(values: PostEditValues): Partial<Record<keyof P
 // they are shown and not offered. The new version is checked again by the platform before it can be approved.
 export function PostEditForm(props: {
   payload: Payload
-  svg: string | null
+  src: string | null
   busy: boolean
   onSave: (values: PostEditValues) => void
   onCancel: () => void
@@ -54,13 +53,9 @@ export function PostEditForm(props: {
     >
       <h3 className="strong">Edit the words</h3>
       <p className="muted small">Your changes are checked again before you can approve.</p>
-      {props.svg ? (
+      {props.src ? (
         <div className="post-edit-pic">
-          <img
-            className="today-pic"
-            src={svgDataUrl(props.svg)}
-            alt="The post picture, which stays as it is"
-          />
+          <img className="today-pic" src={props.src} alt="The post picture, which stays as it is" />
           <span className="muted small">
             The picture stays as it is. Ask for changes if it needs to change.
           </span>

@@ -35,6 +35,8 @@ const MENU: Entry[] = [
     path: (b) => `/b/${b}/calendar`,
     roles: ['owner', 'brand_admin', 'approver', 'viewer'],
   },
+  // The photos posts are made from: those who edit the brand's profile.
+  { id: 'photos', label: 'Photos', path: (b) => `/b/${b}/photos`, roles: ADMIN },
   { id: 'agents', label: 'Agents', path: (b) => `/b/${b}/agents`, roles: ADMIN },
   { id: 'alerts', label: 'Alerts and incidents', path: () => '/alerts', roles: ADMIN },
   { id: 'settings', label: 'Settings', path: (b) => `/b/${b}/settings`, roles: ADMIN },

@@ -1,4 +1,6 @@
-import { withBrand, type Pool, type PoolClient } from '@mkt/db'
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { agentFilesHash, withBrand, type Pool, type PoolClient } from '@mkt/db'
 import {
   copywriterInputSchema,
   creativeDirectorInputSchema,
@@ -12,6 +14,7 @@ import {
 } from '@mkt/shared'
 import { shareBrandRow } from '../approvals/requests.ts'
 import { AppError } from '../errors.ts'
+import { activePhotos } from '../photos/library.ts'
 import { createJob, createRun, type JobsDeps } from '../jobs/service.ts'
 import { buildBriefChoicesInput } from '../onboarding/brief-choices.ts'
 import { clip } from '../onboarding/input-text.ts'
@@ -394,7 +397,12 @@ async function postInputBase(client: PoolClient, brandId: string, today: string)
   }
   const base = await buildBriefChoicesInput(client, brandId)
   const tone = base.profile.find((item) => item.key === 'tone_of_voice' && item.status !== 'unknown')
+  // The photos the post may be built on: ids, products and descriptions only (no bytes). None: no key at all.
+  const library = await activePhotos(client, brandId)
   return {
+    ...(library.length === 0
+      ? {}
+      : { photos: library.map((photo) => ({ id: photo.id, subject: photo.subject, alt: photo.alt })) }),
     today,
     brandName: base.brandName,
     profile: base.profile,
@@ -405,13 +413,46 @@ async function postInputBase(client: PoolClient, brandId: string, today: string)
   }
 }
 
+// The released copywriter must be the files this build carries: otherwise the worker would refuse every job it is
+// given (agent_files_mismatch) and the job would die in the dead-letter. Refused up front, in plain words, before
+// anything is written. A build without the agent files (no folder) cannot tell, and does not refuse.
+const COPYWRITER_FILES = fileURLToPath(new URL('../../../../agents/copywriter/', import.meta.url))
+let copywriterFilesHash: string | null | undefined
+function onDiskCopywriterHash(): string | null {
+  if (copywriterFilesHash === undefined) {
+    try {
+      copywriterFilesHash = existsSync(COPYWRITER_FILES) ? agentFilesHash(COPYWRITER_FILES) : null
+    } catch {
+      copywriterFilesHash = null
+    }
+  }
+  return copywriterFilesHash
+}
+export const AGENT_NOT_RELEASED = 'The writer is being updated. Try again after the owner releases it.'
+
+// Refuses (409 agent_not_released) when the released copywriter is not the one these files carry.
+export async function assertCopywriterReleased(client: PoolClient): Promise<void> {
+  try {
+    await liveDefinition(client, COPYWRITER_AGENT)
+  } catch (error) {
+    // No release at all is another matter (agent_unavailable), handled where the job is started.
+    if (!(error instanceof AppError) || error.code !== 'agent_not_released') return
+    throw error
+  }
+}
+
 const liveDefinition = async (client: PoolClient, agent: string): Promise<string> => {
-  const live = await client.query<{ id: string }>(
-    'select id from app.agent_definition_version where live and agent = $1',
+  const live = await client.query<{ id: string; files_hash: string }>(
+    'select id, files_hash from app.agent_definition_version where live and agent = $1',
     [agent],
   )
   if (!live.rows[0]) {
     throw new AppError(503, 'agent_unavailable', 'The writing agents are not released yet.')
+  }
+  if (agent === COPYWRITER_AGENT) {
+    const onDisk = onDiskCopywriterHash()
+    if (onDisk !== null && onDisk !== live.rows[0].files_hash)
+      throw new AppError(409, 'agent_not_released', AGENT_NOT_RELEASED)
   }
   return live.rows[0].id
 }

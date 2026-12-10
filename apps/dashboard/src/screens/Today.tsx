@@ -9,7 +9,6 @@ import { LoadError } from '../frame/LoadError'
 import { planProblem, plannedMessage } from './content-words'
 import { waitedFor } from './format'
 import { approveBulk, approveShown, undoApproval, type BulkCard } from './item-actions'
-import { svgDataUrl } from './PostPreview'
 import {
   ALL_APPROVED,
   BULK_HINT,
@@ -47,9 +46,9 @@ const actionable = (c: Card): c is Actionable =>
   c.itemId !== null && c.versionId !== null && c.hash !== null && c.hashScheme !== null
 
 function Picture({ card }: { card: Card }) {
-  return card.thumbnail ? (
-    // The picture is an svg made by code; it is shown as an image only, so nothing inside it can run.
-    <img className="today-pic" src={svgDataUrl(card.thumbnail)} alt={card.title} />
+  return card.picture ? (
+    // The picture is an address the platform serves as an inert image; nothing inside it can run.
+    <img className="today-pic" src={card.picture} alt={card.title} loading="lazy" />
   ) : (
     <div className="today-pic today-nopic muted small" aria-hidden="true" />
   )
@@ -98,6 +97,11 @@ function CardRow(props: {
           </span>
           <span className="muted small">{`Waiting ${waitedFor(card.waitingSince, props.now)}`}</span>
         </div>
+        {card.warning ? (
+          <p className="small warntext" data-warning="photo">
+            {card.warning.startsWith('No photo yet') ? 'No photo yet' : card.warning}
+          </p>
+        ) : null}
         {props.note ? (
           <p className="small" role="status">
             {props.note}

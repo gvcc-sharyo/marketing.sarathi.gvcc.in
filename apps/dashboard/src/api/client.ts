@@ -161,6 +161,55 @@ export async function api<T>(schema: z.ZodType<T>, method: string, path: string,
   return parsed.data
 }
 
+// Sends raw bytes (a photo) with the same session and request token as `api`; `headers` carry the words that go
+// with the file. The reply is parsed like any other.
+export async function apiBytes<T>(
+  schema: z.ZodType<T>,
+  path: string,
+  bytes: Blob,
+  headers: Record<string, string>,
+): Promise<T> {
+  const go = async (token: string) => {
+    let res: Response
+    try {
+      res = await fetch(`${API}${path}`, {
+        method: 'POST',
+        headers: { accept: 'application/json', 'x-csrf-token': token, ...headers },
+        credentials: 'same-origin',
+        body: bytes,
+      })
+    } catch {
+      throw new ApiError(0, 'network', 'The platform could not be reached.')
+    }
+    const text = await res.text()
+    let json: unknown
+    try {
+      json = text ? JSON.parse(text) : null
+    } catch {
+      json = null
+    }
+    return { status: res.status, json }
+  }
+  let reply = await go(await tokenForWrite())
+  if (reply.status === 403 && errorOf(reply.json).code === 'bad_csrf_token') {
+    csrfToken = null
+    reply = await go(await tokenForWrite())
+  }
+  if (reply.status === 401) {
+    const { code, message } = errorOf(reply.json)
+    navigate(signInAddress())
+    throw new ApiError(401, code, message)
+  }
+  if (reply.status < 200 || reply.status >= 300) {
+    const { code, message, details } = errorOf(reply.json)
+    throw new ApiError(reply.status, code, message, details)
+  }
+  const parsed = schema.safeParse(reply.json)
+  if (!parsed.success)
+    throw new ApiError(reply.status, 'bad_reply', 'The platform sent a reply this page cannot read.')
+  return parsed.data
+}
+
 // Reads the request token now, so a write made while the page closes can carry it (a closing page cannot wait
 // for a token). A failure is ignored: the write then simply does not go.
 export async function warmCsrfToken(): Promise<void> {

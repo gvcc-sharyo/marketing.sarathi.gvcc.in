@@ -54,6 +54,8 @@ COPY packages/db packages/db
 COPY packages/queue packages/queue
 COPY packages/shared packages/shared
 COPY packages/test-support packages/test-support
+# The core compares the released copywriter with these files, so it refuses new work while they differ.
+COPY agents agents
 COPY apps/core apps/core
 EXPOSE 4000
 CMD ["node", "apps/core/src/main.ts"]
