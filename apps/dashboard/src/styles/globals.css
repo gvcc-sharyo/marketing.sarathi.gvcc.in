@@ -1903,12 +1903,16 @@ a.inherit {
   gap: 16px;
   align-items: start;
 }
+.today-loading {
+  /* About one card high, so the sections below do not jump when the cards arrive. */
+  min-height: 240px;
+}
 .today-pic {
   display: block;
   width: 132px;
+  /* A box of its own before the picture arrives (4:5, the shape of an Instagram post), so nothing moves when it does. */
+  aspect-ratio: 4 / 5;
   height: auto;
-  min-height: 132px;
-  max-height: 180px;
   object-fit: contain;
   border-radius: var(--radius-m);
   background: var(--line-2);
@@ -1972,8 +1976,6 @@ a.inherit {
   .today-pic {
     width: 100%;
     height: auto;
-    min-height: 0;
-    max-height: 440px;
   }
   .today-actions .btn.sm {
     min-height: 44px;

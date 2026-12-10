@@ -333,3 +333,18 @@ describe('use this version again', () => {
     expect(refused.json.error.code).toBe('not_editable')
   })
 })
+
+describe('the picture of a version', () => {
+  it('is kept by the browser and checked by its hash, so a heavy picture is not sent again', async () => {
+    const post = await waitingPost(w)
+    const address = contentPath(post.brandId, `/${post.itemId}/versions/${post.versionId}/picture`)
+    const first = await w.owner.request('GET', address)
+    expect(first.status).toBe(200)
+    const etag = first.headers.get('etag')!
+    expect(etag).toMatch(/^"[0-9a-f]{32}"$/)
+    expect(first.headers.get('cache-control')).toBe('private, max-age=86400, immutable')
+    expect(first.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox")
+    const again = await w.owner.request('GET', address, { headers: { 'if-none-match': etag } })
+    expect(again.status).toBe(304)
+  })
+})

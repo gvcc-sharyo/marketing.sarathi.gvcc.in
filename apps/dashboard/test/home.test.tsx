@@ -90,3 +90,15 @@ describe('money from millionths', () => {
     expect(formatMicros('9007199254740993000000', 'USD')).toBe('$9,007,199,254,740,993.000000')
   })
 })
+
+describe('the blocks after Today', () => {
+  it('are held back while Today is still being read, so nothing on screen is pushed down when its cards arrive', () => {
+    const held = renderToStaticMarkup(<HomeBlocks brandId={brandId} home={full} now={NOW} holdBelow />)
+    expect(headings(held)).toEqual(['Today'])
+    // Without Today to wait for, nothing is held.
+    const none = { ...full, waiting: null }
+    expect(
+      headings(renderToStaticMarkup(<HomeBlocks brandId={brandId} home={none} now={NOW} holdBelow />)),
+    ).toEqual(['Results', 'Progress', 'Problems'])
+  })
+})

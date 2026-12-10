@@ -31,6 +31,7 @@ export function BrandHome({ brandId }: { brandId: string }) {
           canSeeDeadLetters={canSeeDeadLetters(session)}
           isOwner={roleIn(session, brandId) === 'owner'}
           onDecided={() => void reload()}
+          holdBelow
         />
       ) : null}
     </main>

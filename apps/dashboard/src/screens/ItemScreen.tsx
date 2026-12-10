@@ -59,7 +59,8 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [approving, setApproving] = useState(false)
-  // Each finished action remounts the review, which closes any open form.
+  // Each finished action closes the open forms of the review (it is told by this count), but the review itself and
+  // its pictures stay mounted: nothing is drawn or decoded again, and the page keeps its place.
   const [round, setRound] = useState(0)
 
   // True once the core holds something newer than the screen and it could not be read: no decision may be
@@ -120,7 +121,7 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
       ) : null}
       {item ? (
         <ItemReview
-          key={round}
+          round={round}
           brandId={brandId}
           item={item}
           canDecide={canDecide}

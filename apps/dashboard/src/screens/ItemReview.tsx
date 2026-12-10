@@ -279,6 +279,9 @@ export function ItemReview(props: {
   onUsePlatformPicture?: (shown: Version) => void
   // "Use this version again": the older version becomes the next one, through the same checks.
   onReuse?: (newest: Version, from: Version) => void
+  // Changes after each finished action: the open form, what was typed in it and a version being looked at are
+  // closed, so a fresh state follows every answer.
+  round?: number
 }) {
   const { brandId, item, canDecide, busy } = props
   const [mode, setMode] = useState<Mode>('none')
@@ -296,6 +299,14 @@ export function ItemReview(props: {
     said.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
     said.current?.focus({ preventScroll: true })
   }, [props.notice, props.error])
+  useEffect(() => {
+    setMode('none')
+    setReason('')
+    setComment('')
+    setChanges('')
+    setViewing(null)
+    setCompare(null)
+  }, [props.round])
   // A form opened from the action bar sits further down the page than the bar's button: when a mode opens, its panel
   // is brought into the middle of the view and its first field takes the focus, so the press always visibly answers.
   const panels = useRef<HTMLDivElement>(null)

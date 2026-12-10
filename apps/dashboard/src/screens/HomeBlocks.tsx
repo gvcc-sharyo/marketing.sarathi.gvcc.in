@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { useState } from 'react'
 import type { z } from 'zod'
 import type { homeReply } from '../api/schemas'
 import { formatMicros, formatTime, words } from './format'
@@ -25,6 +26,7 @@ export function HomeBlocks({
   canSeeDeadLetters,
   isOwner = false,
   onDecided,
+  holdBelow = false,
 }: {
   brandId: string
   home: Home
@@ -33,8 +35,13 @@ export function HomeBlocks({
   // The platform owner may plan the week from the empty Today block.
   isOwner?: boolean
   onDecided?: () => void
+  // The blocks after Today appear once its cards have been read (the screen sets it; a static draw does not).
+  holdBelow?: boolean
 }) {
   const { results, progress, waiting, problems } = home
+  // Today fetches its cards after the page is drawn; the blocks below it wait for them, so what is already on
+  // screen is never pushed down when the cards arrive.
+  const [todayReady, setTodayReady] = useState(!(holdBelow && waiting))
   return (
     <>
       {waiting ? (
@@ -45,11 +52,18 @@ export function HomeBlocks({
               Open inbox
             </Link>
           </div>
-          <TodayBlock brandId={brandId} isOwner={isOwner} canApprove now={now} onDecided={onDecided} />
+          <TodayBlock
+            brandId={brandId}
+            isOwner={isOwner}
+            canApprove
+            now={now}
+            onDecided={onDecided}
+            onLoaded={() => setTodayReady(true)}
+          />
         </section>
       ) : null}
 
-      {results ? (
+      {todayReady && results ? (
         <section className="sec" aria-labelledby="h-results">
           <div className="sec-head">
             <h2 id="h-results">Results</h2>
@@ -97,7 +111,7 @@ export function HomeBlocks({
         </section>
       ) : null}
 
-      {progress ? (
+      {todayReady && progress ? (
         <section className="sec" aria-labelledby="h-progress">
           <div className="sec-head">
             <h2 id="h-progress">Progress</h2>
@@ -118,7 +132,7 @@ export function HomeBlocks({
         </section>
       ) : null}
 
-      {hasProblems(problems) ? (
+      {todayReady && hasProblems(problems) ? (
         <section className="sec" aria-labelledby="h-problems">
           <div className="sec-head">
             <h2 id="h-problems">Problems</h2>

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import express, { type RequestHandler } from 'express'
 import type { Pool } from '@mkt/db'
 import { FINISHED_MAX_BYTES } from '@mkt/shared'
@@ -212,13 +213,21 @@ export function registerPhotoRoutes(table: RouteTable, deps: PhotoRouteDeps): vo
   // The picture of a post version, as an image: the same people who may read the post may read it.
   const sendPicture = (res: express.Response, svg: string | null) => {
     if (svg === null) throw new AppError(404, 'not_found', 'There is nothing at this address.')
+    // A version's picture never changes, so it is kept by the browser (and checked by its hash, which costs nothing
+    // when nothing changed): the heavy picture is not fetched or decoded again each time the screen is drawn.
+    const etag = `"${createHash('sha256').update(svg).digest('hex').slice(0, 32)}"`
     res.set({
       'Content-Type': 'image/svg+xml; charset=utf-8',
-      'Content-Length': String(Buffer.byteLength(svg)),
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "default-src 'none'; sandbox",
-      'Cache-Control': 'private, max-age=86400',
+      'Cache-Control': 'private, max-age=86400, immutable',
+      ETag: etag,
     })
+    if (res.req.headers['if-none-match'] === etag) {
+      res.status(304).end()
+      return
+    }
+    res.set('Content-Length', String(Buffer.byteLength(svg)))
     res.end(svg)
   }
   const versionParams = z.strictObject({ brandId: z.uuid(), itemId: z.uuid(), versionId: z.uuid() })
