@@ -24,6 +24,7 @@ export const ACTIONS: Record<string, string> = {
   'content.slot_restarted': 'Wrote a stopped post again',
   'brand.post_colours_set': 'Changed the colours of post pictures',
   'content.post_photo_replaced': 'Replaced the photo of a post',
+  'content.post_finished_picture_used': 'Used a finished picture for a post',
   'photo.added': 'Added a photo to the library',
   'photo.edited': 'Changed the words of a photo',
   'photo.retired': 'Took a photo out of use',

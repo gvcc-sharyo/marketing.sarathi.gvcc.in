@@ -10,6 +10,7 @@ import { Dom, brandId, sessionAs } from './dom-support'
 const base = `/api/v1/brands/${brandId}/photos`
 const photo = (n: number, over: Record<string, unknown> = {}) => ({
   id: `d0000000-0000-4000-8000-00000000000${n}`,
+  kind: 'photo',
   status: 'active',
   title: `photo${n}.jpg`,
   alt: `A bottle number ${n}`,
@@ -328,7 +329,7 @@ describe('the count and the image host', () => {
 
   it('lists photos out of use and deletes one only after a second click', async () => {
     await open(library([photo(1), photo(2, { status: 'retired' })]))
-    expect(dom.text()).toContain('Photos out of use')
+    expect(dom.text()).toContain('Pictures out of use')
     await dom.click('Delete for good')
     expect(dom.writes()).toHaveLength(0)
     dom.replies.push({ status: 200, body: { ok: true } }, { status: 200, body: library([photo(1)]) })
@@ -344,5 +345,103 @@ describe('the count and the image host', () => {
     )
     await dom.click('Yes, delete it')
     expect(dom.text()).toContain('A post was made with this photo')
+  })
+})
+
+describe('finished pictures on the Photos screen', () => {
+  const finished = (n: number, over: Record<string, unknown> = {}) =>
+    photo(n, {
+      kind: 'finished',
+      title: 'post.png',
+      alt: `Diwali offer ${n}`,
+      subject: '',
+      mime: 'image/png',
+      width: 1080,
+      height: 1350,
+      ...over,
+    })
+  const fileOf = (size: number) => new File([new Uint8Array(size)], 'post.png', { type: 'image/png' })
+
+  it('lists them under their own heading, apart from the photos', async () => {
+    await open(library([photo(1), finished(2)]))
+    const headings = [...dom.host.querySelectorAll('h2')].map((h) => h.textContent)
+    expect(headings).toContain('Finished pictures')
+    const section = dom.host.querySelector('[aria-labelledby="h-finished"]')!
+    expect(section.querySelectorAll('.photo-card')).toHaveLength(1)
+    expect(section.textContent).toContain('Diwali offer 2')
+    const photos = dom.host.querySelector('[aria-labelledby="h-library"]')!
+    expect(photos.querySelectorAll('.photo-card')).toHaveLength(1)
+    expect(photos.textContent).toContain('Product 1')
+    expect(photos.textContent).not.toContain('Diwali offer 2')
+  })
+
+  it('says plainly when there are none', async () => {
+    await open(library([photo(1)]))
+    expect(dom.text()).toContain('No finished pictures yet.')
+  })
+
+  it('adds one with its description and no product, sending its kind, up to 3 MB', async () => {
+    await open(library([]))
+    choose('finished-file', fileOf(2_500_000))
+    dom.type('upf-alt', 'Diwali offer: 20 percent off')
+    dom.replies.push(
+      { status: 201, body: { photo: finished(1) } },
+      { status: 200, body: library([finished(1)]) },
+    )
+    await dom.submit('Add finished picture')
+    const [write] = dom.writes()
+    expect(write?.url).toBe(base)
+    expect(write?.body).toEqual({ bytes: 2_500_000 })
+    expect(write?.headers).toMatchObject({
+      'x-photo-kind': 'finished',
+      'x-photo-alt': encodeURIComponent('Diwali offer: 20 percent off'),
+    })
+    expect(write?.headers).not.toHaveProperty('x-photo-subject')
+    expect(dom.text()).toContain('The picture is in your library.')
+  })
+
+  it('names the post it is for when the owner says so, refuses over 3 MB and a missing description', async () => {
+    await open(library([]))
+    choose('finished-file', fileOf(3_200_000))
+    dom.type('upf-alt', 'Words')
+    await dom.submit('Add finished picture')
+    expect(dom.text()).toContain('larger than 3 MB')
+    choose('finished-file', fileOf(1000))
+    dom.type('upf-alt', '')
+    await dom.submit('Add finished picture')
+    expect(dom.text()).toContain('Describe the picture in a few words')
+    dom.type('upf-alt', 'Words')
+    dom.type('upf-subject', 'The Diwali post')
+    dom.replies.push(
+      { status: 201, body: { photo: finished(1) } },
+      { status: 200, body: library([finished(1)]) },
+    )
+    await dom.submit('Add finished picture')
+    expect(dom.writes()[0]?.headers).toMatchObject({
+      'x-photo-subject': encodeURIComponent('The Diwali post'),
+    })
+  })
+
+  it('still holds a photo to 1.5 MB and its product', async () => {
+    await open(library([]))
+    choose('photo-file', fileOf(1_600_000))
+    dom.type('up-subject', 'Product')
+    dom.type('up-alt', 'A bottle')
+    await dom.submit('Add photo')
+    expect(dom.text()).toContain('larger than 1.5 MB')
+  })
+
+  it('edits its words without a product, and takes it out of use with its own wording', async () => {
+    await open(library([finished(1)]))
+    await dom.click('Change the words')
+    dom.type('e-d0000000-0000-4000-8000-000000000001-alt', 'New words')
+    dom.replies.push(
+      { status: 200, body: { photo: finished(1, { alt: 'New words' }) } },
+      { status: 200, body: library([finished(1, { alt: 'New words' })]) },
+    )
+    await dom.click('Save words')
+    expect(dom.writes()[0]).toMatchObject({ method: 'PATCH', body: { subject: '', alt: 'New words' } })
+    await dom.click('Take out of use')
+    expect(dom.text()).toContain('Posts will stop using this picture.')
   })
 })

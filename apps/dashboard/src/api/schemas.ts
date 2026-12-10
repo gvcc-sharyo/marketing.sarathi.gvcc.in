@@ -365,6 +365,8 @@ export const todayCard = z.strictObject({
   picture: z.string().nullable().default(null),
   // A plain warning that does not stop approval ("No photo yet ..."); null when there is none.
   warning: z.string().nullable().default(null),
+  // The picture is a finished picture of the owner's: its words are in it and the platform did not check them.
+  finished: z.boolean().default(false),
   check: z.strictObject({ passed: z.boolean(), reason: z.string().nullable() }),
   waitingSince: iso,
   overdue: z.boolean(),
@@ -824,6 +826,9 @@ export const postProvenance = z.looseObject({
       photoHow: z.enum(['model', 'subject', 'owner']).optional(),
       photoSubject: z.string().optional(),
       photoWarning: z.string().optional(),
+      // A finished picture of the owner's (made elsewhere, its words in it), used exactly as it is.
+      finished: z.boolean().optional(),
+      finishedId: z.string().optional(),
     })
     .optional(),
   // Set on a version the person edited, and on the one an undo made.
@@ -891,6 +896,8 @@ export const autoPlanReply = z.looseObject({ autoPlan: z.boolean() })
 // The photo library of a brand (GET /photos) and what one photo and one website search look like.
 export const photoView = z.looseObject({
   id: z.string(),
+  // A photo of a product, or a finished picture made elsewhere with its words in it (older replies are photos).
+  kind: z.enum(['photo', 'finished']).default('photo'),
   status: z.enum(['candidate', 'active', 'retired']),
   title: z.string(),
   alt: z.string(),
@@ -917,6 +924,7 @@ export const photosReply = z.looseObject({
   imageHost: z.string().nullish(),
   limits: z.looseObject({
     live: z.number(),
+    finished: z.number().default(0),
     liveMax: z.number().default(40),
     candidates: z.number(),
     stored: z.number().default(0),

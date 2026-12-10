@@ -345,6 +345,33 @@ export async function replacePostPhoto(
   return { revision, item: await reloadAfterWrite(brandId, itemId) }
 }
 
+// Uses a finished picture of the library exactly as it is: a new version, checked again, with the same words.
+export async function useFinishedPostPicture(
+  brandId: string,
+  itemId: string,
+  shown: Pick<Version, 'id' | 'hash'>,
+  photoId: string,
+): Promise<{ revision: PostRevision; item: ContentItem | null }> {
+  const revision = await api(
+    postRevisionReply,
+    'POST',
+    `${itemPath(brandId, itemId)}/post-finished-picture`,
+    {
+      versionId: shown.id,
+      hash: shown.hash,
+      photoId,
+    },
+  )
+  return { revision, item: await reloadAfterWrite(brandId, itemId) }
+}
+
+export function postFinishedNotice(revision: PostRevision): string {
+  if (revision.state === 'awaiting_approval')
+    return `The finished picture is in place. Saved as version ${revision.number}. All checks passed. Check the words in the picture yourself.`
+  const why = revision.failed.length > 0 ? `: ${revision.failed.join(' ')}` : ''
+  return `The finished picture is in place. Saved as version ${revision.number}, but it needs your decision${why}`
+}
+
 export function postPhotoNotice(revision: PostRevision): string {
   if (revision.state === 'awaiting_approval')
     return `The photo is replaced. Saved as version ${revision.number}. All checks passed.`

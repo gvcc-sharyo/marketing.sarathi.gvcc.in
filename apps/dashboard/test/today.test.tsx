@@ -371,3 +371,33 @@ describe('the Today block: when nothing waits', () => {
     expect(dom.text()).toContain('3 posts are being written')
   })
 })
+
+describe('the Today card of a post with a finished picture, and its look', () => {
+  it('asks the person to check the words in the picture, without blocking Approve', async () => {
+    await mountToday(today([card(1, { finished: true })]))
+    expect(dom.text()).toContain('Check the words in the picture yourself.')
+    expect(dom.host.querySelector('[data-warning="finished"]')).not.toBeNull()
+    expect(dom.button('Approve').disabled).toBe(false)
+  })
+
+  it('says nothing about it for an ordinary post', async () => {
+    await mountToday(today([card(1)]))
+    expect(dom.text()).not.toContain('Check the words in the picture yourself.')
+  })
+
+  it('has Approve as the one primary button and Look closer smaller', async () => {
+    await mountToday(today([card(1)]))
+    expect(dom.host.querySelectorAll('.today-card .btn.primary')).toHaveLength(1)
+    expect(dom.button('Approve').className).toContain('primary')
+    expect(dom.host.querySelector('.today-card a.btn')?.className).toContain('sm')
+  })
+
+  it('folds a long caption behind Read the whole caption and keeps the whole text in the page', async () => {
+    const long = 'A long caption about paint protection. '.repeat(8)
+    await mountToday(today([card(1, { caption: long })]))
+    expect(dom.host.querySelector('.today-caption')?.className).toContain('clamped')
+    expect(dom.text()).toContain(long.trim())
+    await dom.click('Read the whole caption')
+    expect(dom.host.querySelector('.today-caption')?.className).not.toContain('clamped')
+  })
+})

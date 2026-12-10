@@ -5,6 +5,7 @@ import { EditForm } from './EditForm'
 import { formatTime, stateLabel, words } from './format'
 import { PostBody, PostFacts, provenanceOf, versionAddress } from './PostReview'
 import { PostEditForm } from './PostEditForm'
+import { FinishedPicture } from './FinishedPicture'
 import { ReplacePhoto } from './ReplacePhoto'
 import {
   BRIEF_KIND,
@@ -162,7 +163,7 @@ function failedReasons(version: Version): string[] {
     })
 }
 
-type Mode = 'none' | 'reject' | 'comment' | 'changes' | 'edit' | 'photo'
+type Mode = 'none' | 'reject' | 'comment' | 'changes' | 'edit' | 'photo' | 'finished'
 
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
@@ -213,6 +214,8 @@ export function ItemReview(props: {
   onUndo: (shown: Version) => void
   // Puts another photo of the library on a post that waits; when left out the control is not offered.
   onReplacePhoto?: (shown: Version, photoId: string) => void
+  // Uses a finished picture of the library exactly as it is; when left out the control is not offered.
+  onUseFinished?: (shown: Version, photoId: string) => void
 }) {
   const { brandId, item, canDecide, busy } = props
   const [mode, setMode] = useState<Mode>('none')
@@ -235,7 +238,7 @@ export function ItemReview(props: {
   const toggle = (next: Mode) => setMode((now) => (now === next ? 'none' : next))
   const approveButton = (
     <button
-      className="btn ok"
+      className={isPost ? (awaiting ? 'btn primary' : 'btn') : 'btn ok'}
       type="button"
       disabled={busy || !awaiting}
       onClick={() => props.onApprove(shown)}
@@ -244,13 +247,18 @@ export function ItemReview(props: {
     </button>
   )
   const changesButton = (
-    <button className="btn" type="button" disabled={busy || !awaiting} onClick={() => toggle('changes')}>
+    <button
+      className={isPost ? 'btn sm' : 'btn'}
+      type="button"
+      disabled={busy || !awaiting}
+      onClick={() => toggle('changes')}
+    >
       Ask for changes
     </button>
   )
   const editButton = (
     <button
-      className={failedPost ? 'btn primary' : 'btn'}
+      className={failedPost ? 'btn primary' : isPost ? 'btn sm' : 'btn'}
       type="button"
       disabled={busy}
       onClick={() => toggle('edit')}
@@ -259,13 +267,18 @@ export function ItemReview(props: {
     </button>
   )
   const photoButton = props.onReplacePhoto ? (
-    <button className="btn" type="button" disabled={busy} onClick={() => toggle('photo')}>
+    <button className="btn sm" type="button" disabled={busy} onClick={() => toggle('photo')}>
       Replace the photo
+    </button>
+  ) : null
+  const finishedButton = props.onUseFinished ? (
+    <button className="btn sm" type="button" disabled={busy} onClick={() => toggle('finished')}>
+      Use a finished picture
     </button>
   ) : null
   const rejectButton = (
     <button
-      className="btn danger"
+      className={isPost ? 'btn sm danger-quiet' : 'btn danger'}
       type="button"
       disabled={busy || !awaiting}
       onClick={() => toggle('reject')}
@@ -274,12 +287,22 @@ export function ItemReview(props: {
     </button>
   )
   const commentButton = (
-    <button className="btn" type="button" disabled={busy} onClick={() => toggle('comment')}>
+    <button
+      className={isPost ? 'btn sm' : 'btn'}
+      type="button"
+      disabled={busy}
+      onClick={() => toggle('comment')}
+    >
       Comment
     </button>
   )
   const undoButton = (
-    <button className="btn" type="button" disabled={busy} onClick={() => props.onUndo(shown)}>
+    <button
+      className={isPost ? 'btn sm' : 'btn'}
+      type="button"
+      disabled={busy}
+      onClick={() => props.onUndo(shown)}
+    >
       Undo approval
     </button>
   )
@@ -467,6 +490,16 @@ export function ItemReview(props: {
             />
           ) : null}
 
+          {canDecide && isPost && editable && mode === 'finished' && props.onUseFinished ? (
+            <FinishedPicture
+              brandId={brandId}
+              currentId={provenanceOf(shown)?.visual?.finishedId ?? null}
+              busy={busy}
+              onChoose={(photoId) => props.onUseFinished?.(shown, photoId)}
+              onCancel={() => setMode('none')}
+            />
+          ) : null}
+
           {canDecide && !isBrief && !isPost && mode === 'edit' ? (
             <EditForm
               initial={editValues(payload)}
@@ -513,6 +546,7 @@ export function ItemReview(props: {
                 {changesButton}
                 {editable ? editButton : null}
                 {editable ? photoButton : null}
+                {editable ? finishedButton : null}
                 {rejectButton}
                 {commentButton}
                 {approvedPost ? undoButton : null}
