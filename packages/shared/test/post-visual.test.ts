@@ -3,8 +3,14 @@ import {
   contrastRatio,
   coloursProblem,
   DEFAULT_POST_COLOURS,
+  coloursFor,
+  isPostBackground,
+  isPostLayout,
+  POST_BACKGROUNDS,
+  POST_LAYOUTS,
   renderFinishedSvg,
   renderPostSvg,
+  visualChangeSchema,
 } from '../src/index.ts'
 
 // A small well-formedness check: tags nest and close, attributes are quoted, entities are the five XML ones.
@@ -288,5 +294,109 @@ describe('renderFinishedSvg', () => {
     )
     expect(() => renderFinishedSvg({ mediaType: 'image/svg+xml' as 'image/png', base64: png })).toThrow()
     expect(() => renderFinishedSvg({ mediaType: 'image/png', base64: 'a"b' })).toThrow()
+  })
+})
+
+// The picture options chosen by code from fixed lists (R130).
+describe('picture backgrounds and layouts', () => {
+  const photo = { mediaType: 'image/png' as const, base64: 'iVBORw0KGgo=', width: 800, height: 600 }
+  const words = { headline: 'Five year warranty', subline: 'On the film', brandName: 'Aztek & Co' }
+  const BRANDS = [
+    DEFAULT_POST_COLOURS,
+    { background: '#ffffff', text: '#000000', accent: '#cc0000' },
+    { background: '#777777', text: '#ffffff', accent: '#888888' },
+    { background: '#fca311', text: '#000000', accent: '#14213d' },
+  ]
+
+  it('keeps the two fixed lists as they are', () => {
+    expect([...POST_BACKGROUNDS]).toEqual(['brand', 'light', 'accent', 'navy'])
+    expect([...POST_LAYOUTS]).toEqual(['photo_band', 'studio', 'split', 'photo_only'])
+    expect(isPostBackground('navy')).toBe(true)
+    expect(isPostBackground('red; fill:url(x)')).toBe(false)
+    expect(isPostLayout('split')).toBe(true)
+    expect(isPostLayout('<script>')).toBe(false)
+  })
+
+  it('every background reads: text on it 4.5 or more, the accent 3 or more, for any brand colours', () => {
+    for (const brand of BRANDS)
+      for (const background of POST_BACKGROUNDS) {
+        // The brand's own set is checked when it is saved (coloursProblem); only a set that passed is drawn as it is.
+        if (background === 'brand' && coloursProblem(brand) !== null) continue
+        const c = coloursFor(brand, background)
+        expect(
+          contrastRatio(c.text, c.background),
+          `${background} ${brand.background}`,
+        ).toBeGreaterThanOrEqual(4.5)
+        if (background !== 'accent')
+          expect(
+            contrastRatio(c.accent, c.background),
+            `${background} ${brand.accent}`,
+          ).toBeGreaterThanOrEqual(3)
+      }
+  })
+
+  it('brand is the brand colours; the others change the background', () => {
+    expect(coloursFor(DEFAULT_POST_COLOURS, 'brand')).toEqual(DEFAULT_POST_COLOURS)
+    expect(coloursFor(DEFAULT_POST_COLOURS, 'light').background).toBe('#f8f6f1')
+    expect(coloursFor(DEFAULT_POST_COLOURS, 'accent').background).toBe(DEFAULT_POST_COLOURS.accent)
+    expect(coloursFor(DEFAULT_POST_COLOURS, 'navy').background).toBe('#0b1d3a')
+  })
+
+  it('draws a text card on the chosen background, and the same words without options as always', () => {
+    const plain = renderPostSvg({ ...words })
+    expect(renderPostSvg({ ...words, background: 'brand', layout: 'photo_band' })).toBe(plain)
+    const light = renderPostSvg({ ...words, background: 'light' })
+    expect(light).toContain('fill="#f8f6f1"')
+    expect(light).not.toBe(plain)
+  })
+
+  it.each(POST_LAYOUTS)(
+    'layout %s with a photo is well formed, holds the photo once and the words escaped',
+    (layout) => {
+      for (const aspect of ['square', 'portrait'] as const) {
+        const svg = renderPostSvg({ ...words, photo, aspect, layout, background: 'navy' })
+        expect(wellFormed(svg), svg).toBe(true)
+        expect(svg.match(/<image /g)).toHaveLength(1)
+        expect(svg).toContain('Aztek &amp; Co')
+        expect(svg).toContain('Five year warranty'.slice(0, 8))
+        expect(svg).toContain(`height="${aspect === 'portrait' ? 1350 : 1080}"`)
+        expect(svg).not.toMatch(/<script|onload|url\(http/i)
+      }
+    },
+  )
+
+  it('the four layouts differ from each other', () => {
+    const drawn = POST_LAYOUTS.map((layout) => renderPostSvg({ ...words, photo, layout }))
+    expect(new Set(drawn).size).toBe(4)
+  })
+
+  it('studio shows the whole product (meet), split puts the photo on the left half, photo_only keeps one line', () => {
+    expect(renderPostSvg({ ...words, photo, layout: 'studio' })).toContain(
+      'preserveAspectRatio="xMidYMid meet"',
+    )
+    expect(renderPostSvg({ ...words, photo, layout: 'split' })).toContain('<rect x="0" y="0" width="540"')
+    const long = renderPostSvg({ ...words, headline: 'word '.repeat(30), photo, layout: 'photo_only' })
+    expect(long.match(/font-weight="700"/g)).toHaveLength(1)
+    expect(long).toContain('…')
+  })
+
+  it('a layout that needs a photo with none given draws the text card', () => {
+    const svg = renderPostSvg({ ...words, layout: 'studio', background: 'light' })
+    expect(svg).not.toContain('<image')
+    expect(svg).toContain('fill="#f8f6f1"')
+  })
+
+  it('a value outside the lists never reaches the picture and is refused by the reply schema', () => {
+    const svg = renderPostSvg({
+      ...words,
+      photo,
+      background: 'red"/><script>' as never,
+      layout: '"><script>' as never,
+    })
+    expect(svg).not.toContain('script')
+    expect(visualChangeSchema.safeParse({ background: 'navy', layout: null }).success).toBe(true)
+    expect(visualChangeSchema.safeParse({ background: 'purple', layout: null }).success).toBe(false)
+    expect(visualChangeSchema.safeParse({ background: null, layout: 'free text' }).success).toBe(false)
+    expect(visualChangeSchema.safeParse({ background: null, layout: null, extra: 1 }).success).toBe(false)
   })
 })

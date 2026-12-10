@@ -369,7 +369,7 @@ describe('asking for changes', () => {
     const post = (runId: string | null, notStarted: string | null) =>
       changesNotice('social_post', { runId, notStarted })
     expect(post('r1', null)).toBe(
-      'Your comment was sent. A new version of the post will come back to your inbox.',
+      'The writer is working on your comment. A new version will appear here and in the inbox.',
     )
     expect(post(null, 'revision_limit')).toBe(
       'Comment saved. You have asked for changes three times. Write this one yourself or plan the week again.',

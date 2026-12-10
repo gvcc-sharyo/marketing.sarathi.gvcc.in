@@ -1,6 +1,6 @@
 {
   "agent": "copywriter",
-  "version": 2,
+  "version": 3,
   "model": "claude-sonnet-5-5",
   "effort": "medium",
   "maxTokens": 8000,

@@ -70,6 +70,8 @@ test('the platform owner plans the week, reads a post and approves it', async ({
   await expect(page.getByText('Not chosen', { exact: true })).toBeVisible()
   await expect(page.getByRole('figure', { name: 'Preview of the post' }).getByRole('img')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Facts it relies on' })).toBeVisible()
+  // The facts are folded under their heading until asked for.
+  await page.getByRole('heading', { name: 'Facts it relies on' }).click()
   await expect(page.getByText(FACT)).toBeVisible()
 
   // Approve it, and the slot reads Approved while the others still wait.
@@ -85,6 +87,7 @@ test('the platform owner plans the week, reads a post and approves it', async ({
   const second = slots.filter({ hasText: 'Waiting for you' }).first()
   const secondTopic = await second.locator('b').first().innerText()
   await second.getByRole('link', { name: 'Open the post' }).click()
+  await page.locator('summary', { hasText: 'Checks' }).click()
   await expect(page.getByText('How clear it is')).toBeVisible()
   await expect(page.getByText('4 out of 5').first()).toBeVisible()
   await expect(page.getByText('Not applicable')).toHaveCount(0)
@@ -92,9 +95,9 @@ test('the platform owner plans the week, reads a post and approves it', async ({
   await page.getByLabel('What should change?').fill('Make it shorter.')
   await page.getByRole('button', { name: 'Send the comment' }).click()
   await expect(
-    page
-      .getByRole('status')
-      .filter({ hasText: 'Your comment was sent. A new version of the post will come back to your inbox.' }),
+    page.getByRole('status').filter({
+      hasText: 'The writer is working on your comment. A new version will appear here and in the inbox.',
+    }),
   ).toBeVisible()
   await expect(async () => {
     await page.goto(`/b/${brandId}/content`)

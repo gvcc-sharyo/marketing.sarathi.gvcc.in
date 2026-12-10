@@ -98,6 +98,11 @@ export function InboxList(props: { brandId: string; filter: InboxFilter; items: 
                     {words(item.kind)}
                     {item.number ? ` · version ${item.number}` : null}
                   </div>
+                  {item.afterComment ? (
+                    <span className="tag ok new-after-comment" data-marker="after-comment">
+                      New version after your comment
+                    </span>
+                  ) : null}
                 </div>
                 <div className="right">
                   <Status item={item} now={now} />

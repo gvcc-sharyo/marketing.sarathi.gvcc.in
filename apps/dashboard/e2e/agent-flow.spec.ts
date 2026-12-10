@@ -36,6 +36,8 @@ test('the platform owner starts the summary agent, approves its item, reads the 
   // Open it and approve it.
   await page.getByRole('link', { name: 'Summary of the brief' }).click()
   await expect(page.getByText('A short, friendly summary.').first()).toBeVisible()
+  // The checks are folded under their heading until asked for.
+  await page.locator('summary', { hasText: 'Checks' }).click()
   await expect(page.getByText('Length check')).toBeVisible()
   await page.getByRole('button', { name: 'Approve' }).click()
   await expect(page.getByRole('status')).toContainText('Approved.')

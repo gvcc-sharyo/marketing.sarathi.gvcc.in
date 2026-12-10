@@ -268,12 +268,15 @@ function copywriter(step: string): CopywriterResult {
   const facts = factIds(step)
   const first = facts[0]
   if (first === undefined) throw new Error('The scripted model found no fact in the copywriter request.')
+  // A comment about the picture asks for a dark navy background and the studio layout, from the fixed lists.
+  const aboutPicture = /<change_request>[^]*(layout|background|picture)[^]*<\/change_request>/i.test(step)
   const variant = (angle: string, ids: string[], headline: string) => ({
     caption: `${angle}\n\nFitted with care by Aztek.\n\nBook a fitting.`,
     hashtags: ['#aztek'],
     callToAction: 'Book a fitting',
     factIds: ids,
     visual: { headline, subline: null },
+    ...(aboutPicture ? { visualChange: { background: 'navy' as const, layout: 'studio' as const } } : {}),
   })
   return {
     variants: [

@@ -25,6 +25,9 @@ export const ACTIONS: Record<string, string> = {
   'brand.post_colours_set': 'Changed the colours of post pictures',
   'content.post_photo_replaced': 'Replaced the photo of a post',
   'content.post_finished_picture_used': 'Used a finished picture for a post',
+  'content.post_platform_picture_used':
+    "Made a post with the platform's own picture instead of a finished one",
+  'content.post_version_reused': 'Used an older version of a post again',
   'photo.added': 'Added a photo to the library',
   'photo.edited': 'Changed the words of a photo',
   'photo.retired': 'Took a photo out of use',

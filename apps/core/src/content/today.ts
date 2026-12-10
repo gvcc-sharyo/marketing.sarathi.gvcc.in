@@ -29,6 +29,8 @@ export interface TodayCard {
   warning: string | null
   // The picture is a finished picture of the owner's (its words are in it and were not checked by the platform).
   finished: boolean
+  // The version was written after the owner's comment on the one before it (R134).
+  afterComment: boolean
   check: { passed: boolean; reason: string | null }
   waitingSince: string
   overdue: boolean
@@ -69,6 +71,7 @@ interface VersionRow {
   has_picture: boolean
   warning: string | null
   finished: boolean
+  after_comment: boolean
   channel: string | null
   day: string | null
   requested_at: Date | string | null
@@ -129,6 +132,12 @@ export async function readToday(
             (v.provenance ? 'pictureSha256' or v.provenance ? 'visual_svg') as has_picture,
             v.provenance -> 'visual' ->> 'photoWarning' as warning,
             coalesce((v.provenance -> 'visual' ->> 'finished') = 'true', false) as finished,
+            s.state = 'awaiting_approval' and v.provenance ->> 'source' = 'copywriter' and exists (
+              select 1 from app.content_version pv
+                join app.approval a on a.brand_id = pv.brand_id and a.content_version_id = pv.id
+               where pv.brand_id = v.brand_id and pv.content_item_id = v.content_item_id
+                 and pv.number = v.number - 1 and a.decision = 'changes_requested'
+            ) as after_comment,
             sl.channel, sl.day::text as day,
             r.requested_at, v.created_at, r.overdue,
             (select c.detail ->> 'reason' from app.check_result c
@@ -165,6 +174,7 @@ export async function readToday(
         : null,
       warning: row.warning ?? null,
       finished: row.finished,
+      afterComment: row.after_comment === true,
       check: passed
         ? { passed: true, reason: null }
         : { passed: false, reason: row.reason ?? 'It did not pass the checks.' },
@@ -203,6 +213,7 @@ export async function readToday(
       picture: null,
       warning: null,
       finished: false,
+      afterComment: false,
       check: { passed: false, reason: slot.reason ?? 'No post could be made for this slot.' },
       waitingSince: iso(slot.at),
       overdue: false,

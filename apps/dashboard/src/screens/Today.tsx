@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { z } from 'zod'
 import { api } from '../api/client'
 import { planStartedReply, todayReply, type todayCard } from '../api/schemas'
@@ -98,6 +98,11 @@ function CardRow(props: {
           </span>
           <span className="muted small">{`Waiting ${waitedFor(card.waitingSince, props.now)}`}</span>
         </div>
+        {card.afterComment ? (
+          <span className="tag ok new-after-comment" data-marker="after-comment">
+            New version after your comment
+          </span>
+        ) : null}
         {card.finished ? (
           <p className="small warntext" data-warning="finished">
             Check the words in the picture yourself.
@@ -200,6 +205,7 @@ export function TodayBlock({
   canApprove,
   now: shownAt,
   onDecided,
+  onLoaded,
 }: {
   brandId: string
   isOwner: boolean
@@ -208,6 +214,8 @@ export function TodayBlock({
   now?: number
   // Called after a decision, so the shell can read the overdue list again.
   onDecided?: () => void
+  // Called once the cards are read (or could not be), so what follows on the page may appear.
+  onLoaded?: () => void
 }) {
   const loaded = useLoad(() => api(todayReply, 'GET', `/brands/${brandId}/content/today`), brandId)
   // The cards approved during this visit, in the order they were approved; they stay as "Approved. Undo".
@@ -222,6 +230,9 @@ export function TodayBlock({
   const [problem, setProblem] = useState<string | null>(null)
   const [planning, setPlanning] = useState(false)
   const [planned, setPlanned] = useState<string | null>(null)
+  useEffect(() => {
+    if (loaded.state !== 'loading') onLoaded?.()
+  }, [loaded.state, onLoaded])
 
   const note = (itemId: string, text: string | null) =>
     setNotes((now) => {
@@ -232,7 +243,7 @@ export function TodayBlock({
     })
   const decided = () => onDecided?.()
 
-  if (loaded.state === 'loading') return <p className="muted">Loading…</p>
+  if (loaded.state === 'loading') return <p className="muted today-loading">Loading…</p>
   if (loaded.state === 'error')
     return <LoadError what="what is waiting for you" error={loaded.error} onRetry={loaded.retry} />
   const today = loaded.data

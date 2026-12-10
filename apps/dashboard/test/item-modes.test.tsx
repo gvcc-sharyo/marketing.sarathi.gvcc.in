@@ -31,6 +31,7 @@ const item: ContentItem = {
       createdBy: { kind: 'agent', userId: null, runId: 'c0000000-0000-4000-8000-000000000001' },
       createdAt: '2026-12-07T10:00:00.000Z',
       checks: [],
+      changeRequest: null,
     },
   ],
 }

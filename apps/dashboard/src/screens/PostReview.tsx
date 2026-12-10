@@ -194,10 +194,11 @@ export function PostBody({
 export function PostFacts({ version }: { version: Version }) {
   const facts = provenanceOf(version)?.facts ?? []
   return (
-    <div className="panel">
-      <div className="ph">
+    <details className="panel fold">
+      <summary className="ph">
         <h3>Facts it relies on</h3>
-      </div>
+        <span className="tag plain sp">{facts.length === 1 ? '1 fact' : `${facts.length} facts`}</span>
+      </summary>
       <div className="pb">
         {facts.length === 0 ? (
           <p className="muted small">This post states no fact from the brand&apos;s list.</p>
@@ -214,6 +215,6 @@ export function PostFacts({ version }: { version: Version }) {
           </ul>
         )}
       </div>
-    </div>
+    </details>
   )
 }

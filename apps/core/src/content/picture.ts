@@ -2,7 +2,9 @@ import {
   choosePhoto,
   renderPostSvg,
   type PhotoMime,
+  type PostBackground,
   type PostColours,
+  type PostLayout,
   type VisualAssetRef,
 } from '@mkt/shared'
 import { createHash } from 'node:crypto'
@@ -73,8 +75,13 @@ export function renderPicture(input: {
   colours: PostColours
   channel: string
   photo: PostPhoto | null
+  // The owner's choices from the fixed lists; absent means the brand's colours and the band at the foot.
+  background?: PostBackground | null
+  layout?: PostLayout | null
 }): string {
   return renderPostSvg({
+    background: input.background ?? null,
+    layout: input.layout ?? null,
     headline: input.headline,
     subline: input.subline,
     brandName: input.brandName,

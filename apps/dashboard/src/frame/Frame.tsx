@@ -6,6 +6,7 @@ import { signOut } from '../api/auth'
 import { api } from '../api/client'
 import { brandReply, brandsReply, statusReply } from '../api/schemas'
 import { roleIn } from '../api/session'
+import { keepIfSame } from '../api/same-data'
 import { useLoad } from '../api/use-load'
 import { FrameContext } from './frame-context'
 import { switcherBrands } from './gating'
@@ -37,7 +38,8 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
   // the poll below tries again.
   const refreshStatus = useCallback(async () => {
     try {
-      setStatus(await api(statusReply, 'GET', `/brands/${brandId}/status`))
+      const next = await api(statusReply, 'GET', `/brands/${brandId}/status`)
+      setStatus((now) => keepIfSame(now, next))
     } catch {
       // Left to the next poll.
     }
@@ -49,7 +51,10 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
     if (loaded.state !== 'ready') return
     setStatus(loaded.data.status)
     const timer = setInterval(() => {
-      api(statusReply, 'GET', `/brands/${brandId}/status`).then(setStatus, () => {})
+      api(statusReply, 'GET', `/brands/${brandId}/status`).then(
+        (next) => setStatus((now) => keepIfSame(now, next)),
+        () => {},
+      )
     }, 60_000)
     return () => clearInterval(timer)
   }, [loaded.state, loaded.data, brandId])

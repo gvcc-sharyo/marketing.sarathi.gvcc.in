@@ -7,7 +7,7 @@ import { copywriterResultSchema, creativeDirectorResultSchema, loadAgentDefiniti
 const dir = (name: string) => fileURLToPath(new URL(`../../../agents/${name}`, import.meta.url))
 
 describe.each([
-  ['copywriter', 2, 8000, 'copywriter.v1', copywriterResultSchema],
+  ['copywriter', 3, 8000, 'copywriter.v1', copywriterResultSchema],
   ['creative_director', 1, 6000, 'creative_director.v1', creativeDirectorResultSchema],
 ] as const)('the %s agent folder', (agent, version, maxTokens, resultType, schema) => {
   it('loads with loadAgentDefinition', () => {
