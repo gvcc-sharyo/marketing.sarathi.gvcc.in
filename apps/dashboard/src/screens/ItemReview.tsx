@@ -232,6 +232,20 @@ export function ItemReview(props: {
     said.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
     said.current?.focus({ preventScroll: true })
   }, [props.notice, props.error])
+  // A form opened from the action bar sits further down the page than the bar's button: when a mode opens, its panel
+  // is brought into the middle of the view and its first field takes the focus, so the press always visibly answers.
+  const panels = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (mode === 'none') return
+    const panel = panels.current
+    if (!panel) return
+    // A tall form (the edit form on a phone) starts at the top of the view so its first field is the first thing seen.
+    const tall = panel.offsetHeight > window.innerHeight * 0.6
+    panel.scrollIntoView?.({ block: tall ? 'start' : 'center', behavior: 'smooth' })
+    panel.querySelector<HTMLElement>('textarea, input, select, button:not([disabled])')?.focus({
+      preventScroll: true,
+    })
+  }, [mode])
   const shown = shownVersion(item)
   if (!shown) {
     return <p className="muted">This item has no version yet.</p>
@@ -395,142 +409,157 @@ export function ItemReview(props: {
             )}
           </section>
 
-          {canDecide && mode === 'reject' ? (
-            <form
-              className="panel pad stack"
-              onSubmit={(event) => {
-                event.preventDefault()
-                props.onReject(shown, reason)
-              }}
-            >
-              <label htmlFor="reject-reason" className="strong">
-                Why is it rejected?
-              </label>
-              <textarea
-                id="reject-reason"
-                className="input"
-                required
-                maxLength={TEXT_MAX}
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
+          <div ref={panels} className="stack-l mode-panels">
+            {canDecide && mode === 'reject' ? (
+              <form
+                className="panel pad stack"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  props.onReject(shown, reason)
+                }}
+              >
+                <label htmlFor="reject-reason" className="strong">
+                  Why is it rejected?
+                </label>
+                <textarea
+                  id="reject-reason"
+                  className="input"
+                  required
+                  maxLength={TEXT_MAX}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+                {reason.trim() === '' ? (
+                  <span className="hint muted small">Write why, then press Reject.</span>
+                ) : null}
+                <div className="row">
+                  <button className="btn danger" type="submit" disabled={busy || reason.trim() === ''}>
+                    {`Reject version ${shown.number}`}
+                  </button>
+                  <button className="btn" type="button" onClick={() => setMode('none')}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
+            {canDecide && mode === 'comment' ? (
+              <form
+                className="panel pad stack"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  props.onComment(shown, comment)
+                }}
+              >
+                <label htmlFor="comment-text" className="strong">
+                  Comment
+                </label>
+                <span className="hint muted small">Kept with this version in the audit log.</span>
+                <textarea
+                  id="comment-text"
+                  className="input"
+                  required
+                  maxLength={TEXT_MAX}
+                  value={comment}
+                  onChange={(event) => setComment(event.target.value)}
+                />
+                {comment.trim() === '' ? (
+                  <span className="hint muted small">Write your comment, then press Save comment.</span>
+                ) : null}
+                <div className="row">
+                  <button className="btn primary" type="submit" disabled={busy || comment.trim() === ''}>
+                    Save comment
+                  </button>
+                  <button className="btn" type="button" onClick={() => setMode('none')}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
+            {canDecide && mode === 'changes' ? (
+              <form
+                className="panel pad stack"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  props.onAskChanges(shown, changes)
+                }}
+              >
+                <label htmlFor="changes-text" className="strong">
+                  What should change?
+                </label>
+                <span className="hint muted small">
+                  {isBrief
+                    ? 'The strategist writes a new version from your comment.'
+                    : 'Kept with this version in the audit log.'}
+                </span>
+                <textarea
+                  id="changes-text"
+                  className="input"
+                  required
+                  maxLength={TEXT_MAX}
+                  value={changes}
+                  onChange={(event) => setChanges(event.target.value)}
+                />
+                {changes.trim() === '' ? (
+                  <span className="hint muted small">
+                    Write what should change, then press Send the comment.
+                  </span>
+                ) : null}
+                <div className="row">
+                  <button className="btn primary" type="submit" disabled={busy || changes.trim() === ''}>
+                    Send the comment
+                  </button>
+                  <button className="btn" type="button" onClick={() => setMode('none')}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
+            {canDecide && isPost && editable && mode === 'edit' ? (
+              <PostEditForm
+                payload={payload}
+                src={
+                  provenanceOf(shown)?.picture
+                    ? `${versionAddress(brandId, item.id, shown.id)}/picture`
+                    : null
+                }
+                busy={busy}
+                onSave={(values) => props.onEditPost(shown, values)}
+                onCancel={() => setMode('none')}
               />
-              <div className="row">
-                <button className="btn danger" type="submit" disabled={busy || reason.trim() === ''}>
-                  {`Reject version ${shown.number}`}
-                </button>
-                <button className="btn" type="button" onClick={() => setMode('none')}>
-                  Cancel
-                </button>
-              </div>
-            </form>
-          ) : null}
+            ) : null}
 
-          {canDecide && mode === 'comment' ? (
-            <form
-              className="panel pad stack"
-              onSubmit={(event) => {
-                event.preventDefault()
-                props.onComment(shown, comment)
-              }}
-            >
-              <label htmlFor="comment-text" className="strong">
-                Comment
-              </label>
-              <span className="hint muted small">Kept with this version in the audit log.</span>
-              <textarea
-                id="comment-text"
-                className="input"
-                required
-                maxLength={TEXT_MAX}
-                value={comment}
-                onChange={(event) => setComment(event.target.value)}
+            {canDecide && isPost && editable && mode === 'photo' && props.onReplacePhoto ? (
+              <ReplacePhoto
+                brandId={brandId}
+                currentPhotoId={provenanceOf(shown)?.visual?.photoId ?? null}
+                busy={busy}
+                onChoose={(photoId) => props.onReplacePhoto?.(shown, photoId)}
+                onCancel={() => setMode('none')}
               />
-              <div className="row">
-                <button className="btn primary" type="submit" disabled={busy || comment.trim() === ''}>
-                  Save comment
-                </button>
-                <button className="btn" type="button" onClick={() => setMode('none')}>
-                  Cancel
-                </button>
-              </div>
-            </form>
-          ) : null}
+            ) : null}
 
-          {canDecide && mode === 'changes' ? (
-            <form
-              className="panel pad stack"
-              onSubmit={(event) => {
-                event.preventDefault()
-                props.onAskChanges(shown, changes)
-              }}
-            >
-              <label htmlFor="changes-text" className="strong">
-                What should change?
-              </label>
-              <span className="hint muted small">
-                {isBrief
-                  ? 'The strategist writes a new version from your comment.'
-                  : 'Kept with this version in the audit log.'}
-              </span>
-              <textarea
-                id="changes-text"
-                className="input"
-                required
-                maxLength={TEXT_MAX}
-                value={changes}
-                onChange={(event) => setChanges(event.target.value)}
+            {canDecide && isPost && editable && mode === 'finished' && props.onUseFinished ? (
+              <FinishedPicture
+                brandId={brandId}
+                currentId={provenanceOf(shown)?.visual?.finishedId ?? null}
+                busy={busy}
+                onChoose={(photoId) => props.onUseFinished?.(shown, photoId)}
+                onCancel={() => setMode('none')}
               />
-              <div className="row">
-                <button className="btn primary" type="submit" disabled={busy || changes.trim() === ''}>
-                  Send the comment
-                </button>
-                <button className="btn" type="button" onClick={() => setMode('none')}>
-                  Cancel
-                </button>
-              </div>
-            </form>
-          ) : null}
+            ) : null}
 
-          {canDecide && isPost && editable && mode === 'edit' ? (
-            <PostEditForm
-              payload={payload}
-              src={
-                provenanceOf(shown)?.picture ? `${versionAddress(brandId, item.id, shown.id)}/picture` : null
-              }
-              busy={busy}
-              onSave={(values) => props.onEditPost(shown, values)}
-              onCancel={() => setMode('none')}
-            />
-          ) : null}
-
-          {canDecide && isPost && editable && mode === 'photo' && props.onReplacePhoto ? (
-            <ReplacePhoto
-              brandId={brandId}
-              currentPhotoId={provenanceOf(shown)?.visual?.photoId ?? null}
-              busy={busy}
-              onChoose={(photoId) => props.onReplacePhoto?.(shown, photoId)}
-              onCancel={() => setMode('none')}
-            />
-          ) : null}
-
-          {canDecide && isPost && editable && mode === 'finished' && props.onUseFinished ? (
-            <FinishedPicture
-              brandId={brandId}
-              currentId={provenanceOf(shown)?.visual?.finishedId ?? null}
-              busy={busy}
-              onChoose={(photoId) => props.onUseFinished?.(shown, photoId)}
-              onCancel={() => setMode('none')}
-            />
-          ) : null}
-
-          {canDecide && !isBrief && !isPost && mode === 'edit' ? (
-            <EditForm
-              initial={editValues(payload)}
-              busy={busy}
-              onSave={(values) => props.onEdit(shown, values)}
-              onCancel={() => setMode('none')}
-            />
-          ) : null}
+            {canDecide && !isBrief && !isPost && mode === 'edit' ? (
+              <EditForm
+                initial={editValues(payload)}
+                busy={busy}
+                onSave={(values) => props.onEdit(shown, values)}
+                onCancel={() => setMode('none')}
+              />
+            ) : null}
+          </div>
         </div>
 
         <div className="stack-l">
