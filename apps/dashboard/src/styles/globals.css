@@ -2205,6 +2205,16 @@ a.inherit {
   border-radius: var(--radius-m);
 }
 
+/* A form opened from the action bar can always be scrolled up to the top of the view, even when the page below it is short. */
+.mode-panels {
+  margin-bottom: 45vh;
+}
+.mode-panels textarea,
+.mode-panels input,
+.mode-panels select {
+  scroll-margin-top: 72px;
+}
+
 /* Folded panels of the review screen (checks, facts, history): a clear heading, closed until asked for. */
 details.fold > summary.ph {
   cursor: pointer;
@@ -2287,4 +2297,15 @@ details.fold > summary.ph:focus-visible {
 .new-after-comment {
   display: inline-block;
   font-size: 12px;
+}
+
+/* Touch height on a phone for the buttons of the notices and the history. */
+@media (max-width: 640px) {
+  .old-version .btn,
+  .callout .btn,
+  .history .btn,
+  .compare-grid .btn,
+  .mode-panels .btn {
+    min-height: 44px;
+  }
 }

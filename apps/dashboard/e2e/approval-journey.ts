@@ -147,6 +147,7 @@ export async function approvalJourney(
   ).toContain(BACKGROUND)
   await expect(page.getByRole('tab')).toHaveCount(2)
   await expect(page.getByRole('heading', { name: 'Facts it relies on' })).toBeVisible()
+  await page.getByRole('heading', { name: 'Facts it relies on' }).click()
   await expect(page.getByText('Open since 2019.')).toBeVisible()
   await layout(page.locator('main'))
   await shot('review')

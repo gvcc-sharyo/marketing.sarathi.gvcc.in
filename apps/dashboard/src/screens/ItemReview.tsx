@@ -314,12 +314,13 @@ export function ItemReview(props: {
     if (mode === 'none') return
     const panel = panels.current
     if (!panel) return
-    // A tall form (the edit form on a phone) starts at the top of the view so its first field is the first thing seen.
+    const first = panel.querySelector<HTMLElement>('textarea, input, select, button:not([disabled])')
+    // A tall form (the edit form on a phone, with the picture above its fields) starts at its first field, which is
+    // brought near the top of the view; a short one is centred.
     const tall = panel.offsetHeight > window.innerHeight * 0.6
-    panel.scrollIntoView?.({ block: tall ? 'start' : 'center', behavior: 'smooth' })
-    panel.querySelector<HTMLElement>('textarea, input, select, button:not([disabled])')?.focus({
-      preventScroll: true,
-    })
+    const target = tall && first ? first : panel
+    target.scrollIntoView?.({ block: tall ? 'start' : 'center', behavior: 'smooth' })
+    first?.focus({ preventScroll: true })
   }, [mode])
   const shown = shownVersion(item)
   if (!shown) {
@@ -461,7 +462,11 @@ export function ItemReview(props: {
         </div>
       ) : null}
 
-      {isPost && shown.state === 'rejected' && (shown.changeRequest ?? null) !== null && !looking ? (
+      {isPost &&
+      shown.state === 'rejected' &&
+      (shown.changeRequest ?? null) !== null &&
+      !looking &&
+      props.notice !== POST_WRITER_WORKING ? (
         <div className="callout mb-4" role="status" data-testid="writer-working">
           {POST_WRITER_WORKING}
         </div>

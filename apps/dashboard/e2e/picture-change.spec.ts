@@ -138,8 +138,7 @@ for (const [name, size] of [
     ).toBeVisible()
     await expect(page.getByText(/version 3 of 3/)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeEnabled()
-    // Back on the newest in one click from an older one.
-    await page.getByText('Version history', { exact: true }).click()
+    // Back on the newest in one click from an older one (the history stays open after an action).
     await page.locator('.hist-pick', { hasText: 'Version 2' }).click()
     await page.getByRole('button', { name: 'Back to the newest' }).first().click()
     await expect(page.getByTestId('old-version')).toHaveCount(0)

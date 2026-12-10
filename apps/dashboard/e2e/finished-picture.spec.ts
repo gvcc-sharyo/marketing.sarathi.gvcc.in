@@ -186,7 +186,10 @@ test('a finished picture on a phone: whole and large, no sideways scroll, big to
   const small = await page.locator('main').evaluate((root) =>
     Array.from(root.querySelectorAll<HTMLElement>('button, a.btn'))
       .filter((el) => el.offsetParent !== null)
-      .map((el) => ({ name: (el.innerText || el.id).slice(0, 40), h: el.getBoundingClientRect().height }))
+      .map((el) => ({
+        name: (el.innerText || el.id || el.className || el.outerHTML).slice(0, 60),
+        h: el.getBoundingClientRect().height,
+      }))
       .filter((t) => t.h < 43.5),
   )
   expect(small, 'touch targets under 44 px').toEqual([])
