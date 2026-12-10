@@ -72,6 +72,42 @@
                 "type": "null"
               }
             ]
+          },
+          "visualChange": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "background": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["brand", "light", "accent", "navy"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "layout": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["photo_band", "studio", "split", "photo_only"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["background", "layout"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": ["caption", "hashtags", "callToAction", "factIds", "visual"],

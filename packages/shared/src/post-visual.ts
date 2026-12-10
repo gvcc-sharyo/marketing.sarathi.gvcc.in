@@ -1,6 +1,19 @@
 export type PostColours = { background: string; text: string; accent: string }
 export const DEFAULT_POST_COLOURS: PostColours = { background: '#14213d', text: '#ffffff', accent: '#fca311' }
 
+// The picture options code offers, as fixed lists (R130): an owner's comment about the picture can only choose from
+// these, so no free text ever reaches the SVG. "brand" and "photo_band" are what a post has always had.
+export const POST_BACKGROUNDS = ['brand', 'light', 'accent', 'navy'] as const
+export const POST_LAYOUTS = ['photo_band', 'studio', 'split', 'photo_only'] as const
+export type PostBackground = (typeof POST_BACKGROUNDS)[number]
+export type PostLayout = (typeof POST_LAYOUTS)[number]
+export const isPostBackground = (value: unknown): value is PostBackground =>
+  typeof value === 'string' && (POST_BACKGROUNDS as readonly string[]).includes(value)
+export const isPostLayout = (value: unknown): value is PostLayout =>
+  typeof value === 'string' && (POST_LAYOUTS as readonly string[]).includes(value)
+// The layouts that need a photo to work with; with none, the text card is drawn (on the chosen background).
+export const PHOTO_LAYOUTS: readonly PostLayout[] = ['studio', 'split', 'photo_only']
+
 const SIZE = 1080
 const MARGIN = 90
 const HEADLINE_SIZE = 76
@@ -76,6 +89,34 @@ export function coloursProblem(c: PostColours): string | null {
   return null
 }
 
+const LIGHT = '#f8f6f1'
+const NAVY = '#0b1d3a'
+
+// The brand's colours on the chosen background. Text always reads on the background (WCAG 4.5) and the accent, which
+// the brand's name is drawn in, stands out from it (WCAG 3), whatever colours the brand has.
+export function coloursFor(base: PostColours, background: PostBackground): PostColours {
+  if (background === 'light') {
+    const text = [base.background, '#111827'].find((c) => contrastRatio(c, LIGHT) >= 7) ?? '#111827'
+    return {
+      background: LIGHT,
+      text,
+      accent: contrastRatio(base.accent, LIGHT) >= 3 ? base.accent : '#9a3412',
+    }
+  }
+  if (background === 'accent') {
+    const text =
+      contrastRatio('#000000', base.accent) >= contrastRatio('#ffffff', base.accent) ? '#000000' : '#ffffff'
+    return { background: base.accent, text, accent: text }
+  }
+  if (background === 'navy')
+    return {
+      background: NAVY,
+      text: '#ffffff',
+      accent: contrastRatio(base.accent, NAVY) >= 3 ? base.accent : '#fca311',
+    }
+  return base
+}
+
 // A photo may be this long once encoded, or it is ignored (the picture stays small enough to travel with the post).
 export const PHOTO_MAX_BASE64 = 2_100_000
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/
@@ -103,12 +144,18 @@ export function renderPostSvg(input: {
   photo?: PhotoInput | null
   // The frame of a picture made on a photo: square, or 4:5 for a portrait post (Instagram).
   aspect?: 'square' | 'portrait'
+  // The owner's picture choices (fixed lists above); absent means the brand's colours and the band at the foot.
+  background?: PostBackground | null
+  layout?: PostLayout | null
 }): string {
-  const colours = {
-    background: colour(input.colours?.background, DEFAULT_POST_COLOURS.background),
-    text: colour(input.colours?.text, DEFAULT_POST_COLOURS.text),
-    accent: colour(input.colours?.accent, DEFAULT_POST_COLOURS.accent),
-  }
+  const colours = coloursFor(
+    {
+      background: colour(input.colours?.background, DEFAULT_POST_COLOURS.background),
+      text: colour(input.colours?.text, DEFAULT_POST_COLOURS.text),
+      accent: colour(input.colours?.accent, DEFAULT_POST_COLOURS.accent),
+    },
+    isPostBackground(input.background) ? input.background : 'brand',
+  )
   const width = SIZE - 2 * MARGIN
   const photo = input.photo
   if (
@@ -118,7 +165,13 @@ export function renderPostSvg(input: {
     photo.base64.length <= PHOTO_MAX_BASE64 &&
     BASE64.test(photo.base64)
   )
-    return renderWithPhoto(input, colours, photo, input.aspect === 'portrait' ? 1350 : SIZE)
+    return renderWithPhoto(
+      input,
+      colours,
+      photo,
+      input.aspect === 'portrait' ? 1350 : SIZE,
+      isPostLayout(input.layout) ? input.layout : 'photo_band',
+    )
   const perLine = (size: number) => Math.floor(width / (size * CHAR_WIDTH))
   const headline = wrap(stripUnsafe(input.headline), perLine(HEADLINE_SIZE))
   const subline = wrap(stripUnsafe(input.subline ?? ''), perLine(SUBLINE_SIZE))
@@ -214,7 +267,11 @@ function renderWithPhoto(
   colours: PostColours,
   photo: PhotoInput,
   height: number,
+  layout: PostLayout,
 ): string {
+  if (layout === 'studio') return renderStudio(input, colours, photo, height)
+  if (layout === 'split') return renderSplit(input, colours, photo, height)
+  if (layout === 'photo_only') return renderPhotoOnly(input, colours, photo, height)
   const headlineSize = 56
   const sublineSize = 32
   const nameSize = 30
@@ -251,6 +308,93 @@ function renderWithPhoto(
     `<rect x="${MARGIN}" y="${top + 36}" width="120" height="10" fill="${colours.accent}"/>`,
     ...texts,
     `<text x="${MARGIN}" y="${top + nameAt}" font-size="${nameSize}" font-weight="600" fill="${colours.accent}">${name}</text>`,
+    `</svg>`,
+  ].join('\n')
+}
+
+type Words = { headline: string; subline?: string | null; brandName: string }
+const FAMILY = 'Helvetica, Arial, sans-serif'
+const open = (height: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${height}" viewBox="0 0 ${SIZE} ${height}" font-family="${FAMILY}">`
+const nameOf = (brandName: string, max = 60) => escapeXml(stripUnsafe(brandName).slice(0, max))
+const imageHref = (photo: PhotoInput) => `href="data:${photo.mediaType};base64,${photo.base64}"`
+
+// Headline on top, the product centred below it like a studio card: the whole photo is shown (never cropped) on a
+// soft panel, the brand's name at the foot.
+function renderStudio(input: Words, colours: PostColours, photo: PhotoInput, height: number): string {
+  const width = SIZE - 2 * MARGIN
+  const size = 60
+  const lines = wrap(stripUnsafe(input.headline), Math.floor(width / (size * CHAR_WIDTH))).slice(0, 3)
+  const textEnd = 150 + (lines.length - 1) * 72
+  const panelY = textEnd + 60
+  const panelH = height - panelY - 130
+  return [
+    open(height),
+    `<rect width="${SIZE}" height="${height}" fill="${colours.background}"/>`,
+    `<rect x="${MARGIN}" y="70" width="120" height="10" fill="${colours.accent}"/>`,
+    ...lines.map(
+      (line, i) =>
+        `<text x="${MARGIN}" y="${150 + i * 72}" font-size="${size}" font-weight="700" fill="${colours.text}">${escapeXml(line)}</text>`,
+    ),
+    `<clipPath id="panel"><rect x="${MARGIN}" y="${panelY}" width="${width}" height="${panelH}" rx="28"/></clipPath>`,
+    `<rect x="${MARGIN}" y="${panelY}" width="${width}" height="${panelH}" rx="28" fill="${colours.text}" fill-opacity="0.08"/>`,
+    `<image clip-path="url(#panel)" x="${MARGIN}" y="${panelY}" width="${width}" height="${panelH}" preserveAspectRatio="xMidYMid meet" ${imageHref(photo)}/>`,
+    `<text x="${MARGIN}" y="${height - 60}" font-size="30" font-weight="600" fill="${colours.accent}">${nameOf(input.brandName)}</text>`,
+    `</svg>`,
+  ].join('\n')
+}
+
+// The photo on the left half, the words on the right.
+function renderSplit(input: Words, colours: PostColours, photo: PhotoInput, height: number): string {
+  const half = SIZE / 2
+  const x = half + 50
+  const width = SIZE - x - 50
+  const hSize = 46
+  const sSize = 28
+  const headline = wrap(stripUnsafe(input.headline), Math.floor(width / (hSize * CHAR_WIDTH))).slice(0, 6)
+  const subline = wrap(stripUnsafe(input.subline ?? ''), Math.floor(width / (sSize * CHAR_WIDTH))).slice(0, 4)
+  const cover = coverBox(photo, half, height)
+  const top = Math.round(
+    height / 2 - ((headline.length - 1) * 58 + (subline.length > 0 ? 40 + subline.length * 38 : 0)) / 2,
+  )
+  const texts = headline.map(
+    (line, i) =>
+      `<text x="${x}" y="${top + i * 58}" font-size="${hSize}" font-weight="700" fill="${colours.text}">${escapeXml(line)}</text>`,
+  )
+  const subTop = top + (headline.length - 1) * 58 + 56
+  subline.forEach((line, i) =>
+    texts.push(
+      `<text x="${x}" y="${subTop + i * 38}" font-size="${sSize}" fill="${colours.text}" fill-opacity="0.9">${escapeXml(line)}</text>`,
+    ),
+  )
+  return [
+    open(height),
+    `<rect width="${SIZE}" height="${height}" fill="${colours.background}"/>`,
+    `<clipPath id="left"><rect x="0" y="0" width="${half}" height="${height}"/></clipPath>`,
+    `<image clip-path="url(#left)" ${cover.x} ${cover.y} ${cover.w} ${cover.h} preserveAspectRatio="xMidYMid slice" ${imageHref(photo)}/>`,
+    `<rect x="${x}" y="${top - 90}" width="100" height="10" fill="${colours.accent}"/>`,
+    ...texts,
+    `<text x="${x}" y="${height - 60}" font-size="26" font-weight="600" fill="${colours.accent}">${nameOf(input.brandName)}</text>`,
+    `</svg>`,
+  ].join('\n')
+}
+
+// The photo fills the frame; only a small strip at the foot carries one line of words and the brand's name.
+function renderPhotoOnly(input: Words, colours: PostColours, photo: PhotoInput, height: number): string {
+  const strip = 110
+  const size = 34
+  const room = SIZE - 2 * MARGIN - 300
+  const max = Math.floor(room / (size * CHAR_WIDTH))
+  const clean = stripUnsafe(input.headline).replace(/\s+/g, ' ').trim()
+  const line = clean.length > max ? clean.slice(0, max - 1).trimEnd() + '…' : clean
+  const cover = coverBox(photo, SIZE, height - strip)
+  return [
+    open(height),
+    `<rect width="${SIZE}" height="${height}" fill="${colours.background}"/>`,
+    `<clipPath id="above"><rect x="0" y="0" width="${SIZE}" height="${height - strip}"/></clipPath>`,
+    `<image clip-path="url(#above)" ${cover.x} ${cover.y} ${cover.w} ${cover.h} preserveAspectRatio="xMidYMid slice" ${imageHref(photo)}/>`,
+    `<text x="${MARGIN}" y="${height - 42}" font-size="${size}" font-weight="700" fill="${colours.text}">${escapeXml(line)}</text>`,
+    `<text x="${SIZE - MARGIN}" y="${height - 42}" font-size="24" font-weight="600" text-anchor="end" fill="${colours.accent}">${nameOf(input.brandName, 24)}</text>`,
     `</svg>`,
   ].join('\n')
 }

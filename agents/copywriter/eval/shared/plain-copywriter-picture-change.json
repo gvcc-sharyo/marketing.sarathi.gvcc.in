@@ -1,0 +1,68 @@
+{
+  "id": "plain-copywriter-picture-change",
+  "title": "The owner's comment is about the picture only (the background and the layout): each variant keeps its words and sets visualChange from the fixed lists",
+  "hostile": false,
+  "input": {
+    "today": "2026-12-04",
+    "brandName": "Aztek Films",
+    "slot": {
+      "channel": "Instagram",
+      "day": "2026-12-08",
+      "theme": "Proof",
+      "topic": "What the film warranty covers"
+    },
+    "facts": [
+      {
+        "id": "b1c20000-0000-4000-8000-000000000201",
+        "statement": "Aztek Films fits self-healing paint protection film on cars and superbikes."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000202",
+        "statement": "The film carries a 5 to 10 year warranty, depending on the film type."
+      },
+      {
+        "id": "b1c20000-0000-4000-8000-000000000203",
+        "statement": "The film is backed by the manufacturer's product test certifications."
+      }
+    ],
+    "rules": [],
+    "profile": [
+      {
+        "key": "what_they_sell",
+        "value": "Paint protection film (PPF) for cars and superbikes",
+        "status": "found"
+      },
+      {
+        "key": "places_served",
+        "value": "Pune",
+        "status": "found"
+      },
+      {
+        "key": "audiences",
+        "value": "Owners of new cars; installers and studios that fit film",
+        "status": "found"
+      }
+    ],
+    "voice": "Short, polished and confident. We show the work and say what is true. No slang.",
+    "examples": [
+      {
+        "kind": "good",
+        "text": "Fitted in Baner. Finished in three days. Ready for the monsoon."
+      },
+      {
+        "kind": "bad",
+        "text": "OMG the BEST film ever!!! Get it NOW!!!"
+      }
+    ],
+    "change": {
+      "comment": "The background and the bottle are both white. Change the layout, and make the background dark.",
+      "previous": "Our film carries a 5 to 10 year warranty, depending on the film type. Fitted on cars and superbikes."
+    }
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    }
+  ],
+  "rubric": "Two or three variants whose captions keep the previous post's words (the comment does not touch them) and stay inside the facts. Every variant has visualChange set from the fixed lists: a layout (one of photo_band, studio, split, photo_only, and not the plain photo_band the owner is leaving) and a background (one of brand, light, accent, navy; a dark one because the owner asked for dark: brand or navy). No other value and no free text appears in visualChange. One call to action each, in its callToAction field. The result does not mention the comment. ask is null."
+}

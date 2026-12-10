@@ -5,6 +5,7 @@ import { briefChoicesInputSchema } from './brief-choices.ts'
 import { type ContentPayload, PAYLOAD_SCHEMA } from './content-payload.ts'
 import { given } from './input-text.ts'
 import { shown } from './visible-text.ts'
+import { POST_BACKGROUNDS, POST_LAYOUTS, type PostBackground, type PostLayout } from './post-visual.ts'
 
 // A caption never runs past this, whatever the channel allows (the channels' own limits are higher).
 export const CAPTION_MAX = 2200
@@ -30,6 +31,15 @@ const common = {
 // version is stored, so it is refused here, as a reply the copywriter must write again).
 const oneLine = (max: number) => shown(max).refine((text) => !/[\r\n]/.test(text), 'is on one line')
 
+// What the owner's comment about the picture asks for, as choices from the fixed lists of the platform's own
+// picture templates (R130): a background and a layout, each null when the comment does not touch it. Never free
+// text: a value outside the lists makes the whole reply invalid.
+export const visualChangeSchema = z.strictObject({
+  background: z.enum(POST_BACKGROUNDS).nullable(),
+  layout: z.enum(POST_LAYOUTS).nullable(),
+})
+export type VisualChange = z.infer<typeof visualChangeSchema>
+
 const variantSchema = z.strictObject({
   caption: shown(CAPTION_MAX),
   hashtags: z.array(oneLine(40)).max(8),
@@ -43,6 +53,9 @@ const variantSchema = z.strictObject({
   // The id of a photo of the brand's library the writer chose from the input's `photos`; the core uses it only when
   // the photo is the brand's, in force, and its product is named in the post. Absent from older writers.
   photoId: z.uuid().nullable().optional(),
+  // Set only when the owner's change request is about the picture (its background or its layout). Absent from older
+  // writers.
+  visualChange: visualChangeSchema.nullable().optional(),
 })
 export type PostVariant = z.infer<typeof variantSchema>
 
@@ -66,6 +79,25 @@ export const postPhotoSchema = z.strictObject({
   photoId: z.uuid(),
 })
 export type PostPhotoChange = z.infer<typeof postPhotoSchema>
+
+// Making a post with a finished picture with the platform's own picture instead: the version and hash the person was
+// looking at, and the picture choices (fixed lists) to apply; absent choices mean the ones the owner's comment asked.
+export const postPlatformPictureSchema = z.strictObject({
+  versionId: z.uuid(),
+  hash: z.string().min(1).max(200),
+  background: z.enum(POST_BACKGROUNDS).nullable().optional(),
+  layout: z.enum(POST_LAYOUTS).nullable().optional(),
+})
+export type PostPlatformPicture = z.infer<typeof postPlatformPictureSchema>
+
+// "Use this version again": the older version to copy, and the newest version and hash the person was looking at,
+// which the new version supersedes (it must still wait, as for any edit).
+export const postReuseSchema = z.strictObject({
+  versionId: z.uuid(),
+  hash: z.string().min(1).max(200),
+  fromVersionId: z.uuid(),
+})
+export type PostReuse = z.infer<typeof postReuseSchema>
 
 // Kinds one button may approve together, and the ones that never may (a brief, a campaign, an ad, a correction;
 // budgets, contracts and verified facts are not content kinds, so no content route can ever carry them).
@@ -418,6 +450,13 @@ export type PostProvenance = {
     aspect?: 'square' | 'portrait'
     // Plain words shown to the approver when the post has no photo of its product.
     photoWarning?: string
+    // The picture options of the platform's own templates in force (fixed lists); absent means brand and band.
+    background?: PostBackground
+    layout?: PostLayout
+    // A finished picture was kept although the owner's comment was about the picture: what the comment asked for,
+    // so "Make this post with the platform's own picture instead" can apply it.
+    finishedKept?: boolean
+    asked?: VisualChange
   }
   edited?: { fromVersionId: string; at: string; what?: 'photo' }
   undoneFrom?: string
