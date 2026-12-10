@@ -2026,7 +2026,12 @@ a.inherit {
   }
   .post-actions .btn {
     min-height: 44px;
-    flex: 1 1 40%;
+    flex: 1 1 28%;
+    padding-inline: 8px;
+  }
+  /* A tapped control is never left under the bar at the foot of the screen. */
+  html {
+    scroll-padding-bottom: 240px;
   }
   .post-actions .btn.ok,
   .post-actions .btn.primary {

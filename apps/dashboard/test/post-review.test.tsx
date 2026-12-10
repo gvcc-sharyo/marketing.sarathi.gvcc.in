@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ItemReview } from '../src/screens/ItemReview'
 import { ItemScreen } from '../src/screens/ItemScreen'
 import type { ContentItem, Version } from '../src/screens/item-actions'
@@ -969,6 +969,73 @@ describe('the look of the post review', () => {
       expect(dom.button('Show less').getAttribute('aria-expanded')).toBe('true')
       await dom.click('Show less')
       expect(dom.host.querySelector('.phone-caption')?.className).toContain('clamped')
+    } finally {
+      dom.stop()
+    }
+  })
+})
+
+describe('after a decision the screen answers where the person is looking', () => {
+  const item = (state: Version['state']) => itemOf(postVersion({ state }))
+  const render = (state: Version['state'], busy = false, approving = false) => {
+    const noop = () => {}
+    return renderToStaticMarkup(
+      <ItemReview
+        brandId={brandId}
+        item={item(state)}
+        canDecide
+        busy={busy}
+        approving={approving}
+        notice={null}
+        error={null}
+        onApprove={noop}
+        onReject={noop}
+        onComment={noop}
+        onAskChanges={noop}
+        onEdit={noop}
+        onEditPost={noop}
+        onUndo={noop}
+      />,
+    )
+  }
+
+  it('says what became of a version that no longer waits, instead of "You are deciding on"', () => {
+    for (const [state, words] of [
+      ['rejected', 'Rejected. The reason is kept with the decision.'],
+      ['superseded', 'Replaced by a newer version.'],
+      ['approved', 'Approved. You can take this back until it is sent.'],
+    ] as const) {
+      const html = render(state)
+      expect(html, state).toContain(words)
+      expect(html, state).not.toContain('You are deciding on')
+    }
+    expect(render('awaiting_approval')).toContain('You are deciding on version 1')
+  })
+
+  it('shows Approving… on the Approve button while a decision is on its way', () => {
+    expect(render('awaiting_approval', true, true)).toContain('Approving…')
+    expect(render('awaiting_approval', true, false)).not.toContain('Approving…')
+    expect(render('awaiting_approval', false)).not.toContain('Approving…')
+  })
+
+  it('brings the notice into view and puts the focus on it, and the bar shows the result', async () => {
+    const dom = new Dom()
+    dom.start()
+    const seen = vi.fn()
+    Element.prototype.scrollIntoView = seen
+    try {
+      dom.replies.push({ status: 200, body: item('awaiting_approval') })
+      await dom.mount(<ItemScreen brandId={brandId} itemId={ITEM} />, sessionAs('owner'))
+      dom.replies.push({ status: 201, body: { approvalId: 'ap-1' } }, { status: 200, body: item('approved') })
+      await dom.click('Approve')
+      const notice = dom.host.querySelector('[role="status"]') as HTMLElement
+      expect(notice.textContent).toContain('Approved. Nothing is published in this phase.')
+      expect(seen).toHaveBeenCalled()
+      expect(document.activeElement).toBe(notice)
+      expect(dom.host.querySelector('.actionbar')?.textContent).toContain(
+        'Approved. You can take this back until it is sent.',
+      )
+      expect(dom.host.querySelector('.actionbar')?.textContent).not.toContain('You are deciding on')
     } finally {
       dom.stop()
     }

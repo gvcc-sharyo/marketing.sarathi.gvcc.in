@@ -38,6 +38,12 @@ async function finishedPng(page: Page, words: string): Promise<Buffer> {
   return Buffer.from(base64, 'base64')
 }
 
+// The frame of the post's picture: 4:5 on Instagram, square on the other channels. It is shown whole, in that shape.
+async function frameRatio(svg: string): Promise<number> {
+  const found = svg.match(/<svg[^>]* width="(\d+)" height="(\d+)"/)
+  return found ? Number(found[2]) / Number(found[1]) : 1
+}
+
 async function waitingPosts(page: Page, brandId: string): Promise<void> {
   await page.goto(`/b/${brandId}/content`)
   await page.getByRole('button', { name: 'Plan the week' }).click()
@@ -106,7 +112,7 @@ test('a finished picture: add it on the post, see it as it is, check the words, 
   // It is shown whole, in the shape it was made in (4:5), and large.
   const shown = (await figure.getByRole('img').boundingBox())!
   expect(shown.width).toBeGreaterThan(380)
-  expect(shown.height / shown.width).toBeCloseTo(1.25, 1)
+  expect(shown.height / shown.width).toBeCloseTo(await frameRatio(svg), 1)
   await page.screenshot({ path: 'test-results/finished-review-desktop.png', fullPage: true })
 
   // One primary button on the screen: Approve. The others are smaller.
@@ -146,7 +152,7 @@ test('a finished picture: add it on the post, see it as it is, check the words, 
   await page.getByRole('button', { name: 'Use a finished picture' }).click()
   await expect(page.locator('.photo-pick img')).toHaveCount(1)
   await page.locator('.photo-pick button').click()
-  await page.getByRole('button', { name: 'Use this picture' }).click()
+  await page.getByRole('button', { name: 'Use this picture', exact: true }).click()
   await expect(
     page.getByRole('status').filter({ hasText: 'The finished picture is in place. Saved as version 2.' }),
   ).toBeVisible()
@@ -174,7 +180,8 @@ test('a finished picture on a phone: whole and large, no sideways scroll, big to
 
   const shown = (await figure.getByRole('img').boundingBox())!
   expect(shown.width).toBeGreaterThan(300)
-  expect(shown.height / shown.width).toBeCloseTo(1.25, 1)
+  const phoneSvg = await (await page.request.get((await figure.getByRole('img').getAttribute('src'))!)).text()
+  expect(shown.height / shown.width).toBeCloseTo(await frameRatio(phoneSvg), 1)
   const small = await page.locator('main').evaluate((root) =>
     Array.from(root.querySelectorAll<HTMLElement>('button, a.btn'))
       .filter((el) => el.offsetParent !== null)

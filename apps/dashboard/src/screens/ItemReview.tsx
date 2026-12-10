@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { EditForm } from './EditForm'
 import { formatTime, stateLabel, words } from './format'
 import { PostBody, PostFacts, provenanceOf, versionAddress } from './PostReview'
@@ -201,6 +201,8 @@ export function ItemReview(props: {
   item: ContentItem
   canDecide: boolean
   busy: boolean
+  // The approval itself is on its way: the Approve button says so.
+  approving?: boolean
   notice: string | null
   error: string | null
   onApprove: (shown: Version) => void
@@ -222,6 +224,14 @@ export function ItemReview(props: {
   const [reason, setReason] = useState('')
   const [comment, setComment] = useState('')
   const [changes, setChanges] = useState('')
+  // After a decision the result is at the top of a long page while the person pressed a button at the bottom:
+  // bring it into view and put the focus on it, so the screen never looks as if it had not answered.
+  const said = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (props.notice === null && props.error === null) return
+    said.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    said.current?.focus({ preventScroll: true })
+  }, [props.notice, props.error])
   const shown = shownVersion(item)
   if (!shown) {
     return <p className="muted">This item has no version yet.</p>
@@ -236,6 +246,19 @@ export function ItemReview(props: {
   const failedPost = isPost && shown.state === 'check_failed'
   const approvedPost = isPost && shown.state === 'approved'
   const toggle = (next: Mode) => setMode((now) => (now === next ? 'none' : next))
+  // Once the shown version is no longer waiting, the bar says what became of it instead of "You are deciding on...".
+  const decided: string | null =
+    shown.state === 'approved'
+      ? isBrief
+        ? 'Approved. Nothing is published in this phase.'
+        : 'Approved. Nothing is published in this phase. You can take this back until it is sent.'
+      : shown.state === 'rejected'
+        ? 'Rejected. The reason is kept with the decision.'
+        : shown.state === 'superseded'
+          ? 'Replaced by a newer version. This screen shows the latest one.'
+          : shown.state === 'awaiting_approval' || shown.state === 'check_failed'
+            ? null
+            : stateLabel(shown.state)
   const approveButton = (
     <button
       className={isPost ? (awaiting ? 'btn primary' : 'btn') : 'btn ok'}
@@ -243,7 +266,7 @@ export function ItemReview(props: {
       disabled={busy || !awaiting}
       onClick={() => props.onApprove(shown)}
     >
-      Approve
+      {props.approving ? 'Approving…' : 'Approve'}
     </button>
   )
   const changesButton = (
@@ -321,12 +344,12 @@ export function ItemReview(props: {
         </div>
       </div>
       {props.notice ? (
-        <div className="callout warn mb-4" role="status">
+        <div className="callout warn mb-4" role="status" tabIndex={-1} ref={said}>
           {props.notice}
         </div>
       ) : null}
       {props.error ? (
-        <div className="callout danger mb-4" role="alert">
+        <div className="callout danger mb-4" role="alert" tabIndex={-1} ref={said}>
           {props.error}
         </div>
       ) : null}
@@ -523,11 +546,15 @@ export function ItemReview(props: {
             {isPost ? (
               approvedPost ? (
                 'Approved. You can take this back until it is sent.'
+              ) : decided !== null ? (
+                decided
               ) : failedPost ? (
                 'It cannot be approved until its checks pass. Edit it to make a new version.'
               ) : (
                 `You are deciding on version ${shown.number}. If a newer version appears, this screen reloads and nothing is approved.`
               )
+            ) : decided !== null ? (
+              decided
             ) : (
               <>
                 You are deciding on version {shown.number}, fingerprint{' '}

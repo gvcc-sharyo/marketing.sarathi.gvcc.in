@@ -54,6 +54,7 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [approving, setApproving] = useState(false)
   // Each finished action remounts the review, which closes any open form.
   const [round, setRound] = useState(0)
 
@@ -120,14 +121,16 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
           item={item}
           canDecide={canDecide}
           busy={busy || outdated}
+          approving={approving}
           notice={notice}
           error={error}
-          onApprove={(shown) =>
+          onApprove={(shown) => {
+            setApproving(true)
             void finish(
               () => approveShown(brandId, itemId, shown),
               'Approved. Nothing is published in this phase.',
-            )
-          }
+            ).finally(() => setApproving(false))
+          }}
           onReject={(shown, reason) =>
             void finish(
               () => rejectShown(brandId, itemId, shown, reason),
