@@ -28,6 +28,10 @@ alter table app.brand_photo
   -- A finished picture is only ever uploaded by the owner: never found on a website, never waiting as a candidate.
   add constraint brand_photo_finished_uploaded check (kind = 'photo' or (source = 'uploaded' and status <> 'candidate'));
 
+-- The picture drawn for a post may now hold a finished picture of up to 3 MB (4 MB once encoded).
+alter table app.post_picture drop constraint post_picture_svg_check;
+alter table app.post_picture add constraint post_picture_svg_check check (char_length(svg) between 1 and 4400000);
+
 -- Down Migration
 alter table app.brand_photo disable trigger brand_photo_delete_guard;
 -- The table is under forced row security, so the delete runs once per brand, in that brand's context.
@@ -40,6 +44,18 @@ begin
   end loop;
   perform set_config('app.brand_id', '', true);
 end $$;
+-- Pictures drawn on a finished picture are the only ones over the old limit (and have no use without it).
+do $$
+declare b record;
+begin
+  for b in select id from app.brand loop
+    perform set_config('app.brand_id', b.id::text, true);
+    delete from app.post_picture where brand_id = b.id and char_length(svg) > 2200000;
+  end loop;
+  perform set_config('app.brand_id', '', true);
+end $$;
+alter table app.post_picture drop constraint post_picture_svg_check;
+alter table app.post_picture add constraint post_picture_svg_check check (char_length(svg) between 1 and 2200000);
 alter table app.brand_photo enable trigger brand_photo_delete_guard;
 alter table app.brand_photo
   drop constraint brand_photo_finished_uploaded,

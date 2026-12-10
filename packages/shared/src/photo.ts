@@ -3,6 +3,8 @@
 // photo of a post is chosen by the product it shows.
 
 export const PHOTO_MAX_BYTES = 1_572_864
+// A finished picture (a Canva export at 1080 by 1350 is about 1 to 2 MB) may be larger than a photo.
+export const FINISHED_MAX_BYTES = 3_145_728
 export const PHOTO_MAX_LIVE = 40
 // Photos kept in all, in force and retired (a retired photo stays while a post version may show it).
 export const PHOTO_MAX_STORED = 100

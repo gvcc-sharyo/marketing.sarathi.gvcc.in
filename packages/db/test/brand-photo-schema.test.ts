@@ -319,9 +319,9 @@ describe('brand photo schema (migration 0035)', () => {
       expect(await code(() => photo(c, A, { kind: 'finished', subject: '', alt: '' }))).toBe('23514'),
     )
     await inTx(A, async (c) =>
-      expect(
-        await code(() => photo(c, A, { kind: 'finished', status: 'candidate', subject: '' })),
-      ).toBe('23514'),
+      expect(await code(() => photo(c, A, { kind: 'finished', status: 'candidate', subject: '' }))).toBe(
+        '23514',
+      ),
     )
     await inTx(A, async (c) =>
       expect(
@@ -340,7 +340,9 @@ describe('brand photo schema (migration 0035)', () => {
         (await c.query('select kind from app.brand_photo where id = $1', [made.rows[0].id])).rows[0].kind,
       ).toBe('photo')
       expect(
-        await code(() => c.query(`update app.brand_photo set kind = 'finished' where id = $1`, [made.rows[0].id])),
+        await code(() =>
+          c.query(`update app.brand_photo set kind = 'finished' where id = $1`, [made.rows[0].id]),
+        ),
       ).toBe('42501')
     })
   })
