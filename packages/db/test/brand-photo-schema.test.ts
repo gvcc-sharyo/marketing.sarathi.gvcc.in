@@ -53,11 +53,12 @@ const photo = (
     alt: string
     source: string
     host: string | null
+    kind: string
   }> = {},
 ) =>
   c.query(
-    `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source, source_host)
-     values ($1, $2, '\\x89504e47'::bytea, $3, $4, $5, $6, $7, 'Title', $8, $9, $10, $11) returning id`,
+    `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source, source_host, kind)
+     values ($1, $2, '\\x89504e47'::bytea, $3, $4, $5, $6, $7, 'Title', $8, $9, $10, $11, $12) returning id`,
     [
       brand,
       over.status ?? 'active',
@@ -70,6 +71,7 @@ const photo = (
       over.subject ?? 'Water Marks Remover 1L',
       over.source ?? 'uploaded',
       over.host ?? null,
+      over.kind ?? 'photo',
     ],
   )
 
@@ -299,6 +301,83 @@ describe('brand photo schema (migration 0035)', () => {
     }
   })
 
+  it('holds a finished picture up to 3 MB with no product, and a photo only up to 1.5 MB with one (migration 0036)', async () => {
+    await inTx(A, async (c) => {
+      expect(
+        (await photo(c, A, { kind: 'finished', size: 3_145_728, subject: '', sha: SHA2 })).rows[0].id,
+      ).toBeTruthy()
+    })
+    await inTx(A, async (c) =>
+      expect(await code(() => photo(c, A, { kind: 'finished', size: 3_145_729 }))).toBe('23514'),
+    )
+    await inTx(A, async (c) =>
+      expect(await code(() => photo(c, A, { kind: 'photo', size: 1_572_865 }))).toBe('23514'),
+    )
+    await inTx(A, async (c) => expect(await code(() => photo(c, A, { subject: '' }))).toBe('23514'))
+    // A finished picture still needs its description, and is never found on a website or left waiting.
+    await inTx(A, async (c) =>
+      expect(await code(() => photo(c, A, { kind: 'finished', subject: '', alt: '' }))).toBe('23514'),
+    )
+    await inTx(A, async (c) =>
+      expect(
+        await code(() => photo(c, A, { kind: 'finished', status: 'candidate', subject: '' })),
+      ).toBe('23514'),
+    )
+    await inTx(A, async (c) =>
+      expect(
+        await code(() =>
+          photo(c, A, { kind: 'finished', source: 'imported', host: 'a.example', subject: '' }),
+        ),
+      ).toBe('23514'),
+    )
+    await inTx(A, async (c) => expect(await code(() => photo(c, A, { kind: 'poster' }))).toBe('23514'))
+  })
+
+  it('keeps the kind out of the app role update rights, and the kind of every older photo is photo', async () => {
+    await inTx(A, async (c) => {
+      const made = await photo(c, A, { sha: SHA1 })
+      expect(
+        (await c.query('select kind from app.brand_photo where id = $1', [made.rows[0].id])).rows[0].kind,
+      ).toBe('photo')
+      expect(
+        await code(() => c.query(`update app.brand_photo set kind = 'finished' where id = $1`, [made.rows[0].id])),
+      ).toBe('42501')
+    })
+  })
+
+  it('takes migration 0036 off alone: finished pictures go, the photos and their limits stay', async () => {
+    const own = await createTestDatabase()
+    try {
+      await seedBrand(own, A, 'brand-a')
+      const client = new pg.Client({ connectionString: own.urlFor('app') })
+      await client.connect()
+      await client.query('begin')
+      await client.query("select set_config('app.brand_id', $1, true)", [A])
+      await photo(client, A, { sha: SHA1 })
+      await photo(client, A, { kind: 'finished', subject: '', sha: SHA2 })
+      await client.query('commit')
+      await client.end()
+      await runner({
+        databaseUrl: own.urlFor('migration'),
+        dir: new URL('../migrations', import.meta.url).pathname,
+        migrationsTable: 'pgmigrations',
+        migrationsSchema: 'public',
+        createSchema: false,
+        log: () => undefined,
+        direction: 'down',
+        count: 1,
+      })
+      const left = await own.admin.query(
+        `select count(*)::int as n,
+                (select count(*)::int from information_schema.columns where table_name = 'brand_photo' and column_name = 'kind') as kind
+           from app.brand_photo`,
+      )
+      expect(left.rows[0]).toEqual({ n: 1, kind: 0 })
+    } finally {
+      await own.drop()
+    }
+  })
+
   it('comes off cleanly: the tables and the function are gone, nothing else changes', async () => {
     const own = await createTestDatabase()
     try {
@@ -310,7 +389,7 @@ describe('brand photo schema (migration 0035)', () => {
         createSchema: false,
         log: () => undefined,
         direction: 'down',
-        count: 1,
+        count: 2,
       })
       const left = await own.admin.query(
         `select (select count(*)::int from pg_tables where schemaname = 'app' and tablename in ('brand_photo','photo_import','post_picture','brand_image_host')) as tables,

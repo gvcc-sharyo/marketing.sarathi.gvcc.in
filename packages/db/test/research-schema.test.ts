@@ -178,7 +178,7 @@ describe('migration 0025: research ledger and knowledge carry-overs', () => {
         log: () => undefined,
       }
       // Take 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026 and 0025 off, price two models, apply them again: only the sonnet rows gain a search price.
-      await runner({ ...base, direction: 'down', count: 11 })
+      await runner({ ...base, direction: 'down', count: 12 })
       for (const [model, from] of [
         ['claude-sonnet-5-5', '2026-01-01'],
         ['claude-sonnet-5-5', '2026-06-01'],
@@ -291,7 +291,7 @@ describe('migration 0027: document parts', () => {
         log: () => undefined,
         direction: 'down',
         // 0035, 0034, 0033, 0032, 0031, 0030 and 0029 come off first.
-        count: 10,
+        count: 11,
       })
       const kept = await own.admin.query('select size_bytes from app.brand_document order by size_bytes')
       expect(kept.rows).toEqual([{ size_bytes: 4 }, { size_bytes: big }])
