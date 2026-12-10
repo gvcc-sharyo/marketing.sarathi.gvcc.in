@@ -7,7 +7,7 @@ import { AppError } from '../errors.ts'
 import { compactProvenance } from '../photos/pictures.ts'
 import { staleCitation } from './invalidate.ts'
 import { checkContext } from './plan-results.ts'
-import { channelOfPayload, failedChecks, postChecks, variantOfPayload } from './post-checks.ts'
+import { channelOfPayload, checkedVariantOf, failedChecks, postChecks } from './post-checks.ts'
 import type { VersionState } from './states.ts'
 import { createVersion, moveState, type VersionDeps } from './versions.ts'
 import type { PostEdit } from '@mkt/shared'
@@ -102,7 +102,7 @@ export async function recheck(
 ): Promise<{ state: PostRevision['state']; failed: string[] }> {
   const { brandId, versionId } = input
   await moveState(client, deps, versionId, 'in_checks', input.actor)
-  const variant = variantOfPayload(input.payload, input.provenance)
+  const variant = checkedVariantOf(input.payload, input.provenance)
   const context = await checkContext(client, brandId, channelOfPayload(input.payload), variant.factIds)
   // A fact whose wording moved since the post was made is no longer current, even where its id is still in force.
   const moved = await staleCitation(client, brandId, versionId)

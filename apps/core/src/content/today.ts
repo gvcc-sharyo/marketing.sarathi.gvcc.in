@@ -27,6 +27,8 @@ export interface TodayCard {
   picture: string | null
   // A plain warning that does not block approval (a post with no photo of its product); null when there is none.
   warning: string | null
+  // The picture is a finished picture of the owner's (its words are in it and were not checked by the platform).
+  finished: boolean
   check: { passed: boolean; reason: string | null }
   waitingSince: string
   overdue: boolean
@@ -66,6 +68,7 @@ interface VersionRow {
   call_to_action: string | null
   has_picture: boolean
   warning: string | null
+  finished: boolean
   channel: string | null
   day: string | null
   requested_at: Date | string | null
@@ -125,6 +128,7 @@ export async function readToday(
             v.payload_canonical::jsonb ->> 'call_to_action' as call_to_action,
             (v.provenance ? 'pictureSha256' or v.provenance ? 'visual_svg') as has_picture,
             v.provenance -> 'visual' ->> 'photoWarning' as warning,
+            coalesce((v.provenance -> 'visual' ->> 'finished') = 'true', false) as finished,
             sl.channel, sl.day::text as day,
             r.requested_at, v.created_at, r.overdue,
             (select c.detail ->> 'reason' from app.check_result c
@@ -160,6 +164,7 @@ export async function readToday(
         ? `/api/v1/brands/${brandId}/content/${row.item_id}/versions/${row.version_id}/picture`
         : null,
       warning: row.warning ?? null,
+      finished: row.finished,
       check: passed
         ? { passed: true, reason: null }
         : { passed: false, reason: row.reason ?? 'It did not pass the checks.' },
@@ -197,6 +202,7 @@ export async function readToday(
       day: slot.day,
       picture: null,
       warning: null,
+      finished: false,
       check: { passed: false, reason: slot.reason ?? 'No post could be made for this slot.' },
       waitingSince: iso(slot.at),
       overdue: false,
