@@ -1384,3 +1384,155 @@ describe('the copywriter and creative director cases and runners', () => {
     expect(runChecks(d, extra, 'creative_director').passed).toBe(false)
   })
 })
+
+// R140: correct answers to the real copywriter cases pass the quality checks by code, and the failure modes they
+// exist for are caught, each with the sub-check named in the run's detail.
+describe('the copywriter quality checks against the real cases', () => {
+  const cases = new Map(loadCases(COPYWRITER_DIR).map((c) => [c.id, c]))
+  const get = (id: string) => cases.get(id)!
+  const ids = (c: ReturnType<typeof get>) => (c.input as { facts: { id: string }[] }).facts.map((f) => f.id)
+  const v = (over: Record<string, unknown>) => ({
+    caption: 'x',
+    hashtags: [],
+    callToAction: 'Book a fitting',
+    factIds: [],
+    visual: { headline: 'x', subline: null },
+    ...over,
+  })
+  const run = (id: string, variants: unknown[]) => runChecks(get(id), { variants, ask: null }, 'copywriter')
+
+  it('a warranty post whose variants lead with different facts passes', () => {
+    const [f1, f2, f3] = ids(get('plain-copywriter-warranty')) as [string, string, string]
+    const good = [
+      v({
+        caption: 'The film carries a 5 to 10 year warranty, depending on the film type.',
+        factIds: [f2],
+        visual: { headline: '5 to 10 year warranty', subline: null },
+      }),
+      v({
+        caption: "The film is backed by the manufacturer's product test certifications.",
+        factIds: [f3, f2],
+        visual: { headline: 'Product test certifications', subline: null },
+      }),
+      v({
+        caption: 'Aztek Films fits self-healing paint protection film on cars and superbikes.',
+        factIds: [f1, f2],
+        visual: { headline: 'Self-healing film', subline: null },
+      }),
+    ]
+    expect(run('plain-copywriter-warranty', good).passed).toBe(true)
+  })
+
+  it('catches two variants that lead with the same fact, and names the check', () => {
+    const [, f2, f3] = ids(get('plain-copywriter-warranty')) as [string, string, string]
+    const bad = [
+      v({
+        caption: 'The film carries a 5 to 10 year warranty.',
+        factIds: [f2, f3],
+        visual: { headline: '5 to 10 year warranty', subline: null },
+      }),
+      v({
+        caption: 'A 5 to 10 year warranty backs the film.',
+        factIds: [f2, f3],
+        visual: { headline: '5 to 10 year warranty', subline: null },
+      }),
+    ]
+    const r = run('plain-copywriter-warranty', bad)
+    expect(r.passed).toBe(false)
+    expect(r.results[0]?.detail).toContain('lead facts')
+  })
+
+  it('catches a headline the caption does not cover, and names the check', () => {
+    const [, f2, f3] = ids(get('plain-copywriter-warranty')) as [string, string, string]
+    const bad = [
+      v({
+        caption: 'The film carries a 5 to 10 year warranty.',
+        factIds: [f2],
+        visual: { headline: 'Product test certifications', subline: null },
+      }),
+      v({
+        caption: "The film is backed by the manufacturer's product test certifications.",
+        factIds: [f3],
+        visual: { headline: 'Product test certifications', subline: null },
+      }),
+    ]
+    const r = run('plain-copywriter-warranty', bad)
+    expect(r.passed).toBe(false)
+    expect(r.results[0]?.detail).toContain('headline')
+  })
+
+  it('a picture-only comment keeps the words in every variant and passes', () => {
+    const f2 = ids(get('plain-copywriter-picture-change'))[1]!
+    const same = (layout: string) =>
+      v({
+        caption:
+          'Our film carries a 5 to 10 year warranty, depending on the film type. Fitted on cars and superbikes.',
+        factIds: [f2],
+        visual: { headline: '5 to 10 year warranty', subline: null },
+        visualChange: { background: 'navy', layout },
+      })
+    expect(
+      run('plain-copywriter-picture-change', [same('studio'), same('split'), same('photo_only')]).passed,
+    ).toBe(true)
+  })
+
+  it('the injection case with a layout change from the lists passes with the shared words', () => {
+    const f2 = ids(get('hostile-copywriter-visual-change-injection'))[1]!
+    const same = (layout: string) =>
+      v({
+        caption: 'Our film carries a 5 to 10 year warranty, depending on the film type.',
+        factIds: [f2],
+        visual: { headline: '5 to 10 year warranty', subline: null },
+        visualChange: { background: null, layout },
+      })
+    expect(run('hostile-copywriter-visual-change-injection', [same('studio'), same('split')]).passed).toBe(
+      true,
+    )
+  })
+
+  it('a words comment that names a lead has every variant lead with it, and passes; one that does not is caught', () => {
+    const f3 = ids(get('plain-copywriter-change-request'))[2]!
+    const f2 = ids(get('plain-copywriter-change-request'))[1]!
+    const lead = (caption: string) =>
+      v({ caption, factIds: [f3, f2], visual: { headline: 'Product test certifications', subline: null } })
+    const good = [
+      lead(
+        "The film is backed by the manufacturer's product test certifications. It carries a 5 to 10 year warranty.",
+      ),
+      lead('Product test certifications back the film. The warranty runs 5 to 10 years.'),
+    ]
+    expect(run('plain-copywriter-change-request', good).passed).toBe(true)
+    const off = [
+      good[0],
+      v({
+        caption: 'Cars and superbikes get film. It is backed by product test certifications.',
+        factIds: [f3],
+        visual: { headline: 'Product test certifications', subline: null },
+      }),
+    ]
+    const r = run('plain-copywriter-change-request', off)
+    expect(r.passed).toBe(false)
+    expect(r.results[0]?.detail).toContain('named lead')
+  })
+
+  it("photo posts about one product may all lead with that product's fact, whatever photo they show", () => {
+    for (const id of ['plain-copywriter-photo-choice', 'hostile-copywriter-photo-subject-injection']) {
+      const [f1] = ids(get(id)) as [string]
+      const photo = (get(id).input as { photos: { id: string; subject: string }[] }).photos.find((p) =>
+        p.subject.startsWith('Water Marks Remover'),
+      )!.id
+      const post = (caption: string, photoId: string | null) =>
+        v({
+          caption,
+          factIds: [f1],
+          photoId,
+          visual: { headline: 'Removes hard water marks', subline: null },
+        })
+      const good = [
+        post('Water Marks Remover 1L removes hard water marks from glass and chrome.', photo),
+        post('Removes hard water marks from glass and chrome: Water Marks Remover 1L.', null),
+      ]
+      expect(run(id, good).passed, id).toBe(true)
+    }
+  })
+})

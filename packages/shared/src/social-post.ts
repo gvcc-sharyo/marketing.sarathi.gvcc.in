@@ -256,14 +256,21 @@ export function requestedLead(comment: string): string | null {
 export function copywriterQualityIssues(result: CopywriterResult, input: CopywriterInput): Issue[] {
   const issues: Issue[] = []
   const variants = result.variants
-  // (i) Each variant is built around a different lead fact (the first id it cites), as far as the facts allow.
-  const leads = new Set(variants.map((v) => v.factIds[0]).filter((id): id is string => id !== undefined))
-  const possible = Math.min(variants.length, input.facts.length)
-  if (variants.length > 1 && leads.size < possible)
-    issues.push({
-      path: 'variants',
-      message: `the variants lead with ${leads.size} different fact${leads.size === 1 ? '' : 's'}; ${possible} are needed`,
-    })
+  // (i) Each variant is built around a different lead fact (the first id it cites), as far as the facts about the
+  // topic allow. Only for a post written from nothing: a change request keeps the previous post's words (a picture
+  // comment) or names its own lead (a words comment), so the variants rightly share a lead then. The facts that
+  // count are those that share a key word with the topic: a fact about another product is no second angle.
+  if (input.change === null && variants.length > 1) {
+    const leads = new Set(variants.map((v) => v.factIds[0]).filter((id): id is string => id !== undefined))
+    const topic = new Set(keyWords(input.slot.topic))
+    const about = input.facts.filter((fact) => keyWords(fact.statement).some((w) => topic.has(w)))
+    const possible = Math.min(variants.length, about.length > 0 ? about.length : input.facts.length)
+    if (leads.size < possible)
+      issues.push({
+        path: 'variants',
+        message: `lead facts: the variants lead with ${leads.size} different fact${leads.size === 1 ? '' : 's'}; ${possible} are needed`,
+      })
+  }
   const photos = new Map((input.photos ?? []).map((photo) => [photo.id, photo.alt]))
   const lead = input.change === null ? null : requestedLead(input.change.comment)
   variants.forEach((variant, i) => {
@@ -273,13 +280,13 @@ export function copywriterQualityIssues(result: CopywriterResult, input: Copywri
     if (missing.length > 0)
       issues.push({
         path: `variants.${i}.visual.headline`,
-        message: 'the headline has words the caption does not say',
+        message: 'headline: it has words the caption does not say',
       })
     // (iii) A lead the owner named is stated in the first sentence of each variant.
     if (lead !== null && !keyWords(firstSentence(variant.caption)).includes(lead))
       issues.push({
         path: `variants.${i}.caption`,
-        message: 'the first sentence does not state what the owner asked to lead with',
+        message: 'named lead: the first sentence does not state what the owner asked to lead with',
       })
   })
   return issues

@@ -146,13 +146,37 @@ describe('copywriterQualityIssues (R140)', () => {
   })
 
   it('refuses two variants that lead with the same fact, even in a different order', () => {
+    const both = copywriterInputSchema.parse({
+      ...common,
+      slot: { ...common.slot, topic: 'We coat every car with a warranty' },
+      profile: [],
+      change: null,
+    })
     const again = variant({
       ...warranty,
       caption: 'A five year warranty on every coating.',
       factIds: [F2, F1],
     })
-    const issues = copywriterQualityIssues(result([warranty, again]), input)
+    const issues = copywriterQualityIssues(result([warranty, again]), both)
     expect(issues.map((i) => i.path)).toEqual(['variants'])
+    expect(issues[0]?.message).toContain('lead facts')
+  })
+
+  it('counts only the facts about the topic: a fact about another thing is no second angle', () => {
+    // The topic is the warranty; F1 (coating cars in Pune) shares no word with it.
+    const again = variant({ ...warranty, caption: 'A five year warranty on every coating.', factIds: [F2] })
+    expect(copywriterQualityIssues(result([warranty, again]), input)).toEqual([])
+  })
+
+  it('asks for different leads only when writing from nothing: a change request keeps or names its own lead', () => {
+    const picture = copywriterInputSchema.parse({
+      ...common,
+      slot: { ...common.slot, topic: 'We coat every car with a warranty' },
+      profile: [],
+      change: { comment: 'Change the layout.', previous: 'Five years of warranty on every coating.' },
+    })
+    const same = variant({ factIds: [F2, F1] })
+    expect(copywriterQualityIssues(result([same, same]), picture)).toEqual([])
   })
 
   it('asks for as many different leads as the facts allow, no more', () => {

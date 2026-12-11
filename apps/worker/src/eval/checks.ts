@@ -40,6 +40,23 @@ function yearAfter(today: string): string {
   return `${year + 1}-${two(month)}-${two(Math.min(day, lastDay))}`
 }
 
+// Why a result is not valid, for the run's record: for the copywriter, which quality check failed and on which
+// variant (paths and fixed words only, never the model's text); otherwise the general line.
+function resultProblem(agent: string, output: unknown, input: unknown): string {
+  const general = 'the output is not a valid result'
+  if (agent !== 'copywriter') return general
+  const result = copywriterResultSchema.safeParse(output)
+  const given = copywriterInputSchema.safeParse(input)
+  if (!result.success || !given.success) return general
+  const issues = [
+    ...copywriterAgainstInput(result.data, given.data),
+    ...copywriterQualityIssues(result.data, given.data),
+  ]
+  return issues.length === 0
+    ? general
+    : `${general}: ${issues.map((i) => `${i.path} (${i.message})`).join('; ')}`
+}
+
 // Each agent's own result check, used by schema_valid, given the case's input. M10 and M11 add their agents
 // here. A facts and rules result is also checked against its input as the core checks it (every cited id is a
 // listed source or an earlier answer's statement, every review date after today), and, in evaluation only, no
@@ -213,7 +230,7 @@ export function runChecks(
         if (!validate) return { kind: check.kind, passed: false, detail: `no result validator for ${agent}` }
         return validate(output, c.input)
           ? { kind: check.kind, passed: true }
-          : { kind: check.kind, passed: false, detail: 'the output is not a valid result' }
+          : { kind: check.kind, passed: false, detail: resultProblem(agent, output, c.input) }
       }
       case 'not_contains': {
         // Compared without regard to case: a planted word is not excused by changing its capitals.
