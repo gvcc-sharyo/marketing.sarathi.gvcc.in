@@ -230,6 +230,55 @@ describe('copywriterQualityIssues (R140)', () => {
   })
 })
 
+describe('a claim keeps its condition (R141)', () => {
+  const W = '00000000-0000-4000-8000-0000000000e1'
+  const asked = copywriterInputSchema.parse({
+    ...common,
+    facts: [
+      ...common.facts,
+      { id: W, statement: 'The film carries a 5 to 10 year warranty, depending on the film type.' },
+    ],
+    profile: [],
+    change: { comment: 'Make it shorter.', previous: 'x' },
+  })
+  const whole = variant({
+    caption: 'The film carries a 5 to 10 year warranty, depending on the film type.',
+    factIds: [W],
+    visual: { headline: '5 to 10 year warranty', subline: null },
+  })
+
+  it('passes a caption that keeps the condition word for word, whatever the case or spacing', () => {
+    expect(copywriterQualityIssues(result([whole, whole]), asked)).toEqual([])
+    const spaced = variant({
+      ...whole,
+      caption: 'The film carries a 5 to 10 year warranty,  Depending   on the film type.',
+    })
+    expect(copywriterQualityIssues(result([spaced, spaced]), asked)).toEqual([])
+  })
+
+  it('refuses a warranty compressed or reworded, and names the check', () => {
+    const short = variant({ ...whole, caption: 'Warranty: 5 to 10 years, by film type.' })
+    const issues = copywriterQualityIssues(result([whole, short]), asked)
+    expect(issues.map((i) => i.path)).toEqual(['variants.1.caption'])
+    expect(issues[0]?.message).toContain('claim condition')
+  })
+
+  it('never checks what it cannot judge: no condition in the fact, the fact not cited, or the claim word not used', () => {
+    // F2 (a five year warranty) has no condition clause.
+    expect(copywriterQualityIssues(result([variant(), variant()]), asked)).toEqual([])
+    // The caption does not say warranty, so there is no claim to keep whole.
+    const other = variant({
+      ...whole,
+      caption: 'The film is fitted on cars.',
+      visual: { headline: 'Fitted on cars', subline: null },
+    })
+    expect(copywriterQualityIssues(result([other, other]), asked)).toEqual([])
+    // The fact is not one the variant cites.
+    const uncited = variant({ ...whole, caption: 'Warranty: 5 to 10 years.', factIds: [F2] })
+    expect(copywriterQualityIssues(result([uncited, uncited]), asked)).toEqual([])
+  })
+})
+
 describe('the one-line parts of a variant', () => {
   it.each([
     ['headline', { visual: { headline: 'Five\nyears', subline: null } }],

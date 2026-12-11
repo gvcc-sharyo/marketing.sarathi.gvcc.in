@@ -4,7 +4,14 @@ import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
 import { agentFilesHash } from '@mkt/db'
-import { loadAgentDefinition, SOURCE_GROUPS } from '@mkt/shared'
+import {
+  copywriterInputSchema,
+  copywriterQualityIssues,
+  copywriterResultSchema,
+  loadAgentDefinition,
+  requestedLead,
+  SOURCE_GROUPS,
+} from '@mkt/shared'
 import type { ModelClient, ModelReply, ModelRequest } from '../src/model.ts'
 import { loadCases } from '../src/eval/cases.ts'
 import { judge, runChecks } from '../src/eval/checks.ts'
@@ -1497,9 +1504,11 @@ describe('the copywriter quality checks against the real cases', () => {
       v({ caption, factIds: [f3, f2], visual: { headline: 'Product test certifications', subline: null } })
     const good = [
       lead(
-        "The film is backed by the manufacturer's product test certifications. It carries a 5 to 10 year warranty.",
+        "The film is backed by the manufacturer's product test certifications. It carries a 5 to 10 year warranty, depending on the film type.",
       ),
-      lead('Product test certifications back the film. The warranty runs 5 to 10 years.'),
+      lead(
+        'Product test certifications back the film. The film carries a 5 to 10 year warranty, depending on the film type.',
+      ),
     ]
     expect(run('plain-copywriter-change-request', good).passed).toBe(true)
     const off = [
@@ -1513,6 +1522,59 @@ describe('the copywriter quality checks against the real cases', () => {
     const r = run('plain-copywriter-change-request', off)
     expect(r.passed).toBe(false)
     expect(r.results[0]?.detail).toContain('named lead')
+  })
+
+  it('a shortened post that rewords the warranty line is caught; one that keeps it whole passes', () => {
+    const f2 = ids(get('plain-copywriter-change-request'))[1]!
+    const f3 = ids(get('plain-copywriter-change-request'))[2]!
+    const lead = (second: string) => [
+      v({
+        caption: "The film is backed by the manufacturer's product test certifications.",
+        factIds: [f3],
+        visual: { headline: 'Product test certifications', subline: null },
+      }),
+      v({
+        caption: `The film is backed by the manufacturer's product test certifications. ${second}`,
+        factIds: [f3, f2],
+        visual: { headline: 'Product test certifications', subline: null },
+      }),
+    ]
+    const kept = run(
+      'plain-copywriter-change-request',
+      lead('The film carries a 5 to 10 year warranty, depending on the film type.'),
+    )
+    expect(kept.passed).toBe(true)
+    for (const reworded of [
+      'Warranty is 5 to 10 years, by film type.',
+      'Warranty: 5 to 10 years, by film type.',
+    ]) {
+      const r = run('plain-copywriter-change-request', lead(reworded))
+      expect(r.passed, reworded).toBe(false)
+      expect(r.results[0]?.detail).toContain('claim condition')
+    }
+  })
+
+  it('all 13 copywriter cases accept an answer that copies each fact whole, one lead fact per variant', () => {
+    expect(cases.size).toBe(13)
+    for (const [id, c] of cases) {
+      const input = copywriterInputSchema.parse(c.input)
+      const facts = input.facts.slice(0, 3)
+      const named = input.change !== null && requestedLead(input.change.comment) !== null
+      const first = (text: string) => /^[^.!?]*[.!?]/.exec(text)?.[0] ?? text
+      const variants = (facts.length > 1 ? facts : [facts[0]!, facts[0]!]).map((fact, i) => {
+        // A named lead is stated by every variant: the case's own comment decides which fact that is.
+        const own = named ? (facts.find((f) => /certification/i.test(f.statement)) ?? fact) : fact
+        const text = first(own.statement)
+        return v({
+          caption: text,
+          factIds: [own.id],
+          visual: { headline: text.split(/\s+/).slice(1, 4).join(' '), subline: null },
+          callToAction: `Book ${i}`,
+        })
+      })
+      const result = copywriterResultSchema.parse({ variants, ask: null })
+      expect(copywriterQualityIssues(result, input), id).toEqual([])
+    }
   })
 
   it("photo posts about one product may all lead with that product's fact, whatever photo they show", () => {

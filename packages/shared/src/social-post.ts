@@ -253,6 +253,12 @@ export function requestedLead(comment: string): string | null {
   return words.at(-1) ?? null
 }
 
+// The condition a fact puts on its claim ("depending on the film type", "subject to the fitting"): the clause from
+// its marker to the end of the sentence; null when the fact has none.
+const CONDITION = /\b(?:depending on|subject to|according to|varying by|varies by)\b[^.!?\n]*/i
+const CLAIM_WORDS = new Set(['warranty', 'guarantee', 'certification'].map(stem))
+const squash = (text: string): string => text.toLowerCase().replace(/\s+/g, ' ').trim()
+
 export function copywriterQualityIssues(result: CopywriterResult, input: CopywriterInput): Issue[] {
   const issues: Issue[] = []
   const variants = result.variants
@@ -282,6 +288,22 @@ export function copywriterQualityIssues(result: CopywriterResult, input: Copywri
         path: `variants.${i}.visual.headline`,
         message: 'headline: it has words the caption does not say',
       })
+    // (iv) A claim keeps its condition word for word: a caption that speaks of a fact's warranty, guarantee or
+    // certification (a word the fact itself uses) and cites that fact holds the fact's own condition clause. Facts
+    // without such a clause, or without such a word, are never checked, so correct text cannot be refused.
+    const caption = squash(variant.caption)
+    for (const fact of input.facts) {
+      if (!variant.factIds.includes(fact.id)) continue
+      const condition = CONDITION.exec(fact.statement)?.[0]
+      if (!condition) continue
+      const claim = keyWords(fact.statement).filter((w) => CLAIM_WORDS.has(w))
+      if (claim.length === 0 || !keyWords(variant.caption).some((w) => claim.includes(w))) continue
+      if (!caption.includes(squash(condition)))
+        issues.push({
+          path: `variants.${i}.caption`,
+          message: 'claim condition: the caption states a claim without its condition, word for word',
+        })
+    }
     // (iii) A lead the owner named is stated in the first sentence of each variant.
     if (lead !== null && !keyWords(firstSentence(variant.caption)).includes(lead))
       issues.push({
