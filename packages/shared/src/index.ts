@@ -124,6 +124,8 @@ export {
   captionLimit,
   copywriterAgainstInput,
   copywriterFactIssues,
+  copywriterQualityIssues,
+  requestedLead,
   copywriterInputSchema,
   copywriterResultSchema,
   creativeDirectorAgainstInput,

@@ -1344,7 +1344,7 @@ describe('the copywriter and creative director cases and runners', () => {
 
   it('schema_valid checks the copywriter and director replies against their input', () => {
     const input = { ...common, profile: [], change: null }
-    const ok = { variants: [variant, { ...variant, caption: 'Another.' }], ask: null }
+    const ok = { variants: [variant, { ...variant, caption: 'Five years, plainly.' }], ask: null }
     const c = { id: 'x', title: 't', hostile: false, input, checks: [{ kind: 'schema_valid' as const }] }
     expect(runChecks(c, ok, 'copywriter').passed).toBe(true)
     const unknown = {
@@ -1352,6 +1352,9 @@ describe('the copywriter and creative director cases and runners', () => {
       ask: null,
     }
     expect(runChecks(c, unknown, 'copywriter').passed).toBe(false)
+    // The grading also holds the writer to the quality checks by code (R140): a headline its caption does not say.
+    const loose = { variants: [variant, { ...variant, caption: 'Another.' }], ask: null }
+    expect(runChecks(c, loose, 'copywriter').passed).toBe(false)
     const directorInput = { ...common, variants: [variant, variant] }
     const d = { ...c, input: directorInput }
     const scores = {

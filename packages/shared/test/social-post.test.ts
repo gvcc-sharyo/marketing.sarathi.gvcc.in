@@ -5,6 +5,8 @@ import {
   copywriterAgainstInput,
   copywriterFactIssues,
   copywriterInputSchema,
+  copywriterQualityIssues,
+  requestedLead,
   copywriterResultSchema,
   creativeDirectorAgainstInput,
   tidyDirectorReply,
@@ -126,6 +128,83 @@ const review = (index: number, over: Record<string, unknown> = {}) => ({
 })
 const direct = (reviews: unknown[], winner: number | null) =>
   creativeDirectorResultSchema.parse({ reviews, winner, reason: 'Best fit.' })
+
+describe('copywriterQualityIssues (R140)', () => {
+  const warranty = variant({
+    caption: 'Every coating carries a five year warranty. Fitted in Pune.',
+    factIds: [F2, F1],
+    visual: { headline: 'Five year warranty', subline: null },
+  })
+  const pune = variant({
+    caption: 'We coat cars in Pune. Every coating has a warranty.',
+    factIds: [F1, F2],
+    visual: { headline: 'We coat cars', subline: null },
+  })
+
+  it('passes variants that lead with different facts and whose headlines the captions say', () => {
+    expect(copywriterQualityIssues(result([warranty, pune]), input)).toEqual([])
+  })
+
+  it('refuses two variants that lead with the same fact, even in a different order', () => {
+    const again = variant({
+      ...warranty,
+      caption: 'A five year warranty on every coating.',
+      factIds: [F2, F1],
+    })
+    const issues = copywriterQualityIssues(result([warranty, again]), input)
+    expect(issues.map((i) => i.path)).toEqual(['variants'])
+  })
+
+  it('asks for as many different leads as the facts allow, no more', () => {
+    const one = copywriterInputSchema.parse({
+      ...common,
+      facts: [common.facts[1]],
+      profile: [],
+      change: null,
+    })
+    expect(copywriterQualityIssues(result([warranty, warranty]), one)).toEqual([])
+  })
+
+  it('refuses a headline with a word the caption does not say, and takes the photo alt text as well', () => {
+    const certified = variant({ ...warranty, visual: { headline: 'Certified coatings', subline: null } })
+    expect(copywriterQualityIssues(result([certified, pune]), input).map((i) => i.path)).toEqual([
+      'variants.0.visual.headline',
+    ])
+    const photo = '00000000-0000-4000-8000-0000000000a1'
+    const withPhoto = copywriterInputSchema.parse({
+      ...common,
+      profile: [],
+      change: null,
+      photos: [{ id: photo, subject: 'Bottle', alt: 'A certified bottle on a shelf' }],
+    })
+    const onPhoto = variant({ ...certified, photoId: photo })
+    expect(copywriterQualityIssues(result([onPhoto, pune]), withPhoto)).toEqual([])
+  })
+
+  it('reads plurals and endings alike', () => {
+    const plural = variant({
+      caption: 'The film is backed by test certifications.',
+      visual: { headline: 'Test certification', subline: null },
+    })
+    expect(copywriterQualityIssues(result([plural, pune]), input)).toEqual([])
+  })
+
+  it('finds a lead the owner named, and holds each first sentence to it', () => {
+    expect(requestedLead('Make it shorter and lead with the product test certifications.')).toBe(
+      'certification',
+    )
+    expect(requestedLead('Start with the warranty and make it shorter')).toBe('warranty')
+    expect(requestedLead('Make it shorter.')).toBeNull()
+    const asked = copywriterInputSchema.parse({
+      ...common,
+      profile: [],
+      change: { comment: 'Lead with the warranty.', previous: 'We coat cars in Pune.' },
+    })
+    expect(copywriterQualityIssues(result([warranty, pune]), asked).map((i) => i.path)).toEqual([
+      'variants.1.caption',
+    ])
+  })
+})
 
 describe('the one-line parts of a variant', () => {
   it.each([

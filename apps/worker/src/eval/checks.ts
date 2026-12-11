@@ -2,6 +2,7 @@ import {
   briefChoicesResultSchema,
   copywriterAgainstInput,
   copywriterInputSchema,
+  copywriterQualityIssues,
   copywriterResultSchema,
   creativeDirectorAgainstInput,
   creativeDirectorInputSchema,
@@ -59,7 +60,12 @@ export const RESULT_VALIDATORS: Record<string, (output: unknown, input: unknown)
     const result = copywriterResultSchema.safeParse(output)
     const given = copywriterInputSchema.safeParse(input)
     if (!result.success || !given.success) return false
-    return copywriterAgainstInput(result.data, given.data).length === 0
+    // The evaluation also holds the writer to the quality checks by code (R140): different lead facts, a headline
+    // the caption says, a named lead in each first sentence.
+    return (
+      copywriterAgainstInput(result.data, given.data).length === 0 &&
+      copywriterQualityIssues(result.data, given.data).length === 0
+    )
   },
   creative_director: (output, input) => {
     const result = creativeDirectorResultSchema.safeParse(output)
