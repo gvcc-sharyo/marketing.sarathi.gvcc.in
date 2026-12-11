@@ -253,6 +253,14 @@ export function requestedLead(comment: string): string | null {
   return words.at(-1) ?? null
 }
 
+// Two forms of one word ("remover" and "removes", "certified" and "certification"): a shared start of five letters
+// or more that is most of the shorter word. A different word ("warranty" and "certifications") never matches.
+function sameWord(a: string, b: string): boolean {
+  let n = 0
+  while (n < a.length && n < b.length && a[n] === b[n]) n += 1
+  return n >= 5 && n >= Math.min(a.length, b.length) - 2
+}
+
 // The condition a fact puts on its claim ("depending on the film type", "subject to the fitting"): the clause from
 // its marker to the end of the sentence; null when the fact has none.
 const CONDITION = /\b(?:depending on|subject to|according to|varying by|varies by)\b[^.!?\n]*/i
@@ -277,12 +285,15 @@ export function copywriterQualityIssues(result: CopywriterResult, input: Copywri
         message: `lead facts: the variants lead with ${leads.size} different fact${leads.size === 1 ? '' : 's'}; ${possible} are needed`,
       })
   }
-  const photos = new Map((input.photos ?? []).map((photo) => [photo.id, photo.alt]))
+  const photos = new Map((input.photos ?? []).map((photo) => [photo.id, `${photo.subject} ${photo.alt}`]))
   const lead = input.change === null ? null : requestedLead(input.change.comment)
   variants.forEach((variant, i) => {
-    // (ii) Every key word of the headline is in the caption, or in the alt text of the photo it shows.
+    // (ii) Every key word of the headline is in the caption, or in the subject or alt text of the photo it shows.
+    // A word counts as said in another form of itself ("remover" and "removes"): see sameWord.
     const said = new Set(keyWords(`${variant.caption} ${photos.get(variant.photoId ?? '') ?? ''}`))
-    const missing = keyWords(variant.visual.headline).filter((w) => !said.has(w))
+    const missing = keyWords(variant.visual.headline).filter(
+      (w) => !said.has(w) && ![...said].some((x) => sameWord(w, x)),
+    )
     if (missing.length > 0)
       issues.push({
         path: `variants.${i}.visual.headline`,

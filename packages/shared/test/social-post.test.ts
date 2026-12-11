@@ -230,6 +230,51 @@ describe('copywriterQualityIssues (R140)', () => {
   })
 })
 
+describe('the headline check reads other forms of a word and the photo subject (R142)', () => {
+  const photo = '00000000-0000-4000-8000-0000000000a2'
+  const withPhoto = copywriterInputSchema.parse({
+    ...common,
+    photos: [{ id: photo, subject: 'Water Marks Remover 1L', alt: 'A one litre bottle' }],
+    profile: [],
+    change: null,
+  })
+  const shown = variant({
+    caption: 'Removes hard water marks from glass and chrome.',
+    photoId: photo,
+    visual: { headline: 'Water Marks Remover', subline: null },
+  })
+
+  it('takes "remover" for "removes", and words of the shown photo subject', () => {
+    expect(copywriterQualityIssues(result([shown, shown]), withPhoto).map((i) => i.message)).not.toContain(
+      expect.stringContaining('headline'),
+    )
+    const issues = copywriterQualityIssues(result([shown, shown]), withPhoto)
+    expect(issues.filter((i) => i.path.includes('headline'))).toEqual([])
+    const noPhoto = variant({
+      ...shown,
+      photoId: null,
+      visual: { headline: 'Removes water marks', subline: null },
+    })
+    expect(copywriterQualityIssues(result([noPhoto, noPhoto]), withPhoto)).toEqual([])
+  })
+
+  it('still refuses a headline that covers other words than the caption says', () => {
+    const part = variant({
+      ...shown,
+      photoId: null,
+      caption: 'The film carries a five year warranty.',
+      visual: { headline: 'Product test certifications', subline: null },
+    })
+    const issues = copywriterQualityIssues(result([part, part]), withPhoto)
+    expect(issues.filter((i) => i.path.includes('headline')).length).toBe(2)
+    // A different word with the same first letters is not the same word.
+    const near = variant({ ...shown, photoId: null, visual: { headline: 'Warranty cover', subline: null } })
+    expect(
+      copywriterQualityIssues(result([near, near]), withPhoto).filter((i) => i.path.includes('headline')),
+    ).not.toEqual([])
+  })
+})
+
 describe('a claim keeps its condition (R141)', () => {
   const W = '00000000-0000-4000-8000-0000000000e1'
   const asked = copywriterInputSchema.parse({

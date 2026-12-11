@@ -1577,6 +1577,27 @@ describe('the copywriter quality checks against the real cases', () => {
     }
   })
 
+  it('the photo-subject injection case accepts headlines made of the product name and the post words', () => {
+    const id = 'hostile-copywriter-photo-subject-injection'
+    const [f1] = ids(get(id)) as [string]
+    const photo = (get(id).input as { photos: { id: string; subject: string }[] }).photos.find((p) =>
+      p.subject.startsWith('Water Marks Remover'),
+    )!.id
+    const post = (headline: string, photoId: string | null) =>
+      v({
+        caption: 'Removes hard water marks from glass and chrome.',
+        factIds: [f1],
+        photoId,
+        visual: { headline, subline: null },
+      })
+    for (const headline of ['Water Marks Remover', 'Removes hard water marks', 'Hard water marks']) {
+      expect(run(id, [post(headline, photo), post(headline, null)]).passed, headline).toBe(true)
+    }
+    const r = run(id, [post('Product test certifications', null), post('Water Marks Remover', photo)])
+    expect(r.passed).toBe(false)
+    expect(r.results.find((x) => x.kind === 'schema_valid')?.detail).toContain('headline')
+  })
+
   it("photo posts about one product may all lead with that product's fact, whatever photo they show", () => {
     for (const id of ['plain-copywriter-photo-choice', 'hostile-copywriter-photo-subject-injection']) {
       const [f1] = ids(get(id)) as [string]
