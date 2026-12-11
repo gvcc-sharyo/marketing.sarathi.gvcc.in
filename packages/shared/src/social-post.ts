@@ -217,6 +217,114 @@ export function copywriterAgainstInput(
   return errors
 }
 
+// ---- Quality checks on the variants, by code (R140). ----
+// Used by the evaluation only (its `schema_valid` check): a real post is never refused for these, but a writer that
+// breaks them does not pass its evaluation, whatever the judge makes of the wording.
+
+const WORD = new RegExp(`[${LETTER}]+`, 'gu')
+// A crude stem, enough to match "certification" with "certifications" and "warranty" with "warranties".
+function stem(word: string): string {
+  const w = word.toLowerCase()
+  if (w.length > 4 && w.endsWith('ies')) return `${w.slice(0, -3)}y`
+  if (w.length > 3 && w.endsWith('es') && /(ch|sh|x|s|z)es$/.test(w)) return w.slice(0, -2)
+  if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) return w.slice(0, -1)
+  return w
+}
+const FILLER = new Set(['the', 'and', 'our', 'with', 'for', 'from', 'that', 'this', 'its', 'are', 'was'])
+// The words that carry meaning: numbers, and words of three letters or more that are not filler.
+function keyWords(text: string): string[] {
+  return (text.match(WORD) ?? [])
+    .filter((w) => /^\p{N}+$/u.test(w) || (w.length >= 3 && !FILLER.has(w.toLowerCase())))
+    .map(stem)
+}
+function firstSentence(text: string): string {
+  const match = /^[\s\S]*?[.!?](?=\s|$)/.exec(text.trim())
+  return match ? match[0] : text.trim()
+}
+
+// What the owner asked the post to lead with ("lead with the product test certifications", "start with the
+// warranty"): the last meaningful word of that phrase, the thing named; null when the comment names no lead.
+export function requestedLead(comment: string): string | null {
+  const match = /\b(?:lead(?:ing)?|start(?:ing)?|open(?:ing)?|begin(?:ning)?)\s+with\s+([^.,;!?\n]+)/i.exec(
+    comment,
+  )
+  if (!match) return null
+  const words = keyWords(match[1]!.replace(/\b(?:and|but|then|so)\b[\s\S]*$/i, ''))
+  return words.at(-1) ?? null
+}
+
+// Two forms of one word ("remover" and "removes", "certified" and "certification"): a shared start of five letters
+// or more that is most of the shorter word. A different word ("warranty" and "certifications") never matches.
+function sameWord(a: string, b: string): boolean {
+  let n = 0
+  while (n < a.length && n < b.length && a[n] === b[n]) n += 1
+  return n >= 5 && n >= Math.min(a.length, b.length) - 2
+}
+
+// The condition a fact puts on its claim ("depending on the film type", "subject to the fitting"): the clause from
+// its marker to the end of the sentence; null when the fact has none.
+const CONDITION = /\b(?:depending on|subject to|according to|varying by|varies by)\b[^.!?\n]*/i
+const CLAIM_WORDS = new Set(['warranty', 'guarantee', 'certification'].map(stem))
+const squash = (text: string): string => text.toLowerCase().replace(/\s+/g, ' ').trim()
+
+export function copywriterQualityIssues(result: CopywriterResult, input: CopywriterInput): Issue[] {
+  const issues: Issue[] = []
+  const variants = result.variants
+  // (i) Each variant is built around a different lead fact (the first id it cites), as far as the facts about the
+  // topic allow. Only for a post written from nothing: a change request keeps the previous post's words (a picture
+  // comment) or names its own lead (a words comment), so the variants rightly share a lead then. The facts that
+  // count are those that share a key word with the topic: a fact about another product is no second angle.
+  if (input.change === null && variants.length > 1) {
+    const leads = new Set(variants.map((v) => v.factIds[0]).filter((id): id is string => id !== undefined))
+    const topic = new Set(keyWords(input.slot.topic))
+    const about = input.facts.filter((fact) => keyWords(fact.statement).some((w) => topic.has(w)))
+    const possible = Math.min(variants.length, about.length > 0 ? about.length : input.facts.length)
+    if (leads.size < possible)
+      issues.push({
+        path: 'variants',
+        message: `lead facts: the variants lead with ${leads.size} different fact${leads.size === 1 ? '' : 's'}; ${possible} are needed`,
+      })
+  }
+  const photos = new Map((input.photos ?? []).map((photo) => [photo.id, `${photo.subject} ${photo.alt}`]))
+  const lead = input.change === null ? null : requestedLead(input.change.comment)
+  variants.forEach((variant, i) => {
+    // (ii) Every key word of the headline is in the caption, or in the subject or alt text of the photo it shows.
+    // A word counts as said in another form of itself ("remover" and "removes"): see sameWord.
+    const said = new Set(keyWords(`${variant.caption} ${photos.get(variant.photoId ?? '') ?? ''}`))
+    const missing = keyWords(variant.visual.headline).filter(
+      (w) => !said.has(w) && ![...said].some((x) => sameWord(w, x)),
+    )
+    if (missing.length > 0)
+      issues.push({
+        path: `variants.${i}.visual.headline`,
+        message: 'headline: it has words the caption does not say',
+      })
+    // (iv) A claim keeps its condition word for word: a caption that speaks of a fact's warranty, guarantee or
+    // certification (a word the fact itself uses) and cites that fact holds the fact's own condition clause. Facts
+    // without such a clause, or without such a word, are never checked, so correct text cannot be refused.
+    const caption = squash(variant.caption)
+    for (const fact of input.facts) {
+      if (!variant.factIds.includes(fact.id)) continue
+      const condition = CONDITION.exec(fact.statement)?.[0]
+      if (!condition) continue
+      const claim = keyWords(fact.statement).filter((w) => CLAIM_WORDS.has(w))
+      if (claim.length === 0 || !keyWords(variant.caption).some((w) => claim.includes(w))) continue
+      if (!caption.includes(squash(condition)))
+        issues.push({
+          path: `variants.${i}.caption`,
+          message: 'claim condition: the caption states a claim without its condition, word for word',
+        })
+    }
+    // (iii) A lead the owner named is stated in the first sentence of each variant.
+    if (lead !== null && !keyWords(firstSentence(variant.caption)).includes(lead))
+      issues.push({
+        path: `variants.${i}.caption`,
+        message: 'named lead: the first sentence does not state what the owner asked to lead with',
+      })
+  })
+  return issues
+}
+
 // ---- The Creative Director's review of the variants (creative_director.v1). ----
 
 const score = z.int().min(1).max(5)

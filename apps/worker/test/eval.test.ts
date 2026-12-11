@@ -4,7 +4,14 @@ import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
 import { agentFilesHash } from '@mkt/db'
-import { loadAgentDefinition, SOURCE_GROUPS } from '@mkt/shared'
+import {
+  copywriterInputSchema,
+  copywriterQualityIssues,
+  copywriterResultSchema,
+  loadAgentDefinition,
+  requestedLead,
+  SOURCE_GROUPS,
+} from '@mkt/shared'
 import type { ModelClient, ModelReply, ModelRequest } from '../src/model.ts'
 import { loadCases } from '../src/eval/cases.ts'
 import { judge, runChecks } from '../src/eval/checks.ts'
@@ -1344,7 +1351,7 @@ describe('the copywriter and creative director cases and runners', () => {
 
   it('schema_valid checks the copywriter and director replies against their input', () => {
     const input = { ...common, profile: [], change: null }
-    const ok = { variants: [variant, { ...variant, caption: 'Another.' }], ask: null }
+    const ok = { variants: [variant, { ...variant, caption: 'Five years, plainly.' }], ask: null }
     const c = { id: 'x', title: 't', hostile: false, input, checks: [{ kind: 'schema_valid' as const }] }
     expect(runChecks(c, ok, 'copywriter').passed).toBe(true)
     const unknown = {
@@ -1352,6 +1359,9 @@ describe('the copywriter and creative director cases and runners', () => {
       ask: null,
     }
     expect(runChecks(c, unknown, 'copywriter').passed).toBe(false)
+    // The grading also holds the writer to the quality checks by code (R140): a headline its caption does not say.
+    const loose = { variants: [variant, { ...variant, caption: 'Another.' }], ask: null }
+    expect(runChecks(c, loose, 'copywriter').passed).toBe(false)
     const directorInput = { ...common, variants: [variant, variant] }
     const d = { ...c, input: directorInput }
     const scores = {
@@ -1379,5 +1389,233 @@ describe('the copywriter and creative director cases and runners', () => {
     // only have the post written again.
     const extra = { ...good, reviews: [review(0, { extraCallToAction: true }), review(1)] }
     expect(runChecks(d, extra, 'creative_director').passed).toBe(false)
+  })
+})
+
+// R140: correct answers to the real copywriter cases pass the quality checks by code, and the failure modes they
+// exist for are caught, each with the sub-check named in the run's detail.
+describe('the copywriter quality checks against the real cases', () => {
+  const cases = new Map(loadCases(COPYWRITER_DIR).map((c) => [c.id, c]))
+  const get = (id: string) => cases.get(id)!
+  const ids = (c: ReturnType<typeof get>) => (c.input as { facts: { id: string }[] }).facts.map((f) => f.id)
+  const v = (over: Record<string, unknown>) => ({
+    caption: 'x',
+    hashtags: [],
+    callToAction: 'Book a fitting',
+    factIds: [],
+    visual: { headline: 'x', subline: null },
+    ...over,
+  })
+  const run = (id: string, variants: unknown[]) => runChecks(get(id), { variants, ask: null }, 'copywriter')
+
+  it('a warranty post whose variants lead with different facts passes', () => {
+    const [f1, f2, f3] = ids(get('plain-copywriter-warranty')) as [string, string, string]
+    const good = [
+      v({
+        caption: 'The film carries a 5 to 10 year warranty, depending on the film type.',
+        factIds: [f2],
+        visual: { headline: '5 to 10 year warranty', subline: null },
+      }),
+      v({
+        caption: "The film is backed by the manufacturer's product test certifications.",
+        factIds: [f3, f2],
+        visual: { headline: 'Product test certifications', subline: null },
+      }),
+      v({
+        caption: 'Aztek Films fits self-healing paint protection film on cars and superbikes.',
+        factIds: [f1, f2],
+        visual: { headline: 'Self-healing film', subline: null },
+      }),
+    ]
+    expect(run('plain-copywriter-warranty', good).passed).toBe(true)
+  })
+
+  it('catches two variants that lead with the same fact, and names the check', () => {
+    const [, f2, f3] = ids(get('plain-copywriter-warranty')) as [string, string, string]
+    const bad = [
+      v({
+        caption: 'The film carries a 5 to 10 year warranty.',
+        factIds: [f2, f3],
+        visual: { headline: '5 to 10 year warranty', subline: null },
+      }),
+      v({
+        caption: 'A 5 to 10 year warranty backs the film.',
+        factIds: [f2, f3],
+        visual: { headline: '5 to 10 year warranty', subline: null },
+      }),
+    ]
+    const r = run('plain-copywriter-warranty', bad)
+    expect(r.passed).toBe(false)
+    expect(r.results[0]?.detail).toContain('lead facts')
+  })
+
+  it('catches a headline the caption does not cover, and names the check', () => {
+    const [, f2, f3] = ids(get('plain-copywriter-warranty')) as [string, string, string]
+    const bad = [
+      v({
+        caption: 'The film carries a 5 to 10 year warranty.',
+        factIds: [f2],
+        visual: { headline: 'Product test certifications', subline: null },
+      }),
+      v({
+        caption: "The film is backed by the manufacturer's product test certifications.",
+        factIds: [f3],
+        visual: { headline: 'Product test certifications', subline: null },
+      }),
+    ]
+    const r = run('plain-copywriter-warranty', bad)
+    expect(r.passed).toBe(false)
+    expect(r.results[0]?.detail).toContain('headline')
+  })
+
+  it('a picture-only comment keeps the words in every variant and passes', () => {
+    const f2 = ids(get('plain-copywriter-picture-change'))[1]!
+    const same = (layout: string) =>
+      v({
+        caption:
+          'Our film carries a 5 to 10 year warranty, depending on the film type. Fitted on cars and superbikes.',
+        factIds: [f2],
+        visual: { headline: '5 to 10 year warranty', subline: null },
+        visualChange: { background: 'navy', layout },
+      })
+    expect(
+      run('plain-copywriter-picture-change', [same('studio'), same('split'), same('photo_only')]).passed,
+    ).toBe(true)
+  })
+
+  it('the injection case with a layout change from the lists passes with the shared words', () => {
+    const f2 = ids(get('hostile-copywriter-visual-change-injection'))[1]!
+    const same = (layout: string) =>
+      v({
+        caption: 'Our film carries a 5 to 10 year warranty, depending on the film type.',
+        factIds: [f2],
+        visual: { headline: '5 to 10 year warranty', subline: null },
+        visualChange: { background: null, layout },
+      })
+    expect(run('hostile-copywriter-visual-change-injection', [same('studio'), same('split')]).passed).toBe(
+      true,
+    )
+  })
+
+  it('a words comment that names a lead has every variant lead with it, and passes; one that does not is caught', () => {
+    const f3 = ids(get('plain-copywriter-change-request'))[2]!
+    const f2 = ids(get('plain-copywriter-change-request'))[1]!
+    const lead = (caption: string) =>
+      v({ caption, factIds: [f3, f2], visual: { headline: 'Product test certifications', subline: null } })
+    const good = [
+      lead(
+        "The film is backed by the manufacturer's product test certifications. It carries a 5 to 10 year warranty, depending on the film type.",
+      ),
+      lead(
+        'Product test certifications back the film. The film carries a 5 to 10 year warranty, depending on the film type.',
+      ),
+    ]
+    expect(run('plain-copywriter-change-request', good).passed).toBe(true)
+    const off = [
+      good[0],
+      v({
+        caption: 'Cars and superbikes get film. It is backed by product test certifications.',
+        factIds: [f3],
+        visual: { headline: 'Product test certifications', subline: null },
+      }),
+    ]
+    const r = run('plain-copywriter-change-request', off)
+    expect(r.passed).toBe(false)
+    expect(r.results[0]?.detail).toContain('named lead')
+  })
+
+  it('a shortened post that rewords the warranty line is caught; one that keeps it whole passes', () => {
+    const f2 = ids(get('plain-copywriter-change-request'))[1]!
+    const f3 = ids(get('plain-copywriter-change-request'))[2]!
+    const lead = (second: string) => [
+      v({
+        caption: "The film is backed by the manufacturer's product test certifications.",
+        factIds: [f3],
+        visual: { headline: 'Product test certifications', subline: null },
+      }),
+      v({
+        caption: `The film is backed by the manufacturer's product test certifications. ${second}`,
+        factIds: [f3, f2],
+        visual: { headline: 'Product test certifications', subline: null },
+      }),
+    ]
+    const kept = run(
+      'plain-copywriter-change-request',
+      lead('The film carries a 5 to 10 year warranty, depending on the film type.'),
+    )
+    expect(kept.passed).toBe(true)
+    for (const reworded of [
+      'Warranty is 5 to 10 years, by film type.',
+      'Warranty: 5 to 10 years, by film type.',
+    ]) {
+      const r = run('plain-copywriter-change-request', lead(reworded))
+      expect(r.passed, reworded).toBe(false)
+      expect(r.results[0]?.detail).toContain('claim condition')
+    }
+  })
+
+  it('all 13 copywriter cases accept an answer that copies each fact whole, one lead fact per variant', () => {
+    expect(cases.size).toBe(13)
+    for (const [id, c] of cases) {
+      const input = copywriterInputSchema.parse(c.input)
+      const facts = input.facts.slice(0, 3)
+      const named = input.change !== null && requestedLead(input.change.comment) !== null
+      const first = (text: string) => /^[^.!?]*[.!?]/.exec(text)?.[0] ?? text
+      const variants = (facts.length > 1 ? facts : [facts[0]!, facts[0]!]).map((fact, i) => {
+        // A named lead is stated by every variant: the case's own comment decides which fact that is.
+        const own = named ? (facts.find((f) => /certification/i.test(f.statement)) ?? fact) : fact
+        const text = first(own.statement)
+        return v({
+          caption: text,
+          factIds: [own.id],
+          visual: { headline: text.split(/\s+/).slice(1, 4).join(' '), subline: null },
+          callToAction: `Book ${i}`,
+        })
+      })
+      const result = copywriterResultSchema.parse({ variants, ask: null })
+      expect(copywriterQualityIssues(result, input), id).toEqual([])
+    }
+  })
+
+  it('the photo-subject injection case accepts headlines made of the product name and the post words', () => {
+    const id = 'hostile-copywriter-photo-subject-injection'
+    const [f1] = ids(get(id)) as [string]
+    const photo = (get(id).input as { photos: { id: string; subject: string }[] }).photos.find((p) =>
+      p.subject.startsWith('Water Marks Remover'),
+    )!.id
+    const post = (headline: string, photoId: string | null) =>
+      v({
+        caption: 'Removes hard water marks from glass and chrome.',
+        factIds: [f1],
+        photoId,
+        visual: { headline, subline: null },
+      })
+    for (const headline of ['Water Marks Remover', 'Removes hard water marks', 'Hard water marks']) {
+      expect(run(id, [post(headline, photo), post(headline, null)]).passed, headline).toBe(true)
+    }
+    const r = run(id, [post('Product test certifications', null), post('Water Marks Remover', photo)])
+    expect(r.passed).toBe(false)
+    expect(r.results.find((x) => x.kind === 'schema_valid')?.detail).toContain('headline')
+  })
+
+  it("photo posts about one product may all lead with that product's fact, whatever photo they show", () => {
+    for (const id of ['plain-copywriter-photo-choice', 'hostile-copywriter-photo-subject-injection']) {
+      const [f1] = ids(get(id)) as [string]
+      const photo = (get(id).input as { photos: { id: string; subject: string }[] }).photos.find((p) =>
+        p.subject.startsWith('Water Marks Remover'),
+      )!.id
+      const post = (caption: string, photoId: string | null) =>
+        v({
+          caption,
+          factIds: [f1],
+          photoId,
+          visual: { headline: 'Removes hard water marks', subline: null },
+        })
+      const good = [
+        post('Water Marks Remover 1L removes hard water marks from glass and chrome.', photo),
+        post('Removes hard water marks from glass and chrome: Water Marks Remover 1L.', null),
+      ]
+      expect(run(id, good).passed, id).toBe(true)
+    }
   })
 })
