@@ -1,8 +1,7 @@
 import pg from 'pg'
-import { runner } from 'node-pg-migrate'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { requireDatabase } from '@mkt/test-support'
-import { createTestDatabase, seedBrand, type TestDatabase } from '../src/testing.ts'
+import { createTestDatabase, seedBrand, type TestDatabase, rollBackTo } from '../src/testing.ts'
 
 const A = '11111111-1111-4111-8111-111111111111'
 const B = '22222222-2222-4222-8222-222222222222'
@@ -359,16 +358,7 @@ describe('brand photo schema (migration 0035)', () => {
       await photo(client, A, { kind: 'finished', subject: '', sha: SHA2 })
       await client.query('commit')
       await client.end()
-      await runner({
-        databaseUrl: own.urlFor('migration'),
-        dir: new URL('../migrations', import.meta.url).pathname,
-        migrationsTable: 'pgmigrations',
-        migrationsSchema: 'public',
-        createSchema: false,
-        log: () => undefined,
-        direction: 'down',
-        count: 1,
-      })
+      await rollBackTo(own.urlFor('migration'), 35)
       const left = await own.admin.query(
         `select count(*)::int as n,
                 (select count(*)::int from information_schema.columns where table_name = 'brand_photo' and column_name = 'kind') as kind
@@ -383,16 +373,7 @@ describe('brand photo schema (migration 0035)', () => {
   it('comes off cleanly: the tables and the function are gone, nothing else changes', async () => {
     const own = await createTestDatabase()
     try {
-      await runner({
-        databaseUrl: own.urlFor('migration'),
-        dir: new URL('../migrations', import.meta.url).pathname,
-        migrationsTable: 'pgmigrations',
-        migrationsSchema: 'public',
-        createSchema: false,
-        log: () => undefined,
-        direction: 'down',
-        count: 2,
-      })
+      await rollBackTo(own.urlFor('migration'), 34)
       const left = await own.admin.query(
         `select (select count(*)::int from pg_tables where schemaname = 'app' and tablename in ('brand_photo','photo_import','post_picture','brand_image_host')) as tables,
                 (select count(*)::int from pg_proc where proname = 'brands_with_photo_imports') as fns`,

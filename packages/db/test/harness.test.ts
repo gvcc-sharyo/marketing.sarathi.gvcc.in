@@ -15,10 +15,10 @@ describe('test database', () => {
     const result = await db.admin.query(
       "select schema_name from information_schema.schemata where schema_name in ('app','audit','secrets') order by 1",
     )
-    expect(result.rows.map((r) => r.schema_name)).toEqual(['app', 'audit'])
+    expect(result.rows.map((r) => r.schema_name)).toEqual(['app', 'audit', 'secrets'])
   })
 
-  it('has seven roles and none of them is a superuser or bypasses row-level security', async () => {
+  it('has eight roles and none of them is a superuser or bypasses row-level security', async () => {
     const result = await db.admin.query(
       "select rolname, rolsuper, rolbypassrls, rolcanlogin from pg_roles where rolname like 'mkt\\_%' order by 1",
     )
@@ -27,6 +27,7 @@ describe('test database', () => {
     expect(Object.keys(byName).sort()).toEqual([
       'mkt_app',
       'mkt_audit_writer',
+      'mkt_connection',
       'mkt_definer',
       'mkt_migration',
       'mkt_owner_view',

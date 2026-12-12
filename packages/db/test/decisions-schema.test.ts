@@ -1,8 +1,14 @@
 import pg from 'pg'
-import { runner } from 'node-pg-migrate'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { requireDatabase } from '@mkt/test-support'
-import { createTestDatabase, seedBrand, seedDefinition, seedRun, type TestDatabase } from '../src/testing.ts'
+import {
+  createTestDatabase,
+  seedBrand,
+  seedDefinition,
+  seedRun,
+  type TestDatabase,
+  rollBackTo,
+} from '../src/testing.ts'
 
 const A = '11111111-1111-4111-8111-111111111111'
 let db: TestDatabase
@@ -227,17 +233,7 @@ describe('migration 0028: owner statements and question state', () => {
         (await own.admin.query(`select count(*)::int as n from app.${t}`)).rows[0].n as number
       const tables = ['question', 'answer', 'agent_question', 'research_source']
       const before = await Promise.all(tables.map(count))
-      await runner({
-        databaseUrl: url,
-        dir: new URL('../migrations', import.meta.url).pathname,
-        migrationsTable: 'pgmigrations',
-        migrationsSchema: 'public',
-        createSchema: false,
-        log: () => undefined,
-        direction: 'down',
-        // 0035 (photo posts), 0034 (the approval experience), 0033 (auto-plan brands), 0032 (the content plan), 0031 (strategy), 0030 (the run index) and 0029 (the reminder sweep's brand list) come off first.
-        count: 9,
-      })
+      await rollBackTo(url, 27)
       expect(await Promise.all(tables.map(count))).toEqual(before)
       const cols = await own.admin.query(
         `select column_name from information_schema.columns
@@ -261,16 +257,7 @@ describe('migration 0028: owner statements and question state', () => {
     const own = await createTestDatabase()
     await seedBrand(own, A, 'brand-a')
     const url = own.urlFor('migration')
-    await runner({
-      databaseUrl: url,
-      dir: new URL('../migrations', import.meta.url).pathname,
-      migrationsTable: 'pgmigrations',
-      migrationsSchema: 'public',
-      createSchema: false,
-      log: () => undefined,
-      direction: 'down',
-      count: 9,
-    })
+    await rollBackTo(url, 27)
     const uid = (await own.admin.query('select id from auth."user" limit 1')).rows[0].id as string
     return { own, url, uid }
   }

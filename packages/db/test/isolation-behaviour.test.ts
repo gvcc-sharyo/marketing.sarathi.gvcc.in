@@ -71,7 +71,14 @@ describe('tenant isolation in the database (acceptance tests 2, 3 and 5)', () =>
   })
 
   it('covers every run-time role', () => {
-    expect([...RUNTIME_ROLES].sort()).toEqual(['app', 'audit_writer', 'owner_view', 'queue', 'readonly'])
+    expect([...RUNTIME_ROLES].sort()).toEqual([
+      'app',
+      'audit_writer',
+      'connection',
+      'owner_view',
+      'queue',
+      'readonly',
+    ])
   })
 
   it('refuses an insert that carries another brand', async () => {

@@ -13,6 +13,7 @@ describe('content and approval tables', () => {
   it('has every application table: tenancy, content, approval, knowledge and evaluation', async () => {
     const result = await db.admin.query("select tablename from pg_tables where schemaname = 'app' order by 1")
     expect(result.rows.map((r) => r.tablename)).toEqual([
+      'action_attempt',
       'agent_definition_version',
       'agent_question',
       'alert',
@@ -28,6 +29,7 @@ describe('content and approval tables', () => {
       'brand_image_host',
       'brand_photo',
       'check_result',
+      'connection',
       'content_item',
       'content_plan',
       'content_plan_slot',
@@ -45,6 +47,7 @@ describe('content and approval tables', () => {
       'job_control',
       'job_input',
       'kill_switch',
+      'manual_resolution',
       'membership',
       'model_call',
       'model_price',
@@ -54,8 +57,10 @@ describe('content and approval tables', () => {
       'photo_import',
       'platform_owner',
       'popup_ack',
+      'post_media',
       'post_picture',
       'profile_item',
+      'publication',
       'question',
       'questionnaire',
       'research_source',

@@ -1,10 +1,15 @@
 import pg from 'pg'
-import { runner } from 'node-pg-migrate'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { requireDatabase } from '@mkt/test-support'
 import { migrate } from '../src/migrate.ts'
 import { withBrand } from '../src/index.ts'
-import { createTestDatabase, seedBrand, seedDefinition, type TestDatabase } from '../src/testing.ts'
+import {
+  createTestDatabase,
+  seedBrand,
+  seedDefinition,
+  type TestDatabase,
+  rollBackTo,
+} from '../src/testing.ts'
 
 const A = '11111111-1111-4111-8111-111111111111'
 const B = '22222222-2222-4222-8222-222222222222'
@@ -39,6 +44,7 @@ const ALLOWED: Array<[string, string]> = [
   ['approved', 'superseded'],
   ['approved', 'invalidated'],
   ['scheduled', 'invalidated'],
+  ['scheduled', 'superseded'],
   ['scheduled', 'published'],
   ['scheduled', 'publish_unknown'],
   ['publish_unknown', 'published'],
@@ -385,7 +391,7 @@ describe('migration 0014 down and up', () => {
         log: () => undefined,
       }
       // 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0022, 0021, 0020, 0019, 0018, 0017, 0016 and 0015 sit on top of 0014: all twenty-one come off, with 0014 itself.
-      await runner({ ...base, direction: 'down', count: 23 })
+      await rollBackTo(url, 13)
       const gone = await own.admin.query(
         "select to_regclass('app.notification') as n, to_regclass('app.alert') as a, to_regclass('app.version_state_transition') as t, to_regprocedure('app.hold_brand_jobs(uuid,text,boolean)') as h",
       )
@@ -414,7 +420,7 @@ describe('migration 0014 down and up', () => {
         log: () => undefined,
       }
       // 0035 down to 0016 come off first, then 0015.
-      await runner({ ...base, direction: 'down', count: 22 })
+      await rollBackTo(url, 14)
       const gone = await own.admin.query(
         "select to_regprocedure('app.raise_alert(uuid,smallint,text,jsonb)') as r",
       )

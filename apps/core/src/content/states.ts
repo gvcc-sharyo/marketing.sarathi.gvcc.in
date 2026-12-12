@@ -31,6 +31,7 @@ export const TRANSITIONS: readonly (readonly [VersionState, VersionState])[] = [
   ['approved', 'superseded'],
   ['approved', 'invalidated'],
   ['scheduled', 'invalidated'],
+  ['scheduled', 'superseded'],
   ['scheduled', 'published'],
   ['scheduled', 'publish_unknown'],
   ['publish_unknown', 'published'],

@@ -1,12 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import pg from 'pg'
-import { runner } from 'node-pg-migrate'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { requireDatabase } from '@mkt/test-support'
 import { migrate } from '../src/migrate.ts'
 import { agentFilesHash, SUMMARY_AGENT_DIR } from './agent-files-hash.ts'
-import { createTestDatabase, seedBrand, type TestDatabase } from '../src/testing.ts'
+import { createTestDatabase, seedBrand, type TestDatabase, rollBackTo } from '../src/testing.ts'
 
 const A = '11111111-1111-4111-8111-111111111111'
 const B = '22222222-2222-4222-8222-222222222222'
@@ -247,7 +246,7 @@ describe('migration 0018 down and up', () => {
         log: () => undefined,
       }
       // 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0022, 0021, 0020 and 0019 sit on top of 0018: all seventeen come off, and 0018 with them (eighteen in all).
-      await runner({ ...base, direction: 'down', count: 19 })
+      await rollBackTo(url, 17)
       const gone = await own.admin.query(
         "select to_regclass('app.trigger_nonce') as n, to_regclass('app.duty_run') as d, to_regprocedure('audit.search(text,uuid,text,timestamptz,timestamptz,bigint,integer)') as s, (select count(*) from app.agent_definition_version where agent = 'summary') as defs",
       )

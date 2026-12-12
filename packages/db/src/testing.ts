@@ -114,3 +114,24 @@ export async function seedRun(db: TestDatabase, brandId: string, definitionId: s
   )
   return rows[0]!.id
 }
+
+// Takes the migrations after number `keep` off (down, newest first), so a test that proves one migration's down
+// does not break each time a later migration is added. `keep` is the number of the last migration that stays.
+export async function rollBackTo(migrationUrl: string, keep: number): Promise<void> {
+  const { readdirSync } = await import('node:fs')
+  const { runner } = await import('node-pg-migrate')
+  const dir = new URL('../migrations', import.meta.url).pathname
+  const files = readdirSync(dir).filter((f) => f.endsWith('.sql'))
+  const count = files.filter((f) => Number.parseInt(f.slice(0, 4), 10) > keep).length
+  if (count === 0) return
+  await runner({
+    databaseUrl: migrationUrl,
+    dir,
+    migrationsTable: 'pgmigrations',
+    migrationsSchema: 'public',
+    createSchema: false,
+    log: () => undefined,
+    direction: 'down',
+    count,
+  })
+}

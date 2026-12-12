@@ -3,7 +3,7 @@ import pg from 'pg'
 
 // The run-time roles that sign in. The migrations create them without a login (0001); deployment gives each
 // one its own secret from roles.env (plan decision 5). mkt_readonly and mkt_definer never sign in.
-export const ROLES = ['mkt_app', 'mkt_audit_writer', 'mkt_queue', 'mkt_owner_view'] as const
+export const ROLES = ['mkt_app', 'mkt_audit_writer', 'mkt_queue', 'mkt_owner_view', 'mkt_connection'] as const
 export type Role = (typeof ROLES)[number]
 export type RolePasswords = Record<Role, string>
 

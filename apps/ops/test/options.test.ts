@@ -6,10 +6,11 @@ const PASSWORDS = {
   MKT_AUDIT_WRITER_PASSWORD: 'audit-pw-1',
   MKT_QUEUE_PASSWORD: 'queue-pw-1',
   MKT_OWNER_VIEW_PASSWORD: 'owner-pw-1',
+  MKT_CONNECTION_PASSWORD: 'connection-pw-1',
 }
 
 describe('optionsFromEnv', () => {
-  it('reads the admin address and the four role passwords', () => {
+  it('reads the admin address and the five role passwords', () => {
     const adminUrl = 'postgres://postgres:s3cret-value@postgres:5432/mkt'
     expect(optionsFromEnv({ ADMIN_DATABASE_URL: adminUrl, ...PASSWORDS })).toEqual({
       adminUrl,
@@ -18,6 +19,7 @@ describe('optionsFromEnv', () => {
         mkt_audit_writer: 'audit-pw-1',
         mkt_queue: 'queue-pw-1',
         mkt_owner_view: 'owner-pw-1',
+        mkt_connection: 'connection-pw-1',
       },
     })
   })

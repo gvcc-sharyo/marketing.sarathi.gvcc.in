@@ -51,6 +51,7 @@ const PASSWORD_VARIABLES: Record<(typeof ROLES)[number], string> = {
   mkt_audit_writer: 'MKT_AUDIT_WRITER_PASSWORD',
   mkt_queue: 'MKT_QUEUE_PASSWORD',
   mkt_owner_view: 'MKT_OWNER_VIEW_PASSWORD',
+  mkt_connection: 'MKT_CONNECTION_PASSWORD',
 }
 
 // The values come from the environment (postgres.env and roles.env), never from the command line.

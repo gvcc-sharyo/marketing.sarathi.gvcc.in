@@ -45,6 +45,7 @@ const values = {
   auditWriter: secret(),
   queue: secret(),
   ownerView: secret(),
+  connection: secret(),
   auth: secret(),
   worker: secret(),
   attempt: secret(),
@@ -158,6 +159,7 @@ before(() => {
     MKT_AUDIT_WRITER_PASSWORD: values.auditWriter,
     MKT_QUEUE_PASSWORD: values.queue,
     MKT_OWNER_VIEW_PASSWORD: values.ownerView,
+    MKT_CONNECTION_PASSWORD: values.connection,
   })
   writeEnv('core', {
     NODE_ENV: 'production',

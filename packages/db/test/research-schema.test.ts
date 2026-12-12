@@ -1,9 +1,8 @@
 import pg from 'pg'
-import { runner } from 'node-pg-migrate'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { requireDatabase } from '@mkt/test-support'
 import { migrate } from '../src/migrate.ts'
-import { createTestDatabase, seedBrand, type TestDatabase } from '../src/testing.ts'
+import { createTestDatabase, seedBrand, type TestDatabase, rollBackTo } from '../src/testing.ts'
 
 const A = '11111111-1111-4111-8111-111111111111'
 let db: TestDatabase
@@ -178,7 +177,7 @@ describe('migration 0025: research ledger and knowledge carry-overs', () => {
         log: () => undefined,
       }
       // Take 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026 and 0025 off, price two models, apply them again: only the sonnet rows gain a search price.
-      await runner({ ...base, direction: 'down', count: 12 })
+      await rollBackTo(url, 24)
       for (const [model, from] of [
         ['claude-sonnet-5-5', '2026-01-01'],
         ['claude-sonnet-5-5', '2026-06-01'],
@@ -282,17 +281,7 @@ describe('migration 0027: document parts', () => {
         `insert into app.brand_document_part (brand_id, document_id, part_no, first_page, last_page, bytes, size_bytes, sha256)
          select brand_id, id, 1, 1, 1, '\\x01', 1, 'h' from app.brand_document where file_name = 'big.pdf'`,
       )
-      await runner({
-        databaseUrl: url,
-        dir: new URL('../migrations', import.meta.url).pathname,
-        migrationsTable: 'pgmigrations',
-        migrationsSchema: 'public',
-        createSchema: false,
-        log: () => undefined,
-        direction: 'down',
-        // 0035, 0034, 0033, 0032, 0031, 0030 and 0029 come off first.
-        count: 11,
-      })
+      await rollBackTo(url, 25)
       const kept = await own.admin.query('select size_bytes from app.brand_document order by size_bytes')
       expect(kept.rows).toEqual([{ size_bytes: 4 }, { size_bytes: big }])
       expect(

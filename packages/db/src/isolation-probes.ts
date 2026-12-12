@@ -6,8 +6,15 @@ import type pg from 'pg'
 // (apps/ops/src/restore-check.ts) runs them on a restored copy. Each probe throws an Error naming the role,
 // table or constraint that failed, never a row's content; it returns quietly when the rule holds.
 
-export type RoleName = 'app' | 'queue' | 'audit_writer' | 'owner_view' | 'readonly'
-export const RUNTIME_ROLES: RoleName[] = ['app', 'queue', 'audit_writer', 'owner_view', 'readonly']
+export type RoleName = 'app' | 'queue' | 'audit_writer' | 'owner_view' | 'readonly' | 'connection'
+export const RUNTIME_ROLES: RoleName[] = [
+  'app',
+  'queue',
+  'audit_writer',
+  'owner_view',
+  'readonly',
+  'connection',
+]
 
 // Tables seedProbeBrand fills. The catalog probes prove the same policy exists on all the others.
 export const SEEDED = [
@@ -168,7 +175,7 @@ export async function brandTableShowsOnlyOwn(as: AsRole, brand: string): Promise
 // ---- Test 5 (database part): the queue, audit-writer and owner-view roles cannot read business tables.
 
 export async function serviceRolesReadNoBusinessTable(as: AsRole, brand: string): Promise<void> {
-  for (const role of ['queue', 'audit_writer', 'owner_view'] as const) {
+  for (const role of ['queue', 'audit_writer', 'owner_view', 'connection'] as const) {
     for (const table of [...SEEDED, 'brand', 'approval_setting']) {
       await expectRefused(`${role} reading ${table}`, '42501', () =>
         as(role, brand, (c) => c.query(`select 1 from app.${table} limit 1`)),
