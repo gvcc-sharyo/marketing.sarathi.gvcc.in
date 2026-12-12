@@ -13,6 +13,7 @@ import {
   POST_LAYOUTS,
   renderFinishedSvg,
   renderPostSvg,
+  textWidth,
   visualChangeSchema,
 } from '../src/index.ts'
 
@@ -404,8 +405,9 @@ describe('picture backgrounds and layouts', () => {
   })
 })
 
-// What a picture on a photo without transparency looked like before cut-outs existed: pinned by hash so that no
-// existing picture changes (a post's picture is stored by the hash of its text).
+// What a picture on a photo without transparency looks like: pinned by hash so that a change to the template is
+// deliberate. Re-pinned once in M15 (R165), when the words were laid out with the real font widths instead of a
+// character count; a post already written keeps the picture it was stored with.
 describe('a photo without transparency is drawn exactly as before', () => {
   const photos = [
     { mediaType: 'image/png' as const, base64: 'iVBORw0KGgo=', width: 800, height: 600 },
@@ -418,69 +420,69 @@ describe('a photo without transparency is drawn exactly as before', () => {
     },
   ]
   const PINNED: [string, string][] = [
-    ['0-square-brand-photo_band', '5760eb4660ac2d06'],
-    ['0-square-brand-studio', '9ca0f8b2d0ba8c40'],
-    ['0-square-brand-split', 'de19d14c36e729f7'],
+    ['0-square-brand-photo_band', 'e16d97fb9573373d'],
+    ['0-square-brand-studio', '6cae3bbb00ea9f6d'],
+    ['0-square-brand-split', '22c84d37fabb786f'],
     ['0-square-brand-photo_only', 'bd96ad2d3ead6d6e'],
-    ['0-square-light-photo_band', 'd496cfcb62abf296'],
-    ['0-square-light-studio', '83dfc9dcd22bd7ff'],
-    ['0-square-light-split', 'cb9d63e9046524c7'],
+    ['0-square-light-photo_band', '288e7ae7e7644f0c'],
+    ['0-square-light-studio', '24fe2d353122fb24'],
+    ['0-square-light-split', 'd6799dbf0930da88'],
     ['0-square-light-photo_only', 'a16b75f64a80320d'],
-    ['0-square-accent-photo_band', '6f77632eb65e78e2'],
-    ['0-square-accent-studio', 'c62def00d12689d0'],
-    ['0-square-accent-split', '4b749aab96ad7921'],
+    ['0-square-accent-photo_band', 'a2260d0e4d097663'],
+    ['0-square-accent-studio', 'd8df482b180f5aeb'],
+    ['0-square-accent-split', 'cb3e386e75c50345'],
     ['0-square-accent-photo_only', '6183f53f8969d36e'],
-    ['0-square-navy-photo_band', '312d4c5d7e6a216d'],
-    ['0-square-navy-studio', 'ef4001919d5bad91'],
-    ['0-square-navy-split', 'a5fa4a1b91495d44'],
+    ['0-square-navy-photo_band', 'a47888c094d7ac59'],
+    ['0-square-navy-studio', '60fb98f5a372bd35'],
+    ['0-square-navy-split', 'd132e6c37337c76d'],
     ['0-square-navy-photo_only', 'f1e82cf571c04c58'],
-    ['0-portrait-brand-photo_band', '1c52f35d996cf525'],
-    ['0-portrait-brand-studio', '9e7b9ee37674f89d'],
-    ['0-portrait-brand-split', '6f8946c642d89165'],
+    ['0-portrait-brand-photo_band', 'b4f98bd87fd5606c'],
+    ['0-portrait-brand-studio', '29977d2d7e74c1e9'],
+    ['0-portrait-brand-split', '9c8251aaf3293586'],
     ['0-portrait-brand-photo_only', '5e07d6d57a815e72'],
-    ['0-portrait-light-photo_band', '6756b5d9dcbf9096'],
-    ['0-portrait-light-studio', '8672a5873a5966df'],
-    ['0-portrait-light-split', '2c6e3d904f46072e'],
+    ['0-portrait-light-photo_band', 'eca3ce2d63b3b115'],
+    ['0-portrait-light-studio', 'e557bd104a8fd5f5'],
+    ['0-portrait-light-split', '87a676fd93fe258e'],
     ['0-portrait-light-photo_only', 'd0ab59fc5a5a00aa'],
-    ['0-portrait-accent-photo_band', '6432898a356b919f'],
-    ['0-portrait-accent-studio', 'c66907c65b7ae271'],
-    ['0-portrait-accent-split', '644f56e91c0314a8'],
+    ['0-portrait-accent-photo_band', 'cb673a2af7b2e542'],
+    ['0-portrait-accent-studio', '170b890062644dbb'],
+    ['0-portrait-accent-split', '046a9ee8d50d9ef8'],
     ['0-portrait-accent-photo_only', '369585790d11fd8e'],
-    ['0-portrait-navy-photo_band', 'f4dbf8f85b092a79'],
-    ['0-portrait-navy-studio', 'fdef1a8a9626b413'],
-    ['0-portrait-navy-split', 'dca186d951a6fddf'],
+    ['0-portrait-navy-photo_band', '65ac61f66a2a3f8f'],
+    ['0-portrait-navy-studio', '3dcfb663192cfe6a'],
+    ['0-portrait-navy-split', '1c49740bfee12582'],
     ['0-portrait-navy-photo_only', 'c37ee3e846e39222'],
-    ['1-square-brand-photo_band', '0bd6218420f4ba5c'],
-    ['1-square-brand-studio', '6754fcf31584b62a'],
-    ['1-square-brand-split', '927670b5219b35b2'],
+    ['1-square-brand-photo_band', '06d7af290a15109c'],
+    ['1-square-brand-studio', 'a296a4aed8d62555'],
+    ['1-square-brand-split', '61b42caee6b9dd08'],
     ['1-square-brand-photo_only', 'be50e891bf2cf62e'],
-    ['1-square-light-photo_band', 'c1d1a24702c25ee9'],
-    ['1-square-light-studio', '909918e62867ee37'],
-    ['1-square-light-split', '655ca454db36c784'],
+    ['1-square-light-photo_band', '5c76a0da8b84a8aa'],
+    ['1-square-light-studio', '5a40a960d84ed1e1'],
+    ['1-square-light-split', 'e4f5bf8cd96dbe2a'],
     ['1-square-light-photo_only', 'b6901f4354da8d61'],
-    ['1-square-accent-photo_band', '79110b58356d60b0'],
-    ['1-square-accent-studio', 'cc2cde3b986b75e6'],
-    ['1-square-accent-split', 'b6b9f58a36036640'],
+    ['1-square-accent-photo_band', 'b0891a605f8c230d'],
+    ['1-square-accent-studio', '71e4693dbc59520f'],
+    ['1-square-accent-split', '0232649d81ffc52d'],
     ['1-square-accent-photo_only', 'c88b5cad2734874d'],
-    ['1-square-navy-photo_band', '478d188dfc1ac667'],
-    ['1-square-navy-studio', '3af8638468d9132d'],
-    ['1-square-navy-split', '253b00bd406e4fb8'],
+    ['1-square-navy-photo_band', '86fb87306e6ead24'],
+    ['1-square-navy-studio', '1515f3fe6f20e4f5'],
+    ['1-square-navy-split', '88dd72d93882d1ad'],
     ['1-square-navy-photo_only', '7853cebe823e0906'],
-    ['1-portrait-brand-photo_band', 'ac2b70e74b27b770'],
-    ['1-portrait-brand-studio', '71f82f52ff6c92c9'],
-    ['1-portrait-brand-split', '7fdf5317d4e807a9'],
+    ['1-portrait-brand-photo_band', '9682ebdb38b3bbb5'],
+    ['1-portrait-brand-studio', '941773501ecff04f'],
+    ['1-portrait-brand-split', 'd074698ceafbbdfa'],
     ['1-portrait-brand-photo_only', 'aaad4a3ce170152a'],
-    ['1-portrait-light-photo_band', 'd0a191fcc1ec5d03'],
-    ['1-portrait-light-studio', '3d27bd343f46a3c9'],
-    ['1-portrait-light-split', '8f8964ddceae306a'],
+    ['1-portrait-light-photo_band', '46d6db493d05729c'],
+    ['1-portrait-light-studio', '226b73662577a4b9'],
+    ['1-portrait-light-split', '54a53251d8020864'],
     ['1-portrait-light-photo_only', 'f165ca17eb29601b'],
-    ['1-portrait-accent-photo_band', '8bbcbcb9ad868524'],
-    ['1-portrait-accent-studio', 'ec6d14ca38c1a5d7'],
-    ['1-portrait-accent-split', '51b3a9c70b3ab583'],
+    ['1-portrait-accent-photo_band', '3436fe724ee0f170'],
+    ['1-portrait-accent-studio', '1687523e13ec3a44'],
+    ['1-portrait-accent-split', '93c8f32b8f68f9d9'],
     ['1-portrait-accent-photo_only', '79a853515b3c0b67'],
-    ['1-portrait-navy-photo_band', 'ef8d5420065b5797'],
-    ['1-portrait-navy-studio', '33dc5db1a4f392a7'],
-    ['1-portrait-navy-split', '116833d77c470df9'],
+    ['1-portrait-navy-photo_band', 'b9c1b130f4a00319'],
+    ['1-portrait-navy-studio', '63d293c370675bc3'],
+    ['1-portrait-navy-split', '0986215d4517733f'],
     ['1-portrait-navy-photo_only', '3231db7c8577c4db'],
   ]
   const pinned = new Map(PINNED)
@@ -634,5 +636,28 @@ describe('a photo with transparency (a cut-out) is drawn on the chosen backgroun
     expect(renderPostSvg({ ...words, photo, background: 'light' })).not.toBe(plain)
     expect(renderPostSvg({ ...words, photo: { ...photo, base64: 'not base64 !' } })).not.toContain('<image')
     expect(renderPostSvg({ ...words, photo: null })).not.toContain('<image')
+  })
+})
+
+// The words are laid out by the real advance widths of the font that draws them (Liberation Sans, the metrics of
+// Arial and Helvetica), not by a count of characters (R165).
+describe('textWidth', () => {
+  it('measures a bold headline the way Arial does, and caps wider than lower case', () => {
+    expect(textWidth('Remove water marks in', 76, true)).toBeCloseTo(849, -1)
+    expect(textWidth('WWWW', 40, true)).toBeGreaterThan(textWidth('iiii', 40, true) * 3)
+    expect(textWidth('', 40, false)).toBe(0)
+  })
+  it('counts a Devanagari letter by the Devanagari font and a character no font has as a full em', () => {
+    expect(textWidth('पानी', 40, false)).toBeGreaterThan(40)
+    expect(textWidth('\u{1F600}', 40, false)).toBe(40)
+  })
+  it('breaks lines so that none is wider than the room, whatever the letters', () => {
+    const svg = renderPostSvg({
+      headline: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWW MMMM',
+      brandName: 'A',
+      colours: null,
+    })
+    for (const m of svg.matchAll(/font-size="76"[^>]*>([^<]*)</g))
+      expect(textWidth(m[1]!, 76, true)).toBeLessThanOrEqual(900)
   })
 })
