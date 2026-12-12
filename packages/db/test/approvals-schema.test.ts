@@ -382,14 +382,6 @@ describe('migration 0014 down and up', () => {
     const own = await createTestDatabase()
     try {
       const url = own.urlFor('migration')
-      const base = {
-        databaseUrl: url,
-        dir: new URL('../migrations', import.meta.url).pathname,
-        migrationsTable: 'pgmigrations',
-        migrationsSchema: 'public',
-        createSchema: false,
-        log: () => undefined,
-      }
       // 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0022, 0021, 0020, 0019, 0018, 0017, 0016 and 0015 sit on top of 0014: all twenty-one come off, with 0014 itself.
       await rollBackTo(url, 13)
       const gone = await own.admin.query(
@@ -411,14 +403,6 @@ describe('migration 0014 down and up', () => {
     const own = await createTestDatabase()
     try {
       const url = own.urlFor('migration')
-      const base = {
-        databaseUrl: url,
-        dir: new URL('../migrations', import.meta.url).pathname,
-        migrationsTable: 'pgmigrations',
-        migrationsSchema: 'public',
-        createSchema: false,
-        log: () => undefined,
-      }
       // 0035 down to 0016 come off first, then 0015.
       await rollBackTo(url, 14)
       const gone = await own.admin.query(

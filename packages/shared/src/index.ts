@@ -117,7 +117,50 @@ export {
   photoOrientation,
 } from './photo.ts'
 export { planSlotSchema, planWeek, replanWeek, type PlanSlot } from './content-plan.ts'
-export { pausedDays, respectPauseDates, type PausedDays } from './pause-dates.ts'
+export { pausedDays, pausedOn, respectPauseDates, type PausedDays } from './pause-dates.ts'
+export {
+  ADAPTER_PLATFORMS,
+  CANCEL_REASONS,
+  DEFAULT_LEAD_MINUTES,
+  FIND_DELAYS_MINUTES,
+  HOLD_REASONS,
+  MAX_SENDS,
+  NOT_FOUND_GAP_MINUTES,
+  NOT_SENT_DELAYS_MINUTES,
+  PLATFORMS,
+  PLATFORM_NAMES,
+  PLATFORM_RULES,
+  SUBMITTED_STALE_MINUTES,
+  addDays,
+  assemblePostText,
+  campaignOf,
+  hasAdapter,
+  isLate,
+  istParts,
+  istTime,
+  mediaRefSchema,
+  platformOfChannel,
+  preparedCommandSchema,
+  publishAt,
+  slugWords,
+  tagLinks,
+  type AdapterPlatform,
+  type CancelReason,
+  type FindOutcome,
+  type HoldReason,
+  type LinkTags,
+  type Platform,
+  type PlatformRule,
+  type PreparedCommand,
+  type PublishOutcome,
+  type TaggedLink,
+} from './publishing.ts'
+export {
+  checkCompliance,
+  complianceRulesSchema,
+  type ComplianceProblem,
+  type ComplianceRules,
+} from './compliance.ts'
 export {
   BULK_KINDS,
   CAPTION_MAX,

@@ -1106,3 +1106,22 @@ Review questions, answered:
 - One brand seeing another's photo: forced row security on both tables with the brand taken from the session, every route is under `/brands/:brandId` and in the cross-brand test (404 for a brand the person is not in), the photo id is looked up inside the brand's own transaction (another brand's id is the same 404 or `photo_not_available` as one that does not exist), and the worker's candidate route checks the import belongs to the brand named in its header.
 - A post with the wrong product's photo: the model's pick is only a suggestion (R107): code uses a photo only when every word of its product is in the post's own text, falls back to the best match or the text card, and says "No photo yet" rather than guess; the approver sees "Your own photo: <product>" on the review and can replace it.
 
+
+## Phase 3, milestone 15: Publishing (shadow mode end to end)
+
+In progress on branch `m15-publishing` (`docs/plans/2026-12-11-m15-publishing.md`); not merged, deployed or released.
+
+Owner decisions, given 2026-12-11 ("go with your picks"): all twelve rulings O1 to O12 of the plan are approved as the plan recommends them, including O11 (the "Approve this day" and "Approve this week" buttons on the calendar, over the existing bulk route).
+
+| Item | State | Evidence |
+|---|---|---|
+| Migration 0037, connections and the secrets schema (task 1) | Done | `app.connection`, schema `secrets` (data key, connection token, connect attempt), role `mkt_connection`, `MKT_CONNECTION_PASSWORD` in ops and `roles.env`; `packages/db/test/connections-schema.test.ts` |
+| Migration 0038, the outbox as a publishing record (task 2) | Done | frozen command, attempts, manual resolutions, publications, post media, brand posting time and late limit, `scheduled -> superseded`; `packages/db/test/publishing-schema.test.ts` |
+| Migration 0039, compliance profiles, rights, domains, market (task 3) | Done | `packages/db/test/compliance-schema.test.ts` |
+| Shared publishing rules (task 4) | Done | `packages/shared/src/publishing.ts`, `compliance.ts`, `pausedOn`; `packages/shared/test/publishing.test.ts`, `compliance.test.ts` |
+| Tasks 5 to 25 | Not started | The Task 5 spike (does the free rasterizer draw our text and WebP photos) is still to run |
+
+- Ruling: R159 The connection service creates connections, the core does not. The plan gave `mkt_app` select, insert and update on `app.connection`; the connect step is the connection service's (it holds the token and the account it connected), so `mkt_connection` gets insert and `mkt_app` gets select and an update of the state columns only (`status, status_reason, live, expires_at, refresh_after, updated_at`). The core can still mark a connection lost or switch it live; it can never make one. A definer function `app.brands_with_connection_refresh_due()` (executable by `mkt_connection` only) lets the connection service's refresh poller find brands without a brand context. Cost if wrong: none.
+- Ruling: R160 The frozen send allows exactly one edit, the day. The `outbox_action_freeze` trigger refuses a change to `command` except its `scheduledAt` and `approvedDay` keys (a move of the day, R147, plan O1), and refuses any change to the idempotency key, version, approval, kind or platform. `scheduled_at` is a column of its own and is not frozen. Cost if wrong: none.
+- Ruling: R161 The down-migration tests name the migration they keep (`rollBackTo(url, 36)` in `packages/db/src/testing.ts`) instead of counting back from the newest, so a new migration no longer breaks eight older tests.
+- Ruling: R162 A disclosure is found as whole words. "Ad" is not found inside "Advert": `checkCompliance` requires the line not to touch a letter or digit on either side. Cost if wrong: a required line that is part of a longer word is reported missing (the safe side).

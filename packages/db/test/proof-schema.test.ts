@@ -237,14 +237,6 @@ describe('migration 0018 down and up', () => {
     const own = await createTestDatabase()
     try {
       const url = own.urlFor('migration')
-      const base = {
-        databaseUrl: url,
-        dir: new URL('../migrations', import.meta.url).pathname,
-        migrationsTable: 'pgmigrations',
-        migrationsSchema: 'public',
-        createSchema: false,
-        log: () => undefined,
-      }
       // 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026, 0025, 0024, 0023, 0022, 0021, 0020 and 0019 sit on top of 0018: all seventeen come off, and 0018 with them (eighteen in all).
       await rollBackTo(url, 17)
       const gone = await own.admin.query(

@@ -167,6 +167,15 @@ export function pausedDays(ruleTexts: readonly string[], days: readonly string[]
   return { paused, unread }
 }
 
+// Whether one day is paused by the owner's rules, and the rules whose words could not be read (a rule is never guessed at).
+export function pausedOn(
+  ruleTexts: readonly string[],
+  day: string,
+): { paused: boolean; unreadable: string[] } {
+  const { paused, unread } = pausedDays(ruleTexts, [day])
+  return { paused: paused.has(day), unreadable: unread }
+}
+
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const MONTH_NAMES = MONTHS.map((month) => month.charAt(0).toUpperCase() + month.slice(1))
 const dayWords = (day: string): string => {

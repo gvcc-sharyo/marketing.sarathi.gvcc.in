@@ -168,14 +168,6 @@ describe('migration 0025: research ledger and knowledge carry-overs', () => {
     const own = await createTestDatabase()
     try {
       const url = own.urlFor('migration')
-      const base = {
-        databaseUrl: url,
-        dir: new URL('../migrations', import.meta.url).pathname,
-        migrationsTable: 'pgmigrations',
-        migrationsSchema: 'public',
-        createSchema: false,
-        log: () => undefined,
-      }
       // Take 0035, 0034, 0033, 0032, 0031, 0030, 0029, 0028, 0027, 0026 and 0025 off, price two models, apply them again: only the sonnet rows gain a search price.
       await rollBackTo(url, 24)
       for (const [model, from] of [
