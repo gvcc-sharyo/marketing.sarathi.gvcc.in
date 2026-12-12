@@ -9,10 +9,11 @@ import {
   productImageUrls,
   sniffPhoto,
   packSizes,
+  photoHasAlpha,
   photoOrientation,
   stripPhotoMetadata,
 } from '../src/index.ts'
-import { GPS_MARK, makeJpeg, makePng, makeWebp, pngChunk } from './photo-fixtures.ts'
+import { GPS_MARK, makeJpeg, makePng, makeTransparentPng, makeWebp, pngChunk } from './photo-fixtures.ts'
 
 describe('sniffPhoto: the bytes decide the type, never the declaration', () => {
   it('reads the type and the size of a JPEG, a PNG and a WebP of each kind', () => {
@@ -474,5 +475,107 @@ describe('choosePhoto: the photo of the product the post is about, or none', () 
     expect(choosePhoto([photos[3]!], 'anything at all', 'd')).toBeNull()
     expect(choosePhoto([], 'Water Marks Remover')).toBeNull()
     expect(choosePhoto([{ id: 'x', subject: '1L' }], '1L bottle')).toBeNull()
+  })
+})
+
+describe('photoHasAlpha: transparency read from the format flags of the bytes', () => {
+  it('is true for a PNG with an alpha channel (colour type 4 or 6) and for one with a transparency chunk', () => {
+    expect(photoHasAlpha(makePng(800, 800, [], 6))).toBe(true)
+    expect(photoHasAlpha(makePng(800, 800, [], 4))).toBe(true)
+    expect(photoHasAlpha(makeTransparentPng(300))).toBe(true)
+    expect(
+      photoHasAlpha(makePng(800, 800, [{ type: 'tRNS', data: Buffer.from([0, 255, 0, 255, 0, 255]) }])),
+    ).toBe(true)
+    expect(
+      photoHasAlpha(
+        makePng(
+          800,
+          800,
+          [
+            { type: 'PLTE', data: Buffer.alloc(3) },
+            { type: 'tRNS', data: Buffer.from([0]) },
+          ],
+          3,
+        ),
+      ),
+    ).toBe(true)
+  })
+  it('is false for a plain PNG, a palette PNG without transparency, a JPEG and anything that is not a picture', () => {
+    expect(photoHasAlpha(makePng(800, 600))).toBe(false)
+    expect(photoHasAlpha(makePng(800, 600, [{ type: 'PLTE', data: Buffer.alloc(3) }], 3))).toBe(false)
+    expect(photoHasAlpha(makeJpeg(800, 600))).toBe(false)
+    expect(photoHasAlpha(Buffer.from('not a picture at all'))).toBe(false)
+    expect(photoHasAlpha(Buffer.alloc(0))).toBe(false)
+  })
+  it('reads a WebP by its alpha flag, its alpha chunk or its lossless alpha bit', () => {
+    expect(photoHasAlpha(makeWebp(800, 800, { alpha: true }))).toBe(true)
+    expect(photoHasAlpha(makeWebp(800, 800, { alpha: true, lossless: true }))).toBe(true)
+    expect(photoHasAlpha(makeWebp(800, 800, { alpha: true, lossless: true, extended: true }))).toBe(true)
+    expect(photoHasAlpha(makeWebp(800, 800))).toBe(false)
+    expect(photoHasAlpha(makeWebp(800, 800, { lossless: true }))).toBe(false)
+    expect(photoHasAlpha(makeWebp(800, 800, { exif: true }))).toBe(false)
+  })
+  it('works on the first bytes of a file and never throws on a cut one', () => {
+    const whole = makeTransparentPng(800)
+    expect(photoHasAlpha(whole.subarray(0, 64))).toBe(true)
+    for (const cut of [0, 1, 7, 12, 20, 26, 40]) {
+      expect(() => photoHasAlpha(whole.subarray(0, cut))).not.toThrow()
+      expect(() => photoHasAlpha(makeWebp(800, 800, { alpha: true }).subarray(0, cut))).not.toThrow()
+    }
+  })
+  it('keeps the alpha through the metadata strip: PNG and WebP, with their metadata removed', () => {
+    const png = stripPhotoMetadata(
+      makePng(800, 800, [{ type: 'tEXt', data: Buffer.from('Comment\0' + GPS_MARK) }], 6),
+      'image/png',
+    )!
+    expect(png.includes(Buffer.from(GPS_MARK))).toBe(false)
+    expect(photoHasAlpha(png)).toBe(true)
+    const trns = stripPhotoMetadata(
+      makePng(800, 800, [{ type: 'tRNS', data: Buffer.from([0, 255, 0, 255, 0, 255]) }]),
+      'image/png',
+    )!
+    expect(photoHasAlpha(trns)).toBe(true)
+    const webp = stripPhotoMetadata(makeWebp(800, 800, { alpha: true, exif: true, xmp: true }), 'image/webp')!
+    expect(webp.includes(Buffer.from(GPS_MARK))).toBe(false)
+    expect(photoHasAlpha(webp)).toBe(true)
+    expect(sniffPhoto(webp)).toEqual({ mime: 'image/webp', width: 800, height: 800 })
+    const lossless = stripPhotoMetadata(
+      makeWebp(800, 800, { alpha: true, lossless: true, exif: true }),
+      'image/webp',
+    )!
+    expect(photoHasAlpha(lossless)).toBe(true)
+  })
+})
+
+describe('choosePhoto: of two photos of the same product, the one with transparency', () => {
+  const plain = { id: 'plain', subject: 'Water Marks Remover 1L' }
+  const cut = { id: 'cut', subject: 'Water Marks Remover 1L', hasAlpha: true }
+  it('takes the cut-out whatever the order of the library', () => {
+    expect(choosePhoto([plain, cut], 'Water Marks Remover 1L')).toEqual({ id: 'cut', how: 'subject' })
+    expect(choosePhoto([cut, plain], 'Water Marks Remover 1L')).toEqual({ id: 'cut', how: 'subject' })
+  })
+  it("takes it over the writer's pick of the plain photo of the same product, and honours a pick of another product", () => {
+    expect(choosePhoto([plain, cut], 'Water Marks Remover 1L', 'plain')).toEqual({
+      id: 'cut',
+      how: 'subject',
+    })
+    expect(choosePhoto([plain, cut], 'Water Marks Remover 1L', 'cut')).toEqual({ id: 'cut', how: 'model' })
+    const other = { id: 'deg', subject: 'Degreaser' }
+    expect(choosePhoto([plain, cut, other], 'Water Marks Remover 1L and Degreaser', 'deg')).toEqual({
+      id: 'deg',
+      how: 'model',
+    })
+  })
+  it('never lets transparency win over the right product or the right size', () => {
+    const five = { id: 'five', subject: 'Water Marks Remover 5L', hasAlpha: true }
+    expect(choosePhoto([plain, five], 'Water Marks Remover 1L')?.id).toBe('plain')
+    const degreaser = { id: 'deg', subject: 'Degreaser', hasAlpha: true }
+    expect(choosePhoto([plain, degreaser], 'Water Marks Remover')?.id).toBe('plain')
+  })
+  it('is unchanged without any transparency: the first of equals, the more specific subject', () => {
+    const a = { id: 'a', subject: 'Degreaser' }
+    const b = { id: 'b', subject: 'Degreaser' }
+    expect(choosePhoto([a, b], 'degreaser')?.id).toBe('a')
+    expect(choosePhoto([plain, { ...cut, hasAlpha: false }], 'Water Marks Remover 1L')?.id).toBe('plain')
   })
 })
