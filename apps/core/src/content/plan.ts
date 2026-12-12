@@ -556,4 +556,5 @@ export async function startCreativeDirectorWithin(
 
 export const commentOf = (text: string): string => clip(text.trim(), COMMENT_MAX) ?? 'Write it again.'
 export const previousOf = (variants: readonly PostVariant[]): string =>
-  clip(variants.map((variant) => variant.caption).join('\n\n'), PREVIOUS_MAX) ?? '-'
+  // Variants that share their words (a picture-only change) show them once.
+  clip([...new Set(variants.map((variant) => variant.caption))].join('\n\n'), PREVIOUS_MAX) ?? '-'
