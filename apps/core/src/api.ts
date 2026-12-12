@@ -29,6 +29,7 @@ import { registerAgentReadRoutes, registerAgentRoutes } from './routes/agents.ts
 import { registerJobRoutes } from './routes/jobs.ts'
 import { registerAuditRoutes, type OwnerView } from './routes/audit.ts'
 import { registerHomeRoutes } from './routes/home.ts'
+import { registerMediaRoutes } from './routes/media.ts'
 import { registerStatusRoutes } from './routes/status.ts'
 import { registerUserRoutes } from './routes/users.ts'
 import { registerWorkerRoutes } from './routes/worker.ts'
@@ -135,6 +136,7 @@ export function createApi(
   registerOverdueRoutes(table, { pool: deps.pool, audit: deps.audit })
   const now = deps.now ?? (() => new Date())
   registerStatusRoutes(table, { pool: deps.pool })
+  registerMediaRoutes(table, { pool: deps.pool, secret: deps.secret, now })
   registerHomeRoutes(table, { pool: deps.pool, now })
   registerAgentReadRoutes(table, {
     pool: deps.pool,

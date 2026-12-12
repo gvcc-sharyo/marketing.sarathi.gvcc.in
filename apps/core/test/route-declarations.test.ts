@@ -86,7 +86,8 @@ describe('every route declares the access it needs (acceptance test 13, SEC-2)',
       .filter((r) => r.access.kind === 'public')
       .map((r) => `${r.method} ${r.path}`)
       .sort()
-    expect(open).toEqual(['post /invites/accept', 'post /invites/lookup'])
+    // The prepared post picture: its expiring, unguessable address is the credential (plan O12).
+    expect(open).toEqual(['get /media/:token', 'post /invites/accept', 'post /invites/lookup'])
   })
 
   it('declares the worker routes as worker and attempt, never public', () => {

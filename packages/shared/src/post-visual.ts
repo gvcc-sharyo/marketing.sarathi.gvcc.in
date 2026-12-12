@@ -1,3 +1,5 @@
+import { BOLD_RUNS, REGULAR_RUNS, type MetricRuns } from './text-metrics.ts'
+
 export type PostColours = { background: string; text: string; accent: string }
 export const DEFAULT_POST_COLOURS: PostColours = { background: '#14213d', text: '#ffffff', accent: '#fca311' }
 
@@ -19,8 +21,25 @@ const MARGIN = 90
 const HEADLINE_SIZE = 76
 const SUBLINE_SIZE = 40
 const NAME_SIZE = 34
-// A simple width rule: a character of these sans fonts is about this much of the font size wide.
-const CHAR_WIDTH = 0.56
+// The words are laid out with the real advance widths of the font that draws them (Liberation Sans, which has the
+// metrics of Arial and Helvetica; Noto Sans Devanagari for Hindi), read from the font files by
+// tools/font-metrics/generate.mjs (R165). A character the table lacks counts as this much of the font size.
+const UNKNOWN_WIDTH = 1
+const runWidth = (runs: MetricRuns, code: number): number | undefined => {
+  for (const [from, widths] of runs) {
+    const w = widths[code - from]
+    if (code >= from && w !== undefined) return w < 0 ? undefined : w / 10000
+  }
+  return undefined
+}
+
+// How wide `text` is at `size`, in the same units as `size`.
+export function textWidth(text: string, size: number, bold: boolean): number {
+  const runs = bold ? BOLD_RUNS : REGULAR_RUNS
+  let em = 0
+  for (const ch of text) em += runWidth(runs, ch.codePointAt(0) ?? 0) ?? UNKNOWN_WIDTH
+  return em * size
+}
 const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/
 
 const escapeXml = (text: string): string =>
@@ -33,19 +52,25 @@ const escapeXml = (text: string): string =>
 // eslint-disable-next-line no-control-regex
 const stripUnsafe = (text: string): string => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '')
 
-// Words on lines of at most `max` characters; a word longer than a line is cut.
-function wrap(text: string, max: number): string[] {
+// Words on lines at most `max` wide (at `size`, bold or not); a word wider than a line is cut.
+function wrap(text: string, max: number, size: number, bold: boolean): string[] {
+  const wide = (t: string) => textWidth(t, size, bold)
   const lines: string[] = []
   let line = ''
   for (let word of text.split(/\s+/).filter((w) => w !== '')) {
-    while (word.length > max) {
+    while (wide(word) > max && [...word].length > 1) {
       if (line !== '') lines.push(line)
-      lines.push(word.slice(0, max))
       line = ''
-      word = word.slice(max)
+      let cut = ''
+      for (const ch of word) {
+        if (cut !== '' && wide(cut + ch) > max) break
+        cut += ch
+      }
+      lines.push(cut)
+      word = word.slice(cut.length)
     }
     if (line === '') line = word
-    else if (line.length + 1 + word.length <= max) line += ' ' + word
+    else if (wide(line + ' ' + word) <= max) line += ' ' + word
     else {
       lines.push(line)
       line = word
@@ -53,6 +78,17 @@ function wrap(text: string, max: number): string[] {
   }
   if (line !== '') lines.push(line)
   return lines
+}
+
+// One line cut to at most `max` wide, with an ellipsis when it was cut.
+function clipLine(text: string, max: number, size: number, bold: boolean): string {
+  if (textWidth(text, size, bold) <= max) return text
+  let out = ''
+  for (const ch of text) {
+    if (textWidth(out + ch + '…', size, bold) > max) break
+    out += ch
+  }
+  return out.trimEnd() + '…'
 }
 
 const colour = (value: string | undefined, fallback: string): string =>
@@ -175,9 +211,8 @@ export function renderPostSvg(input: {
       input.aspect === 'portrait' ? 1350 : SIZE,
       isPostLayout(input.layout) ? input.layout : 'photo_band',
     )
-  const perLine = (size: number) => Math.floor(width / (size * CHAR_WIDTH))
-  const headline = wrap(stripUnsafe(input.headline), perLine(HEADLINE_SIZE))
-  const subline = wrap(stripUnsafe(input.subline ?? ''), perLine(SUBLINE_SIZE))
+  const headline = wrap(stripUnsafe(input.headline), width, HEADLINE_SIZE, true)
+  const subline = wrap(stripUnsafe(input.subline ?? ''), width, SUBLINE_SIZE, false)
   const family = 'Helvetica, Arial, sans-serif'
   const lineHeight = (size: number) => Math.round(size * 1.25)
 
@@ -196,7 +231,7 @@ export function renderPostSvg(input: {
     )
     y += lineHeight(SUBLINE_SIZE)
   }
-  const name = escapeXml(stripUnsafe(input.brandName).slice(0, 60))
+  const name = nameOf(input.brandName, NAME_SIZE, width)
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}" font-family="${family}">`,
     `<rect width="${SIZE}" height="${SIZE}" fill="${colours.background}"/>`,
@@ -279,9 +314,8 @@ function renderWithPhoto(
   const sublineSize = 32
   const nameSize = 30
   const width = SIZE - 2 * MARGIN
-  const perLine = (size: number) => Math.floor(width / (size * CHAR_WIDTH))
-  const headline = wrap(stripUnsafe(input.headline), perLine(headlineSize)).slice(0, 3)
-  const subline = wrap(stripUnsafe(input.subline ?? ''), perLine(sublineSize)).slice(0, 2)
+  const headline = wrap(stripUnsafe(input.headline), width, headlineSize, true).slice(0, 3)
+  const subline = wrap(stripUnsafe(input.subline ?? ''), width, sublineSize, false).slice(0, 2)
   const headlineEnd = 100 + (headline.length - 1) * 70
   const sublineEnd = subline.length === 0 ? headlineEnd : headlineEnd + 52 + (subline.length - 1) * 40
   const nameAt = sublineEnd + 64
@@ -298,7 +332,7 @@ function renderWithPhoto(
       `<text x="${MARGIN}" y="${top + headlineEnd + 52 + i * 40}" font-size="${sublineSize}" fill="${colours.text}" fill-opacity="0.9">${escapeXml(line)}</text>`,
     ),
   )
-  const name = escapeXml(stripUnsafe(input.brandName).slice(0, 60))
+  const name = nameOf(input.brandName, nameSize, width)
   if (photo.hasAlpha === true)
     return [
       `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${height}" viewBox="0 0 ${SIZE} ${height}" font-family="Helvetica, Arial, sans-serif">`,
@@ -330,7 +364,9 @@ type Words = { headline: string; subline?: string | null; brandName: string }
 const FAMILY = 'Helvetica, Arial, sans-serif'
 const open = (height: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${height}" viewBox="0 0 ${SIZE} ${height}" font-family="${FAMILY}">`
-const nameOf = (brandName: string, max = 60) => escapeXml(stripUnsafe(brandName).slice(0, max))
+// The brand's name, cut to the room it has (bold, as it is drawn).
+const nameOf = (brandName: string, size: number, room: number) =>
+  escapeXml(clipLine(stripUnsafe(brandName).slice(0, 60), room, size, true))
 const imageHref = (photo: PhotoInput) => `href="data:${photo.mediaType};base64,${photo.base64}"`
 
 // ---- A cut-out photo (transparent background): the card's own background shows, the photo is never cropped ----
@@ -394,7 +430,7 @@ function cutoutParts(
 function renderStudio(input: Words, colours: PostColours, photo: PhotoInput, height: number): string {
   const width = SIZE - 2 * MARGIN
   const size = 60
-  const lines = wrap(stripUnsafe(input.headline), Math.floor(width / (size * CHAR_WIDTH))).slice(0, 3)
+  const lines = wrap(stripUnsafe(input.headline), width, size, true).slice(0, 3)
   const textEnd = 150 + (lines.length - 1) * 72
   const panelY = textEnd + 60
   const panelH = height - panelY - 130
@@ -416,7 +452,7 @@ function renderStudio(input: Words, colours: PostColours, photo: PhotoInput, hei
           `<rect x="${MARGIN}" y="${panelY}" width="${width}" height="${panelH}" rx="28" fill="${colours.text}" fill-opacity="0.08"/>`,
           `<image clip-path="url(#panel)" x="${MARGIN}" y="${panelY}" width="${width}" height="${panelH}" preserveAspectRatio="xMidYMid meet" ${imageHref(photo)}/>`,
         ]),
-    `<text x="${MARGIN}" y="${height - 60}" font-size="30" font-weight="600" fill="${colours.accent}">${nameOf(input.brandName)}</text>`,
+    `<text x="${MARGIN}" y="${height - 60}" font-size="30" font-weight="600" fill="${colours.accent}">${nameOf(input.brandName, 30, width)}</text>`,
     `</svg>`,
   ].join('\n')
 }
@@ -428,8 +464,8 @@ function renderSplit(input: Words, colours: PostColours, photo: PhotoInput, heig
   const width = SIZE - x - 50
   const hSize = 46
   const sSize = 28
-  const headline = wrap(stripUnsafe(input.headline), Math.floor(width / (hSize * CHAR_WIDTH))).slice(0, 6)
-  const subline = wrap(stripUnsafe(input.subline ?? ''), Math.floor(width / (sSize * CHAR_WIDTH))).slice(0, 4)
+  const headline = wrap(stripUnsafe(input.headline), width, hSize, true).slice(0, 6)
+  const subline = wrap(stripUnsafe(input.subline ?? ''), width, sSize, false).slice(0, 4)
   const cover = coverBox(photo, half, height)
   const top = Math.round(
     height / 2 - ((headline.length - 1) * 58 + (subline.length > 0 ? 40 + subline.length * 38 : 0)) / 2,
@@ -455,7 +491,7 @@ function renderSplit(input: Words, colours: PostColours, photo: PhotoInput, heig
         ]),
     `<rect x="${x}" y="${top - 90}" width="100" height="10" fill="${colours.accent}"/>`,
     ...texts,
-    `<text x="${x}" y="${height - 60}" font-size="26" font-weight="600" fill="${colours.accent}">${nameOf(input.brandName)}</text>`,
+    `<text x="${x}" y="${height - 60}" font-size="26" font-weight="600" fill="${colours.accent}">${nameOf(input.brandName, 26, width)}</text>`,
     `</svg>`,
   ].join('\n')
 }
@@ -465,9 +501,8 @@ function renderPhotoOnly(input: Words, colours: PostColours, photo: PhotoInput, 
   const strip = 110
   const size = 34
   const room = SIZE - 2 * MARGIN - 300
-  const max = Math.floor(room / (size * CHAR_WIDTH))
   const clean = stripUnsafe(input.headline).replace(/\s+/g, ' ').trim()
-  const line = clean.length > max ? clean.slice(0, max - 1).trimEnd() + '…' : clean
+  const line = clipLine(clean, room, size, true)
   const cover = coverBox(photo, SIZE, height - strip)
   return [
     open(height),
@@ -479,7 +514,7 @@ function renderPhotoOnly(input: Words, colours: PostColours, photo: PhotoInput, 
           `<image clip-path="url(#above)" ${cover.x} ${cover.y} ${cover.w} ${cover.h} preserveAspectRatio="xMidYMid slice" ${imageHref(photo)}/>`,
         ]),
     `<text x="${MARGIN}" y="${height - 42}" font-size="${size}" font-weight="700" fill="${colours.text}">${escapeXml(line)}</text>`,
-    `<text x="${SIZE - MARGIN}" y="${height - 42}" font-size="24" font-weight="600" text-anchor="end" fill="${colours.accent}">${nameOf(input.brandName, 24)}</text>`,
+    `<text x="${SIZE - MARGIN}" y="${height - 42}" font-size="24" font-weight="600" text-anchor="end" fill="${colours.accent}">${nameOf(input.brandName, 24, 300)}</text>`,
     `</svg>`,
   ].join('\n')
 }

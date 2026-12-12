@@ -215,6 +215,7 @@ export {
   type PostLayout,
   coverBox,
   renderPostSvg,
+  textWidth,
   renderFinishedSvg,
   FINISHED_MAX_BASE64,
   type PhotoInput,
