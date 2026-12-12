@@ -1,0 +1,6 @@
+{
+  "source": "documentation shape, not recorded from the live platform",
+  "status": 400,
+  "headers": {},
+  "body": { "error": { "message": "Error validating access token", "type": "OAuthException", "code": 190 } }
+}

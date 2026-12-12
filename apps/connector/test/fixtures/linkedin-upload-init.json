@@ -1,0 +1,8 @@
+{
+  "source": "documentation shape, not recorded from the live platform",
+  "status": 200,
+  "headers": {},
+  "body": {
+    "value": { "uploadUrl": "https://www.linkedin.com/dms-uploads/abc", "image": "urn:li:image:C4D00AAA" }
+  }
+}

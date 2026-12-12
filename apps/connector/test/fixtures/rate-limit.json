@@ -1,0 +1,6 @@
+{
+  "source": "documentation shape, not recorded from the live platform",
+  "status": 429,
+  "headers": { "retry-after": "120" },
+  "body": { "message": "Too many requests" }
+}

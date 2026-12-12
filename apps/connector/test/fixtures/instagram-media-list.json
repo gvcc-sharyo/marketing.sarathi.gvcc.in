@@ -1,0 +1,15 @@
+{
+  "source": "documentation shape, not recorded from the live platform",
+  "status": 200,
+  "headers": {},
+  "body": {
+    "data": [
+      {
+        "id": "17900000000000001",
+        "caption": "The sent words",
+        "permalink": "https://www.instagram.com/p/AAA/",
+        "timestamp": "2026-12-14T04:30:00+0000"
+      }
+    ]
+  }
+}
