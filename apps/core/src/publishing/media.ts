@@ -1,4 +1,4 @@
-import { createHmac, createHash, timingSafeEqual } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { Resvg } from '@resvg/resvg-js'
 import type { PoolClient } from '@mkt/db'
@@ -77,37 +77,4 @@ export async function storePostMedia(client: PoolClient, brandId: string, media:
   return media.sha256
 }
 
-// The public address of a stored picture (Instagram fetches the image from an https address when the post is made,
-// plan O12): an unguessable token that names the brand, the picture and the moment it stops working. Used by the
-// real Instagram backend only.
-export const MEDIA_ADDRESS_MINUTES = 15
-
-const sign = (secret: string, body: string): string =>
-  createHmac('sha256', secret).update(`media-address:${body}`).digest('base64url')
-
-export function mediaAddress(input: {
-  brandId: string
-  sha256: string
-  expiresAt: Date
-  secret: string
-}): string {
-  const body = `${input.brandId}.${input.sha256}.${input.expiresAt.getTime()}`
-  return `${Buffer.from(body).toString('base64url')}.${sign(input.secret, body)}`
-}
-
-export function readMediaAddress(
-  token: string,
-  secret: string,
-  now: Date,
-): { brandId: string; sha256: string } | null {
-  const [encoded, signature, ...rest] = token.split('.')
-  if (encoded === undefined || signature === undefined || rest.length > 0) return null
-  const body = Buffer.from(encoded, 'base64url').toString('utf8')
-  const expected = Buffer.from(sign(secret, body))
-  const given = Buffer.from(signature)
-  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null
-  const [brandId, sha256, expires] = body.split('.')
-  if (brandId === undefined || sha256 === undefined || expires === undefined) return null
-  if (!/^[0-9a-f]{64}$/.test(sha256) || Number(expires) <= now.getTime()) return null
-  return { brandId, sha256 }
-}
+export { MEDIA_ADDRESS_MINUTES, mediaAddress, readMediaAddress } from '@mkt/shared'

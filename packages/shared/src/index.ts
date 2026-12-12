@@ -221,3 +221,5 @@ export {
   type PhotoInput,
   type PostColours,
 } from './post-visual.ts'
+
+export { MEDIA_ADDRESS_MINUTES, mediaAddress, mediaSecretOf, readMediaAddress } from './media-address.ts'

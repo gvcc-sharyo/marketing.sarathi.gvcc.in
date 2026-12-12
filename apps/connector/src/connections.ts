@@ -61,6 +61,9 @@ export function createConnections(deps: ConnectionDeps) {
       throw new ConnectError('no_adapter', 'This channel cannot be connected yet.')
     if (mode === 'standin' && !deps.config.allowStandIn)
       throw new ConnectError('not_allowed', 'Test connections are not allowed here.')
+    // The platform sends the person back here with a code: only to the platform's own address (the core's origin).
+    if (new URL(input.redirectUri).origin !== deps.config.publicOrigin)
+      throw new ConnectError('bad_redirect', 'That return address is not allowed.')
     const backend = deps.backendOf(mode, input.platform)
     const state = `${input.brandId}.${randomBytes(24).toString('base64url')}`
     const verifier = randomBytes(32).toString('base64url')
