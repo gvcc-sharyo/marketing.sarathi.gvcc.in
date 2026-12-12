@@ -99,6 +99,52 @@ export function sniffPhoto(bytes: Uint8Array): { mime: PhotoMime; width: number;
   return ok(size.width) && ok(size.height) ? { mime, ...size } : null
 }
 
+// ---- Transparency: read from the format flags, never by decoding ----
+
+// True when the file says it carries transparency: a PNG of colour type 4 or 6, or one with a tRNS chunk before its
+// pixels; a WebP with the VP8X alpha flag, an ALPH chunk or the lossless alpha bit. A cheap, deterministic check of
+// the flags (pixels are not read, so a picture that holds an alpha channel but is fully opaque counts as having
+// one). It reads only the start of the file, so the first 64 KB of a stored picture are enough.
+export function photoHasAlpha(bytes: Uint8Array): boolean {
+  try {
+    const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length)
+    const mime = kindOf(b)
+    if (mime === 'image/png') {
+      if (b.length < 26) return false
+      const colorType = b[25]!
+      if (colorType === 4 || colorType === 6) return true
+      let i = 8
+      while (i + 8 <= b.length) {
+        const type = ascii(b, i + 4, 4)
+        if (type === 'tRNS') return true
+        if (type === 'IDAT' || type === 'IEND') return false
+        i += 12 + u32be(b, i)
+      }
+      return false
+    }
+    if (mime === 'image/webp') {
+      let i = 12
+      while (i + 8 <= b.length) {
+        const type = ascii(b, i, 4)
+        const len = u32le(b, i + 4)
+        if (type === 'ALPH') return true
+        if (type === 'VP8X' && i + 9 <= b.length && (b[i + 8]! & 0x10) !== 0) return true
+        if (
+          type === 'VP8L' &&
+          i + 13 <= b.length &&
+          b[i + 8] === 0x2f &&
+          ((u32le(b, i + 9) >>> 28) & 1) === 1
+        )
+          return true
+        i += 8 + len + (len % 2)
+      }
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
 // ---- Metadata: removed by copying only what draws the picture ----
 
 // The EXIF Orientation of a JPEG (1 to 8; 1 when there is none or it cannot be read). It is the one tag kept, because
@@ -578,7 +624,7 @@ export function packSizes(text: string): string[] {
 // one of the same size, then the one with more words. The model's pick is honoured only when it is among those that
 // fit; with none, no photo.
 export function choosePhoto(
-  photos: readonly { id: string; subject: string }[],
+  photos: readonly { id: string; subject: string; hasAlpha?: boolean }[],
   text: string,
   preferredId?: string | null,
   priorityText = '',
@@ -591,6 +637,7 @@ export function choosePhoto(
       id: photo.id,
       tokens: subjectTokens(photo.subject),
       sizes: packSizes(photo.subject),
+      alpha: photo.hasAlpha === true ? 1 : 0,
     }))
     .filter((photo) => photo.tokens.length > 0 && photo.tokens.every((t) => words.has(t)))
     .filter(
@@ -605,8 +652,22 @@ export function choosePhoto(
       sameSize: photo.sizes.length > 0 && photo.sizes.some((z) => sizesNamed.includes(z)) ? 1 : 0,
     }))
   if (matches.length === 0) return null
-  if (preferredId != null && matches.some((m) => m.id === preferredId))
-    return { id: preferredId, how: 'model' }
+  if (preferredId != null && matches.some((m) => m.id === preferredId)) {
+    // The writer does not know which photos have transparency: when its pick has none and the library holds a cut-out
+    // of the very same product (the same words and sizes), the cut-out takes its place.
+    const picked = matches.find((m) => m.id === preferredId)!
+    const cutOut =
+      picked.alpha === 1
+        ? undefined
+        : matches.find(
+            (m) =>
+              m.alpha === 1 &&
+              m.tokens.length === picked.tokens.length &&
+              m.tokens.every((t) => picked.tokens.includes(t)) &&
+              m.sizes.join() === picked.sizes.join(),
+          )
+    return cutOut ? { id: cutOut.id, how: 'subject' } : { id: preferredId, how: 'model' }
+  }
   let best = matches[0]!
   for (const m of matches) {
     const better =
@@ -614,7 +675,9 @@ export function choosePhoto(
         ? m.inPriority > best.inPriority
         : m.sameSize !== best.sameSize
           ? m.sameSize > best.sameSize
-          : m.tokens.length > best.tokens.length
+          : m.alpha !== best.alpha
+            ? m.alpha > best.alpha
+            : m.tokens.length > best.tokens.length
     if (better) best = m
   }
   return { id: best.id, how: 'subject' }

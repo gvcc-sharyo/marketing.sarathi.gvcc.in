@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { PostVariant } from '@mkt/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { makeJpeg, makePng } from '../../../packages/shared/test/photo-fixtures.ts'
+import { makeJpeg, makePng, makeTransparentPng } from '../../../packages/shared/test/photo-fixtures.ts'
 import { planWeekFor } from '../src/content/plan.ts'
 import {
   COPYWRITER,
@@ -31,22 +31,29 @@ const DEGREASER = 'Heavy Duty Degreaser 1L cuts grease on engines and floors.'
 async function addPhoto(
   brandId: string,
   subject: string,
-  over: { status?: string; width?: number; pad?: number } = {},
+  over: { status?: string; width?: number; pad?: number; cutout?: boolean; alt?: string } = {},
 ): Promise<{ id: string; base64: string }> {
-  const bytes = makeJpeg(over.width ?? 800 + Math.floor(Math.random() * 400), 600, {
-    comment: subject + Math.random() + 'p'.repeat(over.pad ?? 0),
-  })
+  // A cut-out is a real RGBA PNG (its own size makes it differ from any other); the rest are JPEGs.
+  const side = 300 + Math.floor(Math.random() * 400)
+  const bytes = over.cutout
+    ? makeTransparentPng(side)
+    : makeJpeg(over.width ?? 800 + Math.floor(Math.random() * 400), 600, {
+        comment: subject + Math.random() + 'p'.repeat(over.pad ?? 0),
+      })
   const made = await w.q(
     `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source)
-     values ($1, $2, $3, $4, 'image/jpeg', 800, 600, $5, 'p', $6, $7, 'uploaded') returning id`,
+     values ($1, $2, $3, $4, $8, $9, $10, $5, 'p', $6, $7, 'uploaded') returning id`,
     [
       brandId,
       over.status ?? 'active',
       bytes,
       bytes.length,
       createHash('sha256').update(bytes).digest('hex'),
-      `A bottle of ${subject}`,
+      over.alt ?? `A bottle of ${subject}`,
       subject,
+      over.cutout ? 'image/png' : 'image/jpeg',
+      over.cutout ? side : 800,
+      over.cutout ? side : 600,
     ],
   )
   return { id: made[0].id as string, base64: bytes.toString('base64') }
@@ -250,6 +257,56 @@ describe('the picture of a post', () => {
     const post = await makePost(brandId, 0, twoVariants(water))
     const today = (await w.owner.request('GET', contentPath(brandId, '/today'))).json
     expect(today.cards.find((c: { itemId: string }) => c.itemId === post.itemId).warning).toBeNull()
+  })
+})
+
+describe('a cut-out photo (with transparency) of the product', () => {
+  it('is preferred to the plain photo of the same product, drawn whole on the background, with its own alt', async () => {
+    const { brandId, water } = await brandWithPlan()
+    const plain = await addPhoto(brandId, 'Water Marks Remover 1L', { alt: 'A bottle on a white background' })
+    const cut = await addPhoto(brandId, 'Water Marks Remover 1L', {
+      cutout: true,
+      alt: 'A one litre bottle of Water Marks Remover, cut out',
+    })
+    // Even when the writer names the plain photo, the cut-out of the same product is the one used.
+    const post = await makePost(brandId, 0, twoVariants(water, { photoId: plain.id }))
+    expect(post.provenance.visual).toMatchObject({ photo: true, photoId: cut.id, photoHow: 'subject' })
+    const svg = await svgOf(brandId, post.provenance)
+    expect(svg).toContain(`href="data:image/png;base64,${cut.base64}"`)
+    expect(svg).not.toContain(plain.base64)
+    expect(svg).toContain('preserveAspectRatio="xMidYMid meet"')
+    expect(svg).toContain('filter="url(#lift)"')
+    expect(svg).not.toContain('slice')
+    // The asset's alt text is the chosen photo's own words, nothing written into the code.
+    expect(post.payload.assets[0].alt).toBe('A one litre bottle of Water Marks Remover, cut out')
+    expect(JSON.stringify(post.payload)).not.toContain('white background')
+    // The other variant's picture is drawn on the same cut-out when someone looks at it.
+    const drawn = await w.owner.request(
+      'GET',
+      contentPath(brandId, `/${post.itemId}/versions/${post.versionId}/alternatives/0/picture`),
+    )
+    expect(drawn.status).toBe(200)
+    expect(drawn.text).toContain(`data:image/png;base64,${cut.base64}`)
+    expect(drawn.text).toContain('filter="url(#lift)"')
+  })
+
+  it('leaves a post on a plain photo exactly as it was, and takes the alt of that photo', async () => {
+    const { brandId, water } = await brandWithPlan()
+    const plain = await addPhoto(brandId, 'Water Marks Remover 1L', { alt: 'A bottle on a white background' })
+    const post = await makePost(brandId, 0, twoVariants(water))
+    const svg = await svgOf(brandId, post.provenance)
+    expect(svg).toContain(`href="data:image/jpeg;base64,${plain.base64}"`)
+    expect(svg).toContain('slice')
+    expect(svg).not.toContain('filter=')
+    expect(post.payload.assets[0].alt).toBe('A bottle on a white background')
+  })
+
+  it('never lets a cut-out of another product take the place of the product the post is about', async () => {
+    const { brandId, water } = await brandWithPlan()
+    const plain = await addPhoto(brandId, 'Water Marks Remover 1L')
+    await addPhoto(brandId, 'Heavy Duty Degreaser 1L', { cutout: true })
+    const post = await makePost(brandId, 0, twoVariants(water))
+    expect(post.provenance.visual.photoId).toBe(plain.id)
   })
 })
 

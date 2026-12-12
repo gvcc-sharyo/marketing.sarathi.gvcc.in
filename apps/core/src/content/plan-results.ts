@@ -268,8 +268,38 @@ const SCORE_NAMES: Record<(typeof SCORE_KEYS)[number], string> = {
 const reviewsText = (result: CreativeDirectorResult): string =>
   result.reviews.map((review) => `Variant ${review.index + 1}: ${review.note}`).join(' ')
 
+// A set of variants from a comment only about the picture: the words (caption, hashtags, call to action, headline and
+// subline) are the same in every variant, and at least one variant asks for a background or a layout (R163).
+export function isPictureOnlyRun(variants: readonly PostVariant[]): boolean {
+  if (variants.length === 0 || !variants.some((variant) => askedOf(variant.visualChange) !== null))
+    return false
+  const words = (variant: PostVariant) =>
+    JSON.stringify([
+      variant.caption,
+      variant.hashtags,
+      variant.callToAction,
+      variant.visual.headline,
+      variant.visual.subline,
+    ])
+  return variants.every((variant) => words(variant) === words(variants[0]!))
+}
+
+// The variant a picture-only run is made from when the reviewer named no usable winner: the best scored of those
+// that ask for a picture change (the others would leave the picture as it was); the first on a tie.
+function bestPictureVariant(variants: readonly PostVariant[], result: CreativeDirectorResult): number {
+  const total = (index: number) =>
+    SCORE_KEYS.reduce((sum, key) => sum + result.reviews.find((r) => r.index === index)!.scores[key], 0)
+  let best = -1
+  for (const [index, variant] of variants.entries()) {
+    if (askedOf(variant.visualChange) === null) continue
+    if (best === -1 || total(index) > total(best)) best = index
+  }
+  return best === -1 ? 0 : best
+}
+
 // Checked again here. With no winner, or a winner that no longer passes the code checks (a fact retired since), the
-// copywriter writes again with the director's notes. With a winner: one social_post item for the slot, its version
+// copywriter writes again with the director's notes (a picture-only run, whose words the owner has seen, picks a
+// variant instead of writing again). With a winner: one social_post item for the slot, its version
 // (the winner, with its alternatives and scores kept), the check results, and the version waits for approval.
 export function creativeDirectorResultHandler(deps: ContentDeps): ResultHandler {
   return async (client, ctx) => {
@@ -290,13 +320,25 @@ export function creativeDirectorResultHandler(deps: ContentDeps): ResultHandler 
         why,
       })
 
-    const winnerIndex = result.winner
-    if (winnerIndex === null)
-      return revise(`The reviewer found no variant good enough: ${result.reason} ${reviewsText(result)}`)
-    // A pick that is flagged (wording its facts do not support, unsafe, a second call to action) or scores under
-    // the pass mark is no winner: the post is written again with what the reviewer said about each variant.
-    if (winnerProblems(result.reviews.find((review) => review.index === winnerIndex)!).length > 0)
-      return revise(`The reviewer found no variant good enough. ${reviewsText(result)}`)
+    // A run that only changes the picture (R163) has the owner's own, already seen words in every variant, so the
+    // reviewer's verdict on the words is no reason to write them again: the post is made from one of the variants.
+    const pictureOnly = isPictureOnlyRun(input.variants)
+    let winnerIndex: number
+    if (result.winner === null) {
+      if (!pictureOnly)
+        return revise(`The reviewer found no variant good enough: ${result.reason} ${reviewsText(result)}`)
+      winnerIndex = bestPictureVariant(input.variants, result)
+    } else {
+      winnerIndex = result.winner
+      // A pick that is flagged (wording its facts do not support, unsafe, a second call to action) or scores under
+      // the pass mark is no winner: the post is written again with what the reviewer said about each variant. On a
+      // picture-only run the pick stands (unless it asks for no picture change, when the best that does is used).
+      if (winnerProblems(result.reviews.find((review) => review.index === winnerIndex)!).length > 0) {
+        if (!pictureOnly) return revise(`The reviewer found no variant good enough. ${reviewsText(result)}`)
+        if (askedOf(input.variants[winnerIndex]!.visualChange) === null)
+          winnerIndex = bestPictureVariant(input.variants, result)
+      }
+    }
     const winner = input.variants[winnerIndex]!
     const context = await checkContext(client, ctx.brandId, slot.channel, winner.factIds)
     const checks = postChecks(winner, context)

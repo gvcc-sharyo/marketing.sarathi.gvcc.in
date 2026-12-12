@@ -131,6 +131,9 @@ export interface PhotoInput {
   height?: number
   // EXIF orientation 1 to 8; 5 to 8 show the photo turned a quarter, so its width and height trade places.
   orientation?: number
+  // A cut-out: the file has transparency (its alpha channel), so it is drawn whole on the chosen background, with a
+  // shadow, instead of covering the frame. Read from the bytes by `photoHasAlpha`; absent or false is drawn as ever.
+  hasAlpha?: boolean
 }
 
 export function renderPostSvg(input: {
@@ -296,6 +299,17 @@ function renderWithPhoto(
     ),
   )
   const name = escapeXml(stripUnsafe(input.brandName).slice(0, 60))
+  if (photo.hasAlpha === true)
+    return [
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${height}" viewBox="0 0 ${SIZE} ${height}" font-family="Helvetica, Arial, sans-serif">`,
+      `<rect width="${SIZE}" height="${height}" fill="${colours.background}"/>`,
+      ...cutoutParts(photo, colours, { x: 0, y: 0, w: SIZE, h: top }),
+      `<rect x="0" y="${top}" width="${SIZE}" height="${bandHeight}" fill="${colours.background}"/>`,
+      `<rect x="${MARGIN}" y="${top + 36}" width="120" height="10" fill="${colours.accent}"/>`,
+      ...texts,
+      `<text x="${MARGIN}" y="${top + nameAt}" font-size="${nameSize}" font-weight="600" fill="${colours.accent}">${name}</text>`,
+      `</svg>`,
+    ].join('\n')
   const cover = coverBox(photo, SIZE, top)
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${height}" viewBox="0 0 ${SIZE} ${height}" font-family="Helvetica, Arial, sans-serif">`,
@@ -319,6 +333,62 @@ const open = (height: number) =>
 const nameOf = (brandName: string, max = 60) => escapeXml(stripUnsafe(brandName).slice(0, max))
 const imageHref = (photo: PhotoInput) => `href="data:${photo.mediaType};base64,${photo.base64}"`
 
+// ---- A cut-out photo (transparent background): the card's own background shows, the photo is never cropped ----
+
+// The photo as shown (EXIF orientations 5 to 8 trade width and height), fitted whole into `area`: about 80 percent of
+// the area's height (and never wider than 95 percent of its width), centred in it.
+export function cutoutBox(
+  photo: { width?: number; height?: number; orientation?: number },
+  area: { x: number; y: number; w: number; h: number },
+): { x: number; y: number; w: number; h: number } {
+  const turned = (photo.orientation ?? 1) >= 5 && (photo.orientation ?? 1) <= 8
+  const sw = turned ? photo.height : photo.width
+  const sh = turned ? photo.width : photo.height
+  const ratio = sw && sh && sw > 0 && sh > 0 ? sw / sh : 1
+  const h = Math.min(area.h * 0.8, (area.w * 0.95) / ratio)
+  const w = h * ratio
+  return {
+    x: Math.round(area.x + (area.w - w) / 2),
+    y: Math.round(area.y + (area.h - h) / 2),
+    w: Math.round(w),
+    h: Math.round(h),
+  }
+}
+
+// The drawing of a cut-out in `area`: a soft ground shadow at the foot of it (a cut-out usually keeps a little space
+// below the product, so the shadow sits a little above the bottom edge of the photo, not on it) and the photo with a soft shadow of its own. On a
+// pale background (where a white product would be lost) the photo also gets a thin darker outline.
+function cutoutParts(
+  photo: PhotoInput,
+  colours: PostColours,
+  area: { x: number; y: number; w: number; h: number },
+): string[] {
+  const box = cutoutBox(photo, area)
+  const pale = luminance(colours.background) > 0.35
+  const defs = [
+    `<filter id="lift" x="-20%" y="-10%" width="140%" height="135%" color-interpolation-filters="sRGB">`,
+    ...(pale
+      ? [
+          `<feMorphology in="SourceAlpha" operator="dilate" radius="2.5" result="rim"/>`,
+          `<feFlood flood-color="#1f2937" flood-opacity="0.55"/>`,
+          `<feComposite in2="rim" operator="in" result="outline"/>`,
+        ]
+      : []),
+    `<feGaussianBlur in="SourceAlpha" stdDeviation="12" result="soft"/>`,
+    `<feOffset in="soft" dx="0" dy="10" result="down"/>`,
+    `<feFlood flood-color="#000000" flood-opacity="${pale ? 0.35 : 0.5}"/>`,
+    `<feComposite in2="down" operator="in" result="shadow"/>`,
+    `<feMerge><feMergeNode in="shadow"/>${pale ? '<feMergeNode in="outline"/>' : ''}<feMergeNode in="SourceGraphic"/></feMerge>`,
+    `</filter>`,
+    `<filter id="ground" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="${Math.max(4, Math.round(box.h * 0.012))}"/></filter>`,
+  ].join('')
+  return [
+    `<defs>${defs}</defs>`,
+    `<ellipse cx="${box.x + Math.round(box.w / 2)}" cy="${box.y + Math.round(box.h * 0.92)}" rx="${Math.round(box.w * 0.3)}" ry="${Math.max(6, Math.round(box.h * 0.025))}" fill="#000000" fill-opacity="${pale ? 0.3 : 0.5}" filter="url(#ground)"/>`,
+    `<image x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" preserveAspectRatio="xMidYMid meet" filter="url(#lift)" ${imageHref(photo)}/>`,
+  ]
+}
+
 // Headline on top, the product centred below it like a studio card: the whole photo is shown (never cropped) on a
 // soft panel, the brand's name at the foot.
 function renderStudio(input: Words, colours: PostColours, photo: PhotoInput, height: number): string {
@@ -336,9 +406,16 @@ function renderStudio(input: Words, colours: PostColours, photo: PhotoInput, hei
       (line, i) =>
         `<text x="${MARGIN}" y="${150 + i * 72}" font-size="${size}" font-weight="700" fill="${colours.text}">${escapeXml(line)}</text>`,
     ),
-    `<clipPath id="panel"><rect x="${MARGIN}" y="${panelY}" width="${width}" height="${panelH}" rx="28"/></clipPath>`,
-    `<rect x="${MARGIN}" y="${panelY}" width="${width}" height="${panelH}" rx="28" fill="${colours.text}" fill-opacity="0.08"/>`,
-    `<image clip-path="url(#panel)" x="${MARGIN}" y="${panelY}" width="${width}" height="${panelH}" preserveAspectRatio="xMidYMid meet" ${imageHref(photo)}/>`,
+    ...(photo.hasAlpha === true
+      ? [
+          `<rect x="${MARGIN}" y="${panelY}" width="${width}" height="${panelH}" rx="28" fill="${colours.text}" fill-opacity="0.08"/>`,
+          ...cutoutParts(photo, colours, { x: MARGIN, y: panelY, w: width, h: panelH }),
+        ]
+      : [
+          `<clipPath id="panel"><rect x="${MARGIN}" y="${panelY}" width="${width}" height="${panelH}" rx="28"/></clipPath>`,
+          `<rect x="${MARGIN}" y="${panelY}" width="${width}" height="${panelH}" rx="28" fill="${colours.text}" fill-opacity="0.08"/>`,
+          `<image clip-path="url(#panel)" x="${MARGIN}" y="${panelY}" width="${width}" height="${panelH}" preserveAspectRatio="xMidYMid meet" ${imageHref(photo)}/>`,
+        ]),
     `<text x="${MARGIN}" y="${height - 60}" font-size="30" font-weight="600" fill="${colours.accent}">${nameOf(input.brandName)}</text>`,
     `</svg>`,
   ].join('\n')
@@ -370,8 +447,12 @@ function renderSplit(input: Words, colours: PostColours, photo: PhotoInput, heig
   return [
     open(height),
     `<rect width="${SIZE}" height="${height}" fill="${colours.background}"/>`,
-    `<clipPath id="left"><rect x="0" y="0" width="${half}" height="${height}"/></clipPath>`,
-    `<image clip-path="url(#left)" ${cover.x} ${cover.y} ${cover.w} ${cover.h} preserveAspectRatio="xMidYMid slice" ${imageHref(photo)}/>`,
+    ...(photo.hasAlpha === true
+      ? cutoutParts(photo, colours, { x: 0, y: 0, w: half, h: height })
+      : [
+          `<clipPath id="left"><rect x="0" y="0" width="${half}" height="${height}"/></clipPath>`,
+          `<image clip-path="url(#left)" ${cover.x} ${cover.y} ${cover.w} ${cover.h} preserveAspectRatio="xMidYMid slice" ${imageHref(photo)}/>`,
+        ]),
     `<rect x="${x}" y="${top - 90}" width="100" height="10" fill="${colours.accent}"/>`,
     ...texts,
     `<text x="${x}" y="${height - 60}" font-size="26" font-weight="600" fill="${colours.accent}">${nameOf(input.brandName)}</text>`,
@@ -391,8 +472,12 @@ function renderPhotoOnly(input: Words, colours: PostColours, photo: PhotoInput, 
   return [
     open(height),
     `<rect width="${SIZE}" height="${height}" fill="${colours.background}"/>`,
-    `<clipPath id="above"><rect x="0" y="0" width="${SIZE}" height="${height - strip}"/></clipPath>`,
-    `<image clip-path="url(#above)" ${cover.x} ${cover.y} ${cover.w} ${cover.h} preserveAspectRatio="xMidYMid slice" ${imageHref(photo)}/>`,
+    ...(photo.hasAlpha === true
+      ? cutoutParts(photo, colours, { x: 0, y: 0, w: SIZE, h: height - strip })
+      : [
+          `<clipPath id="above"><rect x="0" y="0" width="${SIZE}" height="${height - strip}"/></clipPath>`,
+          `<image clip-path="url(#above)" ${cover.x} ${cover.y} ${cover.w} ${cover.h} preserveAspectRatio="xMidYMid slice" ${imageHref(photo)}/>`,
+        ]),
     `<text x="${MARGIN}" y="${height - 42}" font-size="${size}" font-weight="700" fill="${colours.text}">${escapeXml(line)}</text>`,
     `<text x="${SIZE - MARGIN}" y="${height - 42}" font-size="24" font-weight="600" text-anchor="end" fill="${colours.accent}">${nameOf(input.brandName, 24)}</text>`,
     `</svg>`,

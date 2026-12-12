@@ -44,6 +44,8 @@ export interface PostPhoto {
   width: number
   height: number
   orientation: number
+  // A cut-out: the picture shows it whole on the chosen background (never cropped).
+  hasAlpha?: boolean
 }
 
 export interface ChosenPhoto {
@@ -54,7 +56,7 @@ export interface ChosenPhoto {
 // Which library photo a variant is about: the product its own words name, the model's suggestion honoured only
 // when that photo's product is named too. The text searched is the cited facts, the slot's topic and the picture words.
 export function choosePhotoFor(
-  library: readonly { id: string; subject: string }[],
+  library: readonly { id: string; subject: string; hasAlpha?: boolean }[],
   variant: {
     factIds: readonly string[]
     visual: { headline: string; subline: string | null }
@@ -95,6 +97,8 @@ export function renderPicture(input: {
             width: input.photo.width,
             height: input.photo.height,
             orientation: input.photo.orientation,
+            // Only a photo that has transparency says so: a plain photo's picture is drawn exactly as it always was.
+            ...(input.photo.hasAlpha === true ? { hasAlpha: true } : {}),
           },
           aspect: aspectOf(input.channel),
         }),

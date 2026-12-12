@@ -1,4 +1,9 @@
-import { copywriterInputSchema, creativeDirectorInputSchema, type CreativeDirectorInput } from '@mkt/shared'
+import {
+  copywriterInputSchema,
+  creativeDirectorInputSchema,
+  type CreativeDirectorInput,
+  type PostVariant,
+} from '@mkt/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { planWeekFor } from '../src/content/plan.ts'
 import {
@@ -397,6 +402,115 @@ describe('the Creative Director result', () => {
         [brandId, 'strategy_brief'],
       ),
     ).toHaveLength(0)
+  })
+
+  // R163: a comment only about the picture makes variants with the owner's words unchanged and a picture choice each.
+  // The director judges the words, which are the owner's own and already seen, so its verdict never rewrites them.
+  async function atDirectorPictureOnly(over: Partial<PostVariant>[] = [{}, {}, {}]) {
+    const made = await planned()
+    const backgrounds = ['light', 'navy', 'accent'] as const
+    const vs = over.map((extra, i) =>
+      variant([made.factId], {
+        visualChange: { background: backgrounds[i]!, layout: null },
+        ...extra,
+      }),
+    )
+    await w.reply(made.jobId, COPYWRITER, written(...vs))
+    const slot = await slotOf(made.brandId, made.slotId)
+    return { ...made, vs, directorJob: slot.job_id! }
+  }
+  const versionsOf = (brandId: string) =>
+    w.q(
+      `select v.provenance, v.payload_canonical from app.content_version v
+         join app.content_item i on i.id = v.content_item_id
+        where v.brand_id = $1 and i.kind = 'social_post'`,
+      [brandId],
+    )
+
+  it('makes the post from a picture-only set when the director picks none, with no new copywriter job', async () => {
+    const { brandId, vs, directorJob, slotId } = await atDirectorPictureOnly()
+    const copywriterJobs = (await w.jobsOf(brandId, COPYWRITER)).length
+    await w.reply(directorJob, DIRECTOR, reviewed(3, null))
+
+    expect(await slotOf(brandId, slotId)).toMatchObject({ state: 'awaiting_approval', attempt: 0 })
+    expect(await w.jobsOf(brandId, COPYWRITER)).toHaveLength(copywriterJobs)
+    const [version, ...rest] = await versionsOf(brandId)
+    expect(rest).toHaveLength(0)
+    expect(JSON.parse(version.payload_canonical).caption).toBe(vs[0]!.caption)
+    // The picture choice of the picked variant (the best scored: the first) is what the version is drawn on.
+    expect(version.provenance.visual.background).toBe('light')
+    expect(
+      version.provenance.alternatives.map((a: { variant: PostVariant }) => a.variant.visualChange),
+    ).toEqual([vs[1]!.visualChange, vs[2]!.visualChange])
+    const [stored] = await w.q('select svg from app.post_picture where sha256 = $1', [
+      version.provenance.pictureSha256,
+    ])
+    expect(stored.svg).toMatch(/^<svg /)
+  })
+
+  it('picks the best scored picture-only variant when there is no pick', async () => {
+    const { brandId, directorJob } = await atDirectorPictureOnly()
+    const review = reviewed(3, null, 3)
+    review.reviews[2]!.scores = { ...review.reviews[2]!.scores, clarity: 5, originality: 5 }
+    await w.reply(directorJob, DIRECTOR, review)
+    const [version] = await versionsOf(brandId)
+    expect(version.provenance.visual.background).toBe('accent')
+  })
+
+  it("keeps the reviewer's pick of a picture-only set even when the pick is flagged on its words", async () => {
+    const { brandId, directorJob, slotId } = await atDirectorPictureOnly()
+    const review = reviewed(3, 1)
+    review.reviews[1]!.unsupportedWording = true
+    review.reviews[1]!.scores.clarity = 2
+    await w.reply(directorJob, DIRECTOR, review)
+    expect(await slotOf(brandId, slotId)).toMatchObject({ state: 'awaiting_approval', attempt: 0 })
+    const [version] = await versionsOf(brandId)
+    expect(version.provenance.visual.background).toBe('navy')
+  })
+
+  it('still revises a picture-only set when the code checks fail, and sends the words once', async () => {
+    const { brandId, factId, vs, directorJob, slotId } = await atDirectorPictureOnly()
+    await w.addFact(brandId, 'Another fact so the brand keeps one.')
+    const retired = await w.owner.request('POST', w.api(brandId, `/facts/${factId}/retire`), { body: {} })
+    expect(retired.status, JSON.stringify(retired.json)).toBe(200)
+    await w.reply(directorJob, DIRECTOR, reviewed(3, null))
+    const slot = await slotOf(brandId, slotId)
+    expect(slot).toMatchObject({ state: 'in_production', attempt: 1 })
+    expect(await versionsOf(brandId)).toHaveLength(0)
+    const rewrite = (await w.jobsOf(brandId, COPYWRITER)).find((j) => j.jobId === slot.job_id)!
+    expect(copywriterInputSchema.parse(rewrite.input).change!.previous).toBe(vs[0]!.caption)
+  })
+
+  it('still revises when no variant asks for a picture change, even with identical words', async () => {
+    const { brandId, directorJob, slotId } = await atDirectorPictureOnly([
+      { visualChange: null },
+      { visualChange: { background: null, layout: null } },
+      { visualChange: null },
+    ])
+    await w.reply(directorJob, DIRECTOR, reviewed(3, null))
+    expect(await slotOf(brandId, slotId)).toMatchObject({ state: 'in_production', attempt: 1 })
+    expect(await versionsOf(brandId)).toHaveLength(0)
+  })
+
+  it('still revises when the words differ, even if the variants ask for pictures', async () => {
+    const { brandId, directorJob, slotId } = await atDirectorPictureOnly([
+      {},
+      { caption: 'Coated once, shining for years.' },
+      {},
+    ])
+    await w.reply(directorJob, DIRECTOR, reviewed(3, null))
+    expect(await slotOf(brandId, slotId)).toMatchObject({ state: 'in_production', attempt: 1 })
+    expect(await versionsOf(brandId)).toHaveLength(0)
+  })
+
+  it('shows the previous words once when the variants all have the same words', async () => {
+    const { brandId, jobId, slotId, factId } = await planned()
+    await w.addRule(brandId, 'forbidden_word', 'cheapest')
+    const same = variant([factId], { caption: 'The cheapest, take 1.' })
+    await w.reply(jobId, COPYWRITER, written(same, { ...same }))
+    const slot = await slotOf(brandId, slotId)
+    const rewrite = (await w.jobsOf(brandId, COPYWRITER)).find((j) => j.jobId === slot.job_id)!
+    expect(copywriterInputSchema.parse(rewrite.input).change!.previous).toBe('The cheapest, take 1.')
   })
 
   it('reads its input from the job, which is the survivors', async () => {

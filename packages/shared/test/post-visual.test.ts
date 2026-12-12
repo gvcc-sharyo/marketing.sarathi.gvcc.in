@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
   contrastRatio,
@@ -6,6 +7,8 @@ import {
   coloursFor,
   isPostBackground,
   isPostLayout,
+  type PostBackground,
+  type PostLayout,
   POST_BACKGROUNDS,
   POST_LAYOUTS,
   renderFinishedSvg,
@@ -398,5 +401,238 @@ describe('picture backgrounds and layouts', () => {
     expect(visualChangeSchema.safeParse({ background: 'purple', layout: null }).success).toBe(false)
     expect(visualChangeSchema.safeParse({ background: null, layout: 'free text' }).success).toBe(false)
     expect(visualChangeSchema.safeParse({ background: null, layout: null, extra: 1 }).success).toBe(false)
+  })
+})
+
+// What a picture on a photo without transparency looked like before cut-outs existed: pinned by hash so that no
+// existing picture changes (a post's picture is stored by the hash of its text).
+describe('a photo without transparency is drawn exactly as before', () => {
+  const photos = [
+    { mediaType: 'image/png' as const, base64: 'iVBORw0KGgo=', width: 800, height: 600 },
+    {
+      mediaType: 'image/jpeg' as const,
+      base64: '/9j/4AAQSkZJRg==',
+      width: 900,
+      height: 1200,
+      orientation: 6,
+    },
+  ]
+  const PINNED: [string, string][] = [
+    ['0-square-brand-photo_band', '5760eb4660ac2d06'],
+    ['0-square-brand-studio', '9ca0f8b2d0ba8c40'],
+    ['0-square-brand-split', 'de19d14c36e729f7'],
+    ['0-square-brand-photo_only', 'bd96ad2d3ead6d6e'],
+    ['0-square-light-photo_band', 'd496cfcb62abf296'],
+    ['0-square-light-studio', '83dfc9dcd22bd7ff'],
+    ['0-square-light-split', 'cb9d63e9046524c7'],
+    ['0-square-light-photo_only', 'a16b75f64a80320d'],
+    ['0-square-accent-photo_band', '6f77632eb65e78e2'],
+    ['0-square-accent-studio', 'c62def00d12689d0'],
+    ['0-square-accent-split', '4b749aab96ad7921'],
+    ['0-square-accent-photo_only', '6183f53f8969d36e'],
+    ['0-square-navy-photo_band', '312d4c5d7e6a216d'],
+    ['0-square-navy-studio', 'ef4001919d5bad91'],
+    ['0-square-navy-split', 'a5fa4a1b91495d44'],
+    ['0-square-navy-photo_only', 'f1e82cf571c04c58'],
+    ['0-portrait-brand-photo_band', '1c52f35d996cf525'],
+    ['0-portrait-brand-studio', '9e7b9ee37674f89d'],
+    ['0-portrait-brand-split', '6f8946c642d89165'],
+    ['0-portrait-brand-photo_only', '5e07d6d57a815e72'],
+    ['0-portrait-light-photo_band', '6756b5d9dcbf9096'],
+    ['0-portrait-light-studio', '8672a5873a5966df'],
+    ['0-portrait-light-split', '2c6e3d904f46072e'],
+    ['0-portrait-light-photo_only', 'd0ab59fc5a5a00aa'],
+    ['0-portrait-accent-photo_band', '6432898a356b919f'],
+    ['0-portrait-accent-studio', 'c66907c65b7ae271'],
+    ['0-portrait-accent-split', '644f56e91c0314a8'],
+    ['0-portrait-accent-photo_only', '369585790d11fd8e'],
+    ['0-portrait-navy-photo_band', 'f4dbf8f85b092a79'],
+    ['0-portrait-navy-studio', 'fdef1a8a9626b413'],
+    ['0-portrait-navy-split', 'dca186d951a6fddf'],
+    ['0-portrait-navy-photo_only', 'c37ee3e846e39222'],
+    ['1-square-brand-photo_band', '0bd6218420f4ba5c'],
+    ['1-square-brand-studio', '6754fcf31584b62a'],
+    ['1-square-brand-split', '927670b5219b35b2'],
+    ['1-square-brand-photo_only', 'be50e891bf2cf62e'],
+    ['1-square-light-photo_band', 'c1d1a24702c25ee9'],
+    ['1-square-light-studio', '909918e62867ee37'],
+    ['1-square-light-split', '655ca454db36c784'],
+    ['1-square-light-photo_only', 'b6901f4354da8d61'],
+    ['1-square-accent-photo_band', '79110b58356d60b0'],
+    ['1-square-accent-studio', 'cc2cde3b986b75e6'],
+    ['1-square-accent-split', 'b6b9f58a36036640'],
+    ['1-square-accent-photo_only', 'c88b5cad2734874d'],
+    ['1-square-navy-photo_band', '478d188dfc1ac667'],
+    ['1-square-navy-studio', '3af8638468d9132d'],
+    ['1-square-navy-split', '253b00bd406e4fb8'],
+    ['1-square-navy-photo_only', '7853cebe823e0906'],
+    ['1-portrait-brand-photo_band', 'ac2b70e74b27b770'],
+    ['1-portrait-brand-studio', '71f82f52ff6c92c9'],
+    ['1-portrait-brand-split', '7fdf5317d4e807a9'],
+    ['1-portrait-brand-photo_only', 'aaad4a3ce170152a'],
+    ['1-portrait-light-photo_band', 'd0a191fcc1ec5d03'],
+    ['1-portrait-light-studio', '3d27bd343f46a3c9'],
+    ['1-portrait-light-split', '8f8964ddceae306a'],
+    ['1-portrait-light-photo_only', 'f165ca17eb29601b'],
+    ['1-portrait-accent-photo_band', '8bbcbcb9ad868524'],
+    ['1-portrait-accent-studio', 'ec6d14ca38c1a5d7'],
+    ['1-portrait-accent-split', '51b3a9c70b3ab583'],
+    ['1-portrait-accent-photo_only', '79a853515b3c0b67'],
+    ['1-portrait-navy-photo_band', 'ef8d5420065b5797'],
+    ['1-portrait-navy-studio', '33dc5db1a4f392a7'],
+    ['1-portrait-navy-split', '116833d77c470df9'],
+    ['1-portrait-navy-photo_only', '3231db7c8577c4db'],
+  ]
+  const pinned = new Map(PINNED)
+  const draw = (
+    photoIndex: number,
+    aspect: 'square' | 'portrait',
+    background: PostBackground,
+    layout: PostLayout,
+    extra = {},
+  ) =>
+    createHash('sha256')
+      .update(
+        renderPostSvg({
+          headline: 'Five year warranty on the film',
+          subline: 'Made to last',
+          brandName: 'Aztek & Co',
+          photo: { ...photos[photoIndex]!, ...extra },
+          aspect,
+          background,
+          layout,
+        }),
+      )
+      .digest('hex')
+      .slice(0, 16)
+  it('keeps the hash of every photo, aspect, background and layout', () => {
+    expect(PINNED).toHaveLength(64)
+    for (const [photoIndex] of photos.entries())
+      for (const aspect of ['square', 'portrait'] as const)
+        for (const background of POST_BACKGROUNDS)
+          for (const layout of POST_LAYOUTS) {
+            const key = `${photoIndex}-${aspect}-${background}-${layout}`
+            expect(draw(photoIndex, aspect, background, layout), key).toBe(pinned.get(key))
+            expect(draw(photoIndex, aspect, background, layout, { hasAlpha: false }), key).toBe(
+              pinned.get(key),
+            )
+          }
+  })
+})
+
+describe('a photo with transparency (a cut-out) is drawn on the chosen background', () => {
+  const photo = {
+    mediaType: 'image/png' as const,
+    base64: 'iVBORw0KGgo=',
+    width: 800,
+    height: 800,
+    hasAlpha: true,
+  }
+  const words = { headline: 'Five year warranty', subline: 'On the film', brandName: 'Aztek & Co' }
+  const imageBox = (svg: string) => {
+    const m = /<image x="(-?\d+)" y="(-?\d+)" width="(\d+)" height="(\d+)"/.exec(svg)
+    expect(m, svg).not.toBeNull()
+    return { x: Number(m![1]), y: Number(m![2]), w: Number(m![3]), h: Number(m![4]) }
+  }
+  const cases = POST_BACKGROUNDS.flatMap((background) =>
+    POST_LAYOUTS.flatMap((layout) =>
+      (['square', 'portrait'] as const).map((aspect) => [background, layout, aspect] as const),
+    ),
+  )
+
+  it.each(cases)(
+    '%s %s %s: well formed, the photo once, whole and inside the frame, on the background',
+    (background, layout, aspect) => {
+      const svg = renderPostSvg({
+        ...words,
+        photo,
+        aspect,
+        layout,
+        background,
+        colours: DEFAULT_POST_COLOURS,
+      })
+      const frameH = aspect === 'portrait' ? 1350 : 1080
+      expect(wellFormed(svg), svg).toBe(true)
+      expect(svg.match(/<image /g)).toHaveLength(1)
+      // Never cropped: shown whole (meet), never sliced, never clipped to the band area.
+      expect(svg).toContain('preserveAspectRatio="xMidYMid meet"')
+      expect(svg).not.toContain('slice')
+      expect(svg).not.toContain('url(#above)')
+      expect(svg).not.toContain('url(#left)')
+      const box = imageBox(svg)
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.y).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.w).toBeLessThanOrEqual(1080)
+      expect(box.y + box.h).toBeLessThanOrEqual(frameH)
+      expect(box.w / box.h).toBeCloseTo(1, 1)
+      // The chosen background is the card behind it, and the lift (shadow) is on the photo.
+      expect(svg).toContain(
+        `<rect width="1080" height="${frameH}" fill="${coloursFor(DEFAULT_POST_COLOURS, background).background}"/>`,
+      )
+      expect(svg).toContain('filter="url(#lift)"')
+      expect(svg).toContain('<ellipse')
+      expect(svg).toContain('Aztek &amp; Co')
+      expect(svg).not.toMatch(/<script|onload|url\(http/i)
+    },
+  )
+
+  it('photo_band: about 80 percent of the area above the band, centred, clear of the words', () => {
+    for (const aspect of ['square', 'portrait'] as const) {
+      const svg = renderPostSvg({ ...words, photo, aspect, layout: 'photo_band' })
+      const top = Number(/<rect x="0" y="(\d+)" width="1080" height="\d+" fill="#14213d"\/>/.exec(svg)![1])
+      const box = imageBox(svg)
+      expect(box.h).toBeGreaterThan(top * 0.74)
+      expect(box.h).toBeLessThanOrEqual(Math.round(top * 0.8))
+      expect(box.y + box.h).toBeLessThanOrEqual(top)
+      expect(box.x + box.w / 2).toBe(540)
+      expect(Math.abs(box.y + box.h / 2 - top / 2)).toBeLessThanOrEqual(2)
+    }
+  })
+
+  it('split: inside the left half; studio: inside the panel; photo_only: above the foot strip', () => {
+    expect(
+      imageBox(renderPostSvg({ ...words, photo, layout: 'split' })).x +
+        imageBox(renderPostSvg({ ...words, photo, layout: 'split' })).w,
+    ).toBeLessThanOrEqual(540)
+    const studio = renderPostSvg({ ...words, photo, layout: 'studio', aspect: 'portrait' })
+    const panel = /<rect x="90" y="(\d+)" width="900" height="(\d+)" rx="28"/.exec(studio)!
+    const box = imageBox(studio)
+    expect(box.y).toBeGreaterThanOrEqual(Number(panel[1]))
+    expect(box.y + box.h).toBeLessThanOrEqual(Number(panel[1]) + Number(panel[2]))
+    const only = renderPostSvg({ ...words, photo, layout: 'photo_only' })
+    expect(imageBox(only).y + imageBox(only).h).toBeLessThanOrEqual(1080 - 110)
+  })
+
+  it('keeps the shape of a photo that is not square, and swaps width and height for a turned one', () => {
+    const wide = imageBox(
+      renderPostSvg({ ...words, photo: { ...photo, width: 1200, height: 600 }, layout: 'photo_only' }),
+    )
+    expect(wide.w / wide.h).toBeCloseTo(2, 1)
+    expect(wide.x + wide.w).toBeLessThanOrEqual(1080)
+    const turned = imageBox(
+      renderPostSvg({
+        ...words,
+        photo: { ...photo, mediaType: 'image/jpeg', width: 1200, height: 600, orientation: 6 },
+        layout: 'photo_only',
+      }),
+    )
+    expect(turned.w / turned.h).toBeCloseTo(0.5, 1)
+  })
+
+  it('on a pale background the photo gets a darker outline and shadow, so a white bottle still reads', () => {
+    const light = renderPostSvg({ ...words, photo, background: 'light' })
+    expect(light).toContain('<feMorphology')
+    const navy = renderPostSvg({ ...words, photo, background: 'navy' })
+    expect(navy).not.toContain('<feMorphology')
+    expect(navy).toContain('<feGaussianBlur')
+  })
+
+  it('is different from the same photo without transparency, and without a photo it is the text card', () => {
+    const plain = renderPostSvg({ ...words, photo: { ...photo, hasAlpha: false }, background: 'light' })
+    expect(plain).toContain('slice')
+    expect(plain).not.toContain('filter=')
+    expect(renderPostSvg({ ...words, photo, background: 'light' })).not.toBe(plain)
+    expect(renderPostSvg({ ...words, photo: { ...photo, base64: 'not base64 !' } })).not.toContain('<image')
+    expect(renderPostSvg({ ...words, photo: null })).not.toContain('<image')
   })
 })
