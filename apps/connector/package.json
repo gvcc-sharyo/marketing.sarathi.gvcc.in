@@ -1,0 +1,19 @@
+{
+  "name": "@mkt/connector",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@mkt/db": "*",
+    "@mkt/shared": "*",
+    "express": "5.2.1",
+    "zod": "4.5.4"
+  },
+  "devDependencies": {
+    "@mkt/test-support": "*",
+    "@types/express": "5.0.6"
+  }
+}
