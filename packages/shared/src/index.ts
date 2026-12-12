@@ -115,6 +115,7 @@ export {
   type PhotoMime,
   packSizes,
   photoOrientation,
+  photoHasAlpha,
 } from './photo.ts'
 export { planSlotSchema, planWeek, replanWeek, type PlanSlot } from './content-plan.ts'
 export { pausedDays, respectPauseDates, type PausedDays } from './pause-dates.ts'

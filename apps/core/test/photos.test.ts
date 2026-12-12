@@ -1,6 +1,13 @@
 import { createHash } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { GPS_MARK, makeJpeg, makePng, makeWebp } from '../../../packages/shared/test/photo-fixtures.ts'
+import {
+  GPS_MARK,
+  makeJpeg,
+  makePng,
+  makeTransparentPng,
+  makeWebp,
+} from '../../../packages/shared/test/photo-fixtures.ts'
+import { photoHasAlpha } from '@mkt/shared'
 import { contentWorld, type ContentWorld } from './content-support.ts'
 import { viewerOf } from './post-support.ts'
 
@@ -80,6 +87,48 @@ describe('adding a photo', () => {
     expect(audit).toHaveLength(2)
     expect(audit[0].detail).toMatchObject({ source: 'uploaded', mime: 'image/png' })
     expect(JSON.stringify(audit)).not.toMatch(/iVBOR|base64/)
+  })
+
+  it('keeps the transparency of a cut-out PNG or WebP through the whole pipeline, and says so in the list', async () => {
+    const { brandId } = await w.fresh({ team: true })
+    const png = makeTransparentPng(800)
+    const made = await upload(w.owner, brandId, png, {
+      type: 'image/png',
+      name: 'bottle-cutout.png',
+      subject: 'Water Marks Remover 1L',
+      alt: 'A one litre bottle with a dark label',
+    })
+    expect(made.status, JSON.stringify(made.json)).toBe(201)
+    expect(made.json.photo).toMatchObject({ mime: 'image/png', width: 800, height: 800, transparent: true })
+    const webp = await upload(w.owner, brandId, makeWebp(800, 800, { alpha: true, exif: true }), {
+      type: 'image/webp',
+      name: 'cutout.webp',
+      subject: 'Water Marks Remover 1L',
+    })
+    expect(webp.status, JSON.stringify(webp.json)).toBe(201)
+    expect(webp.json.photo).toMatchObject({ mime: 'image/webp', transparent: true })
+    const plain = await upload(w.owner, brandId, makeJpeg(900, 700), { subject: 'Degreaser' })
+    expect(plain.json.photo.transparent).toBe(false)
+    const stored = await w.q(
+      'select id, bytes from app.brand_photo where brand_id = $1 and id = any($2::uuid[])',
+      [brandId, [made.json.photo.id, webp.json.photo.id]],
+    )
+    expect(stored).toHaveLength(2)
+    for (const row of stored) expect(photoHasAlpha(row.bytes as Buffer), row.id).toBe(true)
+    // The served file is the stored bytes: the transparent picture comes back transparent.
+    const file = await w.owner.request('GET', `${base(brandId)}/${made.json.photo.id}/file`)
+    expect(file.status).toBe(200)
+    expect(file.headers.get('content-type')).toBe('image/png')
+    const listed = await w.owner.request('GET', base(brandId))
+    expect(
+      Object.fromEntries(
+        listed.json.photos.map((p: { id: string; transparent: boolean }) => [p.id, p.transparent]),
+      ),
+    ).toEqual({
+      [made.json.photo.id]: true,
+      [webp.json.photo.id]: true,
+      [plain.json.photo.id]: false,
+    })
   })
 
   it('believes the bytes, never the declared type or the file name', async () => {

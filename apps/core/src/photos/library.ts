@@ -9,6 +9,7 @@ import {
   PHOTO_MAX_LIVE,
   PHOTO_MAX_STORED,
   photoUrlProblem,
+  photoHasAlpha,
   photoOrientation,
   sniffPhoto,
   stripPhotoMetadata,
@@ -44,6 +45,8 @@ export interface PhotoView {
   width: number
   height: number
   sizeBytes: number
+  // The file carries transparency (a cut-out): read from the format flags of its bytes, never stored.
+  transparent: boolean
   source: 'uploaded' | 'imported'
   sourceHost: string | null
   sourceUrl: string | null
@@ -70,12 +73,16 @@ interface PhotoRow {
   width: number
   height: number
   size_bytes: number
+  // The first bytes of the file: enough to read its format flags.
+  head: Buffer
   source: PhotoView['source']
   source_host: string | null
   source_url: string | null
   created_at: Date
 }
-const COLUMNS = `id, kind, status, title, alt, subject, mime, width, height, size_bytes, source, source_host, source_url, created_at`
+// `head` is the start of the file (64 KB), which holds every flag `photoHasAlpha` reads: the pictures are not loaded whole.
+export const HEAD_BYTES = 65_536
+const COLUMNS = `id, kind, status, title, alt, subject, mime, width, height, size_bytes, substring(bytes from 1 for ${HEAD_BYTES}) as head, source, source_host, source_url, created_at`
 const viewOf = (r: PhotoRow): PhotoView => ({
   id: r.id,
   kind: r.kind,
@@ -87,6 +94,7 @@ const viewOf = (r: PhotoRow): PhotoView => ({
   width: r.width,
   height: r.height,
   sizeBytes: r.size_bytes,
+  transparent: photoHasAlpha(r.head),
   source: r.source,
   sourceHost: r.source_host,
   sourceUrl: r.source_url,
@@ -881,6 +889,8 @@ export interface LibraryPhoto {
   mime: PhotoMime
   width: number
   height: number
+  // A cut-out (the file has transparency): of two photos of one product, the choice prefers it.
+  hasAlpha: boolean
 }
 
 // The photos in force, oldest first: what the writers are told (no bytes).
@@ -892,12 +902,13 @@ export async function activePhotos(client: PoolClient, brandId: string): Promise
     mime: PhotoMime
     width: number
     height: number
+    head: Buffer
   }>(
-    `select id, subject, alt, mime, width, height from app.brand_photo
+    `select id, subject, alt, mime, width, height, substring(bytes from 1 for ${HEAD_BYTES}) as head from app.brand_photo
       where brand_id = $1 and status = 'active' and kind = 'photo' order by created_at, id`,
     [brandId],
   )
-  return found.rows
+  return found.rows.map(({ head, ...photo }) => ({ ...photo, hasAlpha: photoHasAlpha(head) }))
 }
 
 // One photo of this brand as a picture needs it (its bytes as base64, its size and EXIF orientation). A photo that is
@@ -916,6 +927,8 @@ export async function photoForPicture(
   width: number
   height: number
   orientation: number
+  // The file has transparency (a cut-out): the picture draws it whole on the chosen background.
+  hasAlpha: boolean
 } | null> {
   const found = await client.query<{
     id: string
@@ -941,6 +954,7 @@ export async function photoForPicture(
         width: row.width,
         height: row.height,
         orientation: photoOrientation(row.bytes),
+        hasAlpha: photoHasAlpha(row.bytes.subarray(0, HEAD_BYTES)),
       }
     : null
 }
