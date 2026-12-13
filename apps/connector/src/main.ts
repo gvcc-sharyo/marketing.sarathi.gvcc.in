@@ -1,26 +1,14 @@
 import { createPool } from '@mkt/db'
 import { loadConnectorConfig } from './config.ts'
 import { createLog } from './logger.ts'
-import { backendFor } from './adapters/registry.ts'
-import { createCommands, mountCommandRoutes } from './commands.ts'
-import { createConnections } from './connections.ts'
-import { createConnectorApp, listen } from './server.ts'
-import { createTokenStore } from './token-store.ts'
+import { buildConnector } from './build.ts'
+import { listen } from './server.ts'
 
 const config = loadConnectorConfig(process.env)
 const log = createLog()
 const pool = createPool(config.databaseUrl)
 pool.on('error', (error) => log('database_error', {}, error))
-const tokens = createTokenStore(config.masterKey)
-const backendOf = (mode: 'real' | 'standin', platform: 'instagram' | 'facebook' | 'linkedin') =>
-  backendFor(mode, platform, config)
-const connections = createConnections({ pool, config, tokens, backendOf, now: () => new Date(), log })
-const commands = createCommands({ pool, config, tokens, backendOf, connections, now: () => new Date(), log })
-const app = createConnectorApp({
-  secret: config.connectorSecret,
-  log,
-  mount: (router) => mountCommandRoutes(router, commands, connections, log),
-})
+const { app, connections } = buildConnector({ config, pool, log })
 // Real connections are renewed ahead of expiry: a look every minute.
 const refreshTimer = setInterval(() => {
   connections.refreshDue().catch((error) => log('refresh_tick_failed', {}, error))

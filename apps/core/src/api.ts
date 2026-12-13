@@ -29,7 +29,10 @@ import { registerAgentReadRoutes, registerAgentRoutes } from './routes/agents.ts
 import { registerJobRoutes } from './routes/jobs.ts'
 import { registerAuditRoutes, type OwnerView } from './routes/audit.ts'
 import { registerHomeRoutes } from './routes/home.ts'
+import { registerConnectionRoutes } from './routes/connections.ts'
 import { registerMediaRoutes } from './routes/media.ts'
+import { unavailableConnector, type ConnectorPort } from './publishing/connector-port.ts'
+import { mediaSecretOf } from '@mkt/shared'
 import { registerStatusRoutes } from './routes/status.ts'
 import { registerUserRoutes } from './routes/users.ts'
 import { registerWorkerRoutes } from './routes/worker.ts'
@@ -61,6 +64,12 @@ export interface ApiDeps {
   // The service's clock, for "this month" and the time of a verify. Unset: the system clock.
   now?: () => Date
   logger?: Logger
+  // The connection service (platform tokens live there); unset, its calls say it is unavailable.
+  connector?: ConnectorPort
+  // A connection to the recorded stand-in platform (tests and local development only, R151).
+  allowStandIn?: boolean
+  // The key the prepared-picture addresses are signed with, derived from the service token (media-address.ts).
+  mediaSecret?: string
   // What "ask for changes" starts, by content kind (server.ts registers the strategy brief's). Unset: nothing starts.
   changeHandlers?: ChangeHandlers
 }
@@ -136,7 +145,15 @@ export function createApi(
   registerOverdueRoutes(table, { pool: deps.pool, audit: deps.audit })
   const now = deps.now ?? (() => new Date())
   registerStatusRoutes(table, { pool: deps.pool })
-  registerMediaRoutes(table, { pool: deps.pool, secret: deps.secret, now })
+  registerMediaRoutes(table, { pool: deps.pool, secret: deps.mediaSecret ?? mediaSecretOf(deps.secret), now })
+  registerConnectionRoutes(table, {
+    auth: deps.auth,
+    pool: deps.pool,
+    audit: deps.audit,
+    connector: deps.connector ?? unavailableConnector,
+    origin: deps.origin,
+    allowStandIn: deps.allowStandIn ?? false,
+  })
   registerHomeRoutes(table, { pool: deps.pool, now })
   registerAgentReadRoutes(table, {
     pool: deps.pool,

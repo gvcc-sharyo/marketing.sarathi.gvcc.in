@@ -1,7 +1,7 @@
 import sharp, { type Sharp } from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { withBrand } from '@mkt/db'
-import { renderPostSvg, textWidth } from '@mkt/shared'
+import { mediaSecretOf, renderPostSvg, textWidth } from '@mkt/shared'
 import {
   mediaAddress,
   prepareEmbedded,
@@ -230,7 +230,7 @@ describe('the stored picture and its address', () => {
     await withBrand(stack.appPool, brandId, (c) => storePostMedia(c, brandId, media))
     return media
   }
-  const secret = 'test-secret-'.padEnd(48, 'x')
+  const secret = mediaSecretOf('test-secret-'.padEnd(48, 'x'))
 
   it('serves the bytes at a valid address with the right type, no session and no cookie', async () => {
     const media = await stored()
@@ -263,7 +263,7 @@ describe('the stored picture and its address', () => {
         brandId,
         sha256: media.sha256,
         expiresAt: live,
-        secret: 'another-secret'.padEnd(48, 'y'),
+        secret: mediaSecretOf('another-secret'.padEnd(48, 'y')),
       }),
       // Another brand's name with this brand's picture: signed, but the picture is not that brand's.
       mediaAddress({ brandId: otherBrandId, sha256: media.sha256, expiresAt: live, secret }),

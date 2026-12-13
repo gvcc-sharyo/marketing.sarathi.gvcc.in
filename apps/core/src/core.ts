@@ -17,6 +17,9 @@ import { errorName, systemClock, type AlertChannel, type Clock, type NotifyDeps 
 import type { AuditSink, Mailer } from './ports.ts'
 import type { JobsDeps } from './jobs/service.ts'
 import type { ExportStore } from './audit/store.ts'
+import { httpConnector } from './publishing/connector-http.ts'
+import type { ConnectorPort } from './publishing/connector-port.ts'
+import { mediaSecretOf } from '@mkt/shared'
 import { runDailyDuties } from './triggers/duties.ts'
 import type { FxSource } from './triggers/fx.ts'
 
@@ -29,6 +32,9 @@ export interface CoreDeps {
   audit: AuditSink
   // The work engine's dependencies. Unset: the service has no queue (tests that never create jobs).
   jobs?: JobsDeps
+  // The connection service port. Unset: built from CONNECTOR_URL and CONNECTOR_SECRET when they are set, else every
+  // call says the service is unavailable.
+  connector?: ConnectorPort
   // What "ask for changes" starts, by content kind. Unset: the comment is kept and nothing starts.
   changeHandlers?: ChangeHandlers
   // The second alert channel; unset, alerts go by email only (owner ruling R29, 2026-11-19).
@@ -108,6 +114,11 @@ export function buildCore(deps: CoreDeps): {
       origin: config.publicOrigin,
       onMailFailure: (error) => deps.logger.error({ err: errorName(error) }, 'mail not sent'),
       jobs: deps.jobs,
+      connector:
+        deps.connector ??
+        (config.connector ? httpConnector(config.connector.url, config.connector.secret) : undefined),
+      allowStandIn: config.allowStandIn ?? false,
+      mediaSecret: mediaSecretOf(config.connector?.secret ?? config.authSecret),
       changeHandlers: deps.changeHandlers,
       notify,
       triggers: {

@@ -13,7 +13,7 @@ import {
 } from '@mkt/shared'
 import { Router } from 'express'
 import { z } from 'zod'
-import type { ChannelBackend, MediaBytes } from './adapters/types.ts'
+import { NotEnabledError, type ChannelBackend, type MediaBytes } from './adapters/types.ts'
 import type { ConnectorConfig } from './config.ts'
 import { ConnectError, type Connections } from './connections.ts'
 import type { Log } from './logger.ts'
@@ -245,6 +245,12 @@ export function mountCommandRoutes(
         if (error instanceof CommandError || error instanceof ConnectError) {
           const status = error instanceof CommandError ? error.status : error.code === 'not_found' ? 404 : 400
           res.status(status).json({ error: { code: error.code, message: error.message } })
+          return
+        }
+        if (error instanceof NotEnabledError) {
+          res
+            .status(409)
+            .json({ error: { code: 'not_enabled', message: 'That channel is not switched on yet.' } })
           return
         }
         log('command_failed', {}, error)

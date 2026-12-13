@@ -223,3 +223,4 @@ export {
 } from './post-visual.ts'
 
 export { MEDIA_ADDRESS_MINUTES, mediaAddress, mediaSecretOf, readMediaAddress } from './media-address.ts'
+export { SIGNATURE_WINDOW_SECONDS, signRequest, signedHeaders } from './service-signature.ts'

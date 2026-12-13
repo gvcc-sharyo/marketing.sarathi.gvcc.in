@@ -1,34 +1,8 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
+import { timingSafeEqual } from 'node:crypto'
+import { SIGNATURE_WINDOW_SECONDS, signRequest, signedHeaders } from '@mkt/shared'
 import type { Request, RequestHandler } from 'express'
 
-// The core calls the connection service with a signed request (plan task 6): the signature covers the method, the
-// path and query, the time and the hash of the body, so a request cannot be replayed later (60 seconds), changed or
-// sent to another path. An unsigned, wrongly signed or stale request is 401 with no detail.
-export const SIGNATURE_WINDOW_SECONDS = 60
-
-export function signRequest(
-  secret: string,
-  method: string,
-  path: string,
-  body: Buffer | string,
-  ts: number,
-): string {
-  const bodyHash = createHash('sha256').update(body).digest('hex')
-  return createHmac('sha256', secret)
-    .update(`${method.toUpperCase()}\n${path}\n${ts}\n${bodyHash}`)
-    .digest('hex')
-}
-
-export function signedHeaders(
-  secret: string,
-  method: string,
-  path: string,
-  body: Buffer | string,
-  now: Date,
-): Record<string, string> {
-  const ts = Math.floor(now.getTime() / 1000)
-  return { 'x-ts': String(ts), 'x-sig': signRequest(secret, method, path, body, ts) }
-}
+export { SIGNATURE_WINDOW_SECONDS, signRequest, signedHeaders }
 
 export function serviceAuth(secret: string, now: () => Date): RequestHandler {
   return (req, res, next) => {

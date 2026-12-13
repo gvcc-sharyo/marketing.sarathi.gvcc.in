@@ -17,6 +17,7 @@ import { createUserWithPassword } from '../src/auth/users.ts'
 import type { Role } from '../src/auth/session.ts'
 import type { AuditSink, MailMessage } from '../src/ports.ts'
 import type { JobsDeps } from '../src/jobs/service.ts'
+import type { ConnectorPort } from '../src/publishing/connector-port.ts'
 import type { AlertChannel, Clock } from '../src/notify/ports.ts'
 import { HangingMailer, MemoryAudit, MemoryMailer, ThrowingMailer } from '../src/testing.ts'
 import type { ExportStore } from '../src/audit/store.ts'
@@ -90,6 +91,9 @@ export async function createStack(
     // The second alert channel and the clock the core's delivery uses (default: always failing, system).
     alertChannel?: AlertChannel
     clock?: Clock
+    // The connection service port (see connector-support.ts), and whether a stand-in connection may be made.
+    connector?: ConnectorPort
+    allowStandIn?: boolean
     // Declare the daily trigger route, with this exchange-rate source and export store (null: none configured).
     daily?: { fx: FxSource; store: ExportStore | null; dutyBudgetMs?: number; verifyTimeoutMs?: number }
   } = {},
@@ -126,6 +130,7 @@ export async function createStack(
     n8nHeartbeatExpected: false,
     trustProxy: options.trustProxy ?? 0,
     logLevel: 'silent',
+    allowStandIn: options.allowStandIn ?? false,
   }
   const queue = options.withQueue ? await openQueue(db.urlFor('queue')) : null
   const jobs: JobsDeps | null = queue
@@ -150,6 +155,7 @@ export async function createStack(
     mailer,
     audit: sink,
     jobs: jobs ?? undefined,
+    connector: options.connector,
     changeHandlers,
     alertChannel: options.alertChannel,
     clock: options.clock,

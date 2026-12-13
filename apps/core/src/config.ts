@@ -17,6 +17,15 @@ const schema = z.object({
   WORKER_SECRET: z.string().min(32),
   ATTEMPT_TOKEN_SECRET: z.string().min(32),
   TRIGGER_SECRET: z.string().min(32),
+  // The connection service (platform tokens live there, never here): both or neither. The secret signs the core's
+  // calls to it and must differ from the core's four secrets.
+  CONNECTOR_URL: z.url().optional(),
+  CONNECTOR_SECRET: z.string().min(32).optional(),
+  // A connection to the recorded stand-in platform: tests and local development only, refused in production (R151).
+  ALLOW_STANDIN: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   QUEUE_BACKLOG_LIMIT: z.coerce.number().int().positive().default(2000),
   PUBLIC_ORIGIN: z.url(),
   // No missing-heartbeat alert until the daily n8n workflow is live.
@@ -54,6 +63,8 @@ const schema = z.object({
 
 // Variables where an empty value means unset, so a blank line in a deployment file turns the feature off.
 const BLANK_IS_UNSET = new Set([
+  'CONNECTOR_URL',
+  'CONNECTOR_SECRET',
   'SMTP_URL',
   'MAIL_FROM',
   'SENTRY_DSN',
@@ -81,6 +92,8 @@ export interface Config {
   attemptTokenSecret: string
   triggerSecret: string
   queueBacklogLimit: number
+  connector?: { url: string; secret: string }
+  allowStandIn?: boolean
   publicOrigin: string
   n8nHeartbeatExpected: boolean
   smtpUrl?: string
@@ -124,6 +137,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       refused.push('PUBLIC_ORIGIN')
     }
     if (value.TRUST_PROXY === undefined) refused.push('TRUST_PROXY')
+    // A stand-in connection exists only in tests and local development (R151).
+    if (value.ALLOW_STANDIN) refused.push('ALLOW_STANDIN')
     if (refused.length > 0) throw new Error(`Invalid configuration: ${refused.join(', ')}`)
   }
   // Four secrets, four purposes: one leaking must not open the others.
@@ -131,6 +146,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (new Set(secrets).size !== secrets.length) {
     throw new Error('Invalid configuration: secrets must differ')
   }
+  if (value.CONNECTOR_SECRET !== undefined && secrets.includes(value.CONNECTOR_SECRET)) {
+    throw new Error('Invalid configuration: CONNECTOR_SECRET')
+  }
+  if (value.CONNECTOR_URL && !value.CONNECTOR_SECRET)
+    throw new Error('Invalid configuration: CONNECTOR_SECRET')
+  if (value.CONNECTOR_SECRET && !value.CONNECTOR_URL) throw new Error('Invalid configuration: CONNECTOR_URL')
   if (value.SMTP_URL && !value.MAIL_FROM) throw new Error('Invalid configuration: MAIL_FROM')
   if (value.MAIL_FROM && !value.SMTP_URL) throw new Error('Invalid configuration: SMTP_URL')
   // The audit store: all four or none. Names the missing variables and prints no value.
@@ -151,6 +172,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     attemptTokenSecret: value.ATTEMPT_TOKEN_SECRET,
     triggerSecret: value.TRIGGER_SECRET,
     queueBacklogLimit: value.QUEUE_BACKLOG_LIMIT,
+    connector:
+      value.CONNECTOR_URL && value.CONNECTOR_SECRET
+        ? { url: value.CONNECTOR_URL, secret: value.CONNECTOR_SECRET }
+        : undefined,
+    allowStandIn: value.ALLOW_STANDIN,
     publicOrigin: new URL(value.PUBLIC_ORIGIN).origin,
     n8nHeartbeatExpected: value.N8N_HEARTBEAT_EXPECTED,
     smtpUrl: value.SMTP_URL,
