@@ -8,6 +8,7 @@ import { contentPlanReply, planAgainReply, slotActionReply } from '../api/schema
 import { useLoad } from '../api/use-load'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
+import { LATE_NOTE } from './posting-words'
 import {
   NOTHING_THIS_DAY,
   NOTHING_THIS_WEEK,
@@ -50,6 +51,8 @@ const STOPPABLE = new Set([
 function SlotCard(props: {
   brandId: string
   slot: Slot
+  // Today in India (YYYY-MM-DD): a ready post whose planned day is before it is late.
+  today: string
   days: string[]
   canAct: boolean
   isOwner: boolean
@@ -74,6 +77,11 @@ function SlotCard(props: {
       </div>
       <b className="cal-topic">{slot.topic}</b>
       {slot.reason ? <div className="small slot-reason">{slot.reason}</div> : null}
+      {slot.state === 'approved' && slot.day < props.today ? (
+        <div className="small warntext" data-marker="late">
+          {LATE_NOTE}
+        </div>
+      ) : null}
       {props.confirming ? (
         <div className="callout warn" role="group" aria-label="Stop this slot?">
           <p>{stopQuestion(slot.state)}</p>
@@ -261,6 +269,7 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
                             key={slot.id}
                             brandId={brandId}
                             slot={slot}
+                            today={now}
                             days={others}
                             canAct={canAct}
                             isOwner={isOwner}

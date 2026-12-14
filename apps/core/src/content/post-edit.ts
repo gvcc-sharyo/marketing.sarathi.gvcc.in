@@ -35,6 +35,8 @@ export interface PostRevision {
 }
 
 const notFound = () => new AppError(404, 'not_found', 'There is nothing at this address.')
+const UNDO_POSTED =
+  'This post is marked as posted. Press "Not posted after all" first, then take the approval back.'
 const UNDO_TOO_LATE = 'This post has already been sent or scheduled and can no longer be taken back.'
 
 export interface Current {
@@ -240,9 +242,11 @@ export async function undoApproval(
       throw new AppError(
         409,
         'cannot_undo',
-        ['scheduled', 'published', 'publish_unknown', 'withdrawn'].includes(shown.state)
-          ? UNDO_TOO_LATE
-          : 'This post is not approved, so there is nothing to take back.',
+        shown.state === 'published'
+          ? UNDO_POSTED
+          : ['scheduled', 'publish_unknown', 'withdrawn'].includes(shown.state)
+            ? UNDO_TOO_LATE
+            : 'This post is not approved, so there is nothing to take back.',
       )
     const cancelled = await client.query(
       `insert into app.approval_invalidation (brand_id, approval_id, reason)

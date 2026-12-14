@@ -2309,3 +2309,100 @@ details.fold > summary.ph:focus-visible {
     min-height: 44px;
   }
 }
+
+/* ---------- manual posting: the hand-off of an approved post, and the ready list on Today ---------- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.ready {
+  border-left: 3px solid var(--ok);
+}
+.ready-grid {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.ready-pic {
+  display: grid;
+  gap: 8px;
+  justify-items: stretch;
+}
+.ready-pic img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: contain;
+  border-radius: var(--radius-m);
+  background: var(--line-2);
+}
+.ready-pic .btn,
+.ready-mark .btn,
+.ready .row .btn {
+  min-height: 44px;
+  text-align: center;
+}
+.ready-text {
+  min-height: 160px;
+  white-space: pre-wrap;
+  font: inherit;
+}
+.ready-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+.ready-form {
+  max-width: 460px;
+}
+.ready-mark {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.today-ready {
+  display: grid;
+  gap: 10px;
+}
+.today-ready-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.today-ready-pic {
+  width: 56px;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: var(--radius-s);
+  background: var(--line-2);
+}
+@media (max-width: 640px) {
+  .ready-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ready-pic {
+    max-width: 260px;
+  }
+  .ready-pic .btn,
+  .ready-mark .btn,
+  .ready .row .btn {
+    flex: 1 1 100%;
+  }
+  .today-ready-row {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+  .today-ready-row .btn {
+    grid-column: 1 / -1;
+    min-height: 44px;
+  }
+}

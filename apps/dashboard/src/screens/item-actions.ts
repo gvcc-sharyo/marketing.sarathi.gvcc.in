@@ -6,6 +6,7 @@ import {
   commentReply,
   contentItemReply,
   decisionReply,
+  postedReply,
   postRevisionReply,
   versionCreatedReply,
   type contentPayload,
@@ -145,6 +146,35 @@ export async function approveShown(
   } catch (error) {
     return onConflict(error, brandId, itemId)
   }
+}
+
+// "I posted it": the owner posted an approved post by hand. The hash that was shown goes with it, so what was posted
+// is the version on screen; the core refuses (409 stale_hash) when the post changed since.
+export interface PostedValues {
+  // An instant (ISO, with its offset), or null for "now".
+  postedAt: string | null
+  // The address of the live post, or empty.
+  link: string
+}
+
+export function markShownPosted(
+  brandId: string,
+  itemId: string,
+  shown: Pick<Version, 'id' | 'hash' | 'hashScheme'>,
+  values: PostedValues,
+) {
+  const link = values.link.trim()
+  return api(postedReply, 'POST', `${versionPath(brandId, itemId, shown.id)}/mark-posted`, {
+    hash: shown.hash,
+    hash_scheme: shown.hashScheme,
+    ...(values.postedAt === null ? {} : { postedAt: values.postedAt }),
+    ...(link === '' ? {} : { link }),
+  })
+}
+
+// "Not posted after all": the post is approved again, exactly as it was.
+export function unmarkShownPosted(brandId: string, itemId: string, shown: Pick<Version, 'id'>) {
+  return api(postedReply, 'POST', `${versionPath(brandId, itemId, shown.id)}/unmark-posted`, {})
 }
 
 export async function rejectShown(

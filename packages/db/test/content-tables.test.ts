@@ -45,6 +45,7 @@ describe('content and approval tables', () => {
       'job_control',
       'job_input',
       'kill_switch',
+      'manual_post',
       'membership',
       'model_call',
       'model_price',

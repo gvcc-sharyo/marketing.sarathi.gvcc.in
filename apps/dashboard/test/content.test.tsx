@@ -192,7 +192,7 @@ describe('the Content screen, driven', () => {
       'Planned',
       'Being written',
       'Waiting for you',
-      'Approved',
+      'Ready to post',
       'Needs your decision',
       'Stopped',
       'Not approved',

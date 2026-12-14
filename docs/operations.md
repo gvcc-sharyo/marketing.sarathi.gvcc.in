@@ -820,3 +820,30 @@ Migration 0036 adds the `kind` column to `app.brand_photo` (a constant default: 
 - [ ] **Try it with the owner** on a waiting post: Ask for changes with "the background and the bottle are both white, change the layout": the page says "The writer is working on your comment. A new version will appear here and in the inbox."; the new version shows on Today and in the inbox as "New version after your comment" and has another layout and background; open Version history, pick Version 1 ("Version 1, not the one waiting." and no Approve), Compare it with the newest, and "Use this version again" makes the next version. On a post with a finished picture the page says "Your finished picture was kept." and offers "Make this post with the platform's own picture instead".
 - [ ] **Posts made before this work** open as before (their provenance has no choice); a word-only comment on them draws the same template as before.
 - [ ] **If something is wrong with the new screens only**, deploy the previous dashboard image: the new routes are additive. Rolling the core back removes the routes the new screens call; roll the dashboard back with it. The agent can be returned to v2 by releasing v2 again from the previous commit.
+
+## Posting by hand (manual posting)
+
+For now the platform sends nothing to Instagram, Facebook or any other platform. It plans, writes and checks the posts, you approve them, and then you post each one yourself and tell the platform you did. This is how it goes, day by day.
+
+1. **Today** shows what waits for you. First the posts **waiting for approval**: press Approve (or Look closer). Below them is the list **Ready to post**: the posts you approved that are not posted yet. This list is your daily to-do. A post whose planned day has passed says "The day for this one has passed. Post it when you can." and nothing else happens to it: no alarm, no email.
+2. Press **Post it** on a post (or open it from the inbox or the Calendar). At the top of the screen is the panel **Ready to post**:
+   - **Download the picture** gives you the finished picture as a PNG file, the size the post was drawn for (1080 by 1350 for a post on a photo for Instagram, 1080 by 1080 otherwise). On a phone it goes to your downloads or photos.
+   - **Copy the caption** copies the whole text in one go: the caption, then the call to action, then the hashtags, exactly what you approved.
+   - **Copy the link** appears only when the post has one. Instagram does not make a link in a caption clickable: put it in your bio or a link sticker.
+   - The three steps are on the screen: open the channel and start a new post, upload the picture, paste the caption, post it.
+3. Come back and press **I posted it**. The time is now (India time) unless you change it; a link to the live post is optional. Then the post shows as **Posted** on the Calendar and in "Posted lately" on Today.
+4. Pressed it by mistake? **Not posted after all** on the same screen puts the post back to ready, with the same words and the same approval. It is written in the audit log both ways (who, when).
+5. Only people who may approve can press these buttons; a viewer sees the panel but no buttons.
+6. A post you want to change after approving it: press **Undo approval** (it waits again as a new version and goes through the checks), edit it, approve it again. A post that is marked as posted cannot be changed: press **Not posted after all** first. The words of a post already on Instagram are not changed by anything here.
+
+Nothing here contacts a platform, so a post marked as posted is only as true as your word: the platform does not check Instagram.
+
+### Production steps for manual posting
+
+- [ ] **Check nothing is open:** the deploy script counts open jobs and must print 0.
+- [ ] **Take the database backup first** (`systemctl start mkt-backup.service`).
+- [ ] **Deploy** the merged commit: `infra/prod/scripts/deploy.sh <commit> core dashboard` (the worker is unchanged; no agent file changed, so there is nothing to evaluate or release). The core image is rebuilt: it now carries `sharp`, `@resvg/resvg-js` and the font files in `apps/core/src/publishing/fonts/` (prebuilt, no install script, about 23 MB). Migration 0037 is one new table and two rows of the transition table; deploy when idle.
+- [ ] **Smoke and firewall checks** as in "First deployment": `node infra/prod/smoke.mjs <origin>` passes and `/opt/mkt/firewall/mkt-egress.sh check` prints `mkt-egress: ok`. Nothing new is fetched from the internet.
+- [ ] **Try it with the owner** on an approved post: Today lists it under "Ready to post"; its screen shows the panel; Download the picture gives a PNG that opens; Copy the caption pastes the whole text into Notes; I posted it makes it Posted; Not posted after all brings it back.
+- [ ] **Posts approved before this work** show as Ready to post and are handled the same way.
+- [ ] **If something is wrong with the new screens only**, deploy the previous dashboard image; the routes are additive. Rolling the core back removes the routes the new screens call, and a post marked as posted would then show as "Published" in the old screens; the down migration of 0037 moves such posts back to approved.

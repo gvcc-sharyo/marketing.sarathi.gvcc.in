@@ -38,8 +38,39 @@ export interface TodayCard {
   oneTap: boolean
 }
 
+// An approved post the owner has not posted yet (R175: late is gentle, never an alert).
+export interface ReadyCard {
+  itemId: string
+  versionId: string
+  hash: string
+  hashScheme: string
+  title: string
+  channel: string | null
+  // The planned day (India), null for a post that is in no plan.
+  day: string | null
+  picture: string | null
+  // The planned day has passed.
+  late: boolean
+  approvedAt: string
+}
+
+// A post the owner marked as posted lately.
+export interface PostedCard {
+  itemId: string
+  title: string
+  channel: string | null
+  day: string | null
+  postedAt: string
+  link: string | null
+}
+
 export interface Today {
   cards: TodayCard[]
+  // The owner's daily to-do: approved, not yet posted. Planned day first, then the oldest approval.
+  ready: ReadyCard[]
+  readyMore: number
+  // Posted in the last seven days, newest first, at most five.
+  posted: PostedCard[]
   more: number
   bulk: { allowed: boolean; count: number }
   beingWritten: number
@@ -229,8 +260,76 @@ export async function readToday(
     'select 1 from app.content_plan where brand_id = $1 and week_start >= $2::date limit 1',
     [brandId, currentMondayIst(input.now)],
   )
+  const istToday = new Date(input.now.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10)
+  const readyRows = await client.query<{
+    item_id: string
+    version_id: string
+    hash: string
+    hash_scheme: string
+    title: string | null
+    has_picture: boolean
+    channel: string | null
+    day: string | null
+    approved_at: Date | string
+  }>(
+    `select i.id as item_id, v.id as version_id, v.hash, v.hash_scheme,
+            v.payload_canonical::jsonb ->> 'title' as title,
+            (v.provenance ? 'pictureSha256' or v.provenance ? 'visual_svg') as has_picture,
+            sl.channel, sl.day::text as day, s.updated_at as approved_at
+       from app.content_item i
+       join app.content_version v on v.brand_id = i.brand_id and v.id = i.current_version_id
+       join app.content_version_state s on s.brand_id = v.brand_id and s.content_version_id = v.id
+       left join app.content_plan_slot sl on sl.brand_id = i.brand_id and sl.content_item_id = i.id
+      where i.brand_id = $1 and i.kind = 'social_post' and s.state = 'approved'
+      order by sl.day nulls last, s.updated_at, i.id`,
+    [brandId],
+  )
+  const ready: ReadyCard[] = readyRows.rows.slice(0, CARD_LIMIT).map((row) => ({
+    itemId: row.item_id,
+    versionId: row.version_id,
+    hash: row.hash,
+    hashScheme: row.hash_scheme,
+    title: row.title ?? 'Untitled',
+    channel: row.channel,
+    day: row.day,
+    picture: row.has_picture
+      ? `/api/v1/brands/${brandId}/content/${row.item_id}/versions/${row.version_id}/picture`
+      : null,
+    late: row.day !== null && row.day < istToday,
+    approvedAt: iso(row.approved_at),
+  }))
+  const postedRows = await client.query<{
+    item_id: string
+    title: string | null
+    channel: string | null
+    day: string | null
+    posted_at: Date | string
+    post_link: string | null
+  }>(
+    `select i.id as item_id, v.payload_canonical::jsonb ->> 'title' as title, sl.channel, sl.day::text as day,
+            m.posted_at, m.post_link
+       from app.manual_post m
+       join app.content_item i on i.brand_id = m.brand_id and i.id = m.content_item_id
+       join app.content_version v on v.brand_id = m.brand_id and v.id = m.content_version_id
+       join app.content_version_state s on s.brand_id = v.brand_id and s.content_version_id = v.id
+       left join app.content_plan_slot sl on sl.brand_id = i.brand_id and sl.content_item_id = i.id
+      where m.brand_id = $1 and m.undone_at is null and s.state = 'published' and m.posted_at >= $2
+      order by m.posted_at desc, m.id
+      limit 5`,
+    [brandId, new Date(input.now.getTime() - 7 * 86_400_000).toISOString()],
+  )
   return {
     cards: cards.slice(0, CARD_LIMIT),
+    ready,
+    readyMore: Math.max(0, readyRows.rows.length - CARD_LIMIT),
+    posted: postedRows.rows.map((row) => ({
+      itemId: row.item_id,
+      title: row.title ?? 'Untitled',
+      channel: row.channel,
+      day: row.day,
+      postedAt: iso(row.posted_at),
+      link: row.post_link,
+    })),
     more: Math.max(0, waiting.rows.length + slotCards - CARD_LIMIT),
     bulk: {
       allowed: BULK_KINDS.some((kind) => bulkKinds.has(kind)),

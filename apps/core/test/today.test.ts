@@ -130,6 +130,9 @@ describe('GET content/today', () => {
     expect(empty).toEqual({
       cards: [],
       more: 0,
+      ready: [],
+      readyMore: 0,
+      posted: [],
       bulk: { allowed: true, count: 0 },
       beingWritten: 0,
       plannedThisWeek: false,

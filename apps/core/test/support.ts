@@ -229,6 +229,8 @@ export interface Reply {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   json: any
   text: string
+  // The body as it came, for a picture or a file.
+  bytes: Buffer
   headers: Headers
   setCookies: string[]
 }
@@ -291,8 +293,9 @@ export class TestClient {
       if (value === '' || /;\s*Max-Age=0/i.test(line)) this.cookies.delete(name)
       else this.cookies.set(name, value)
     }
-    const text = await res.text()
-    return { status: res.status, json: parseJson(text), text, headers: res.headers, setCookies }
+    const bytes = Buffer.from(await res.arrayBuffer())
+    const text = bytes.toString('utf8')
+    return { status: res.status, json: parseJson(text), text, bytes, headers: res.headers, setCookies }
   }
 
   // The cookies this client holds, as one Cookie header, for calling the library directly.

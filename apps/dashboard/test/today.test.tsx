@@ -401,3 +401,69 @@ describe('the Today card of a post with a finished picture, and its look', () =>
     expect(dom.host.querySelector('.today-caption')?.className).not.toContain('clamped')
   })
 })
+
+describe('the Today block: ready to post and posted', () => {
+  const ready = (n: number, over: Record<string, unknown> = {}) => ({
+    itemId: idOf(n),
+    versionId: versionOf(n),
+    hash: `sha256:${String(n).repeat(64)}`,
+    hashScheme: 'cv1',
+    title: `instagram post: Ready ${n}`,
+    channel: 'instagram',
+    day: '2026-12-09',
+    picture: PICTURE(n),
+    late: false,
+    approvedAt: T,
+    ...over,
+  })
+
+  it('lists approved posts as the daily to-do, each with a button to the hand-off, and nothing else to press', async () => {
+    await mountToday(today([], { ready: [ready(1), ready(2)], readyMore: 0 }))
+    const list = dom.host.querySelector('[data-testid="today-ready"]')!
+    expect(list.textContent).toContain('Ready to post (2)')
+    expect(list.textContent).toContain('instagram post: Ready 1')
+    expect(list.textContent).toContain('planned Wed 9 Dec')
+    const links = [...list.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+    expect(links).toEqual([`/b/${brandId}/inbox/${idOf(1)}`, `/b/${brandId}/inbox/${idOf(2)}`])
+    expect(list.querySelectorAll('[data-marker="late"]')).toHaveLength(0)
+  })
+
+  it('says, gently, that the day of a late post has passed', async () => {
+    await mountToday(today([], { ready: [ready(1, { late: true })] }))
+    const note = dom.host.querySelector('[data-marker="late"]')!
+    expect(note.textContent).toBe('The day for this one has passed. Post it when you can.')
+    expect(dom.host.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('lists what was posted lately, and shows nothing when there is nothing', async () => {
+    await mountToday(
+      today([], {
+        posted: [
+          {
+            itemId: idOf(3),
+            title: 'instagram post: Done',
+            channel: 'instagram',
+            day: null,
+            postedAt: '2026-12-13T13:10:00.000Z',
+            link: null,
+          },
+        ],
+      }),
+    )
+    const posted = dom.host.querySelector('[data-testid="today-posted"]')!
+    expect(posted.textContent).toContain('Posted lately')
+    expect(posted.textContent).toContain('instagram post: Done')
+    expect(posted.textContent).toContain('Posted on 13 Dec 6:40 pm')
+    dom.stop()
+    dom.start()
+    await mountToday(today([]))
+    expect(dom.host.querySelector('[data-testid="today-ready"]')).toBeNull()
+    expect(dom.host.querySelector('[data-testid="today-posted"]')).toBeNull()
+  })
+
+  it('reads an older reply that has no ready list', async () => {
+    const old = today([card(1)])
+    await mountToday(old)
+    expect(dom.host.querySelector('[data-testid="today-ready"]')).toBeNull()
+  })
+})

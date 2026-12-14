@@ -11,11 +11,14 @@ import {
   type ApprovalDeps,
 } from '../approvals/service.ts'
 import { principalOf } from '../auth/session.ts'
+import { markPosted, unmarkPosted } from '../content/manual-post.ts'
 import { undoApproval } from '../content/post-edit.ts'
 import { inputOf, validate } from '../validate.ts'
 
 export interface ApprovalRouteDeps extends ApprovalDeps {
   pool: Pool
+  // The clock for "when did you post it" (the platform's own, never the tests' content clock).
+  now?: () => Date
 }
 
 const params = z.strictObject({ brandId: z.uuid(), itemId: z.uuid(), versionId: z.uuid() })
@@ -24,6 +27,20 @@ const text = z.string().trim().min(1).max(COMMENT_MAX)
 const rejectBody = z.strictObject({ reason: text })
 const commentBody = z.strictObject({ text })
 const changesBody = z.strictObject({ comment: text })
+
+// "Mark as posted": the hash that was shown, when the owner posted it (default now) and the address of the live post.
+const markBody = z.strictObject({
+  hash: z.string().min(1).max(200),
+  hash_scheme: z.literal('cv1'),
+  postedAt: z.iso.datetime({ offset: true }).optional(),
+  link: z
+    .string()
+    .trim()
+    .max(500)
+    .regex(/^https:\/\/[^\s]+$/, 'The link must start with https:// and hold no spaces.')
+    .nullable()
+    .optional(),
+})
 
 type P = z.infer<typeof params>
 
@@ -115,6 +132,46 @@ export function registerApprovalRoutes(table: RouteTable, deps: ApprovalRouteDep
         const { params: p, body } = inputOf<{ params: P; body: z.infer<typeof commentBody> }>(res)
         await comment(deps.pool, deps, { ...target(res, p), text: body.text })
         res.status(201).json({ ok: true })
+      },
+    ],
+  })
+
+  const now = deps.now ?? (() => new Date())
+  table.add({
+    method: 'post',
+    path: `${base}/mark-posted`,
+    access: { kind: 'permission', permission: 'approve_content' },
+    summary:
+      'Record that the owner posted an approved post by hand (nothing is sent to any platform): the post is then posted',
+    handlers: [
+      validate({ params, body: markBody }),
+      async (_req, res) => {
+        const { params: p, body } = inputOf<{ params: P; body: z.infer<typeof markBody> }>(res)
+        res.status(201).json(
+          await markPosted(deps.pool, deps, {
+            target: target(res, p),
+            hash: body.hash,
+            scheme: body.hash_scheme,
+            postedAt: body.postedAt === undefined ? null : new Date(body.postedAt),
+            link: body.link ?? null,
+            now: now(),
+          }),
+        )
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: `${base}/unmark-posted`,
+    access: { kind: 'permission', permission: 'approve_content' },
+    summary:
+      'Take back "posted": the post is approved again, exactly as it was, and the record is kept as history',
+    handlers: [
+      validate({ params, body: z.strictObject({}) }),
+      async (_req, res) => {
+        const { params: p } = inputOf<{ params: P }>(res)
+        res.status(201).json(await unmarkPosted(deps.pool, deps, { target: target(res, p), now: now() }))
       },
     ],
   })

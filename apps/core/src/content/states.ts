@@ -30,6 +30,9 @@ export const TRANSITIONS: readonly (readonly [VersionState, VersionState])[] = [
   ['approved', 'scheduled'],
   ['approved', 'superseded'],
   ['approved', 'invalidated'],
+  // Manual posting (0037): the owner marked an approved post as posted by hand, and may take that back.
+  ['approved', 'published'],
+  ['published', 'approved'],
   ['scheduled', 'invalidated'],
   ['scheduled', 'published'],
   ['scheduled', 'publish_unknown'],

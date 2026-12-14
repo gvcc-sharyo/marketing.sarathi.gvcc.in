@@ -27,6 +27,7 @@ import {
   SUBJECT_MAX,
   TITLE_MAX,
 } from '../photos/library.ts'
+import { postPictureDownload } from '../content/post-download.ts'
 import { alternativePicture, versionPicture } from '../photos/pictures.ts'
 import { inputOf, validate } from '../validate.ts'
 
@@ -244,6 +245,31 @@ export function registerPhotoRoutes(table: RouteTable, deps: PhotoRouteDeps): vo
           res,
           await versionPicture(deps.pool, brandContextOf(res).brandId, params.itemId, params.versionId),
         )
+      },
+    ],
+  })
+  table.add({
+    method: 'get',
+    path: '/brands/:brandId/content/:itemId/versions/:versionId/post-picture',
+    access: { kind: 'permission', permission: 'view_content' },
+    summary:
+      'The picture of one version of a post as a PNG file to upload to the channel by hand (the size the post was drawn for)',
+    handlers: [
+      validate({ params: versionParams }),
+      async (_req, res) => {
+        const { params } = inputOf<{ params: z.infer<typeof versionParams> }>(res)
+        const file = await postPictureDownload(
+          deps.pool,
+          brandContextOf(res).brandId,
+          params.itemId,
+          params.versionId,
+        )
+        if (file === null) throw new AppError(404, 'not_found', 'There is nothing at this address.')
+        res.setHeader('content-type', 'image/png')
+        res.setHeader('content-disposition', `attachment; filename="${file.filename}"`)
+        res.setHeader('x-content-type-options', 'nosniff')
+        res.setHeader('cache-control', 'private, no-store')
+        res.send(file.bytes)
       },
     ],
   })

@@ -478,7 +478,9 @@ describe('what the actions offer on a post', () => {
   it('offers Undo approval, and the sentence that goes with it, only on an approved post', () => {
     const html = review(postVersion({ state: 'approved' }))
     expect(html).toContain('Undo approval')
-    expect(html).toContain('Approved. You can take this back until it is sent.')
+    expect(html).toContain(
+      'Approved. Post it by hand, then press &quot;I posted it&quot;. You can take the approval back until then.',
+    )
     expect(review(postVersion())).not.toContain('Undo approval')
   })
 
@@ -1003,7 +1005,10 @@ describe('after a decision the screen answers where the person is looking', () =
     for (const [state, words] of [
       ['rejected', 'Rejected. The reason is kept with the decision.'],
       ['superseded', 'Replaced by a newer version.'],
-      ['approved', 'Approved. You can take this back until it is sent.'],
+      [
+        'approved',
+        'Approved. Post it by hand, then press &quot;I posted it&quot;. You can take the approval back until then.',
+      ],
     ] as const) {
       const html = render(state)
       expect(html, state).toContain(words)
@@ -1029,15 +1034,189 @@ describe('after a decision the screen answers where the person is looking', () =
       dom.replies.push({ status: 201, body: { approvalId: 'ap-1' } }, { status: 200, body: item('approved') })
       await dom.click('Approve')
       const notice = dom.host.querySelector('[role="status"]') as HTMLElement
-      expect(notice.textContent).toContain('Approved. Nothing is published in this phase.')
+      expect(notice.textContent).toContain('Approved. It is ready to post')
       expect(seen).toHaveBeenCalled()
       expect(document.activeElement).toBe(notice)
       expect(dom.host.querySelector('.actionbar')?.textContent).toContain(
-        'Approved. You can take this back until it is sent.',
+        'Approved. Post it by hand, then press "I posted it". You can take the approval back until then.',
       )
       expect(dom.host.querySelector('.actionbar')?.textContent).not.toContain('You are deciding on')
     } finally {
       dom.stop()
     }
+  })
+})
+
+// Manual posting: the hand-off of an approved post, and "I posted it".
+describe('ready to post', () => {
+  const dom = new Dom()
+  beforeEach(() => dom.start())
+  afterEach(() => dom.stop())
+  const open = async (version: Version, role: 'approver' | 'owner' | 'viewer' = 'approver') => {
+    dom.replies.push({ status: 200, body: itemOf(version) })
+    await dom.mount(<ItemScreen brandId={brandId} itemId={ITEM} />, sessionAs(role))
+  }
+  const approved = (over: Partial<Version> = {}) => postVersion({ state: 'approved', ...over })
+  const posted = () =>
+    postVersion({
+      state: 'published',
+      manualPost: {
+        postedAt: '2026-12-13T13:10:00.000Z',
+        link: 'https://www.instagram.com/p/xyz/',
+        recordedBy: 'u1',
+      },
+    })
+  const panel = () => dom.host.querySelector('[data-testid="ready-to-post"]') as HTMLElement
+
+  it('shows the picture to download, the whole text, the steps and "I posted it" for an approved post', async () => {
+    await open(approved())
+    expect(panel().textContent).toContain('Ready to post')
+    const download = [...panel().querySelectorAll('a')].find((a) => a.textContent === 'Download the picture')!
+    expect(download.getAttribute('href')).toBe(
+      `/api/v1/brands/${brandId}/content/${ITEM}/versions/${V1}/post-picture`,
+    )
+    expect(download.hasAttribute('download')).toBe(true)
+    expect(panel().textContent).toContain('1080 by 1080, square')
+    const text = dom.field('ready-text') as HTMLTextAreaElement
+    expect(text.value).toBe('Protect your paint for years.\n\nBook a slot today\n\n#coating')
+    expect(panel().textContent).toContain('Open Instagram and start a new post.')
+    expect(panel().textContent).toContain('Upload the picture you downloaded.')
+    expect(panel().textContent).toContain('Paste the caption you copied')
+    expect(dom.button('I posted it')).toBeTruthy()
+    expect(dom.host.querySelector('.page-head .tag')?.textContent).toBe('Ready to post')
+    expect(dom.text()).toContain('Post it by hand')
+  })
+
+  it('says the tall shape when the picture was drawn that way', async () => {
+    const tall = approved()
+    tall.provenance = { ...(tall.provenance as object), visual: { photo: true, aspect: 'portrait' } }
+    await open(tall)
+    expect(panel().textContent).toContain('1080 by 1350, the tall 4:5 shape')
+  })
+
+  it('shows nothing of it while the post waits, and no button to a viewer', async () => {
+    await open(postVersion())
+    expect(panel()).toBeNull()
+    dom.stop()
+    dom.start()
+    await open(approved(), 'viewer')
+    expect(panel()).not.toBeNull()
+    expect(dom.buttons('I posted it')).toHaveLength(0)
+    expect(dom.buttons('Copy the caption')).toHaveLength(1)
+  })
+
+  it('copies the caption in one press and says so', async () => {
+    const write = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true })
+    await open(approved())
+    await dom.click('Copy the caption')
+    expect(write).toHaveBeenCalledWith('Protect your paint for years.\n\nBook a slot today\n\n#coating')
+    expect(dom.text()).toContain('Caption copied')
+  })
+
+  it('offers the link only when the post has one', async () => {
+    await open(approved())
+    expect(dom.buttons('Copy the link')).toHaveLength(0)
+    dom.stop()
+    dom.start()
+    const write = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true })
+    const withLink = approved()
+    withLink.payload = { ...withLink.payload, caption: 'Read more at https://aztek.example/care.' }
+    await open(withLink)
+    await dom.click('Copy the link')
+    expect(write).toHaveBeenCalledWith('https://aztek.example/care')
+  })
+
+  it('records "I posted it" with the hash that was shown, the time and the link, then shows it as posted', async () => {
+    await open(approved())
+    await dom.click('I posted it')
+    expect((dom.field('posted-when') as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
+    dom.type('posted-when', '2026-12-13T18:40')
+    dom.type('posted-link', 'https://www.instagram.com/p/xyz/')
+    dom.replies.push(
+      {
+        status: 201,
+        body: {
+          versionId: V1,
+          state: 'published',
+          postedAt: '2026-12-13T13:10:00.000Z',
+          link: 'https://www.instagram.com/p/xyz/',
+        },
+      },
+      { status: 200, body: itemOf(posted()) },
+    )
+    await dom.submit('Save: I posted it')
+    const write = dom.writes()[0]!
+    expect(write.url).toContain(`/content/${ITEM}/versions/${V1}/mark-posted`)
+    expect(write.body).toEqual({
+      hash: approved().hash,
+      hash_scheme: 'cv1',
+      postedAt: '2026-12-13T13:10:00.000Z',
+      link: 'https://www.instagram.com/p/xyz/',
+    })
+    expect(dom.text()).toContain('Marked as posted')
+    expect(dom.host.querySelector('[data-testid="posted"]')?.textContent).toContain(
+      'Posted on 13 Dec 6:40 pm',
+    )
+    expect(dom.buttons('Not posted after all')).toHaveLength(1)
+    expect(dom.buttons('Approve')).toHaveLength(0)
+    expect(dom.host.querySelector('.page-head .tag')?.textContent).toBe('Posted')
+  })
+
+  it('sends no link when none is given, and refuses a link that is not https before sending anything', async () => {
+    await open(approved())
+    await dom.click('I posted it')
+    dom.type('posted-link', 'http://insecure.example/x')
+    await dom.submit('Save: I posted it')
+    expect(dom.writes()).toHaveLength(0)
+    expect(dom.text()).toContain('The link must start with https://')
+    dom.type('posted-link', '')
+    dom.replies.push(
+      {
+        status: 201,
+        body: { versionId: V1, state: 'published', postedAt: '2026-12-13T13:10:00.000Z', link: null },
+      },
+      { status: 200, body: itemOf(posted()) },
+    )
+    await dom.submit('Save: I posted it')
+    expect(Object.keys(dom.writes()[0]!.body as object).sort()).toEqual(['hash', 'hash_scheme', 'postedAt'])
+  })
+
+  it("shows the core's sentence when marking is refused, and reloads when the post changed", async () => {
+    await open(approved())
+    await dom.click('I posted it')
+    dom.replies.push(
+      {
+        status: 400,
+        body: {
+          error: { code: 'posted_in_future', message: 'The time you posted it cannot be in the future.' },
+        },
+      },
+      { status: 200, body: itemOf(approved()) },
+    )
+    await dom.submit('Save: I posted it')
+    expect(dom.text()).toContain('The time you posted it cannot be in the future.')
+    dom.replies.push(
+      { status: 409, body: { error: { code: 'stale_hash', message: 'x' } } },
+      { status: 200, body: itemOf(approved({ hash: 'sha256:' + '9'.repeat(64) })) },
+    )
+    await dom.submit('Save: I posted it')
+    expect(dom.text()).toContain('This post changed while you were looking.')
+    expect(dom.text()).toContain('nothing was recorded')
+  })
+
+  it('takes "posted" back with "Not posted after all", and the post is ready again', async () => {
+    await open(posted())
+    expect(dom.buttons('Undo approval')).toHaveLength(0)
+    dom.replies.push(
+      { status: 201, body: { versionId: V1, state: 'approved', postedAt: null, link: null } },
+      { status: 200, body: itemOf(approved()) },
+    )
+    await dom.click('Not posted after all')
+    expect(dom.writes()[0]?.url).toContain(`/content/${ITEM}/versions/${V1}/unmark-posted`)
+    expect(dom.writes()[0]?.body).toEqual({})
+    expect(dom.text()).toContain('Not posted after all. The post is ready to post again.')
+    expect(panel()).not.toBeNull()
   })
 })

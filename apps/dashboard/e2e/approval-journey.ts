@@ -176,7 +176,7 @@ export async function approvalJourney(
   const slot = (id: string) =>
     page.locator('li.cal-slot').filter({ has: page.locator(`a[href$="/inbox/${id}"]`) })
   await expect(page.locator('li.cal-slot')).toHaveCount(SLOTS)
-  await expect(page.locator('li.cal-slot').filter({ hasText: 'Approved' })).toHaveCount(2)
+  await expect(page.locator('li.cal-slot').filter({ hasText: 'Ready to post' })).toHaveCount(2)
   await expect(page.locator('li.cal-slot').filter({ hasText: 'Waiting for you' })).toHaveCount(1)
   await layout(page.locator('main'))
   await shot('calendar')
@@ -198,7 +198,7 @@ export async function approvalJourney(
 
   // ---- the calendar: all approved; move one slot to another day, stop another
   await page.goto(`/b/${brandId}/calendar`)
-  await expect(page.locator('li.cal-slot').filter({ hasText: 'Approved' })).toHaveCount(SLOTS)
+  await expect(page.locator('li.cal-slot').filter({ hasText: 'Ready to post' })).toHaveCount(SLOTS)
   const moving = slot(idC)
   const dayOfMoving = await moving.locator('xpath=ancestor::section[@data-day]').getAttribute('data-day')
   const picker = moving.getByLabel('Move to')
@@ -222,7 +222,7 @@ export async function approvalJourney(
   await layout(sure)
   await press(sure.getByRole('button', { name: 'Yes, stop this slot' }))
   await expect(stopping.getByText('Stopped', { exact: true })).toBeVisible()
-  await expect(page.locator('li.cal-slot').filter({ hasText: 'Approved' })).toHaveCount(2)
+  await expect(page.locator('li.cal-slot').filter({ hasText: 'Ready to post' })).toHaveCount(2)
   await expect(stopping.getByRole('button', { name: 'Write it again' })).toBeVisible()
   await shot('calendar-stopped')
   // The stopped slot's post is closed: its screen no longer offers a decision.
