@@ -56,7 +56,7 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
     admin = (await enrolledClient(stack, 'admin@example.test', PASSWORD)).client
     for (const brand of [brandA, brandB]) {
       const made = await stack.db.admin.query(
-        `insert into app.content_item (brand_id, kind) values ($1, 'article') returning id`,
+        `insert into app.content_item (brand_id, kind) values ($1, 'social_post') returning id`,
         [brand],
       )
       items.set(brand, made.rows[0].id as string)
@@ -73,6 +73,11 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
         [brand, made.rows[0].id],
       )
       versions.set(brand, version.rows[0].id as string)
+      // A first state, so the decision and posting routes find the version and answer with a rule, not a 404.
+      await stack.db.admin.query(
+        `insert into app.content_version_state (content_version_id, brand_id, state) values ($1, $2, 'draft')`,
+        [version.rows[0].id, brand],
+      )
       await stack.db.admin.query(
         `insert into app.post_picture (brand_id, sha256, svg) values ($1, repeat('a', 64), '<svg xmlns="http://www.w3.org/2000/svg"/>')`,
         [brand],

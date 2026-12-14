@@ -7,6 +7,7 @@ export type SlotView =
   | 'in_production'
   | 'awaiting_approval'
   | 'approved'
+  | 'posted'
   | 'needs_decision'
   | 'stopped'
   | 'held'
@@ -37,9 +38,11 @@ export function viewOf(row: SlotRow): { state: SlotView; reason: string | null }
   switch (row.state === 'awaiting_approval' ? row.version_state : null) {
     case 'approved':
     case 'scheduled':
-    case 'published':
     case 'publish_unknown':
       return { state: 'approved', reason: null }
+    // The owner posted it by hand (R167).
+    case 'published':
+      return { state: 'posted', reason: null }
     case 'rejected':
       return { state: 'rejected', reason: null }
     case 'invalidated':

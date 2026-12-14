@@ -13,6 +13,7 @@ import {
   commentOn,
   editPostText,
   loadItem,
+  markShownPosted,
   rejectShown,
   reloadAfterWrite,
   RELOAD_HINT,
@@ -26,11 +27,15 @@ import {
   replacePostPhoto,
   saveEdit,
   undoApproval,
+  unmarkShownPosted,
   useFinishedPostPicture,
   type ChangesReply,
   type ContentItem,
+  type Version,
   type Outcome,
+  type PostedValues,
 } from './item-actions'
+import { POSTED_AS_SENT } from './posting-words'
 import { ItemReview } from './ItemReview'
 
 const STALE_EDIT =
@@ -43,8 +48,13 @@ function failure(error: unknown): string {
   if (error instanceof ApiError && error.code === 'ask_for_changes_instead')
     return 'The strategy brief cannot be edited. Ask for changes instead.'
   if (error instanceof ApiError && error.status === 403) return 'You may not do that for this brand.'
-  // The core words these itself: a post that was decided, sent or replaced cannot be edited or taken back.
-  if (error instanceof ApiError && ['cannot_undo', 'not_editable'].includes(error.code) && error.message)
+  // The core words these itself: a post that was decided, sent or replaced cannot be edited or taken back, and
+  // a post can be marked as posted only as shown.
+  if (
+    error instanceof ApiError &&
+    ['cannot_undo', 'not_editable', ...POSTED_AS_SENT].includes(error.code) &&
+    error.message
+  )
     return error.message
   return 'That did not work. Reload the item and try again.'
 }
@@ -59,6 +69,8 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [approving, setApproving] = useState(false)
+  // Why marking a post as posted (or taking that back) was refused; shown in the hand-off panel.
+  const [postedProblem, setPostedProblem] = useState<string | null>(null)
   // Each finished action closes the open forms of the review (it is told by this count), but the review itself and
   // its pictures stay mounted: nothing is drawn or decoded again, and the page keeps its place.
   const [round, setRound] = useState(0)
@@ -111,6 +123,46 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
     }
   }
 
+  // "I posted it" and "Not posted after all": the post's state changes and the item is read again. A post that
+  // changed since it was shown (stale_hash) is reloaded and nothing is recorded.
+  const markPosted = async (shown: Version, values: PostedValues) => {
+    setBusy(true)
+    setError(null)
+    setPostedProblem(null)
+    try {
+      await markShownPosted(brandId, itemId, shown, values)
+      void reloadOverdue()
+      show(await reloadAfterWrite(brandId, itemId), 'Marked as posted. Well done.')
+    } catch (e) {
+      const moved = e instanceof ApiError && e.status === 409 && e.code === 'stale_hash'
+      const latest = await reloadAfterWrite(brandId, itemId)
+      if (latest) setFresh(latest)
+      setPostedProblem(
+        moved
+          ? 'This post changed while you were looking. The screen now shows the latest version; nothing was recorded.'
+          : failure(e),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  const unmarkPosted = async (shown: Version) => {
+    setBusy(true)
+    setError(null)
+    setPostedProblem(null)
+    try {
+      await unmarkShownPosted(brandId, itemId, shown)
+      void reloadOverdue()
+      show(await reloadAfterWrite(brandId, itemId), 'Not posted after all. The post is ready to post again.')
+    } catch (e) {
+      const latest = await reloadAfterWrite(brandId, itemId)
+      if (latest) setFresh(latest)
+      setPostedProblem(failure(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const item = fresh?.id === itemId ? fresh : loaded.data
   const canDecide = canDecideOn(item?.kind ?? '', role)
   return (
@@ -133,9 +185,14 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
             setApproving(true)
             void finish(
               () => approveShown(brandId, itemId, shown),
-              'Approved. Nothing is published in this phase.',
+              item?.kind === 'social_post'
+                ? 'Approved. It is ready to post: download the picture and copy the caption below.'
+                : 'Approved. Nothing is published in this phase.',
             ).finally(() => setApproving(false))
           }}
+          onMarkPosted={(shown, values) => void markPosted(shown, values)}
+          onUnmarkPosted={(shown) => void unmarkPosted(shown)}
+          postedProblem={postedProblem}
           onReject={(shown, reason) =>
             void finish(
               () => rejectShown(brandId, itemId, shown, reason),

@@ -65,6 +65,6 @@ test('the Content screen and a post review work on a phone', async ({ page }) =>
   await page.getByRole('button', { name: 'Approve' }).tap()
   await expect(page.getByRole('status')).toContainText('Approved.')
   await page.goto(`/b/${brandId}/content`)
-  await expect(slots.filter({ hasText: 'Approved' })).toHaveCount(1)
+  await expect(slots.filter({ hasText: 'Ready to post' })).toHaveCount(1)
   await expectNoHorizontalScroll(page)
 })

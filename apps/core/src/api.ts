@@ -119,7 +119,12 @@ export function createApi(
   registerContentTodayRoutes(table, { pool: deps.pool, now: contentNow })
   registerContentSlotsRoutes(table, { pool: deps.pool, audit: deps.audit, now: contentNow, jobs: deps.jobs })
   registerContentRoutes(table, { pool: deps.pool, audit: deps.audit })
-  registerApprovalRoutes(table, { pool: deps.pool, audit: deps.audit, changeHandlers: deps.changeHandlers })
+  registerApprovalRoutes(table, {
+    pool: deps.pool,
+    audit: deps.audit,
+    changeHandlers: deps.changeHandlers,
+    now: deps.now,
+  })
   registerApprovalSettingsRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerPostColoursRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerPhotoRoutes(table, { pool: deps.pool, audit: deps.audit })

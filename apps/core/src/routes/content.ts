@@ -12,6 +12,7 @@ import { brandContextOf } from '../access/brand-access.ts'
 import type { RouteTable } from '../access/routes.ts'
 import { principalOf } from '../auth/session.ts'
 import { approveBulk } from '../content/bulk.ts'
+import { manualPostsOf } from '../content/manual-post.ts'
 import { editPost } from '../content/post-edit.ts'
 import { useFinishedPicture } from '../content/post-finished.ts'
 import { usePlatformPicture } from '../content/post-platform-picture.ts'
@@ -184,7 +185,14 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
               order by a.decided_at, a.id`,
             [brandId, params.itemId],
           )
-          return { item: item.rows[0], versions: versions.rows, checks: checks.rows, asked: asked.rows }
+          const posted = await manualPostsOf(client, brandId, params.itemId)
+          return {
+            item: item.rows[0],
+            versions: versions.rows,
+            checks: checks.rows,
+            asked: asked.rows,
+            posted,
+          }
         })
         if (!result) throw notFound()
         const checksOf = (versionId: string) =>
@@ -228,6 +236,8 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
             checks: checksOf(v.id as string),
             // What the approver wrote when they asked for changes to this version, if they did (the latest one).
             changeRequest: changeOf(v.id as string),
+            // When and where the owner posted it by hand, while that stands; null otherwise.
+            manualPost: result.posted.get(v.id as string) ?? null,
           })),
         })
       },

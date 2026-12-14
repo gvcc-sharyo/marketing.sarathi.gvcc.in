@@ -885,7 +885,7 @@ export async function seedDrill(target: string, env: Env): Promise<{ jobId: stri
 
     for (const slug of Object.values(DRILL_BRANDS)) {
       const item = await pool.query<{ id: string }>(
-        `insert into app.content_item (brand_id, kind) values ($1, 'article') returning id`,
+        `insert into app.content_item (brand_id, kind) values ($1, 'social_post') returning id`,
         [brands[slug]],
       )
       // One version with a stored picture and one other version, so the picture routes answer in the own brand.

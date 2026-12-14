@@ -65,12 +65,12 @@ describe('the Calendar screen, driven', () => {
     expect(day('2026-12-09').textContent).toContain('Wednesday topic')
     expect(day('2026-12-09').textContent).toContain('Waiting for you')
     expect(day('2026-12-09').textContent).toContain('LinkedIn')
-    expect(day('2026-12-09').textContent).toContain('Approved')
+    expect(day('2026-12-09').textContent).toContain('Ready to post')
     expect(day('2026-12-11').textContent).toContain('Needs your decision')
     expect(day('2026-12-11').textContent).toContain('Four tries failed.')
     expect(dom.host.querySelectorAll('[data-day]')).toHaveLength(7)
     expect(dom.text()).not.toMatch(/in_production|awaiting_approval|needs_decision/)
-    expect(dom.text()).toContain('Published posts will show here once publishing is switched on.')
+    expect(dom.text()).toContain('Posts are posted by hand for now')
   })
 
   it('opens a slot that has a post, and only that one', async () => {
@@ -338,5 +338,34 @@ describe('Plan the week again, on the Calendar', () => {
     dom.replies.push(refusal(409, 'not_replannable', 'Some posts are still live. Stop them first.'))
     await dom.click('Plan the week again')
     expect(dom.host.querySelector('[role="alert"]')?.textContent).toContain('Some posts are still live.')
+  })
+})
+
+describe('the Calendar: posted and late', () => {
+  const dom = new Dom()
+  beforeEach(() => dom.start())
+  afterEach(() => dom.stop())
+  const open = async (body: unknown) => {
+    dom.replies.push({ status: 200, body })
+    await dom.mount(<CalendarScreen brandId={brandId} today={TODAY} />, sessionAs('approver'))
+  }
+  const day = (iso: string) => dom.host.querySelector(`[data-day="${iso}"]`)!
+
+  it('shows a posted slot as Posted with nothing to stop, and a ready slot whose day passed with a gentle note', async () => {
+    await open(
+      plans(
+        week('2026-12-07', [
+          slot({ id: 'late', day: '2026-12-07', topic: 'Late one', state: 'approved', itemId }),
+          slot({ id: 'soon', day: '2026-12-10', topic: 'Soon one', state: 'approved', itemId }),
+          slot({ id: 'done', day: '2026-12-08', topic: 'Done one', state: 'posted', itemId }),
+        ]),
+      ),
+    )
+    expect(day('2026-12-08').textContent).toContain('Posted')
+    expect(day('2026-12-08').textContent).not.toContain('Stop this slot')
+    expect(day('2026-12-07').textContent).toContain('Ready to post')
+    expect(day('2026-12-07').textContent).toContain('The day for this one has passed. Post it when you can.')
+    expect(day('2026-12-10').textContent).not.toContain('The day for this one has passed')
+    expect(dom.host.querySelector('[role="alert"]')).toBeNull()
   })
 })

@@ -56,10 +56,16 @@ const STATE_LABELS: Record<string, string> = {
   invalidated: 'Invalidated',
   scheduled: 'Scheduled',
   publish_unknown: 'Publishing not confirmed',
-  published: 'Published',
+  // The owner posted it by hand (manual posting); nothing is sent to a platform by the platform itself.
+  published: 'Posted',
   withdrawn: 'Withdrawn',
 }
 
 export function stateLabel(state: string): string {
   return STATE_LABELS[state] ?? words(state)
+}
+
+// A social post's state in the words of manual posting: approved is "Ready to post".
+export function postStateLabel(state: string): string {
+  return state === 'approved' ? 'Ready to post' : stateLabel(state)
 }

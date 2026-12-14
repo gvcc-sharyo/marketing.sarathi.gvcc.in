@@ -9,6 +9,7 @@ import { LoadError } from '../frame/LoadError'
 import { Caption } from './Caption'
 import { planProblem, plannedMessage } from './content-words'
 import { waitedFor } from './format'
+import { LATE_NOTE, plannedDay, postedLine } from './posting-words'
 import { approveBulk, approveShown, undoApproval, type BulkCard } from './item-actions'
 import {
   ALL_APPROVED,
@@ -20,6 +21,10 @@ import {
   EMPTY_NO_PLAN_VIEWER,
   HIDE_TEXT,
   PASSED,
+  POSTED_HEADING,
+  READY_HEADING,
+  READY_SUB,
+  readyMoreLine,
   SHOW_TEXT,
   UNDO_HINT,
   bulkButton,
@@ -165,6 +170,72 @@ function ApprovedRow(props: { card: Card; busy: boolean; note: string | null; on
         </div>
       </div>
     </li>
+  )
+}
+
+type Ready = Today['ready'][number]
+type Posted = Today['posted'][number]
+
+// The owner's daily to-do: approved posts that still have to be posted by hand. A late one says so gently.
+function ReadyList({ brandId, ready, more }: { brandId: string; ready: Ready[]; more: number }) {
+  if (ready.length === 0) return null
+  return (
+    <section className="stack" aria-labelledby="h-today-ready" data-testid="today-ready">
+      <div>
+        <h2 id="h-today-ready" className="subhead">
+          {`${READY_HEADING} (${ready.length + more})`}
+        </h2>
+        <p className="muted small">{READY_SUB}</p>
+      </div>
+      <ul className="today-ready">
+        {ready.map((post) => (
+          <li key={post.itemId} className="panel pad today-ready-row" data-item={post.itemId}>
+            {post.picture ? (
+              <img className="today-ready-pic" src={post.picture} alt="" loading="lazy" />
+            ) : (
+              <div className="today-ready-pic" aria-hidden="true" />
+            )}
+            <div className="today-main">
+              <b className="today-title">{post.title}</b>
+              <span className="muted small">
+                {[post.channel, post.day ? `planned ${plannedDay(post.day)}` : null]
+                  .filter((part) => part !== null && part !== '')
+                  .join(' · ')}
+              </span>
+              {post.late ? (
+                <span className="small warntext" data-marker="late">
+                  {LATE_NOTE}
+                </span>
+              ) : null}
+            </div>
+            <Link className="btn primary" href={`/b/${brandId}/inbox/${post.itemId}`}>
+              Post it
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {more > 0 ? <p className="muted small">{readyMoreLine(more)}</p> : null}
+    </section>
+  )
+}
+
+function PostedList({ brandId, posted }: { brandId: string; posted: Posted[] }) {
+  if (posted.length === 0) return null
+  return (
+    <section className="stack" aria-labelledby="h-today-posted" data-testid="today-posted">
+      <h2 id="h-today-posted" className="subhead">
+        {POSTED_HEADING}
+      </h2>
+      <ul className="list">
+        {posted.map((post) => (
+          <li key={post.itemId} className="row wrap">
+            <Link href={`/b/${brandId}/inbox/${post.itemId}`}>{post.title}</Link>
+            <span className="tag ok">Posted</span>
+            <span className="muted small">{postedLine(post.postedAt)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -463,6 +534,9 @@ export function TodayBlock({
       {nothing && approved.length === 0 ? (
         <Empty today={today} isOwner={isOwner} busy={planning} onPlan={() => void plan()} />
       ) : null}
+
+      <ReadyList brandId={brandId} ready={today.ready} more={today.readyMore} />
+      <PostedList brandId={brandId} posted={today.posted} />
     </div>
   )
 }

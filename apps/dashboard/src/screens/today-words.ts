@@ -43,7 +43,13 @@ export const EMPTY_IDLE =
   'Nothing is waiting for you. New posts appear here after the weekly plan is written and checked.'
 
 export const CHANGED_SINCE = 'It changed since you saw it. The list is up to date now.'
-export const UNDO_HINT = 'You can take this back until it is sent.'
+export const UNDO_HINT = 'It is now in Ready to post. You can take this back until you mark it as posted.'
+
+export const READY_HEADING = 'Ready to post'
+export const READY_SUB = 'Approved and waiting for you to post it by hand.'
+export const POSTED_HEADING = 'Posted lately'
+export const readyMoreLine = (n: number): string =>
+  `${n} more ${n === 1 ? 'is' : 'are'} ready. Open the inbox to see ${n === 1 ? 'it' : 'them'}.`
 
 // What a refused or failed write means to the person; the core's own plain sentence is kept for a refusal it
 // words itself (undo and the edit), and a lost connection is said as such.

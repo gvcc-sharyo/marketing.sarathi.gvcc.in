@@ -18,6 +18,8 @@ export const ACTIONS: Record<string, string> = {
   'content.post_revision_not_started': 'Could not start writing a post again',
   'approval.bulk_run': 'Approved several posts at once',
   'approval.undone': 'Took back an approval',
+  'content.marked_posted': 'Marked a post as posted',
+  'content.unmarked_posted': 'Took a post back to ready',
   'content.post_edited': 'Edited a post',
   'content.slot_stopped': 'Stopped a planned post',
   'content.slot_moved': 'Moved a planned post to another day',

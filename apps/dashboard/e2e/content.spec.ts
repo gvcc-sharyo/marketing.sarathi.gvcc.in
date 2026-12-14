@@ -78,8 +78,8 @@ test('the platform owner plans the week, reads a post and approves it', async ({
   await page.getByRole('button', { name: 'Approve' }).click()
   await expect(page.getByRole('status')).toContainText('Approved.')
   await page.goto(`/b/${brandId}/content`)
-  await expect(slots.filter({ hasText: topic }).filter({ hasText: 'Approved' })).toHaveCount(1)
-  await expect(slots.filter({ hasText: 'Approved' })).toHaveCount(1)
+  await expect(slots.filter({ hasText: topic }).filter({ hasText: 'Ready to post' })).toHaveCount(1)
+  await expect(slots.filter({ hasText: 'Ready to post' })).toHaveCount(1)
   await expect(slots.filter({ hasText: 'Waiting for you' })).toHaveCount(SLOTS - 1)
 
   // The scores are numbers out of 5 on the second post, which is then asked for changes: it is written again as a

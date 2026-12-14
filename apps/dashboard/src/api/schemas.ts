@@ -331,6 +331,11 @@ export const contentVersion = z.strictObject({
   checks: z.array(checkResult),
   // What the approver wrote when they asked for changes to this version, if they did.
   changeRequest: z.strictObject({ comment: z.string(), at: iso, by: z.string() }).nullable().optional(),
+  // When and where the owner posted it by hand, while that stands; null (or absent) otherwise.
+  manualPost: z
+    .strictObject({ postedAt: iso, link: z.string().nullable(), recordedBy: z.string() })
+    .nullable()
+    .optional(),
 })
 
 export const contentItemReply = z.strictObject({
@@ -377,8 +382,33 @@ export const todayCard = z.strictObject({
   overdue: z.boolean(),
   oneTap: z.boolean(),
 })
+// An approved post the owner has not posted yet (manual posting): the daily to-do.
+export const readyCard = z.strictObject({
+  itemId: z.string(),
+  versionId: z.string(),
+  hash: z.string(),
+  hashScheme: z.string(),
+  title: z.string(),
+  channel: z.string().nullable(),
+  day: z.string().nullable(),
+  picture: z.string().nullable().default(null),
+  // The planned day has passed; said gently, never as an alert.
+  late: z.boolean(),
+  approvedAt: iso,
+})
+export const postedCard = z.strictObject({
+  itemId: z.string(),
+  title: z.string(),
+  channel: z.string().nullable(),
+  day: z.string().nullable(),
+  postedAt: iso,
+  link: z.string().nullable(),
+})
 export const todayReply = z.strictObject({
   cards: z.array(todayCard),
+  ready: z.array(readyCard).default([]),
+  readyMore: z.number().int().nonnegative().default(0),
+  posted: z.array(postedCard).default([]),
   more: z.number().int().nonnegative(),
   bulk: z.strictObject({ allowed: z.boolean(), count: z.number().int().nonnegative() }),
   beingWritten: z.number().int().nonnegative(),
@@ -392,6 +422,13 @@ export const bulkApproveReply = z.strictObject({
   skipped: z.array(z.strictObject({ itemId: z.string(), code: z.string(), message: z.string() })),
 })
 // POST content/:itemId/post-edit and .../versions/:versionId/undo: the new version and why it did not pass.
+// POST .../mark-posted and .../unmark-posted: where the post stands now.
+export const postedReply = z.strictObject({
+  versionId: z.string(),
+  state: z.enum(['published', 'approved']),
+  postedAt: iso.nullable(),
+  link: z.string().nullable(),
+})
 export const postRevisionReply = z.strictObject({
   versionId: z.uuid(),
   number: z.number().int().positive(),
@@ -834,6 +871,8 @@ export const postProvenance = z.looseObject({
       // A finished picture of the owner's (made elsewhere, its words in it), used exactly as it is.
       finished: z.boolean().optional(),
       finishedId: z.string().optional(),
+      // The shape the picture was drawn in: portrait (4:5) or square; absent for a picture with no photo (square).
+      aspect: z.enum(['square', 'portrait']).optional(),
       // The platform's own picture options in force (fixed lists), and, on a post that kept the owner's finished
       // picture after a comment about the picture, what the comment asked for.
       background: z.string().optional(),
@@ -854,6 +893,8 @@ export const planState = z.enum([
   'in_production',
   'awaiting_approval',
   'approved',
+  // The owner posted it by hand.
+  'posted',
   'needs_decision',
   'stopped',
   // Its writer is held by a kill switch: not stopped by the person, so it cannot be written again.

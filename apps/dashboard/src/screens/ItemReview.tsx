@@ -2,11 +2,12 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { EditForm } from './EditForm'
-import { formatTime, stateLabel, words } from './format'
+import { formatTime, postStateLabel, stateLabel, words } from './format'
 import { ItemCompare } from './ItemCompare'
 import { PostBody, PostFacts, provenanceOf, versionAddress } from './PostReview'
 import { PostEditForm } from './PostEditForm'
 import { FinishedPicture } from './FinishedPicture'
+import { ReadyToPost } from './ReadyToPost'
 import { ReplacePhoto } from './ReplacePhoto'
 import {
   BRIEF_KIND,
@@ -18,6 +19,7 @@ import {
   TEXT_MAX,
   type ContentItem,
   type EditValues,
+  type PostedValues,
   type PostEditValues,
   type Version,
 } from './item-actions'
@@ -279,6 +281,12 @@ export function ItemReview(props: {
   onUsePlatformPicture?: (shown: Version) => void
   // "Use this version again": the older version becomes the next one, through the same checks.
   onReuse?: (newest: Version, from: Version) => void
+  // Manual posting: the owner says they posted an approved post by hand, or takes that back. When left out the
+  // hand-off panel shows no button.
+  onMarkPosted?: (shown: Version, values: PostedValues) => void
+  onUnmarkPosted?: (shown: Version) => void
+  // Why marking was refused, in plain words, shown in the hand-off panel.
+  postedProblem?: string | null
   // Changes after each finished action: the open form, what was typed in it and a version being looked at are
   // closed, so a fresh state follows every answer.
   round?: number
@@ -341,6 +349,7 @@ export function ItemReview(props: {
   const editable = shown.state === 'awaiting_approval' || shown.state === 'check_failed'
   const failedPost = isPost && shown.state === 'check_failed'
   const approvedPost = isPost && shown.state === 'approved'
+  const postedPost = isPost && shown.state === 'published'
   const toggle = (next: Mode) => setMode((now) => (now === next ? 'none' : next))
   // Once the shown version is no longer waiting, the bar says what became of it instead of "You are deciding on...".
   const decided: string | null =
@@ -436,7 +445,9 @@ export function ItemReview(props: {
           <p>{`${words(item.kind)} · version ${viewed.number} of ${item.versions.length} · ${author(viewed)}`}</p>
         </div>
         <div className="actions">
-          <span className={`tag ${stateTone(viewed.state)}`}>{stateLabel(viewed.state)}</span>
+          <span className={`tag ${stateTone(viewed.state)}`}>
+            {isPost ? postStateLabel(viewed.state) : stateLabel(viewed.state)}
+          </span>
         </div>
       </div>
       {props.notice ? (
@@ -521,6 +532,21 @@ export function ItemReview(props: {
               Make this post with the platform&apos;s own picture instead
             </button>
           ) : null}
+        </div>
+      ) : null}
+
+      {!looking && (approvedPost || postedPost) ? (
+        <div className="mb-4">
+          <ReadyToPost
+            brandId={brandId}
+            itemId={item.id}
+            version={shown}
+            canMark={canDecide && props.onMarkPosted !== undefined}
+            busy={busy}
+            problem={props.postedProblem ?? null}
+            onMark={(values) => props.onMarkPosted?.(shown, values)}
+            onUnmark={() => props.onUnmarkPosted?.(shown)}
+          />
         </div>
       ) : null}
 
@@ -752,7 +778,9 @@ export function ItemReview(props: {
           <span className="muted small">
             {isPost ? (
               approvedPost ? (
-                'Approved. You can take this back until it is sent.'
+                'Approved. Post it by hand, then press "I posted it". You can take the approval back until then.'
+              ) : postedPost ? (
+                'Posted. To change this post, press "Not posted after all" first.'
               ) : decided !== null ? (
                 decided
               ) : failedPost ? (
@@ -774,7 +802,9 @@ export function ItemReview(props: {
             )}
           </span>
           <span className="sp row">
-            {isPost ? (
+            {postedPost ? (
+              commentButton
+            ) : isPost ? (
               <>
                 {approveButton}
                 {changesButton}

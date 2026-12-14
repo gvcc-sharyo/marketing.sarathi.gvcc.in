@@ -106,7 +106,9 @@ export async function stopSlot(
           throw new AppError(
             409,
             'already_sent',
-            'This post has already been sent or scheduled, so its slot cannot be stopped.',
+            state === 'published'
+              ? 'This post is marked as posted, so its slot cannot be stopped.'
+              : 'This post has already been sent or scheduled, so its slot cannot be stopped.',
           )
         if (state !== undefined && CLOSABLE.includes(state)) {
           if (state === 'approved')
