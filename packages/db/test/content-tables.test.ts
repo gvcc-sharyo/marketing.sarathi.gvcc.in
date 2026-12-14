@@ -56,6 +56,7 @@ describe('content and approval tables', () => {
       'platform_owner',
       'popup_ack',
       'post_picture',
+      'post_video',
       'profile_item',
       'question',
       'questionnaire',
