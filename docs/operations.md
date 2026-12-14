@@ -840,10 +840,10 @@ Nothing here contacts a platform, so a post marked as posted is only as true as 
 
 ### Production steps for manual posting
 
-- [ ] **Check nothing is open:** the deploy script counts open jobs and must print 0.
-- [ ] **Take the database backup first** (`systemctl start mkt-backup.service`).
-- [ ] **Deploy** the merged commit: `infra/prod/scripts/deploy.sh <commit> core dashboard` (the worker is unchanged; no agent file changed, so there is nothing to evaluate or release). The core image is rebuilt: it now carries `sharp`, `@resvg/resvg-js` and the font files in `apps/core/src/publishing/fonts/` (prebuilt, no install script, about 23 MB). Migration 0037 is one new table and two rows of the transition table; deploy when idle.
-- [ ] **Smoke and firewall checks** as in "First deployment": `node infra/prod/smoke.mjs <origin>` passes and `/opt/mkt/firewall/mkt-egress.sh check` prints `mkt-egress: ok`. Nothing new is fetched from the internet.
+- [x] **Check nothing is open:** the deploy script counts open jobs and must print 0. Done 2026-12-14: 0.
+- [x] **Take the database backup first** (`systemctl start mkt-backup.service`). Done 2026-12-14, 13:43 IST: set `mkt-20261214T081216Z`, copied offsite.
+- [x] **Deploy** (done 2026-12-14, about 13:50 IST: commit 7caa7ce, PR #49; core and dashboard rebuilt, migration 0037 ran, healthy) the merged commit: `infra/prod/scripts/deploy.sh <commit> core dashboard` (the worker is unchanged; no agent file changed, so there is nothing to evaluate or release). The core image is rebuilt: it now carries `sharp`, `@resvg/resvg-js` and the font files in `apps/core/src/publishing/fonts/` (prebuilt, no install script, about 23 MB). Migration 0037 is one new table and two rows of the transition table; deploy when idle.
+- [x] **Smoke and firewall checks** (done 2026-12-14: smoke 8 passed, 2 skipped by design; `mkt-egress: ok`; `sharp` and `@resvg/resvg-js` load in the core image) as in "First deployment": `node infra/prod/smoke.mjs <origin>` passes and `/opt/mkt/firewall/mkt-egress.sh check` prints `mkt-egress: ok`. Nothing new is fetched from the internet.
 - [ ] **Try it with the owner** on an approved post: Today lists it under "Ready to post"; its screen shows the panel; Download the picture gives a PNG that opens; Copy the caption pastes the whole text into Notes; I posted it makes it Posted; Not posted after all brings it back.
 - [ ] **Posts approved before this work** show as Ready to post and are handled the same way.
 - [ ] **If something is wrong with the new screens only**, deploy the previous dashboard image; the routes are additive. Rolling the core back removes the routes the new screens call, and a post marked as posted would then show as "Published" in the old screens; the down migration of 0037 moves such posts back to approved.
