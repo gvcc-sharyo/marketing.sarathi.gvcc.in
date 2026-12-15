@@ -27,6 +27,7 @@ import { storePicture } from '../photos/pictures.ts'
 import { staleCitation } from './invalidate.ts'
 import {
   aspectOf,
+  assetIdOf,
   assetRefOf,
   choosePhotoFor,
   NO_PHOTO_WARNING,
@@ -418,8 +419,34 @@ async function finishedOf(
   client: PoolClient,
   brandId: string,
   earlier: { provenance: Record<string, unknown> | null; payload_canonical: string } | null,
-): Promise<{ svg: string; alt: string } | null> {
+): Promise<{
+  svg: string | null
+  alt: string
+  video: { sha256: string; mediaType: string; byteLength: number } | null
+} | null> {
   if (earlier === null || record(earlier.provenance?.visual).finished !== true) return null
+  const payloadOf = JSON.parse(earlier.payload_canonical) as Record<string, unknown>
+  const visualAsset = (Array.isArray(payloadOf.assets) ? payloadOf.assets.map(record) : []).find(
+    (asset) => asset.role === 'visual',
+  )
+  // The owner's own video stays as it is, with the owner's description of it (R131 holds for video too).
+  const videoSha = record(earlier.provenance?.visual).videoSha256
+  if (record(earlier.provenance?.visual).video === true && typeof videoSha === 'string') {
+    const video = await client.query<{ media_type: string; byte_length: string }>(
+      'select media_type, byte_length::text from app.post_video where brand_id = $1 and sha256 = $2',
+      [brandId, videoSha],
+    )
+    if (!video.rows[0]) return null
+    return {
+      svg: null,
+      alt: typeof visualAsset?.alt === 'string' ? visualAsset.alt : '',
+      video: {
+        sha256: videoSha,
+        mediaType: video.rows[0].media_type,
+        byteLength: Number(video.rows[0].byte_length),
+      },
+    }
+  }
   const sha = earlier.provenance?.pictureSha256
   if (typeof sha !== 'string') return null
   const found = await client.query<{ svg: string }>(
@@ -430,7 +457,7 @@ async function finishedOf(
   const payload = JSON.parse(earlier.payload_canonical) as Record<string, unknown>
   const assets = Array.isArray(payload.assets) ? payload.assets.map(record) : []
   const alt = assets.find((asset) => asset.role === 'visual')?.alt
-  return { svg: found.rows[0].svg, alt: typeof alt === 'string' ? alt : '' }
+  return { svg: found.rows[0].svg, alt: typeof alt === 'string' ? alt : '', video: null }
 }
 
 // Where each fact came from, in words the owner reads: the page's address, the document's name, or "Your own word".
@@ -544,7 +571,8 @@ async function writePost(
   const drawn = await pictureOf(winner)
   // The owner's finished picture stays as it is; the comment's picture choices wait for the owner's decision.
   const made = keptFinished === null ? drawn : { ...drawn, photo: null, choice: NO_CHOICE }
-  const svg = keptFinished === null ? drawn.svg : keptFinished.svg
+  const keptVideo = keptFinished?.video ?? null
+  const svg = keptFinished === null ? drawn.svg : (keptFinished.svg ?? drawn.svg)
   // Each other variant is drawn when someone looks at it; only the photo it would use is kept (small).
   const otherPhotos = new Map<number, { id: string; subject: string } | null>()
   for (const [index, variant] of input.variants.entries()) {
@@ -553,14 +581,23 @@ async function writePost(
     const found = chosen ? await photoForPicture(client, ctx.brandId, chosen.id) : null
     otherPhotos.set(index, found ? { id: found.id, subject: found.subject } : null)
   }
-  const pictureSha256 = await storePicture(client, ctx.brandId, svg)
+  // A video is not a picture: nothing is drawn or stored for it.
+  const pictureSha256 = keptVideo === null ? await storePicture(client, ctx.brandId, svg) : null
   const payload = socialPostPayload(winner, {
     brandId: ctx.brandId,
     contentItemId: itemId,
     channel: input.slot.channel,
     brandName: input.brandName,
     facts: facts.rows.map((row) => ({ id: row.id, statement: row.statement, factHash: row.fact_hash })),
-    visualAssetRef: assetRefOf(svg),
+    visualAssetRef:
+      keptVideo === null
+        ? assetRefOf(svg)
+        : {
+            assetId: assetIdOf(keptVideo.sha256),
+            sha256: keptVideo.sha256,
+            byteLength: keptVideo.byteLength,
+            mediaType: keptVideo.mediaType,
+          },
     visualAlt: keptFinished === null ? (made.photo?.alt ?? null) : keptFinished.alt,
   })
   const actor = { kind: 'agent' as const, runId: ctx.runId }
@@ -596,7 +633,7 @@ async function writePost(
         sources: sources.get(row.id) ?? [],
       })),
       reason: result.reason,
-      pictureSha256,
+      ...(pictureSha256 === null ? {} : { pictureSha256 }),
       // How the picture was made, for the labels the owner reads: by code, in the brand's colours or the standard ones.
       visual:
         keptFinished === null

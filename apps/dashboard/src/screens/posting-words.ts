@@ -70,3 +70,29 @@ export function channelOfTitle(title: string | undefined): string {
 // The size the picture was drawn for: portrait (4:5) when it was drawn that way, else square.
 export const pictureSize = (aspect: 'square' | 'portrait' | undefined): string =>
   aspect === 'portrait' ? '1080 by 1350, the tall 4:5 shape' : '1080 by 1080, square'
+
+// The owner's own picture or video for a post (docs/superpowers/specs/2026-12-14-own-picture-or-video-design.md).
+export const OWN_BUTTON = 'Use my own picture or video'
+export const OWN_INTRO =
+  'A picture (up to 3 MB) or a video (MP4, MOV or WebM, up to 100 MB) of your own. The words stay as they are. The post is checked again, and you approve the new version before you post it. The platform does not look inside your file, so check it yourself.'
+export const OWN_APPROVED =
+  'This post is approved. Using your own file takes the approval back, and you approve the new version.'
+export const OWN_NEED_FILE = 'Choose a picture or a video from your device first.'
+export const OWN_TOO_LARGE = 'That file is larger than 100 MB. Save it smaller and choose it again.'
+export const OWN_NEED_WORDS = 'Describe it in a sentence, for people who cannot see it.'
+export const OWN_VIDEO_NOTE = 'Your own video, posted as it is.'
+export const ownVideoOrigin =
+  'Your own video. The platform did not look inside it; the words in it and what it shows are yours to check.'
+
+export function ownMediaNotice(
+  revision: { number: number; state: 'awaiting_approval' | 'check_failed'; failed: string[] },
+  kind: 'picture' | 'video',
+  tookBack: boolean,
+): string {
+  const what = kind === 'video' ? 'Your video is in place' : 'Your picture is in place'
+  const back = tookBack ? ' The earlier approval was taken back.' : ''
+  if (revision.state === 'awaiting_approval')
+    return `${what}. Saved as version ${revision.number}. All checks passed.${back} Nothing is approved yet.`
+  const why = revision.failed.length > 0 ? `: ${revision.failed.join(' ')}` : ''
+  return `${what}. Saved as version ${revision.number}, but it needs your decision${why}${back}`
+}

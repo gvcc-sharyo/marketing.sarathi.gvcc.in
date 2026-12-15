@@ -29,6 +29,8 @@ export interface TodayCard {
   warning: string | null
   // The picture is a finished picture of the owner's (its words are in it and were not checked by the platform).
   finished: boolean
+  // The version has the owner's own video (a player, not a picture); it is never approved from a tile.
+  video: boolean
   // The version was written after the owner's comment on the one before it (R134).
   afterComment: boolean
   check: { passed: boolean; reason: string | null }
@@ -49,6 +51,8 @@ export interface ReadyCard {
   // The planned day (India), null for a post that is in no plan.
   day: string | null
   picture: string | null
+  // The post has the owner's own video instead of a picture.
+  video: boolean
   // The planned day has passed.
   late: boolean
   approvedAt: string
@@ -100,6 +104,7 @@ interface VersionRow {
   hashtags: unknown
   call_to_action: string | null
   has_picture: boolean
+  video: boolean
   warning: string | null
   finished: boolean
   after_comment: boolean
@@ -163,6 +168,7 @@ export async function readToday(
             (v.provenance ? 'pictureSha256' or v.provenance ? 'visual_svg') as has_picture,
             v.provenance -> 'visual' ->> 'photoWarning' as warning,
             coalesce((v.provenance -> 'visual' ->> 'finished') = 'true', false) as finished,
+            coalesce((v.provenance -> 'visual' ->> 'video') = 'true', false) as video,
             s.state = 'awaiting_approval' and v.provenance ->> 'source' = 'copywriter' and exists (
               select 1 from app.content_version pv
                 join app.approval a on a.brand_id = pv.brand_id and a.content_version_id = pv.id
@@ -205,13 +211,14 @@ export async function readToday(
         : null,
       warning: row.warning ?? null,
       finished: row.finished,
+      video: row.video,
       afterComment: row.after_comment === true,
       check: passed
         ? { passed: true, reason: null }
         : { passed: false, reason: row.reason ?? 'It did not pass the checks.' },
       waitingSince: iso(row.requested_at ?? row.created_at),
       overdue: row.overdue ?? false,
-      oneTap: passed && row.kind === 'social_post' && bulkKinds.has('social_post'),
+      oneTap: passed && row.kind === 'social_post' && !row.video && bulkKinds.has('social_post'),
     }
   })
 
@@ -244,6 +251,7 @@ export async function readToday(
       picture: null,
       warning: null,
       finished: false,
+      video: false,
       afterComment: false,
       check: { passed: false, reason: slot.reason ?? 'No post could be made for this slot.' },
       waitingSince: iso(slot.at),
@@ -268,6 +276,7 @@ export async function readToday(
     hash_scheme: string
     title: string | null
     has_picture: boolean
+    video: boolean
     channel: string | null
     day: string | null
     approved_at: Date | string
@@ -275,6 +284,7 @@ export async function readToday(
     `select i.id as item_id, v.id as version_id, v.hash, v.hash_scheme,
             v.payload_canonical::jsonb ->> 'title' as title,
             (v.provenance ? 'pictureSha256' or v.provenance ? 'visual_svg') as has_picture,
+            coalesce((v.provenance -> 'visual' ->> 'video') = 'true', false) as video,
             sl.channel, sl.day::text as day, s.updated_at as approved_at
        from app.content_item i
        join app.content_version v on v.brand_id = i.brand_id and v.id = i.current_version_id
@@ -295,6 +305,7 @@ export async function readToday(
     picture: row.has_picture
       ? `/api/v1/brands/${brandId}/content/${row.item_id}/versions/${row.version_id}/picture`
       : null,
+    video: row.video,
     late: row.day !== null && row.day < istToday,
     approvedAt: iso(row.approved_at),
   }))

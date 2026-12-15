@@ -1,5 +1,6 @@
 'use client'
 import { Caption } from './Caption'
+import { ownVideoOrigin } from './posting-words'
 
 // A social post as it will look on a phone. The picture is made by the platform from the brand's own words and
 // photo and shown only as an image fetched by address (its markup is never put into the page).
@@ -29,6 +30,8 @@ export function PostPreview(props: {
   photoWarning?: string | null
   // The picture is a finished picture of the owner's: its words are in it and the platform did not check them.
   finished?: boolean
+  // The address of the owner's own video; when set it is played in place of a picture.
+  video?: string | null
 }) {
   const { post, src } = props
   const tags = post.hashtags ?? []
@@ -39,7 +42,16 @@ export function PostPreview(props: {
         <span className="phone-dot" />
         <b>{props.brandName ?? 'Preview'}</b>
       </div>
-      {src ? (
+      {props.video ? (
+        <video
+          className="phone-pic"
+          controls
+          playsInline
+          preload="metadata"
+          src={props.video}
+          aria-label={props.alt ?? post.title ?? 'The post video'}
+        />
+      ) : src ? (
         <img className="phone-pic" src={src} alt={props.alt ?? post.title ?? 'The post picture'} />
       ) : (
         <div className="phone-pic phone-nopic muted small">No picture was made for this version.</div>
@@ -50,7 +62,16 @@ export function PostPreview(props: {
         {tags.length > 0 ? <p className="phone-tags">{tags.join(' ')}</p> : null}
         {post.call_to_action ? <p className="phone-cta">{post.call_to_action}</p> : null}
       </figcaption>
-      {src && props.finished ? (
+      {props.video ? (
+        <>
+          <p className="phone-origin muted tiny" data-picture="video">
+            {ownVideoOrigin}
+          </p>
+          <p className="callout warn small phone-warning" data-picture="check-words" role="note">
+            Check the video yourself.
+          </p>
+        </>
+      ) : src && props.finished ? (
         <>
           <p className="phone-origin muted tiny" data-picture="finished">
             Your own finished picture. The words in the picture were put there by you; the platform did not

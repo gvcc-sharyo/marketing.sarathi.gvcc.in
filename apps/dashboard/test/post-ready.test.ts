@@ -71,6 +71,11 @@ describe('the steps', () => {
     expect(steps[2]).toMatch(/caption/i)
   })
 
+  it('say to upload the video when the post is a video', () => {
+    expect(postingSteps('instagram', true)[1]).toMatch(/video/i)
+    expect(postingSteps('instagram', true)[1]).not.toMatch(/picture/i)
+  })
+
   it('says a plain thing for a channel it does not know', () => {
     expect(postingSteps('mastodon')[0]).toContain('Mastodon')
     expect(postingSteps('')[0]).toContain('the channel')

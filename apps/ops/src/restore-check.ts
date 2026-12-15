@@ -891,10 +891,10 @@ export async function seedDrill(target: string, env: Env): Promise<{ jobId: stri
       // One version with a stored picture and one other version, so the picture routes answer in the own brand.
       await pool.query(
         `with p as (
-           select jsonb_build_object('kind', 'social_post', 'brand_id', $1::uuid::text, 'content_item_id', $2::uuid::text)::text as t)
+           select jsonb_build_object('kind', 'social_post', 'brand_id', $1::uuid::text, 'content_item_id', $2::uuid::text, 'assets', jsonb_build_array(jsonb_build_object('role', 'visual', 'sha256', 'sha256:' || repeat('b', 64), 'media_type', 'video/mp4')))::text as t)
          insert into app.content_version (brand_id, content_item_id, number, payload_canonical, hash, hash_scheme, provenance, created_by_kind)
          select $1::uuid, $2::uuid, 1, p.t, 'sha256:' || encode(sha256(convert_to(p.t, 'UTF8')), 'hex'), 'cv1',
-                jsonb_build_object('pictureSha256', repeat('a', 64), 'alternatives',
+                jsonb_build_object('pictureSha256', repeat('a', 64), 'visual', jsonb_build_object('video', true, 'videoSha256', repeat('b', 64)), 'alternatives',
                   jsonb_build_array(jsonb_build_object('photoId', null, 'variant',
                     jsonb_build_object('visual', jsonb_build_object('headline', 'Hello', 'subline', null))))),
                 'system' from p`,
@@ -902,6 +902,11 @@ export async function seedDrill(target: string, env: Env): Promise<{ jobId: stri
       )
       await pool.query(
         `insert into app.post_picture (brand_id, sha256, svg) values ($1, repeat('a', 64), '<svg xmlns="http://www.w3.org/2000/svg"/>') on conflict do nothing`,
+        [brands[slug]],
+      )
+      await pool.query(
+        `insert into app.post_video (brand_id, sha256, media_type, byte_length, bytes)
+         values ($1, repeat('b', 64), 'video/mp4', 8, decode('0000001866747970', 'hex')) on conflict do nothing`,
         [brands[slug]],
       )
     }

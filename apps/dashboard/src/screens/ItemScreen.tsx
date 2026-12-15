@@ -18,6 +18,7 @@ import {
   reloadAfterWrite,
   RELOAD_HINT,
   postEditNotice,
+  OwnMediaFailed,
   postFinishedNotice,
   platformPictureNotice,
   postPhotoNotice,
@@ -29,13 +30,14 @@ import {
   undoApproval,
   unmarkShownPosted,
   useFinishedPostPicture,
+  useOwnPostMedia,
   type ChangesReply,
   type ContentItem,
   type Version,
   type Outcome,
   type PostedValues,
 } from './item-actions'
-import { POSTED_AS_SENT } from './posting-words'
+import { ownMediaNotice, POSTED_AS_SENT } from './posting-words'
 import { ItemReview } from './ItemReview'
 
 const STALE_EDIT =
@@ -279,6 +281,50 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
                     : e instanceof ApiError && e.code === 'stale_hash'
                       ? 'This post changed while you were looking. The screen now shows the latest version.'
                       : failure(e),
+                )
+                setBusy(false)
+              },
+            )
+          }}
+          onUseOwnMedia={(shown, file, alt) => {
+            setBusy(true)
+            setError(null)
+            useOwnPostMedia(brandId, itemId, shown, file, alt).then(
+              ({ revision, kind, item: next, tookBack }) => {
+                void reloadOverdue()
+                show(next, ownMediaNotice(revision, kind, tookBack))
+                setBusy(false)
+              },
+              async (e: unknown) => {
+                const reason = e instanceof OwnMediaFailed ? e.reason : e
+                const tookBack = e instanceof OwnMediaFailed && e.tookBack
+                const moved =
+                  tookBack ||
+                  (reason instanceof ApiError &&
+                    reason.status === 409 &&
+                    ['stale_hash', 'not_editable'].includes(reason.code))
+                const latest = moved ? await reloadAfterWrite(brandId, itemId) : null
+                if (latest) setFresh(latest)
+                const said =
+                  reason instanceof ApiError && reason.code === 'stale_hash'
+                    ? 'This post changed while you were looking. The screen now shows the latest version.'
+                    : reason instanceof ApiError &&
+                        [
+                          'not_editable',
+                          'unsupported_type',
+                          'too_large',
+                          'wrong_shape',
+                          'photo_words',
+                          'library_full',
+                          'duplicate_photo',
+                        ].includes(reason.code) &&
+                        reason.message
+                      ? reason.message
+                      : failure(reason)
+                setError(
+                  tookBack
+                    ? `The approval was taken back, but your file could not be used. ${said} The post is waiting for you again.`
+                    : said,
                 )
                 setBusy(false)
               },

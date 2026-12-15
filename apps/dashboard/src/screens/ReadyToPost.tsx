@@ -9,6 +9,7 @@ import {
   istInputValue,
   LINK_HINT,
   LINK_PROBLEM,
+  OWN_VIDEO_NOTE,
   pictureSize,
   postedLine,
   READY_INTRO,
@@ -136,6 +137,7 @@ export function ReadyToPost(props: {
   const text = postCopyText(version.payload)
   const link = postLinkOf(version.payload)
   const picture = `/api/v1/brands/${props.brandId}/content/${props.itemId}/versions/${version.id}`
+  const video = provenanceOf(version)?.visual?.video === true
 
   if (version.state === 'published' && version.manualPost) {
     const live = version.manualPost.link
@@ -181,11 +183,29 @@ export function ReadyToPost(props: {
         <p className="muted small">{READY_INTRO}</p>
         <div className="ready-grid">
           <div className="ready-pic">
-            <img src={`${picture}/picture`} alt={version.payload.title ?? 'The post picture'} />
-            <a className="btn primary" href={`${picture}/post-picture`} download>
-              Download the picture
-            </a>
-            <span className="muted small">{pictureSize(provenanceOf(version)?.visual?.aspect)}</span>
+            {video ? (
+              <>
+                <video
+                  controls
+                  playsInline
+                  preload="metadata"
+                  src={`${picture}/post-video`}
+                  aria-label={version.payload.title ?? 'The post video'}
+                />
+                <a className="btn primary" href={`${picture}/post-video?download=1`} download>
+                  Download the video
+                </a>
+                <span className="muted small">{OWN_VIDEO_NOTE}</span>
+              </>
+            ) : (
+              <>
+                <img src={`${picture}/picture`} alt={version.payload.title ?? 'The post picture'} />
+                <a className="btn primary" href={`${picture}/post-picture`} download>
+                  Download the picture
+                </a>
+                <span className="muted small">{pictureSize(provenanceOf(version)?.visual?.aspect)}</span>
+              </>
+            )}
           </div>
           <div className="stack">
             <label htmlFor="ready-text" className="strong">
@@ -203,7 +223,7 @@ export function ReadyToPost(props: {
               </p>
             ) : null}
             <ol className="ready-steps">
-              {postingSteps(channel).map((step) => (
+              {postingSteps(channel, video).map((step) => (
                 <li key={step}>{step}</li>
               ))}
               <li>{`Then come back here and press "I posted it" (${name}).`}</li>

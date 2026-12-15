@@ -8,6 +8,8 @@ import { PostBody, PostFacts, provenanceOf, versionAddress } from './PostReview'
 import { PostEditForm } from './PostEditForm'
 import { FinishedPicture } from './FinishedPicture'
 import { ReadyToPost } from './ReadyToPost'
+import { OwnMedia } from './OwnMedia'
+import { OWN_BUTTON } from './posting-words'
 import { ReplacePhoto } from './ReplacePhoto'
 import {
   BRIEF_KIND,
@@ -222,7 +224,7 @@ function asksOf(asked: { background?: string | null; layout?: string | null } | 
   return parts.length === 0 ? null : parts.join(' and ')
 }
 
-type Mode = 'none' | 'reject' | 'comment' | 'changes' | 'edit' | 'photo' | 'finished'
+type Mode = 'none' | 'reject' | 'comment' | 'changes' | 'edit' | 'photo' | 'finished' | 'own'
 
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
@@ -277,6 +279,9 @@ export function ItemReview(props: {
   onReplacePhoto?: (shown: Version, photoId: string) => void
   // Uses a finished picture of the library exactly as it is; when left out the control is not offered.
   onUseFinished?: (shown: Version, photoId: string) => void
+  // The owner's own picture or video for the post (an approved post has its approval taken back first); when left out
+  // the control is not offered.
+  onUseOwnMedia?: (shown: Version, file: File, alt: string) => void
   // "Make this post with the platform's own picture instead", for a post that kept the owner's finished picture.
   onUsePlatformPicture?: (shown: Version) => void
   // "Use this version again": the older version becomes the next one, through the same checks.
@@ -402,6 +407,11 @@ export function ItemReview(props: {
   const finishedButton = props.onUseFinished ? (
     <button className="btn sm" type="button" disabled={busy} onClick={() => toggle('finished')}>
       Use a finished picture
+    </button>
+  ) : null
+  const ownButton = props.onUseOwnMedia ? (
+    <button className="btn sm" type="button" disabled={busy} onClick={() => toggle('own')}>
+      {OWN_BUTTON}
     </button>
   ) : null
   const rejectButton = (
@@ -729,6 +739,15 @@ export function ItemReview(props: {
               />
             ) : null}
 
+            {canDecide && isPost && (editable || approvedPost) && mode === 'own' && props.onUseOwnMedia ? (
+              <OwnMedia
+                approved={approvedPost}
+                busy={busy}
+                onUse={(file, alt) => props.onUseOwnMedia?.(shown, file, alt)}
+                onCancel={() => setMode('none')}
+              />
+            ) : null}
+
             {canDecide && !isBrief && !isPost && mode === 'edit' ? (
               <EditForm
                 initial={editValues(payload)}
@@ -811,6 +830,7 @@ export function ItemReview(props: {
                 {editable ? editButton : null}
                 {editable ? photoButton : null}
                 {editable ? finishedButton : null}
+                {editable || approvedPost ? ownButton : null}
                 {rejectButton}
                 {commentButton}
                 {approvedPost ? undoButton : null}

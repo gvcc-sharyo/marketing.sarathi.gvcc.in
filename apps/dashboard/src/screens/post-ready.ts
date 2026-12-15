@@ -65,11 +65,11 @@ export function channelLabel(channel: string): string {
 }
 
 // Three plain steps, with the channel's name.
-export function postingSteps(channel: string): [string, string, string] {
+export function postingSteps(channel: string, video = false): [string, string, string] {
   const name = channelLabel(channel)
   return [
     `Open ${name} and start a new post.`,
-    'Upload the picture you downloaded.',
+    video ? 'Upload the video you downloaded.' : 'Upload the picture you downloaded.',
     'Paste the caption you copied, then post it.',
   ]
 }

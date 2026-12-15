@@ -348,3 +348,44 @@ describe('the picture of a version', () => {
     expect(again.status).toBe(304)
   })
 })
+
+describe("a comment on a post with the owner's own video", () => {
+  it('keeps the video (R131 for video too): the words change, the video and its description stay', async () => {
+    const post = await waitingPost(w)
+    const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypisom'), Buffer.alloc(3000, 5)])
+    const made = await w.owner.request('POST', contentPath(post.brandId, `/${post.itemId}/own-media`), {
+      raw: mp4,
+      headers: {
+        'content-type': 'application/octet-stream',
+        'x-file-name': enc('bay.mp4'),
+        'x-photo-alt': enc('Our bay, filmed on a phone'),
+        'x-version-id': post.versionId,
+        'x-version-hash': post.hash,
+      },
+    })
+    expect(made.status, JSON.stringify(made.json)).toBe(201)
+    const withVideo = await current(post)
+    await askFor(post, withVideo.id, 'Shorter caption please.')
+    await answer(post, ...both(post, 'Short and kept.', null))
+    const kept = await current(post)
+    expect(kept.number).toBe(3)
+    expect(kept.state).toBe('awaiting_approval')
+    expect(kept.provenance.visual).toMatchObject({ video: true, finished: true, finishedKept: true })
+    expect(kept.provenance.visual.videoSha256).toBe(withVideo.provenance.visual.videoSha256)
+    expect(kept.provenance.pictureSha256).toBeUndefined()
+    const visual = JSON.parse(kept.payload_canonical).assets.find(
+      (a: { role: string }) => a.role === 'visual',
+    )
+    expect(visual).toMatchObject({
+      media_type: 'video/mp4',
+      alt: 'Our bay, filmed on a phone',
+      byte_length: mp4.length,
+    })
+    const file = await w.owner.request(
+      'GET',
+      contentPath(post.brandId, `/${post.itemId}/versions/${kept.id}/post-video`),
+    )
+    expect(file.status).toBe(200)
+    expect(file.bytes.equals(mp4)).toBe(true)
+  })
+})

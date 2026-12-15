@@ -81,7 +81,7 @@ The core and the dashboard publish `127.0.0.1:4100` and `127.0.0.1:3100` only (`
 
 ## Proxy site
 
-The rules (plan decisions 1 and 2; the proxy preconditions of milestones 2b, 2c, 4 and 6 in `docs/progress.md`) are written in the template's header. In short: `/api/` to the core, everything else to the dashboard; path, query string, Host, `Authorization`, the `X-Mkt-*` headers, the raw body and DELETE bodies unchanged; bodies up to 1 MiB, except the document upload (`POST /api/v1/brands/<id>/onboarding/documents`, exactly that path), which takes up to 101 MiB; HSTS and COOP added; `X-Forwarded-For` replaced (never appended) with the client's address, which is believed from `CF-Connecting-IP` only when the request comes from a Cloudflare address.
+The rules (plan decisions 1 and 2; the proxy preconditions of milestones 2b, 2c, 4 and 6 in `docs/progress.md`) are written in the template's header. In short: `/api/` to the core, everything else to the dashboard; path, query string, Host, `Authorization`, the `X-Mkt-*` headers, the raw body and DELETE bodies unchanged; bodies up to 1 MiB, except three upload paths (`POST /api/v1/brands/<id>/onboarding/documents`, `POST /api/v1/brands/<id>/photos` and `POST /api/v1/brands/<id>/content/<item>/own-media`, exactly those paths), which take up to 101 MiB; HSTS and COOP added; `X-Forwarded-For` replaced (never appended) with the client's address, which is believed from `CF-Connecting-IP` only when the request comes from a Cloudflare address.
 
 ### Global options
 
@@ -132,7 +132,7 @@ Run `validate` before the restart, always: a site that does not validate would s
 
 **Staging: the certificate comes first.** The proxy there issues no certificates itself (`auto_https disable_certs`) and the `import stg <name>` snippet loads `<name>.pem` and `<name>.key` from its certificates folder. `validate` fails, inside the running proxy, while they are missing, and a restart with the site in place would then take every staging site down. So, before copying the site in: make a certificate signing request for the name with the staging key, `openssl req -new -key <certs>/staging.key -subj "/CN=<name>" -addext "subjectAltName=DNS:<name>" -out <name>.csr`; in Cloudflare (SSL/TLS, Origin Server, Create Certificate) choose "use my private key" and paste the request; save the certificate it returns as `<certs>/<name>.pem`, and link or copy the key as `<certs>/<name>.key`. One host per certificate: the existing ones are not wildcards. On production a `tls <cert> <key>` line with the origin certificate is used instead, or Caddy's automatic HTTPS.
 
-The proxy's body limit is 1 MiB for every request except the document upload, which gets 101 MiB through two named matchers in the template, so exactly one `request_body` applies to each request. The worker's checkpoints (up to 8 MB) never pass the proxy: in production the worker reaches the core directly (`CORE_URL http://core:4000` in `infra/prod/compose.yaml`). Only browser uploads do, and the core itself refuses a document above its own limit by type (100 MB for a PDF, 5 MB for an image). Deploy the new site file with the usual validate and restart before the first upload of a large PDF.
+The proxy's body limit is 1 MiB for every request except three uploads (the document upload, the photo upload and the owner's own picture or video for a post), which get 101 MiB through two named matchers in the template (`@largeUpload` and its `not`), so exactly one `request_body` applies to each request. The photo upload was added to the large paths with the own-media work: a finished picture of up to 3 MB is over the 1 MiB cap the other paths get. The worker's checkpoints (up to 8 MB) never pass the proxy: in production the worker reaches the core directly (`CORE_URL http://core:4000` in `infra/prod/compose.yaml`). Only browser uploads do, and the core itself refuses a document above its own limit by type (100 MB for a PDF, 5 MB for an image). Deploy the new site file with the usual validate and restart before the first upload of a large PDF.
 
 `infra/prod/test/proxy.test.mjs` renders the template, has the same Caddy validate it, and runs the smoke script and the header, body and address rules through it.
 
@@ -844,6 +844,26 @@ Nothing here contacts a platform, so a post marked as posted is only as true as 
 - [x] **Take the database backup first** (`systemctl start mkt-backup.service`). Done 2026-12-14, 13:43 IST: set `mkt-20261214T081216Z`, copied offsite.
 - [x] **Deploy** (done 2026-12-14, about 13:50 IST: commit 7caa7ce, PR #49; core and dashboard rebuilt, migration 0037 ran, healthy) the merged commit: `infra/prod/scripts/deploy.sh <commit> core dashboard` (the worker is unchanged; no agent file changed, so there is nothing to evaluate or release). The core image is rebuilt: it now carries `sharp`, `@resvg/resvg-js` and the font files in `apps/core/src/publishing/fonts/` (prebuilt, no install script, about 23 MB). Migration 0037 is one new table and two rows of the transition table; deploy when idle.
 - [x] **Smoke and firewall checks** (done 2026-12-14: smoke 8 passed, 2 skipped by design; `mkt-egress: ok`; `sharp` and `@resvg/resvg-js` load in the core image) as in "First deployment": `node infra/prod/smoke.mjs <origin>` passes and `/opt/mkt/firewall/mkt-egress.sh check` prints `mkt-egress: ok`. Nothing new is fetched from the internet.
-- [ ] **Try it with the owner** on an approved post: Today lists it under "Ready to post"; its screen shows the panel; Download the picture gives a PNG that opens; Copy the caption pastes the whole text into Notes; I posted it makes it Posted; Not posted after all brings it back.
+- [x] **Try it with the owner** (passed 2026-12-14: one post marked Posted, one waiting in Ready to post) on an approved post: Today lists it under "Ready to post"; its screen shows the panel; Download the picture gives a PNG that opens; Copy the caption pastes the whole text into Notes; I posted it makes it Posted; Not posted after all brings it back.
 - [ ] **Posts approved before this work** show as Ready to post and are handled the same way.
 - [ ] **If something is wrong with the new screens only**, deploy the previous dashboard image; the routes are additive. Rolling the core back removes the routes the new screens call, and a post marked as posted would then show as "Published" in the old screens; the down migration of 0037 moves such posts back to approved.
+
+## Using my own picture or video on a post
+
+The owner puts their own file on a post from the post's own screen ("Use my own picture or video"). Design: `docs/superpowers/specs/2026-12-14-own-picture-or-video-design.md`; plan: `docs/superpowers/plans/2026-12-14-own-picture-or-video.md`.
+
+- **What it does:** the file becomes a NEW version of the post with the same words, checked again, and the owner approves that version. A picture goes through the existing finished-picture path (JPEG, PNG or WebP, up to 3 MB, the channel's shape within 3 percent: 1080 by 1350 for Instagram, 1080 by 1080 for the others; a picture of another shape is refused, not cropped). A video (MP4, MOV or WebM, up to 100 MB) is stored as it came in `app.post_video`, once per brand by the hash of its bytes; nothing is re-encoded and the platform does not look inside it. The type is decided by the file's bytes, never its name.
+- **Approved posts:** the screen says the approval is taken back first, does it (the existing undo) and then applies the file. A posted post stays closed.
+- **Ready to post** shows a player and "Download the video" for a video (`GET .../versions/<id>/post-video`, with range requests so phones play it; `?download=1` for the file).
+- **Audit:** `content.post_own_video_used` for a video; a picture records `photo.added` and `content.post_finished_picture_used`.
+- **Nothing is sent to any platform.**
+
+### Production steps for own picture or video
+
+- [ ] **Check nothing is open** (the deploy script counts open jobs and must print 0).
+- [ ] **Take the database backup first** (`systemctl start mkt-backup.service`).
+- [ ] **Deploy the proxy site file first** (new `@largeUpload` matcher): validate the Caddy config and restart the proxy as in "Caddy in Docker" above. Before this, a video over 1 MiB (and a finished picture over 1 MiB) is refused by the proxy.
+- [ ] **Deploy** the merged commit: `infra/prod/scripts/deploy.sh <commit> core dashboard`. Migration 0038 is one new table (`app.post_video`); deploy when idle. No agent file changed.
+- [ ] **Smoke and firewall checks** as in "First deployment" (`node infra/prod/smoke.mjs <origin>`; `/opt/mkt/firewall/mkt-egress.sh check`).
+- [ ] **Try it with the owner:** a waiting post, "Use my own picture or video", a short MP4 and a sentence; version 2 waits; approve it; Ready to post shows the player; Download the video opens on the phone.
+- [ ] **Rollback:** the routes are additive. The down migration of 0038 drops `app.post_video`; versions that named a video would then have no file, so roll the core back first and use "Use this version again" on an older version for any such post.

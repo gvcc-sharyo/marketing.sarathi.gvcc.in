@@ -55,6 +55,10 @@ function Picture({ card }: { card: Card }) {
   return card.picture ? (
     // The picture is an address the platform serves as an inert image; nothing inside it can run.
     <img className="today-pic" src={card.picture} alt={card.title} loading="lazy" />
+  ) : card.video ? (
+    <div className="today-pic today-nopic muted small" data-picture="video">
+      A video. Open the post to watch it.
+    </div>
   ) : (
     <div className="today-pic today-nopic muted small" aria-hidden="true" />
   )
@@ -108,7 +112,11 @@ function CardRow(props: {
             New version after your comment
           </span>
         ) : null}
-        {card.finished ? (
+        {card.video ? (
+          <p className="small warntext" data-warning="video">
+            Your own video. Open the post and watch it before you approve.
+          </p>
+        ) : card.finished ? (
           <p className="small warntext" data-warning="finished">
             Check the words in the picture yourself.
           </p>
@@ -193,7 +201,9 @@ function ReadyList({ brandId, ready, more }: { brandId: string; ready: Ready[]; 
             {post.picture ? (
               <img className="today-ready-pic" src={post.picture} alt="" loading="lazy" />
             ) : (
-              <div className="today-ready-pic" aria-hidden="true" />
+              <div className="today-ready-pic" aria-hidden={post.video ? undefined : 'true'}>
+                {post.video ? <span className="muted small">Video</span> : null}
+              </div>
             )}
             <div className="today-main">
               <b className="today-title">{post.title}</b>

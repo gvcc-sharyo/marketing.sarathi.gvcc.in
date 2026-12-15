@@ -375,6 +375,8 @@ export const todayCard = z.strictObject({
   warning: z.string().nullable().default(null),
   // The picture is a finished picture of the owner's: its words are in it and the platform did not check them.
   finished: z.boolean().default(false),
+  // The post has the owner's own video, not a picture.
+  video: z.boolean().default(false),
   // The version was written after the owner's comment on the one before it.
   afterComment: z.boolean().optional(),
   check: z.strictObject({ passed: z.boolean(), reason: z.string().nullable() }),
@@ -392,6 +394,8 @@ export const readyCard = z.strictObject({
   channel: z.string().nullable(),
   day: z.string().nullable(),
   picture: z.string().nullable().default(null),
+  // The post has the owner's own video instead of a picture.
+  video: z.boolean().default(false),
   // The planned day has passed; said gently, never as an alert.
   late: z.boolean(),
   approvedAt: iso,
@@ -435,6 +439,9 @@ export const postRevisionReply = z.strictObject({
   state: z.enum(['awaiting_approval', 'check_failed']),
   failed: z.array(z.string()),
 })
+
+// The owner's own picture or video for a post: the new version, and which kind of file it was.
+export const ownMediaReply = postRevisionReply.extend({ kind: z.enum(['picture', 'video']) })
 
 export const versionCreatedReply = z.strictObject({
   versionId: z.uuid(),
@@ -871,6 +878,8 @@ export const postProvenance = z.looseObject({
       // A finished picture of the owner's (made elsewhere, its words in it), used exactly as it is.
       finished: z.boolean().optional(),
       finishedId: z.string().optional(),
+      // The owner's own video (a file kept as it came, shown in a player and downloaded as it is).
+      video: z.boolean().optional(),
       // The shape the picture was drawn in: portrait (4:5) or square; absent for a picture with no photo (square).
       aspect: z.enum(['square', 'portrait']).optional(),
       // The platform's own picture options in force (fixed lists), and, on a post that kept the owner's finished
