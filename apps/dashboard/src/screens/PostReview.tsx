@@ -129,6 +129,9 @@ export function PostBody({
         photo={origin?.visual?.photo ? { subject: origin.visual.photoSubject ?? null } : null}
         photoWarning={origin?.visual?.photoWarning ?? null}
         finished={origin?.visual?.finished === true}
+        video={
+          origin?.visual?.video === true ? `${versionAddress(brandId, itemId, version.id)}/post-video` : null
+        }
       />
       <div className="stack">
         {origin?.reason ? (

@@ -28,6 +28,7 @@ import {
   TITLE_MAX,
 } from '../photos/library.ts'
 import { postPictureDownload } from '../content/post-download.ts'
+import { postVideoFile } from '../content/post-video.ts'
 import { alternativePicture, versionPicture } from '../photos/pictures.ts'
 import { inputOf, validate } from '../validate.ts'
 
@@ -270,6 +271,61 @@ export function registerPhotoRoutes(table: RouteTable, deps: PhotoRouteDeps): vo
         res.setHeader('x-content-type-options', 'nosniff')
         res.setHeader('cache-control', 'private, no-store')
         res.send(file.bytes)
+      },
+    ],
+  })
+  table.add({
+    method: 'get',
+    path: '/brands/:brandId/content/:itemId/versions/:versionId/post-video',
+    access: { kind: 'permission', permission: 'approve_content' },
+    summary:
+      "The owner's own video of one version of a post: played in the page (with ranges), or as a file to upload to the channel by hand with ?download=1",
+    handlers: [
+      validate({ params: versionParams }),
+      async (req, res) => {
+        const { params } = inputOf<{ params: z.infer<typeof versionParams> }>(res)
+        const file = await postVideoFile(
+          deps.pool,
+          brandContextOf(res).brandId,
+          params.itemId,
+          params.versionId,
+        )
+        if (file === null) throw new AppError(404, 'not_found', 'There is nothing at this address.')
+        const total = file.bytes.length
+        const disposition = req.query.download === '1' ? 'attachment' : 'inline'
+        res.set({
+          'Content-Type': file.mime,
+          'Accept-Ranges': 'bytes',
+          'Content-Disposition': `${disposition}; filename="${file.filename}"`,
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; sandbox",
+          'Cache-Control': 'private, no-store',
+        })
+        const asked = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''))
+        if (asked === null) {
+          res.set('Content-Length', String(total))
+          res.status(200).end(file.bytes)
+          return
+        }
+        const [, from, to] = asked
+        let start = from === '' ? NaN : Number(from)
+        let end = to === '' ? total - 1 : Number(to)
+        // "bytes=-N" is the last N bytes.
+        if (from === '' && to !== '') {
+          start = Math.max(0, total - Number(to))
+          end = total - 1
+        }
+        end = Math.min(end, total - 1)
+        if (!Number.isFinite(start) || start > end || start >= total) {
+          res.set('Content-Range', `bytes */${total}`)
+          res.status(416).end()
+          return
+        }
+        res.set({
+          'Content-Range': `bytes ${start}-${end}/${total}`,
+          'Content-Length': String(end - start + 1),
+        })
+        res.status(206).end(file.bytes.subarray(start, end + 1))
       },
     ],
   })

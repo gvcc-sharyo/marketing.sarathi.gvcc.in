@@ -1,11 +1,12 @@
 import type { z } from 'zod'
-import { ApiError, api } from '../api/client'
+import { ApiError, api, apiBytes } from '../api/client'
 import {
   bulkApproveReply,
   changesRequestedReply,
   commentReply,
   contentItemReply,
   decisionReply,
+  ownMediaReply,
   postedReply,
   postRevisionReply,
   versionCreatedReply,
@@ -489,4 +490,54 @@ export function approveBulk(brandId: string, cards: BulkCard[]): Promise<BulkRes
       hash_scheme: c.hashScheme,
     })),
   })
+}
+
+export const OWN_MEDIA_MAX_BYTES = 104_857_600
+
+// The attempt failed after an approval had already been taken back: the post waits again and the screen must say so.
+export class OwnMediaFailed extends Error {
+  readonly tookBack: boolean
+  readonly reason: unknown
+  constructor(reason: unknown, tookBack: boolean) {
+    super('own media failed')
+    this.reason = reason
+    this.tookBack = tookBack
+  }
+}
+
+// Uses the owner's own picture or video for a post: one upload, a new version with the same words, checked again.
+// An approved post first has its approval taken back (the new version is approved again by the owner).
+export async function useOwnPostMedia(
+  brandId: string,
+  itemId: string,
+  shown: Pick<Version, 'id' | 'hash' | 'state'>,
+  file: File,
+  alt: string,
+): Promise<{
+  revision: PostRevision
+  kind: 'picture' | 'video'
+  item: ContentItem | null
+  tookBack: boolean
+}> {
+  let target: { id: string; hash: string } = { id: shown.id, hash: shown.hash }
+  let tookBack = false
+  try {
+    if (shown.state === 'approved') {
+      const undone = await undoApproval(brandId, itemId, shown)
+      tookBack = true
+      const latest = (await loadItem(brandId, itemId)).versions.find((v) => v.id === undone.versionId)
+      if (!latest) throw new Error('The version made by taking the approval back was not found.')
+      target = { id: latest.id, hash: latest.hash }
+    }
+    const made = await apiBytes(ownMediaReply, `${itemPath(brandId, itemId)}/own-media`, file, {
+      'x-file-name': encodeURIComponent(file.name.slice(0, 80)),
+      'x-photo-alt': encodeURIComponent(alt.trim()),
+      'x-version-id': target.id,
+      'x-version-hash': target.hash,
+    })
+    const { kind, ...revision } = made
+    return { revision, kind, item: await reloadAfterWrite(brandId, itemId), tookBack }
+  } catch (error) {
+    throw new OwnMediaFailed(error, tookBack)
+  }
 }

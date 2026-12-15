@@ -7,6 +7,7 @@ import {
   postPlatformPictureSchema,
   postReuseSchema,
 } from '@mkt/shared'
+import express, { type RequestHandler } from 'express'
 import { z } from 'zod'
 import { brandContextOf } from '../access/brand-access.ts'
 import type { RouteTable } from '../access/routes.ts'
@@ -15,6 +16,8 @@ import { approveBulk } from '../content/bulk.ts'
 import { manualPostsOf } from '../content/manual-post.ts'
 import { editPost } from '../content/post-edit.ts'
 import { useFinishedPicture } from '../content/post-finished.ts'
+import { useOwnMedia } from '../content/post-own-media.ts'
+import { VIDEO_MAX_BYTES } from '../content/post-video.ts'
 import { usePlatformPicture } from '../content/post-platform-picture.ts'
 import { reusePostVersion } from '../content/post-reuse.ts'
 import { replacePhoto } from '../content/post-photo.ts'
@@ -29,6 +32,37 @@ export interface ContentRouteDeps {
   pool: Pool
   audit: AuditSink
 }
+
+// The owner's own file is the raw body (a picture up to 3 MB or a video up to 100 MB; the bytes decide which, the
+// declared type is never read). The parser reads one byte past the video limit so the route names a file over it.
+const ownMediaReader: RequestHandler = express.raw({
+  type: () => true,
+  limit: VIDEO_MAX_BYTES + 1,
+  inflate: false,
+})
+const ownMediaBody: RequestHandler = (req, res, next) => {
+  ownMediaReader(req, res, (error?: unknown) => {
+    if ((error as { type?: string } | undefined)?.type === 'entity.too.large')
+      return next(
+        new AppError(
+          413,
+          'too_large',
+          'This file is over the limit of 100 MB. Save it smaller and add it again.',
+        ),
+      )
+    next(error)
+  })
+}
+const headerWords = (req: express.Request, name: string): string => {
+  const raw = req.headers[name]
+  if (typeof raw !== 'string') return ''
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return ''
+  }
+}
+const ownMediaVersion = z.strictObject({ id: z.uuid(), hash: z.string().min(1).max(200) })
 
 const brandParams = z.strictObject({ brandId: z.uuid() })
 const itemParams = z.strictObject({ brandId: z.uuid(), itemId: z.uuid() })
@@ -349,6 +383,44 @@ export function registerContentRoutes(table: RouteTable, deps: ContentRouteDeps)
           change: body,
         })
         res.status(201).json(revised)
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/content/:itemId/own-media',
+    access: { kind: 'permission', permission: 'approve_content' },
+    summary:
+      "Use the owner's own picture (up to 3 MB) or video (MP4, MOV or WebM up to 100 MB) for a post, as the raw body: a new version with the same words, checked again, and nothing else changes",
+    handlers: [
+      validate({ params: itemParams }),
+      ownMediaBody,
+      async (req, res) => {
+        const { params } = inputOf<{ params: z.infer<typeof itemParams> }>(res)
+        const version = ownMediaVersion.safeParse({
+          id: headerWords(req, 'x-version-id'),
+          hash: headerWords(req, 'x-version-hash'),
+        })
+        if (!version.success)
+          throw new AppError(
+            400,
+            'invalid_request',
+            'The version of the post is missing. Reload the page and try again.',
+          )
+        const context = brandContextOf(res)
+        const made = await useOwnMedia(deps.pool, deps, {
+          brandId: context.brandId,
+          itemId: params.itemId,
+          actor: { kind: 'user', userId: principalOf(res).userId },
+          role: context.actor,
+          bytes: Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0),
+          alt: headerWords(req, 'x-photo-alt'),
+          fileName: headerWords(req, 'x-file-name'),
+          versionId: version.data.id,
+          hash: version.data.hash,
+        })
+        res.status(201).json(made)
       },
     ],
   })

@@ -70,3 +70,50 @@ export async function readVideo(
     return row ? { bytes: row.bytes, mime: row.media_type } : null
   })
 }
+
+const slug = (text: string): string =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+
+export interface PostVideoFile {
+  bytes: Buffer
+  mime: VideoMime
+  filename: string
+}
+
+// The video of one version of a post, with the plain file name the owner saves it under; null when the version has
+// no video of its own (a picture post), the item is not a post, or the brand does not hold the bytes.
+export async function postVideoFile(
+  pool: Pool,
+  brandId: string,
+  itemId: string,
+  versionId: string,
+): Promise<PostVideoFile | null> {
+  const meta = await withBrand(pool, brandId, async (client) => {
+    const found = await client.query<{
+      sha: string | null
+      payload: string
+      number: number
+      slug: string
+      kind: string
+    }>(
+      `select case when (v.provenance #>> '{visual,video}') = 'true' then v.provenance #>> '{visual,videoSha256}' end as sha,
+              v.payload_canonical as payload, v.number, b.slug, i.kind::text as kind
+         from app.content_version v
+         join app.content_item i on i.brand_id = v.brand_id and i.id = v.content_item_id
+         join app.brand b on b.id = v.brand_id
+        where v.brand_id = $1 and v.content_item_id = $2 and v.id = $3`,
+      [brandId, itemId, versionId],
+    )
+    return found.rows[0] ?? null
+  })
+  if (meta === null || meta.kind !== 'social_post' || meta.sha === null) return null
+  const stored = await readVideo(pool, brandId, meta.sha)
+  if (stored === null) return null
+  const title = String((JSON.parse(meta.payload) as { title?: unknown }).title ?? '')
+  const channel = title.includes(' post: ') ? title.slice(0, title.indexOf(' post: ')) : ''
+  const name = [slug(meta.slug), slug(channel) || 'post', `v${meta.number}`].filter((p) => p !== '').join('-')
+  return { bytes: stored.bytes, mime: stored.mime, filename: `${name}.${EXTENSION[stored.mime]}` }
+}

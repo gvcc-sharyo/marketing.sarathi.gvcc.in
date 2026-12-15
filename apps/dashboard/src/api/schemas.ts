@@ -436,6 +436,9 @@ export const postRevisionReply = z.strictObject({
   failed: z.array(z.string()),
 })
 
+// The owner's own picture or video for a post: the new version, and which kind of file it was.
+export const ownMediaReply = postRevisionReply.extend({ kind: z.enum(['picture', 'video']) })
+
 export const versionCreatedReply = z.strictObject({
   versionId: z.uuid(),
   number: z.number().int().positive(),
@@ -871,6 +874,8 @@ export const postProvenance = z.looseObject({
       // A finished picture of the owner's (made elsewhere, its words in it), used exactly as it is.
       finished: z.boolean().optional(),
       finishedId: z.string().optional(),
+      // The owner's own video (a file kept as it came, shown in a player and downloaded as it is).
+      video: z.boolean().optional(),
       // The shape the picture was drawn in: portrait (4:5) or square; absent for a picture with no photo (square).
       aspect: z.enum(['square', 'portrait']).optional(),
       // The platform's own picture options in force (fixed lists), and, on a post that kept the owner's finished

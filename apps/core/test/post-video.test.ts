@@ -21,7 +21,11 @@ describe('checkVideo', () => {
   })
 
   it('refuses a PDF, an empty file and text, whatever they are called', () => {
-    for (const bytes of [Buffer.from('%PDF-1.7 not a video, named x.mp4'), Buffer.alloc(0), Buffer.from('hello')])
+    for (const bytes of [
+      Buffer.from('%PDF-1.7 not a video, named x.mp4'),
+      Buffer.alloc(0),
+      Buffer.from('hello'),
+    ])
       expect(() => checkVideo(bytes)).toThrowError(expect.objectContaining({ code: 'unsupported_type' }))
   })
 
@@ -48,7 +52,9 @@ describe('storing a video', () => {
     const a = await withBrand(w.stack.appPool, brandId, (c) => storeVideo(c, brandId, MP4, 'video/mp4'))
     const b = await withBrand(w.stack.appPool, brandId, (c) => storeVideo(c, brandId, MP4, 'video/mp4'))
     expect(b).toBe(a)
-    expect(await w.q(`select 1 from app.post_video where brand_id = $1 and sha256 = $2`, [brandId, a])).toHaveLength(1)
+    expect(
+      await w.q(`select 1 from app.post_video where brand_id = $1 and sha256 = $2`, [brandId, a]),
+    ).toHaveLength(1)
     const back = await readVideo(w.stack.appPool, brandId, a)
     expect(back?.mime).toBe('video/mp4')
     expect(back?.bytes.equals(MP4)).toBe(true)
