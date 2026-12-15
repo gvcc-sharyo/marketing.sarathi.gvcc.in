@@ -1131,3 +1131,15 @@ Plan: `docs/plans/2026-12-13-manual-posting.md`. The owner decided on 2026-12-13
 | Mark and unmark, the download, Today, the plan view | Done | `apps/core/test/manual-post.test.ts` |
 | The Ready to post panel, Today list, Calendar states | Done | `apps/dashboard/test/post-review.test.tsx`, `today.test.tsx`, `calendar.test.tsx`, `post-ready.test.ts`; browser: `apps/dashboard/e2e/manual-posting.spec.ts` |
 | Operations note | Done | `docs/operations.md`, "Posting by hand" |
+
+## Phase 3: own picture or video on a post (branch `own-media`)
+
+Design `docs/superpowers/specs/2026-12-14-own-picture-or-video-design.md`, plan `docs/superpowers/plans/2026-12-14-own-picture-or-video.md`, migration 0038.
+
+- Ruling: R176 The owner's own file is a NEW version, never a change to an approved one: the same path as any edit (same words, `recheck`, approval of the new hash). An approved post has its approval taken back first by the screen (the existing undo). Alternatives that skip the approval were refused: the approval is of an exact version.
+- Ruling: R177 The kind of file is decided by its bytes alone (MP4/MOV `ftyp`, WebM EBML header, else the picture check); the name and declared type are never read. A video is stored as it came (no re-encoding, no preview analysis) in `app.post_video`, once per brand by sha256, up to 100 MB, never changed or deleted by the app. A file that is neither gets one refusal naming both kinds.
+- Ruling: R178 A picture goes through the existing finished-picture path. The same picture already in the library is used, not refused as a duplicate. A picture whose shape differs from the channel's by more than 3 percent is refused with the wanted size (`wrong_shape`), not cropped (spec: "refused, not cropped"; 3 percent absorbs rounding).
+- Ruling: R179 A version with a video keeps `finished: true` in its provenance (so the headline check reads the owner's description, as for a finished picture) and adds `video: true` and `videoSha256`; it has no `pictureSha256`, so the picture routes answer 404 and the screens play the video instead.
+- Ruling: R180 The video route supports one `Range` (206, 416 when unsatisfiable) because phones refuse to play a video without it; `?download=1` makes it an attachment named `<brand>-<channel>-v<n>.<ext>`.
+- Ruling: R181 The proxy now gives the photo upload the same 101 MiB ceiling as the document upload (the core still caps it at 3 MB by type): a finished picture over 1 MiB could not pass the 1 MiB default. The own-media path gets it too.
+- Ruling: R182 Plan deviation: the tests of tasks 3 and 4 are written together at the route level (HTTP) since the routes carry the behaviour; the unit tests of the byte check are in task 2.

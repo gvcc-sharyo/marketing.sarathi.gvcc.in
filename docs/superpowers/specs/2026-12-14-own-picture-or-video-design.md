@@ -1,6 +1,6 @@
 # Use my own picture or video on a post (design)
 
-Status: DRAFT, waiting for the owner's approval. Nothing is built.
+Status: approved by the owner 2026-12-14; built on branch `own-media` (rulings R176 to R182 in docs/progress.md).
 
 ## Intent
 The owner wants to put their own image or video on a post instead of the drawn picture, then post it by hand
