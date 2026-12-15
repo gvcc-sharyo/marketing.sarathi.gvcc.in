@@ -1,4 +1,5 @@
 import { PayloadRejected } from '@mkt/canonical'
+import { photoOrientation } from '@mkt/shared'
 import { withBrand, type Pool } from '@mkt/db'
 import { AppError } from '../errors.ts'
 import { ALT_MAX, addUpload, checkPicture, photoWord, TITLE_MAX, type PhotoDeps } from '../photos/library.ts'
@@ -103,7 +104,13 @@ async function useOwnPicture(
     throw error
   }
   const payload = await assertEditable(pool, input)
-  checkShape(picture.width, picture.height, channelOfPayload(payload))
+  // As it will be shown: a picture stored sideways with an EXIF turn (a phone's) is judged after the turn.
+  const turned = photoOrientation(picture.bytes) >= 5
+  checkShape(
+    turned ? picture.height : picture.width,
+    turned ? picture.width : picture.height,
+    channelOfPayload(payload),
+  )
   // The same picture may already be in the library (used before): use that one, never refuse it as a duplicate.
   const held = await withBrand(pool, input.brandId, async (client) => {
     const found = await client.query<{ id: string }>(
@@ -164,7 +171,7 @@ async function useOwnVideo(
       const variant = variantOfPayload(current.payload, current.provenance)
       const before = record(current.provenance?.visual)
       const channel = channelOfPayload(current.payload)
-      const sha = await storeVideo(client, brandId, input.bytes, video.mime)
+      const sha = await storeVideo(client, brandId, input.bytes, video.mime, video.sha256)
       const visualAsset = {
         asset_id: assetIdOf(sha),
         sha256: 'sha256:' + sha,
@@ -188,9 +195,11 @@ async function useOwnVideo(
         photoHow: _h,
         photoSubject: _s,
         finishedId: _f,
+        finishedKept: _k,
+        asked: _a,
         ...kept
       } = before as Record<string, unknown>
-      void [_w, _p, _h, _s, _f]
+      void [_w, _p, _h, _s, _f, _k, _a]
       const { pictureSha256: _gone, ...rest } = await compactProvenance(client, brandId, current.provenance)
       void _gone
       const provenance: Record<string, unknown> = {

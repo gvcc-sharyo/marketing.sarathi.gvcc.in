@@ -316,6 +316,7 @@ export function ItemScreen({ brandId, itemId }: { brandId: string; itemId: strin
                           'wrong_shape',
                           'photo_words',
                           'library_full',
+                          'duplicate_photo',
                         ].includes(reason.code) &&
                         reason.message
                       ? reason.message

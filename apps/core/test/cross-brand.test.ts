@@ -63,7 +63,7 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
       // A version with a stored picture, a stored video and one other version, so the picture and video routes answer in the own brand.
       const version = await stack.db.admin.query(
         `with p as (
-           select jsonb_build_object('kind', 'social_post', 'brand_id', $1::uuid::text, 'content_item_id', $2::uuid::text)::text as t)
+           select jsonb_build_object('kind', 'social_post', 'brand_id', $1::uuid::text, 'content_item_id', $2::uuid::text, 'assets', jsonb_build_array(jsonb_build_object('role', 'visual', 'sha256', 'sha256:' || repeat('b', 64), 'media_type', 'video/mp4')))::text as t)
          insert into app.content_version (brand_id, content_item_id, number, payload_canonical, hash, hash_scheme, provenance, created_by_kind)
          select $1::uuid, $2::uuid, 1, p.t, 'sha256:' || encode(sha256(convert_to(p.t, 'UTF8')), 'hex'), 'cv1',
                 jsonb_build_object('pictureSha256', repeat('a', 64), 'visual', jsonb_build_object('video', true, 'videoSha256', repeat('b', 64)), 'alternatives',

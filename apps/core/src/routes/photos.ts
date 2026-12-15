@@ -28,7 +28,7 @@ import {
   TITLE_MAX,
 } from '../photos/library.ts'
 import { postPictureDownload } from '../content/post-download.ts'
-import { postVideoFile } from '../content/post-video.ts'
+import { postVideoMeta, readVideoSlice, VIDEO_CHUNK_BYTES } from '../content/post-video.ts'
 import { alternativePicture, versionPicture } from '../photos/pictures.ts'
 import { inputOf, validate } from '../validate.ts'
 
@@ -277,21 +277,17 @@ export function registerPhotoRoutes(table: RouteTable, deps: PhotoRouteDeps): vo
   table.add({
     method: 'get',
     path: '/brands/:brandId/content/:itemId/versions/:versionId/post-video',
-    access: { kind: 'permission', permission: 'approve_content' },
+    access: { kind: 'permission', permission: 'view_content' },
     summary:
-      "The owner's own video of one version of a post: played in the page (with ranges), or as a file to upload to the channel by hand with ?download=1",
+      "The owner's own video of one version of a post: played in the page (with ranges), or as a file to upload to the channel by hand with ?download=1. Sent in pieces, never held whole",
     handlers: [
       validate({ params: versionParams }),
       async (req, res) => {
         const { params } = inputOf<{ params: z.infer<typeof versionParams> }>(res)
-        const file = await postVideoFile(
-          deps.pool,
-          brandContextOf(res).brandId,
-          params.itemId,
-          params.versionId,
-        )
+        const brandId = brandContextOf(res).brandId
+        const file = await postVideoMeta(deps.pool, brandId, params.itemId, params.versionId)
         if (file === null) throw new AppError(404, 'not_found', 'There is nothing at this address.')
-        const total = file.bytes.length
+        const total = file.byteLength
         const disposition = req.query.download === '1' ? 'attachment' : 'inline'
         res.set({
           'Content-Type': file.mime,
@@ -301,31 +297,41 @@ export function registerPhotoRoutes(table: RouteTable, deps: PhotoRouteDeps): vo
           'Content-Security-Policy': "default-src 'none'; sandbox",
           'Cache-Control': 'private, no-store',
         })
+        // One range is honoured; anything else (none, several, malformed) is the whole file (RFC 9110: ignore it).
         const asked = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''))
-        if (asked === null) {
-          res.set('Content-Length', String(total))
-          res.status(200).end(file.bytes)
-          return
+        let start = 0
+        let end = total - 1
+        let partial = false
+        if (asked !== null && !(asked[1] === '' && asked[2] === '')) {
+          partial = true
+          const [, from, to] = asked
+          if (from === '') {
+            start = Math.max(0, total - Number(to))
+          } else {
+            start = Number(from)
+            end = to === '' ? total - 1 : Math.min(Number(to), total - 1)
+          }
+          if (!Number.isSafeInteger(start) || start > end || start >= total) {
+            res.set('Content-Range', `bytes */${total}`)
+            res.status(416).end()
+            return
+          }
         }
-        const [, from, to] = asked
-        let start = from === '' ? NaN : Number(from)
-        let end = to === '' ? total - 1 : Number(to)
-        // "bytes=-N" is the last N bytes.
-        if (from === '' && to !== '') {
-          start = Math.max(0, total - Number(to))
-          end = total - 1
+        res.set('Content-Length', String(end - start + 1))
+        if (partial) res.set('Content-Range', `bytes ${start}-${end}/${total}`)
+        res.status(partial ? 206 : 200)
+        for (let at = start; at <= end && !res.destroyed; at += VIDEO_CHUNK_BYTES) {
+          const piece = await readVideoSlice(
+            deps.pool,
+            brandId,
+            file.sha256,
+            at,
+            Math.min(VIDEO_CHUNK_BYTES, end - at + 1),
+          )
+          if (!res.write(piece))
+            await new Promise((resolve) => res.once('drain', resolve).once('close', resolve))
         }
-        end = Math.min(end, total - 1)
-        if (!Number.isFinite(start) || start > end || start >= total) {
-          res.set('Content-Range', `bytes */${total}`)
-          res.status(416).end()
-          return
-        }
-        res.set({
-          'Content-Range': `bytes ${start}-${end}/${total}`,
-          'Content-Length': String(end - start + 1),
-        })
-        res.status(206).end(file.bytes.subarray(start, end + 1))
+        res.end()
       },
     ],
   })

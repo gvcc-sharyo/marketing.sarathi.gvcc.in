@@ -375,6 +375,8 @@ export const todayCard = z.strictObject({
   warning: z.string().nullable().default(null),
   // The picture is a finished picture of the owner's: its words are in it and the platform did not check them.
   finished: z.boolean().default(false),
+  // The post has the owner's own video, not a picture.
+  video: z.boolean().default(false),
   // The version was written after the owner's comment on the one before it.
   afterComment: z.boolean().optional(),
   check: z.strictObject({ passed: z.boolean(), reason: z.string().nullable() }),
@@ -392,6 +394,8 @@ export const readyCard = z.strictObject({
   channel: z.string().nullable(),
   day: z.string().nullable(),
   picture: z.string().nullable().default(null),
+  // The post has the owner's own video instead of a picture.
+  video: z.boolean().default(false),
   // The planned day has passed; said gently, never as an alert.
   late: z.boolean(),
   approvedAt: iso,

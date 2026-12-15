@@ -530,7 +530,7 @@ export async function useOwnPostMedia(
       target = { id: latest.id, hash: latest.hash }
     }
     const made = await apiBytes(ownMediaReply, `${itemPath(brandId, itemId)}/own-media`, file, {
-      'x-file-name': encodeURIComponent(file.name.slice(0, 80)),
+      'x-file-name': encodeURIComponent(Array.from(file.name).slice(0, 80).join('')),
       'x-photo-alt': encodeURIComponent(alt.trim()),
       'x-version-id': target.id,
       'x-version-hash': target.hash,

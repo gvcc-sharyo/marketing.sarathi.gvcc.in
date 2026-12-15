@@ -10,7 +10,14 @@ const box = (brand: string) =>
   Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftyp'), Buffer.from(brand), Buffer.alloc(12)])
 const MP4 = box('isom')
 const MOV = box('qt  ')
-const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(40)])
+const ebml = (docType: string) =>
+  Buffer.concat([
+    Buffer.from([0x1a, 0x45, 0xdf, 0xa3]),
+    Buffer.alloc(8),
+    Buffer.from(docType),
+    Buffer.alloc(40),
+  ])
+const WEBM = ebml('webm')
 
 describe('checkVideo', () => {
   it('knows an MP4, a MOV and a WebM by their bytes', () => {
@@ -18,6 +25,21 @@ describe('checkVideo', () => {
     expect(checkVideo(MOV)).toMatchObject({ mime: 'video/quicktime', ext: 'mov' })
     expect(checkVideo(WEBM)).toMatchObject({ mime: 'video/webm', ext: 'webm' })
     expect(checkVideo(MP4).sha256).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  it('refuses a still image, an audio file and a Matroska file that only look like video containers', () => {
+    for (const brand of ['heic', 'heix', 'avif', 'mif1', 'M4A ', 'M4B ', 'crx ', '3gp5'])
+      expect(() => checkVideo(box(brand)), brand).toThrowError(
+        expect.objectContaining({ code: 'unsupported_type' }),
+      )
+    expect(() => checkVideo(ebml('matroska'))).toThrowError(
+      expect.objectContaining({ code: 'unsupported_type' }),
+    )
+  })
+
+  it('accepts the common MP4 brands', () => {
+    for (const brand of ['isom', 'iso2', 'mp41', 'mp42', 'avc1', 'M4V ', 'dash'])
+      expect(checkVideo(box(brand)).mime, brand).toBe('video/mp4')
   })
 
   it('refuses a PDF, an empty file and text, whatever they are called', () => {
