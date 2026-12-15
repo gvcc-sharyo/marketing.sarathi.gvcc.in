@@ -63,7 +63,7 @@ for (const [name, size] of [
       .setInputFiles({ name: 'notes.mp4', mimeType: 'video/mp4', buffer: Buffer.from('%PDF-1.7 hello') })
     await form.getByLabel('Describe it in a sentence').fill('Our bay, filmed on a phone')
     await form.getByRole('button', { name: 'Use this file' }).click()
-    await expect(page.getByText(/not an MP4, MOV or WebM video/)).toBeVisible()
+    await expect(page.getByText(/or an MP4, MOV or WebM video/)).toBeVisible()
 
     // The real bytes become version 2, waiting for approval; the page plays it.
     await form.getByLabel('The file').setInputFiles({ name: 'bay.mp4', mimeType: 'video/mp4', buffer: MP4 })

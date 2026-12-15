@@ -89,7 +89,19 @@ async function useOwnPicture(
   input: OwnMediaInput,
 ): Promise<OwnMediaResult> {
   const alt = altOf(input.alt, 'picture')
-  const picture = checkPicture(input.bytes, 'finished')
+  let picture: ReturnType<typeof checkPicture>
+  try {
+    picture = checkPicture(input.bytes, 'finished')
+  } catch (error) {
+    // Neither a video (it was not one) nor a picture: say what is accepted, both kinds.
+    if (error instanceof AppError && error.code === 'unsupported_type')
+      throw new AppError(
+        415,
+        'unsupported_type',
+        'This is not a JPEG, PNG or WebP picture, or an MP4, MOV or WebM video (or it is too small or too large to use). Save it as one of those and try again.',
+      )
+    throw error
+  }
   const payload = await assertEditable(pool, input)
   checkShape(picture.width, picture.height, channelOfPayload(payload))
   // The same picture may already be in the library (used before): use that one, never refuse it as a duplicate.
