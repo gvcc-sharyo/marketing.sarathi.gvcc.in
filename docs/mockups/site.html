@@ -231,7 +231,7 @@ footer p{max-width:46ch;line-height:1.55}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
-<body>
+<body data-layout="site">
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="top">
@@ -267,7 +267,7 @@ footer p{max-width:46ch;line-height:1.55}
         </div>
         <p>You get a score and a fix-first list in about two minutes. No card needed.</p>
         <p class="alt">Already know what you want? <a href="#services">See services and prices</a>.</p>
-        <a id="reportlink" href="search-report.html" hidden>report</a>
+        <a id="reportlink" href="free-check.html" hidden>report</a>
       </form>
     </div>
 
@@ -376,7 +376,7 @@ footer p{max-width:46ch;line-height:1.55}
         <li>How often an AI assistant names you, and who it names instead</li>
         <li>Measured by software, then explained in plain words</li>
       </ul>
-      <div class="acts"><a class="btn primary" href="#check-site" id="runfree">Run my free check</a><a class="btn" href="search-report.html">See a full sample report</a></div>
+      <div class="acts"><a class="btn primary" href="#check-site" id="runfree">Run my free check</a><a class="btn" href="free-check.html">See a full sample report</a></div>
     </div>
     <div class="sheet" aria-label="Sample report">
       <div class="hd"><div><b>greenleaf.example</b><span>Checked 16 December, 23 pages read</span></div><span class="pdf">Download PDF</span></div>
@@ -523,5 +523,6 @@ footer p{max-width:46ch;line-height:1.55}
     document.getElementById('reportlink').click()});
 })();
 </script>
+<script src="assets/app.js"></script>
 </body>
 </html>

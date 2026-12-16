@@ -33,12 +33,18 @@
     { id: 'reports', label: 'Reports', href: 'reports.html', icon: 'chart', roles: 'owner admin approver viewer' },
     { id: 'alerts', label: 'Alerts and incidents', href: 'alerts.html', icon: 'bell', count: '3', roles: 'owner admin' },
     { id: 'settings', label: 'Settings', href: 'settings.html', icon: 'gear', roles: 'owner admin' },
-    // The self-serve customer (a business that buys services): its own short menu.
-    { id: 'chome', label: 'My services', href: 'customer-home.html', icon: 'home', count: '3', roles: 'customer' },
+    // The self-serve customer (a business that buys services): its own short menu, in groups.
+    { id: 'chome', grp: 'Overview', label: 'My services', href: 'customer-home.html', icon: 'home', roles: 'customer' },
     { id: 'shop', label: 'Order a service', href: 'shop.html', icon: 'camp', roles: 'customer' },
-    { id: 'activity', label: 'What the agents are doing', href: 'activity.html', icon: 'agents', roles: 'customer' },
+    { id: 'capprovals', grp: 'Your work', label: 'Approvals', href: 'c-approvals.html', icon: 'inbox', count: '3', roles: 'customer' },
+    { id: 'ccalendar', label: 'Calendar', href: 'c-calendar.html', icon: 'cal', roles: 'customer' },
+    { id: 'ccampaigns', label: 'Campaigns', href: 'c-campaigns.html', icon: 'camp', roles: 'customer' },
+    { id: 'ccontent', label: 'Your content', href: 'c-content.html', icon: 'film', roles: 'customer' },
+    { id: 'cconnect', label: 'Connected accounts', href: 'c-connect.html', icon: 'leads', roles: 'customer' },
+    { id: 'activity', grp: 'Watch and control', label: 'What the agents are doing', href: 'activity.html', icon: 'agents', roles: 'customer' },
     { id: 'spending', label: 'Spending', href: 'spending.html', icon: 'chart', roles: 'customer' },
-    { id: 'creport', label: 'Reports', href: 'search-report.html', icon: 'search', roles: 'customer' }
+    { id: 'creport', grp: 'Results', label: 'Reports', href: 'c-reports.html', icon: 'search', roles: 'customer' },
+    { id: 'caccount', label: 'Account and invoices', href: 'c-account.html', icon: 'gear', roles: 'customer' }
   ]
   var SUB = {
     settings: [
@@ -62,6 +68,67 @@
   } catch (e) { /* storage unavailable: defaults apply */ }
   function save() { try { localStorage.setItem('mockState', JSON.stringify(state)) } catch (e) { /* ignore */ } }
 
+
+  // ---------- guided tour: the whole customer journey, in order ----------
+  var TOUR = [
+    ['site.html', 'The website', 'Discover', 'A visitor lands, can run a free check, or build an order and see the price.'],
+    ['free-check.html', 'The free website check', 'Discover', 'In about two minutes a visitor gets a score and a fix-first list, before they have an account.'],
+    ['billing.html', 'Create an account', 'Sign up', 'Business name, website, email and password.'],
+    ['enrol.html', 'Set up the second sign-in step', 'Sign up', 'An authenticator app protects the account. Backup codes are shown once.'],
+    ['shop.html', 'Choose services', 'Order and pay', 'SEO, AEO, GEO, campaigns and content. The price updates as you choose.'],
+    ['campaign-setup.html', 'Pick campaign platforms', 'Order and pay', 'Meta, Google, LinkedIn, X. Posts, ads or both. A goal and a monthly ad cap per platform.'],
+    ['content-source.html', 'How content is made', 'Order and pay', 'Upload your own, have AI tools make it with price estimates, or both.'],
+    ['checkout.html', 'Pay', 'Order and pay', 'The whole order with tax, the rule for stopping, then payment by UPI or card.'],
+    ['welcome.html', 'Payment confirmed', 'Order and pay', 'A receipt, and what happens next.'],
+    ['customer-questionnaire.html', 'The questionnaire', 'Set up', 'Only questions for what was bought, filled in from the website where possible.'],
+    ['c-connect.html', 'Connect your accounts', 'Set up', 'Instagram, Facebook, LinkedIn and ad accounts, with plain words on what we can and cannot do.'],
+    ['c-content.html', 'Your content', 'Set up', 'Upload photos and videos. Approve AI estimates before anything is made.'],
+    ['starting.html', 'Your agents are starting', 'Set up', 'Each agent begins; the first posts come to you for approval.'],
+    ['sign-in.html', 'Sign in (every later visit)', 'Run', 'Email and password.'],
+    ['sign-in-verify.html', 'Enter your code', 'Run', 'The six-digit code from the authenticator app.'],
+    ['customer-home.html', 'My services', 'Run', 'Each service and its state, what needs you, and spend against your limits.'],
+    ['activity.html', 'What the agents are doing', 'Run', 'Every agent live, its cost, and pause, stop or Stop everything.'],
+    ['c-approvals.html', 'Approvals', 'Run', 'Everything waiting for your yes, with approve-all for a clean week.'],
+    ['c-post.html', 'Review one post', 'Run', 'The post as it will look, the checks it passed, and approve, ask for changes or reject.'],
+    ['c-calendar.html', 'Calendar', 'Run', 'What is planned, waiting, approved and published, week by week.'],
+    ['c-campaigns.html', 'Campaigns', 'Run', 'Each platform: posts and ads, budget caps, results, and suggestions to approve.'],
+    ['spending.html', 'Spending', 'Run', 'Used, expected by month end, AI credit, ad spend and your limits.'],
+    ['c-reports.html', 'Reports', 'Report and renew', 'Weekly reports, website reports and the monthly report, each as a PDF.'],
+    ['search-report.html', 'Website report', 'Report and renew', 'SEO, AEO and GEO findings, AI visibility and what changed since last time.'],
+    ['monthly-report.html', 'The monthly report', 'Report and renew', 'The month in plain words: results, spend, what happened to approvals, and what to do next.'],
+    ['c-account.html', 'Account, renewal and stopping', 'Report and renew', 'Renewal date, invoices, people, and how to stop or take your data.']
+  ]
+  window.MOCK_TOUR = TOUR
+  var here = (location.pathname.split('/').pop() || 'index.html')
+  var qs = new URLSearchParams(location.search)
+  if (qs.get('tour') === '1') {
+    var st = TOUR.filter(function (t) { return t[0] === here })[0]
+    if (st && st[0] !== 'site.html' && st[0] !== 'free-check.html' && state.role !== 'customer') { state.role = 'customer'; save() }
+    try { history.replaceState(null, '', location.pathname + location.hash) } catch (e) { /* ignore */ }
+  }
+  var THUMB = qs.get('thumb') === '1'
+  if (THUMB) document.documentElement.classList.add('is-thumb')
+
+  function addTour() {
+    if (THUMB) return
+    var i = -1
+    TOUR.forEach(function (t, k) { if (t[0] === here) i = k })
+    if (i < 0) return
+    var hidden = false
+    try { hidden = sessionStorage.getItem('tourHidden') === '1' } catch (e) { /* ignore */ }
+    var t = TOUR[i], prev = TOUR[i - 1], next = TOUR[i + 1]
+    if (!document.querySelector('link[href="assets/tour.css"]')) { var lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = 'assets/tour.css'; document.head.appendChild(lk) }
+    var bar = el('<div class="tour" role="region" aria-label="Guided tour"><div class="tour-txt"><span class="tour-n">Step ' + (i + 1) + ' of ' + TOUR.length + '</span><span class="tour-ph">' + t[2] + '</span><b>' + t[1] + '</b><span class="tour-d">' + t[3] + '</span></div>' +
+      '<div class="tour-btns">' + (prev ? '<a class="tb" href="' + prev[0] + '?tour=1">Back</a>' : '') + '<a class="tb" href="flow.html?tour=1">Journey map</a>' +
+      (next ? '<a class="tb go" href="' + next[0] + '?tour=1">Next: ' + next[1] + '</a>' : '<a class="tb go" href="flow.html?tour=1">Back to the map</a>') + '<button type="button" class="tb x" aria-label="Hide the tour">Hide</button></div></div>')
+    var tab = el('<button type="button" class="tour-tab">Show the tour</button>')
+    function show(v) { bar.style.display = v ? 'flex' : 'none'; tab.style.display = v ? 'none' : 'block'; document.body.classList.toggle('has-tour', v) }
+    bar.querySelector('.x').addEventListener('click', function () { try { sessionStorage.setItem('tourHidden', '1') } catch (e) { /* ignore */ } show(false) })
+    tab.addEventListener('click', function () { try { sessionStorage.removeItem('tourHidden') } catch (e) { /* ignore */ } show(true) })
+    document.body.appendChild(bar); document.body.appendChild(tab)
+    show(!hidden)
+  }
+
   function el(html) { var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild }
 
   function shell() {
@@ -77,8 +144,9 @@
         '<div class="logo">' + icon('film') + '<span>Marketing platform</span></div>' +
         (state.role === 'customer' ? '<div class="brandpick" style="cursor:default"><span class="mark">GO</span><span><small>Your business</small><strong>Greenleaf Organics</strong></span></div>' : '<button class="brandpick" type="button" onclick="location.href=\'brands.html\'" title="Switch brand"><span class="mark">AG</span><span><small>Brand</small><strong>Aztek Global</strong></span></button>') +
         '<div class="railnav">' + allowed.map(function (n) {
+          var g = n.grp ? '<div class="grp">' + n.grp + '</div>' : ''
           var c = n.count ? '<span class="count' + (n.late && state.late ? ' late' : '') + '">' + (n.late && state.late ? n.late + ' late' : n.count) + '</span>' : ''
-          return '<a href="' + n.href + '"' + (navId === n.id ? ' aria-current="page"' : '') + '>' + icon(n.icon) + '<span>' + n.label + '</span>' + c + '</a>'
+          return g + '<a href="' + n.href + '"' + (navId === n.id ? ' aria-current="page"' : '') + '>' + icon(n.icon) + '<span>' + n.label + '</span>' + c + '</a>'
         }).join('') + '</div>' +
         '<div class="foot"><b>' + WHO[state.role][0] + '</b>' + ROLES[state.role] + (state.role === 'owner' ? ' · sees all brands' : state.role === 'customer' ? ' · your own business only' : ' · one brand only') + '</div></nav>'
 
@@ -111,8 +179,8 @@
       body.insertBefore(app, body.firstChild)
     }
     if (state.phone) body.classList.add('phone')
-    addControls()
-    addPopup()
+    if (layout !== 'site' && !THUMB) { addControls(); addPopup() }
+    addTour()
   }
 
   function addPopup() {

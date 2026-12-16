@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your content — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.ct-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.ct{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-l);overflow:hidden}.ct-img{aspect-ratio:4/3;position:relative}.ct-b{padding:12px 14px;display:grid;gap:4px}@media(max-width:900px){.ct-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+</style>
+</head>
+<body data-page="c-content" data-nav="ccontent" data-title="Your content">
+<main id="content">
+
+<div class="page-head"><div><h1>Your content</h1><p>Your own pictures and videos, and what the AI tools have made for you.</p></div><div class="actions"><a class="btn primary" href="starting.html">Continue</a><span class="phase">Self-serve</span></div></div>
+<div class="seg" role="group" aria-label="Content" style="margin-bottom:16px"><button type="button" aria-pressed="true" data-p="own">Your uploads (12)</button><button type="button" aria-pressed="false" data-p="ai">Made with AI (7)</button><button type="button" aria-pressed="false" data-p="est">Estimates (1)</button></div>
+<div id="p-own">
+<div class="drop" style="margin-bottom:18px"><b style="color:var(--ink)">Drop pictures and videos here, or choose files</b><div class="small sub" style="margin-top:4px">JPEG, PNG, WebP, MP4, MOV, WebM. Up to 100 MB each. You confirm you have the right to use them.</div><button class="btn" type="button" style="margin-top:12px">Choose files</button></div>
+<div class="ct-grid">
+<div class="ct"><div class="ct-img" style="background:linear-gradient(135deg,#c9553d,#e8a05a)"></div><div class="ct-b"><b>tomato-box.jpg</b><span class="small sub">Used in 2 posts</span><span class="tag ok plain" style="align-self:flex-start">Checked: passed</span></div></div><div class="ct"><div class="ct-img" style="background:linear-gradient(135deg,#3f6b3a,#9fc48a)"><span style="position:absolute;top:8px;left:8px;background:rgba(0,0,0,.6);color:#fff;border-radius:4px;font-size:11px;padding:1px 6px">Video</span></div><div class="ct-b"><b>farm-morning.mp4</b><span class="small sub">Not used yet</span><span class="tag ok plain" style="align-self:flex-start">Checked: passed</span></div></div><div class="ct"><div class="ct-img" style="background:linear-gradient(135deg,#3b7d4a,#86c08f)"></div><div class="ct-b"><b>spinach-bunch.jpg</b><span class="small sub">Used in 1 post</span><span class="tag ok plain" style="align-self:flex-start">Checked: passed</span></div></div><div class="ct"><div class="ct-img" style="background:linear-gradient(135deg,#8a6d3b,#d9bd85)"></div><div class="ct-b"><b>packing-team.jpg</b><span class="small sub">Not used yet</span><span class="tag ok plain" style="align-self:flex-start">Checked: passed</span></div></div><div class="ct"><div class="ct-img" style="background:linear-gradient(135deg,#d19a3c,#f0d78a)"></div><div class="ct-b"><b>weekly-box.jpg</b><span class="small sub">Used in 3 posts</span><span class="tag ok plain" style="align-self:flex-start">Checked: passed</span></div></div><div class="ct"><div class="ct-img" style="background:linear-gradient(135deg,#2f5d8a,#8ab4d9)"><span style="position:absolute;top:8px;left:8px;background:rgba(0,0,0,.6);color:#fff;border-radius:4px;font-size:11px;padding:1px 6px">Video</span></div><div class="ct-b"><b>delivery-bike.mp4</b><span class="small sub">Used in 1 post</span><span class="tag ok plain" style="align-self:flex-start">Checked: passed</span></div></div>
+</div><p class="small sub" style="margin-top:12px">6 of 12 shown. Every file is checked for shape and size. Approving a post that uses a file approves that exact file.</p></div>
+<div id="p-ai" hidden><div class="ct-grid">
+<div class="ct"><div class="ct-img" style="background:linear-gradient(135deg,#1e7bba,#a6d0ec)"></div><div class="ct-b"><b>Carousel: seasonal box (Canva)</b><span class="small sub">Made 14 Dec · ₹60</span><span class="tag ok plain" style="align-self:flex-start">Checked: passed</span></div></div><div class="ct"><div class="ct-img" style="background:linear-gradient(135deg,#0a2f4e,#3e97d0)"><span style="position:absolute;top:8px;left:8px;background:rgba(0,0,0,.6);color:#fff;border-radius:4px;font-size:11px;padding:1px 6px">Video</span></div><div class="ct-b"><b>Reel: farm to door (Runway)</b><span class="small sub">Made 15 Dec · ₹450</span><span class="tag ok plain" style="align-self:flex-start">Checked: passed</span></div></div><div class="ct"><div class="ct-img" style="background:linear-gradient(135deg,#6c3fb0,#c7a6f0)"></div><div class="ct-b"><b>Poster: zero plastic (Higgsfield)</b><span class="small sub">Made 15 Dec · ₹300</span><span class="tag ok plain" style="align-self:flex-start">Checked: passed</span></div></div>
+</div><p class="small sub" style="margin-top:12px">AI credit left: ₹3,690 of ₹6,000. <a href="spending.html">See what it was spent on</a>.</p></div>
+<div id="p-est" hidden><div class="panel pad stack"><div class="row wrap" style="gap:10px"><h2 style="font-size:18px">4 reels for next week</h2><span class="tag warn">Waiting for your yes</span></div>
+<table class="t"><thead><tr><th>Item</th><th>Tool</th><th class="num">Each</th><th class="num">Total</th></tr></thead><tbody><tr><td>Reel, 10 seconds, from your farm footage</td><td>Runway</td><td class="num">₹450</td><td class="num">₹1,800</td></tr></tbody></table>
+<p class="small sub">The estimate is above your ₹500 ask-me-first level, so nothing is made until you say yes. Credit after this: ₹1,890.</p>
+<div class="row"><a class="btn primary" href="#">Approve the estimate</a><a class="btn" href="#">Not now</a><a class="btn ghost" href="#">Change the number of reels</a></div></div></div></main>
+<script src="assets/app.js"></script>
+<script>
+(function(){var b=document.querySelectorAll('.seg button');b.forEach(function(x){x.addEventListener('click',function(){b.forEach(function(y){y.setAttribute('aria-pressed',y===x)});['own','ai','est'].forEach(function(k){document.getElementById('p-'+k).hidden=(k!==x.dataset.p)})})})})();
+</script></body>
+</html>

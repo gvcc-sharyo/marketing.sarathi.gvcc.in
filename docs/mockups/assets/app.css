@@ -436,3 +436,31 @@ table.t tbody tr:hover td { background: var(--ground); }
 a.btn.ghost[href*="#stop"], .btn.ghost.stop { color: var(--danger); }
 a.btn.ghost[href*="#stop"]:hover { background: var(--danger-bg); }
 .t .btn.sm.ghost:last-child { color: var(--danger); }
+
+/* ---- rail group headings (as in CoManager) ---- */
+.railnav .grp { font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); padding: 16px 10px 5px; }
+.railnav .grp:first-child { padding-top: 4px; }
+
+/* ---- guided tour bar ---- */
+.tour { position: fixed; left: 168px; right: 16px; bottom: 14px; margin-inline: auto; max-width: 860px; z-index: 150; display: flex; gap: 18px; align-items: center; justify-content: space-between; background: #0a2f4e; color: #dbe7f1; border-radius: 12px; padding: 12px 14px 12px 18px; box-shadow: 0 14px 40px rgba(6,31,54,.35); font-size: 14px; }
+.tour-txt { display: grid; gap: 2px; min-width: 0; }
+.tour-txt b { color: #fff; font-size: 15.5px; font-weight: 600; }
+.tour-n { font-size: 12px; font-weight: 600; color: #8fc3e6; }
+.tour-ph { display: none; }
+.tour-d { color: #b9cfe0; font-size: 13.5px; line-height: 1.4; }
+.tour-btns { display: flex; gap: 8px; flex: none; align-items: center; }
+.tb { display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,.22); background: transparent; color: #fff; font-weight: 500; font-size: 13.5px; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.tb:hover { background: rgba(255,255,255,.1); text-decoration: none; }
+.tb.go { background: #fff; border-color: #fff; color: #0a2f4e; font-weight: 600; }
+.tb.go:hover { background: #ecf5fb; }
+.tb.x { border-color: transparent; color: #9fb6c9; padding: 0 8px; }
+.tour-tab { position: fixed; right: 16px; bottom: 14px; z-index: 150; background: #0a2f4e; color: #fff; border: 0; border-radius: 99px; padding: 8px 14px; font-weight: 600; font-size: 13px; cursor: pointer; box-shadow: 0 6px 18px rgba(6,31,54,.3); display: none; }
+body.has-tour { padding-bottom: 96px; }
+@media (max-width: 900px) {
+  .tour { left: 10px; right: 10px; bottom: 58px; flex-direction: column; align-items: stretch; gap: 10px; }
+  .tour-btns { flex-wrap: wrap; }
+  .tour-btns .go { flex: 1 1 100%; justify-content: center; order: -1; }
+  body.has-tour { padding-bottom: 200px; }
+}
+html.is-thumb .mc, html.is-thumb .tour, html.is-thumb .tour-tab, html.is-thumb .scrim, html.is-thumb .banners { display: none !important; }
+html.is-thumb body { padding-bottom: 0 !important; }

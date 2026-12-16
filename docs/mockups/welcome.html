@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payment confirmed — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+</style>
+</head>
+<body data-page="welcome" data-nav="shop" data-title="Payment confirmed">
+<main id="content">
+
+<div class="page-head"><div><h1>Payment received. Thank you, Meera.</h1><p>Your order is confirmed. A receipt has been emailed to meera@greenleaf.example.</p></div><div class="actions"><span class="tag ok">Paid</span></div></div>
+<div class="cols">
+<div class="stack-l">
+<section class="panel pad"><h2 style="font-size:18px">What happens now</h2>
+<ol class="stack" style="margin-top:14px;gap:16px">
+<li class="row" style="align-items:flex-start;gap:14px"><span class="tag info plain" style="min-width:30px;justify-content:center">1</span><div><b>Answer the questionnaire</b><div class="small sub">About 15 minutes. It saves as you type, and most answers are filled in from your website for you to check.</div></div></li>
+<li class="row" style="align-items:flex-start;gap:14px"><span class="tag info plain" style="min-width:30px;justify-content:center">2</span><div><b>Connect your accounts</b><div class="small sub">Instagram, Facebook and LinkedIn, so approved posts can be published.</div></div></li>
+<li class="row" style="align-items:flex-start;gap:14px"><span class="tag info plain" style="min-width:30px;justify-content:center">3</span><div><b>Your agents start</b><div class="small sub">The first posts reach you for approval within about a day. Nothing is published without your yes.</div></div></li></ol>
+<div class="row" style="margin-top:20px"><a class="btn primary" href="customer-questionnaire.html">Start the questionnaire</a><span class="small sub">You can leave and come back. Nothing is lost.</span></div></section>
+</div>
+<aside class="panel pad"><h2 style="font-size:17px">Receipt</h2>
+<dl class="kv" style="grid-template-columns:110px 1fr;margin-top:10px"><dt>Invoice</dt><dd>INV-2026-0042</dd><dt>Date</dt><dd>16 Dec 2026, 14:31</dd><dt>Paid by</dt><dd>UPI, meera@okbank</dd><dt>Covers</dt><dd>16 Dec 2026 to 15 Jan 2027</dd></dl>
+<hr class="rule" style="margin:14px 0">
+<div class="tot"><span>SEO</span><span>₹6,000</span></div><div class="tot"><span>GEO</span><span>₹5,000</span></div><div class="tot"><span>Campaigns, 2 platforms</span><span>₹7,000</span></div><div class="tot"><span>AI content credit</span><span>₹6,000</span></div><div class="tot"><span class="sub">GST 18%</span><span class="sub">₹4,320</span></div><div class="tot big"><span>Paid</span><span>₹28,320</span></div>
+<div class="row" style="margin-top:12px"><a class="btn sm" href="#">Download invoice</a></div></aside></div></main>
+<script src="assets/app.js"></script>
+</body>
+</html>

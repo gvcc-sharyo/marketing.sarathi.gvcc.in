@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect your accounts — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+</style>
+</head>
+<body data-page="c-connect" data-nav="cconnect" data-title="Connected accounts">
+<main id="content">
+
+<div class="page-head"><div><h1>Connect your accounts</h1><p>So the agents can publish what you approve and run the ads you set up. You stay in control of every account.</p></div><div class="actions"><a class="btn primary" href="c-content.html">Continue</a><span class="phase">Self-serve</span></div></div>
+<div class="cols"><div class="stack-l">
+<section class="sec"><div class="sec-head"><h2>Social accounts</h2><p>For the campaigns you bought</p></div>
+<div class="panel"><ul class="list">
+<li style="align-items:flex-start"><div style="flex:1;min-width:0"><div class="row wrap" style="gap:10px"><b>Instagram and Facebook (Meta)</b><span class="tag ok">Connected</span></div><div class="small sub" style="margin-top:2px">Connected as @greenleaf.organics and the page Greenleaf Organics. Connected 16 Dec.</div></div><div class="nowrap"><button class="btn sm" type="button">Disconnect</button></div></li><li style="align-items:flex-start"><div style="flex:1;min-width:0"><div class="row wrap" style="gap:10px"><b>LinkedIn</b><span class="tag warn">Not connected</span></div><div class="small sub" style="margin-top:2px">Connect your company page so the LinkedIn agent can post. Needed before LinkedIn work starts.</div></div><div class="nowrap"><a class="btn sm primary" href="#">Connect LinkedIn</a></div></li><li style="align-items:flex-start"><div style="flex:1;min-width:0"><div class="row wrap" style="gap:10px"><b>Google (Search and YouTube)</b><span class="tag plain">Not in your plan</span></div><div class="small sub" style="margin-top:2px">Not bought. Add it from Order a service when you want it.</div></div><div class="nowrap"><a class="btn sm ghost" href="shop.html">Add</a></div></li>
+</ul></div></section>
+<section class="sec"><div class="sec-head"><h2>Ad accounts and your monthly cap</h2><p>You pay the platform directly. The cap stops the spending.</p></div>
+<div class="panel pad stack">
+<div class="row wrap" style="gap:14px;align-items:flex-end"><div class="field" style="flex:1;min-width:220px"><label for="mc1">Meta ad account</label><select class="input" id="mc1"><option>Greenleaf Organics, ad account 1</option></select></div><div class="field" style="width:200px"><label for="mc2">Monthly cap</label><input class="input" id="mc2" value="₹20,000"></div></div>
+<p class="small sub">The Performance Marketing agent cannot start an ad until you approve it, and it cannot go past the cap. Reaching the cap stops the ads and asks you.</p></div></section>
+<section class="sec"><div class="sec-head"><h2>Your website (optional)</h2><p>Makes the SEO report more exact</p></div>
+<div class="panel"><ul class="list"><li style="align-items:flex-start"><div style="flex:1;min-width:0"><div class="row wrap" style="gap:10px"><b>Google Search Console</b><span class="tag plain">Not connected</span></div><div class="small sub" style="margin-top:2px">Shows the searches that really bring people to your site.</div></div><div class="nowrap"><a class="btn sm" href="#">Connect</a></div></li><li style="align-items:flex-start"><div style="flex:1;min-width:0"><div class="row wrap" style="gap:10px"><b>Google Analytics</b><span class="tag plain">Not connected</span></div><div class="small sub" style="margin-top:2px">Shows what visitors do once they arrive.</div></div><div class="nowrap"><a class="btn sm" href="#">Connect</a></div></li></ul></div></section>
+</div>
+<aside class="panel pad sticky"><h2 style="font-size:17px">What we can and cannot do</h2>
+<ul class="stack" style="gap:10px;margin-top:10px;font-size:14.5px">
+<li><span class="tag ok plain">Can</span> Publish a post only after you approve that exact version.</li>
+<li><span class="tag ok plain">Can</span> Read how your posts and ads performed.</li>
+<li><span class="tag danger plain">Cannot</span> Change your account settings, followers or passwords.</li>
+<li><span class="tag danger plain">Cannot</span> Spend beyond the cap you set.</li>
+<li><span class="tag info plain">You</span> Disconnect any account at any time. Publishing to it stops at once.</li></ul>
+<p class="small sub" style="margin-top:12px">We sign in through each platform's own page. We never see or store your password.</p></aside>
+</div></main>
+<script src="assets/app.js"></script>
+</body>
+</html>
