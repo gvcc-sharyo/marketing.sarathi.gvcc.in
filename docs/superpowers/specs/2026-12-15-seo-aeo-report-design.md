@@ -4,6 +4,14 @@
 **Status:** Draft, awaiting the owner's approval (screens added 16 Dec after the owner said the UI and UX may need to change)
 **Brings forward:** the "SEO specialist" of milestone M16 (PRD P0-11, Phase 3 spec section 5.8), ahead of leads (Phase 4). Only its first slice: the report.
 
+## 0. Alignment with the self-serve storefront (16 Dec 2026)
+
+The owner described the product as a storefront where a customer picks SEO, AEO or GEO, pays, answers a questionnaire and watches the agents (PRD v5 proposal, section 8.3a; app-flow 5.19 to 5.23; mockups in `docs/mockups/`). This report is the **deliverable of those services** and the first slice of that phase (plan, phase 3S). What changes in this design:
+
+- The report belongs to the customer's brand; a **prospect** is the same thing before payment. "Check a website" (owner) stays as the way to make a prospect report to send as a PDF; a customer sees the same report under Reports.
+- The screens in section 6 are superseded by the mockups `search-report.html` and `check-website.html`, which add a **SEO / AEO / GEO** switch. The measurements are the same; GEO is the AI-assistant check built here (Claude only for now). **AEO** (answer boxes, "people also ask", voice) needs its own checks, which this design does not yet cover; the owner's choice between AEO and GEO as separate services is PRD open question 34.
+- The customer sees cost and agent activity through the storefront screens (Spending, What the agents are doing); the cost line on the report remains owner-only until the owner decides otherwise.
+
 ## 1. Intent and why
 
 The owner will sell search and AI-answer visibility as a service to other businesses. The first thing a prospect is shown, and the thing the service repeats every week later, is a **report**: how findable the business's website is by search engines (SEO) and how often AI assistants name it when asked the questions its buyers ask (AEO, also called GEO).

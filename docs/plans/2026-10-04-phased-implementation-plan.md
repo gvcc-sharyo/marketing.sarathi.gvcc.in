@@ -73,10 +73,11 @@ flowchart TB
 | **1 Foundation** | Database with brand isolation, sign-in, roles, core service, dashboard shell, approval inbox, job queue, worker, ledgers, audit log, kill switch, one trivial agent | Gate 0 | Approved (version 4) |
 | **2 Onboarding and strategy** | Research, tailored questionnaire, verified facts, safety rulebook, strategy brief, evaluation harness | Gate 1 | To be written |
 | **3 Content and organic** | Creative agents, the checks, asset store, connection service, publishing to four channels, compliance profiles, search and AI visibility, review of live content | Gates 2 and 3 | To be written |
+| **3S Self-serve storefront** *(proposal 2026-12-16, awaiting approval)* | Account, service catalogue with live price, campaign platform choice, content source (own upload or AI tools with estimates), payment, questionnaire after payment, agent activity, stop at any time, spend limits, the SEO, AEO and GEO report as a PDF. Starts with the SEO report slice. | The first service can be bought, paid for and watched | Report design written; storefront spec to be written |
 | **4 Leads and sales** | Lead capture, qualification, replies, booking, handover, partner routing, pipeline | Gate 4 | To be written |
 | **5 Reporting** | Metrics, attribution, weekly and monthly reports | Gate 5, after the measured pilot period | To be written |
 | **After pilot** | Paid ads with capped autonomy, landing pages, tests, email, influencer drafts, budgets, 11oils | Second brand live | To be written |
-| **For sale** | Self-serve sign-up, billing, contracts, managed tier, client approvers, sync to a customer's CRM | First outside client | To be written |
+| **For sale** | Contracts, managed tier, client approvers, sync to a customer's CRM. *(Proposal: self-serve sign-up and billing move earlier, to phase 3S. The owner's back office for customers end to end, with coupons and discounts, is future roadmap.)* | First outside client | To be written |
 
 ## 4. Phase 0: Preparation
 
@@ -173,6 +174,21 @@ Seven milestones, built in this order. Each ends with something that can be show
 **Owner items needed:** D1 to D4 platform approvals, D5 and D6 real assets and consent, D7 tool accounts, D8 link domains, D9 approval of the Aztek site change, D10 markets, F1 and F8 legal approver and compliance profiles, B5 tool budget.
 
 **Gate 2:** the shadow period's evaluation passes and no unverified claim got past the checks. **Gate 3:** one channel publishing reliably.
+
+## 7a. Phase 3S: Self-serve storefront *(proposal, awaiting the owner's approval)*
+
+Added 16 Dec 2026 at the owner's direction: the product is sold as a storefront where a business chooses services, pays, answers a questionnaire and watches the agents. Screens: `docs/mockups/index.html`, group "Self-serve customers". Requirements: PRD v5 proposal, section 11.1a (S-1 to S-10). Proposed order, each ending with something shown working:
+
+| # | Slice | Delivers | Needs |
+|---|---|---|---|
+| 1 | SEO report | The report (design approved first): audit, AI visibility, PDF; the owner runs it for a prospect | Report design approved; the three report agents evaluated and released |
+| 2 | Customer account and view | Customer role, its own menu, My services, What the agents are doing, Spending (reading what already exists: runs, costs) | Approval of the app-flow proposal |
+| 3 | Order, pay, questionnaire | Service catalogue and live price, payment provider, receipt, questionnaire after payment, agents start only after both | Payment provider and prices decided (PRD open questions 30 to 32) |
+| 4 | Stop and limits | Pause or stop an agent, a service or everything; spend limits that stop work | None |
+| 5 | Campaigns by platform | Platform choice and caps; each platform's posting and ads as its approval and connection arrive | D1 to D4 approvals; Meta and LinkedIn ads route |
+| 6 | Content source | Customer uploads (already built for posts), AI content with Canva, Runway, Higgsfield, estimates and a credit | Tool routes and real unit prices (PRD open question 33) |
+
+Slices 1 to 4 do not wait for any platform approval, which is why this phase can run ahead of leads.
 
 ## 8. Phase 4: Leads and sales
 
