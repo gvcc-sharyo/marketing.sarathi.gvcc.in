@@ -47,6 +47,7 @@ import type { Clock } from '../../core/src/notify/ports.ts'
 import type { Mailer, MailMessage, SendReceipt } from '../../core/src/ports.ts'
 import type { JobsDeps } from '../../core/src/jobs/service.ts'
 import type { ResultHandlers } from '../../core/src/jobs/results.ts'
+import { registerReportHandlers } from '../../core/src/reports/results.ts'
 import { registerSocialPostChangeHandler } from '../../core/src/content/post-change.ts'
 import { registerBriefChangeHandler } from '../../core/src/onboarding/brief.ts'
 import { addBrand, addUser, enrol, TestClient, totp } from '../../core/test/support.ts'
@@ -56,11 +57,13 @@ import { FACTS_RULES_DIR } from '../../worker/src/agents/facts-rules.ts'
 import { QUESTIONNAIRE_DIR } from '../../worker/src/agents/questionnaire.ts'
 import { COPYWRITER_DIR } from '../../worker/src/agents/copywriter.ts'
 import { CREATIVE_DIRECTOR_DIR } from '../../worker/src/agents/creative-director.ts'
+import { REPORT_EXPLAIN_DIR, REPORT_PROBE_DIR, REPORT_QUESTIONS_DIR } from '../../worker/src/agents/report.ts'
 import { RESEARCH_DIR, RESEARCH_MERGE_DIR } from '../../worker/src/agents/research.ts'
 import { STRATEGIST_DIR } from '../../worker/src/agents/strategist.ts'
 import { defaultHandlers, startWorker } from '../../worker/src/main.ts'
 import { standInModel } from '../../worker/src/standin.ts'
 import { decisionReplyFor } from './decision-script.ts'
+import { reportHandlers, withReportAnswers } from './report-script.ts'
 import { researchReplyFor, withWebTools } from './research-script.ts'
 
 export const PASSWORD = 'correct horse battery'
@@ -195,6 +198,8 @@ export async function startStack(env: Record<string, string | undefined> = proce
   registerSummaryHandlers(results, jobs)
   // Research: a group result stores its sources, and the last group starts the merge.
   registerResearchHandlers(results, jobs.settled, jobs)
+  // The website report: its result is stored on the report, and a dead job fails it.
+  registerReportHandlers(results, jobs.settled)
   registerQuestionnaireHandlers(results)
   registerFactsRulesHandlers(results, jobs)
   registerBriefChoicesHandlers(results, jobs)
@@ -224,6 +229,9 @@ export async function startStack(env: Record<string, string | undefined> = proce
     ['strategist', STRATEGIST_DIR],
     ['copywriter', COPYWRITER_DIR],
     ['creative_director', CREATIVE_DIRECTOR_DIR],
+    ['report_questions', REPORT_QUESTIONS_DIR],
+    ['report_probe', REPORT_PROBE_DIR],
+    ['report_explain', REPORT_EXPLAIN_DIR],
   ] as const) {
     await db.admin.query(
       `insert into app.agent_definition_version (agent, version, model, effort, files_hash, live)
@@ -291,13 +299,15 @@ export async function startStack(env: Record<string, string | undefined> = proce
 
   const worker = await startWorker({
     core: httpCoreClient(coreUrl, config.workerSecret),
-    model: withWebTools(
-      standInModel({
-        logFile: '/dev/null',
-        replyFor: (step) => researchReplyFor(step) ?? decisionReplyFor(step) ?? MODEL_REPLY,
-      }),
+    model: withReportAnswers(
+      withWebTools(
+        standInModel({
+          logFile: '/dev/null',
+          replyFor: (step) => researchReplyFor(step) ?? decisionReplyFor(step) ?? MODEL_REPLY,
+        }),
+      ),
     ),
-    handlers: defaultHandlers(),
+    handlers: { ...defaultHandlers(), ...reportHandlers() },
     queueUrl: db.urlFor('queue'),
     workerId: 'e2e',
     // The summary agent runs as interactive, the research jobs as production.

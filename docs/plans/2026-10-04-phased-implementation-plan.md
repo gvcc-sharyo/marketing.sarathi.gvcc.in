@@ -181,7 +181,7 @@ Added 16 Dec 2026 at the owner's direction: the product is sold as a storefront 
 
 | # | Slice | Delivers | Needs |
 |---|---|---|---|
-| 1 | SEO report | The report (design approved first): audit, AI visibility, PDF; the owner runs it for a prospect | Report design approved; the three report agents evaluated and released |
+| 1 | SEO report | The report (design approved first): audit, AI visibility, PDF; the owner runs it for a prospect | **Built 2026-12-16 on branch `site-report`, not deployed.** Left: evaluate and release the three report agents live, run on aztek.global and the 11oils site, check the cost, merge and deploy (migration 0039 when idle) |
 | 2 | Customer account and view | Customer role, its own menu, several businesses with a switcher, My services, What the agents are doing, Spending (reading what already exists: runs, costs) | Owner's go |
 | 3 | Order, pay, questionnaire | Service catalogue and live price from the admin prices, Razorpay, receipt, refund rules, AI credit top-up, questionnaire after payment, agents start only after both | Razorpay keys (test first) and the invoice details (GSTIN, SAC code); the real prices entered by the owner |
 | 4 | Stop and limits | Pause or stop an agent, a service or everything; spend limits (AI content and ads only) that stop work and offer a top-up; default alerts | None |

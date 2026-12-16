@@ -1,7 +1,7 @@
 # SEO and AEO report: design
 
 **Date:** 2026-12-15
-**Status:** Draft, awaiting the owner's approval (screens added 16 Dec after the owner said the UI and UX may need to change)
+**Status:** Approved, built on branch `site-report` (16 Dec 2026); not deployed. Live evaluation and release of the three report agents, then live runs, are the owner's next steps (rulings R197 to R201 in `docs/progress.md`).
 **Brings forward:** the "SEO specialist" of milestone M16 (PRD P0-11, Phase 3 spec section 5.8), ahead of leads (Phase 4). Only its first slice: the report.
 
 ## 0. Alignment with the self-serve storefront (16 Dec 2026)

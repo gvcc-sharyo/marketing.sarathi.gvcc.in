@@ -79,6 +79,8 @@ The first four take weeks and can be refused. Starting now avoids a stall later.
 | D8 | Approved link domains | The domains content is allowed to link to (for example `aztek.global`) | Every link in content is checked against this list before publishing | Open |
 | D9 | Aztek site change approval | Approval to add the draft-only article endpoint to the Aztek site and deploy it | Articles are delivered to the site as drafts through it. It cannot publish. | Open |
 | D10 | Advertising rules per market | Which countries Aztek sells into, so the right advertising standards can be applied | The policy check needs to know which rules apply (PRD question 29) | Open |
+| D11 | Optional: Google PageSpeed key | A free PageSpeed Insights API key, set as `PAGESPEED_API_KEY` for the worker | The website report measures page speed with it; without it speed shows as "not measured" | Optional |
+| D12 | Name on the report PDF footer | The name to print, if not "Prepared with Marketing Sarathi" | Appears at the foot of every report PDF | Optional |
 
 ## 5. Needed before Phase 4: leads and sales
 

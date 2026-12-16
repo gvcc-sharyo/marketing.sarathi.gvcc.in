@@ -2411,3 +2411,85 @@ details.fold > summary.ph:focus-visible {
     min-height: 44px;
   }
 }
+
+/* ---------- website report ---------- */
+.rep-score-n {
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.rep-stages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.rep-stage.waiting {
+  color: var(--ink-3);
+}
+.rep-stage.active {
+  font-weight: 600;
+}
+.rep-findings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.rep-finding {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  padding: var(--space-3);
+  background: var(--surface);
+}
+.rep-finding summary {
+  cursor: pointer;
+}
+.rep-detail {
+  margin-top: var(--space-3);
+}
+/* Severity is a word and a shape; the tint only helps. */
+.sev-high {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.sev-medium {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.sev-low {
+  background: var(--muted-bg);
+  color: var(--ink-2);
+}
+.rep-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.rep-table th,
+.rep-table td {
+  text-align: left;
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--line-2);
+  vertical-align: top;
+}
+.rep-answer {
+  background: var(--ground);
+}
+.rep-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+@media (max-width: 640px) {
+  /* The download stays in view on a phone while the report scrolls: pinned under the top bar. */
+  .rep-actions {
+    position: sticky;
+    top: 56px;
+    z-index: 10;
+    padding: var(--space-2) 0;
+    background: var(--ground);
+  }
+}
