@@ -909,6 +909,11 @@ export async function seedDrill(target: string, env: Env): Promise<{ jobId: stri
          values ($1, repeat('b', 64), 'video/mp4', 8, decode('0000001866747970', 'hex')) on conflict do nothing`,
         [brands[slug]],
       )
+      await pool.query(
+        `insert into app.site_report (brand_id, state, site_url, business_name, score, finished_at)
+         values ($1, 'ready', 'https://example.com', 'Drill', 62, now())`,
+        [brands[slug]],
+      )
     }
     await seedDrillDocument(pool, brands[DRILL_BRANDS.own] as string, userId)
     await seedDrillPhoto(pool, brands[DRILL_BRANDS.own] as string)

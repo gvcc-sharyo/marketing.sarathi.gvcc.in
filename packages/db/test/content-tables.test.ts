@@ -63,6 +63,7 @@ describe('content and approval tables', () => {
       'research_source',
       'run',
       'safety_rule',
+      'site_report',
       'suggestion',
       'trigger_nonce',
       'verified_fact',
