@@ -1,23 +1,39 @@
-/* ---- guided tour bar ---- */
-.tour { position: fixed; left: 168px; right: 16px; bottom: 14px; margin-inline: auto; max-width: 860px; z-index: 150; display: flex; gap: 18px; align-items: center; justify-content: space-between; background: #0a2f4e; color: #dbe7f1; border-radius: 12px; padding: 12px 14px 12px 18px; box-shadow: 0 14px 40px rgba(6,31,54,.35); font-size: 14px; }
-.tour-txt { display: grid; gap: 2px; min-width: 0; }
+/* ---- guided tour: a bar docked to the bottom of the screen, with the six stages ---- */
+.tour { position: fixed; left: 240px; right: 0; bottom: 0; z-index: 150; background: #0a2f4e; color: #dbe7f1; font-size: 14px; box-shadow: 0 -8px 24px rgba(6,31,54,.18); }
+body[data-layout="site"] .tour, body[data-layout="plain"] .tour, body.phone .tour { left: 0; }
+.tour-prog { height: 3px; background: #5fb3ea; transition: width .3s; }
+.tour-main { display: flex; gap: 18px; align-items: center; justify-content: space-between; padding: 10px 20px 8px; max-width: 1180px; margin: 0 auto; }
+.tour-txt { display: grid; gap: 1px; min-width: 0; }
 .tour-txt b { color: #fff; font-size: 15.5px; font-weight: 600; }
 .tour-n { font-size: 12px; font-weight: 600; color: #8fc3e6; }
-.tour-ph { display: none; }
 .tour-d { color: #b9cfe0; font-size: 13.5px; line-height: 1.4; }
 .tour-btns { display: flex; gap: 8px; flex: none; align-items: center; }
-.tb { display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,.22); background: transparent; color: #fff; font-weight: 500; font-size: 13.5px; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.tb { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid rgba(255,255,255,.22); background: transparent; color: #fff; font-weight: 500; font-size: 13.5px; text-decoration: none; cursor: pointer; white-space: nowrap; }
 .tb:hover { background: rgba(255,255,255,.1); text-decoration: none; }
 .tb.go { background: #fff; border-color: #fff; color: #0a2f4e; font-weight: 600; }
 .tb.go:hover { background: #ecf5fb; }
 .tb.x { border-color: transparent; color: #9fb6c9; padding: 0 8px; }
+.tour-st { display: flex; gap: 4px; padding: 0 20px 10px; max-width: 1180px; margin: 0 auto; counter-reset: st; }
+.tour-st li { flex: 1; counter-increment: st; }
+.tour-st a { display: block; padding: 4px 0 0; border-top: 3px solid rgba(255,255,255,.16); color: #8ea9be; font-size: 12px; font-weight: 500; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tour-st a::before { content: counter(st) ". "; }
+.tour-st li.past a { border-color: #3f86bd; color: #b9cfe0; }
+.tour-st li.on a { border-color: #fff; color: #fff; font-weight: 600; }
+.tour-st a:hover { color: #fff; text-decoration: none; }
 .tour-tab { position: fixed; right: 16px; bottom: 14px; z-index: 150; background: #0a2f4e; color: #fff; border: 0; border-radius: 99px; padding: 8px 14px; font-weight: 600; font-size: 13px; cursor: pointer; box-shadow: 0 6px 18px rgba(6,31,54,.3); display: none; }
-body.has-tour { padding-bottom: 96px; }
+body.has-tour { padding-bottom: 118px; }
+body.has-tour .mc { bottom: 130px; }
 @media (max-width: 900px) {
-  .tour { left: 10px; right: 10px; bottom: 58px; flex-direction: column; align-items: stretch; gap: 10px; }
-  .tour-btns { flex-wrap: wrap; }
-  .tour-btns .go { flex: 1 1 100%; justify-content: center; order: -1; }
-  body.has-tour { padding-bottom: 200px; }
+  .tour { left: 0; }
+  .tour-main { gap: 8px; padding: 8px 12px 6px; }
+  .tour-d, .tour-txt b { display: none; }
+  .tour-n { font-size: 12px; color: #fff; }
+  .tour-btns .tb:not(.go):not(:first-child) { display: none; }
+  .tour-btns .tb.go { padding: 0 12px; max-width: 58vw; overflow: hidden; text-overflow: ellipsis; }
+  .tour-st { padding: 0 12px 8px; gap: 3px; }
+  .tour-st a { font-size: 0; padding-top: 0; } .tour-st a::before { content: none; }
+  body.has-tour { padding-bottom: 76px; }
+  body.has-tour .mc { bottom: 86px; }
 }
 html.is-thumb .mc, html.is-thumb .tour, html.is-thumb .tour-tab, html.is-thumb .scrim, html.is-thumb .banners { display: none !important; }
 html.is-thumb body { padding-bottom: 0 !important; }

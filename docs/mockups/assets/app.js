@@ -34,17 +34,17 @@
     { id: 'alerts', label: 'Alerts and incidents', href: 'alerts.html', icon: 'bell', count: '3', roles: 'owner admin' },
     { id: 'settings', label: 'Settings', href: 'settings.html', icon: 'gear', roles: 'owner admin' },
     // The self-serve customer (a business that buys services): its own short menu, in groups.
-    { id: 'chome', grp: 'Overview', label: 'My services', href: 'customer-home.html', icon: 'home', roles: 'customer' },
+    { id: 'chome', grp: 'Overview', label: 'Home', href: 'customer-home.html', icon: 'home', roles: 'customer' },
     { id: 'shop', label: 'Order a service', href: 'shop.html', icon: 'camp', roles: 'customer' },
     { id: 'capprovals', grp: 'Your work', label: 'Approvals', href: 'c-approvals.html', icon: 'inbox', count: '3', roles: 'customer' },
     { id: 'ccalendar', label: 'Calendar', href: 'c-calendar.html', icon: 'cal', roles: 'customer' },
     { id: 'ccampaigns', label: 'Campaigns', href: 'c-campaigns.html', icon: 'camp', roles: 'customer' },
-    { id: 'ccontent', label: 'Your content', href: 'c-content.html', icon: 'film', roles: 'customer' },
+    { id: 'ccontent', label: 'Content', href: 'c-content.html', icon: 'film', roles: 'customer' },
     { id: 'cconnect', label: 'Connected accounts', href: 'c-connect.html', icon: 'leads', roles: 'customer' },
-    { id: 'activity', grp: 'Watch and control', label: 'What the agents are doing', href: 'activity.html', icon: 'agents', roles: 'customer' },
+    { id: 'activity', grp: 'Watch and control', label: 'Agents', href: 'activity.html', icon: 'agents', roles: 'customer' },
     { id: 'spending', label: 'Spending', href: 'spending.html', icon: 'chart', roles: 'customer' },
     { id: 'creport', grp: 'Results', label: 'Reports', href: 'c-reports.html', icon: 'search', roles: 'customer' },
-    { id: 'caccount', label: 'Account and invoices', href: 'c-account.html', icon: 'gear', roles: 'customer' }
+    { id: 'caccount', label: 'Account', href: 'c-account.html', icon: 'gear', roles: 'customer' }
   ]
   var SUB = {
     settings: [
@@ -86,13 +86,13 @@
     ['starting.html', 'Your agents are starting', 'Set up', 'Each agent begins; the first posts come to you for approval.'],
     ['sign-in.html', 'Sign in (every later visit)', 'Run', 'Email and password.'],
     ['sign-in-verify.html', 'Enter your code', 'Run', 'The six-digit code from the authenticator app.'],
-    ['customer-home.html', 'My services', 'Run', 'Each service and its state, what needs you, and spend against your limits.'],
-    ['activity.html', 'What the agents are doing', 'Run', 'Every agent live, its cost, and pause, stop or Stop everything.'],
-    ['c-approvals.html', 'Approvals', 'Run', 'Everything waiting for your yes, with approve-all for a clean week.'],
+    ['customer-home.html', 'Home', 'Run', 'What needs you first, then each service, its state and its spend.'],
+    ['activity.html', 'Agents', 'Run', 'Each agent, what it is doing now and what it costs. Pause one, undo a step, or choose what agents may do without asking.'],
+    ['c-approvals.html', 'Approvals', 'Run', 'Posts that passed every check can be approved together. Anything that spends money needs its own yes.'],
     ['c-post.html', 'Review one post', 'Run', 'The post as it will look, the checks it passed, and approve, ask for changes or reject.'],
     ['c-calendar.html', 'Calendar', 'Run', 'What is planned, waiting, approved and published, week by week.'],
     ['c-campaigns.html', 'Campaigns', 'Run', 'Each platform: posts and ads, budget caps, results, and suggestions to approve.'],
-    ['spending.html', 'Spending', 'Run', 'Used, expected by month end, AI credit, ad spend and your limits.'],
+    ['spending.html', 'Spending', 'Run', 'Used so far, where you will be by month end, and what happens when a limit is reached.'],
     ['c-reports.html', 'Reports', 'Report and renew', 'Weekly reports, website reports and the monthly report, each as a PDF.'],
     ['search-report.html', 'Website report', 'Report and renew', 'SEO, AEO and GEO findings, AI visibility and what changed since last time.'],
     ['monthly-report.html', 'The monthly report', 'Report and renew', 'The month in plain words: results, spend, what happened to approvals, and what to do next.'],
@@ -118,11 +118,16 @@
     try { hidden = sessionStorage.getItem('tourHidden') === '1' } catch (e) { /* ignore */ }
     var t = TOUR[i], prev = TOUR[i - 1], next = TOUR[i + 1]
     if (!document.querySelector('link[href="assets/tour.css"]')) { var lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = 'assets/tour.css'; document.head.appendChild(lk) }
-    var bar = el('<div class="tour" role="region" aria-label="Guided tour"><div class="tour-txt"><span class="tour-n">Step ' + (i + 1) + ' of ' + TOUR.length + '</span><span class="tour-ph">' + t[2] + '</span><b>' + t[1] + '</b><span class="tour-d">' + t[3] + '</span></div>' +
+    var stages = []; TOUR.forEach(function (x) { if (stages.indexOf(x[2]) < 0) stages.push(x[2]) })
+    var strip = '<ol class="tour-st" aria-label="Stages">' + stages.map(function (sname) {
+      var first = 0; TOUR.some(function (x, k) { if (x[2] === sname) { first = k; return true } return false })
+      var cls = sname === t[2] ? ' class="on"' : (stages.indexOf(sname) < stages.indexOf(t[2]) ? ' class="past"' : '')
+      return '<li' + cls + '><a href="' + TOUR[first][0] + '?tour=1">' + sname + '</a></li>' }).join('') + '</ol>'
+    var bar = el('<div class="tour" role="region" aria-label="Guided tour"><div class="tour-prog" style="width:' + Math.round((i + 1) / TOUR.length * 100) + '%"></div><div class="tour-main"><div class="tour-txt"><span class="tour-n">Step ' + (i + 1) + ' of ' + TOUR.length + ' · ' + t[2] + '</span><b>' + t[1] + '</b><span class="tour-d">' + t[3] + '</span></div>' +
       '<div class="tour-btns">' + (prev ? '<a class="tb" href="' + prev[0] + '?tour=1">Back</a>' : '') + '<a class="tb" href="flow.html?tour=1">Journey map</a>' +
-      (next ? '<a class="tb go" href="' + next[0] + '?tour=1">Next: ' + next[1] + '</a>' : '<a class="tb go" href="flow.html?tour=1">Back to the map</a>') + '<button type="button" class="tb x" aria-label="Hide the tour">Hide</button></div></div>')
+      (next ? '<a class="tb go" href="' + next[0] + '?tour=1">Next: ' + next[1] + '</a>' : '<a class="tb go" href="flow.html?tour=1">Back to the map</a>') + '<button type="button" class="tb x" aria-label="Hide the tour">Hide</button></div></div>' + strip + '</div>')
     var tab = el('<button type="button" class="tour-tab">Show the tour</button>')
-    function show(v) { bar.style.display = v ? 'flex' : 'none'; tab.style.display = v ? 'none' : 'block'; document.body.classList.toggle('has-tour', v) }
+    function show(v) { bar.style.display = v ? 'block' : 'none'; tab.style.display = v ? 'none' : 'block'; document.body.classList.toggle('has-tour', v) }
     bar.querySelector('.x').addEventListener('click', function () { try { sessionStorage.setItem('tourHidden', '1') } catch (e) { /* ignore */ } show(false) })
     tab.addEventListener('click', function () { try { sessionStorage.removeItem('tourHidden') } catch (e) { /* ignore */ } show(true) })
     document.body.appendChild(bar); document.body.appendChild(tab)
@@ -134,6 +139,7 @@
   function shell() {
     var body = document.body
     var layout = body.dataset.layout || 'app'
+    body.classList.add('role-' + state.role)
     var main = document.getElementById('content')
     if (layout === 'app' && main) {
       var page = body.dataset.page
@@ -141,7 +147,7 @@
       var navId = body.dataset.nav || section || page
       var allowed = NAV.filter(function (n) { return n.roles.split(' ').indexOf(state.role) > -1 })
       var rail = '<nav class="rail" aria-label="Main">' +
-        '<div class="logo">' + icon('film') + '<span>Marketing platform</span></div>' +
+        '<div class="logo">' + '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><path d="M12 3v6.8M12 14.2V21M3 12h6.8M14.2 12H21M5.6 5.6l4.8 4.8M13.6 13.6l4.8 4.8M18.4 5.6l-4.8 4.8M10.4 13.6l-4.8 4.8"/></svg><span>Sarathi</span></div>' +
         (state.role === 'customer' ? '<div class="brandpick" style="cursor:default"><span class="mark">GO</span><span><small>Your business</small><strong>Greenleaf Organics</strong></span></div>' : '<button class="brandpick" type="button" onclick="location.href=\'brands.html\'" title="Switch brand"><span class="mark">AG</span><span><small>Brand</small><strong>Aztek Global</strong></span></button>') +
         '<div class="railnav">' + allowed.map(function (n) {
           var g = n.grp ? '<div class="grp">' + n.grp + '</div>' : ''
@@ -160,7 +166,8 @@
       var top = '<header class="topbar"><div class="where"><span>' + (state.role === 'customer' ? 'Greenleaf Organics' : 'Aztek Global') + ' /</span> ' + (body.dataset.title || '') + '</div>' +
         '<span class="sample-tag" title="Every number, name and message on these screens is made up for the mockup">Sample data</span>' +
         '<div class="sp"></div>' +
-        (canStop ? '<a class="stopbtn" href="' + (state.role === 'customer' ? 'activity.html#stop' : 'safety.html') + '" title="Stop activity">Stop</a>' : '') +
+        (canStop ? '<a class="stopbtn" href="' + (state.role === 'customer' ? 'activity.html#stop' : 'safety.html') + '" title="' + (state.role === 'customer' ? 'Stop every agent now. You confirm first, and you can start again.' : 'Stop activity') + '">' + (state.role === 'customer' ? 'Stop all' : 'Stop') + '</a>' : '') +
+        (state.role === 'customer' ? '<button class="helpbtn" type="button" id="open-help" aria-haspopup="dialog">Help</button>' : '') +
         '<button class="iconbtn" type="button" aria-label="Notifications">' + icon('bell') + '<span class="pip">3</span></button>' +
         '<div class="userchip"><span class="avatar">' + WHO[state.role][1] + '</span><span>' + WHO[state.role][0].split(' (')[0] + '</span></div></header>'
 
@@ -180,7 +187,70 @@
     }
     if (state.phone) body.classList.add('phone')
     if (layout !== 'site' && !THUMB) { addControls(); addPopup() }
+    if (layout === 'app') { addTerms(); addHelp() }
     addTour()
+  }
+
+  // ---------- plain-words help: the terms a customer meets, explained where they meet them ----------
+  var TERMS = {
+    SEO: 'Search engine optimisation: getting your website found on Google and Bing when people search.',
+    AEO: 'Answer engine optimisation: making your pages the answer that Google and voice assistants show directly.',
+    GEO: 'Generative engine optimisation: getting ChatGPT, Gemini and other AI assistants to name your business.',
+    'AI credit': 'Money set aside for designs and videos made by AI tools such as Canva and Runway. You approve an estimate before anything is made.',
+    'ad cap': 'The most that can be spent on ads on one platform in a month. You pay it to the platform, never to us.'
+  }
+  function addTerms() {
+    var main = document.getElementById('content'); if (!main || state.role !== 'customer') return
+    var done = {}
+    var re = /\b(SEO|AEO|GEO|AI credit|ad cap)\b/
+    var w = document.createTreeWalker(main, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
+      var p = n.parentNode; if (!p || p.closest('a,button,select,option,textarea,script,style,.term,h1,.tag,th,table,.seg,.mh,.crumbs')) return NodeFilter.FILTER_REJECT
+      return re.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT } })
+    var nodes = []; while (w.nextNode()) nodes.push(w.currentNode)
+    nodes.forEach(function (n) {
+      var m = n.nodeValue.match(re); if (!m || done[m[1]]) return
+      done[m[1]] = 1
+      var after = n.splitText(m.index); after.nodeValue = after.nodeValue.slice(m[1].length)
+      var t = document.createElement('span'); t.className = 'term'; t.tabIndex = 0; t.textContent = m[1]
+      t.setAttribute('data-tip', TERMS[m[1]]); t.setAttribute('aria-label', m[1] + ': ' + TERMS[m[1]])
+      n.parentNode.insertBefore(t, after)
+    })
+  }
+  function addHelp() {
+    var b = document.getElementById('open-help'); if (!b) return
+    var d = el('<div class="drawer" role="dialog" aria-modal="true" aria-labelledby="hp-h"><div class="dw"><div class="dh"><h2 id="hp-h">How this works</h2><button type="button" class="btn sm ghost" id="hp-x">Close</button></div>' +
+      '<ol class="hsteps"><li><b>You choose and pay</b>Pick services, see one price, pay monthly.</li><li><b>Agents do the work</b>They read, plan, write and design. Watch each one on Agents.</li><li><b>You approve</b>Nothing is posted, bought or made with AI money until you say yes on Approvals.</li><li><b>You see results</b>A report every week and every month. Spending shows every rupee.</li></ol>' +
+      '<h3>Words we use</h3><dl class="gloss">' + Object.keys(TERMS).map(function (k) { return '<dt>' + k + '</dt><dd>' + TERMS[k] + '</dd>' }).join('') +
+      '<dt>Checks</dt><dd>Before anything reaches you it is checked for wrong facts, promised results, rights to every picture, and your spend limits.</dd>' +
+      '<dt>Pause and Stop all</dt><dd>Pause holds one agent or service until you resume it. Stop all halts every agent and every ad at once. Your plan and your files are kept.</dd></dl>' +
+      '<h3>Need a person?</h3><p class="small sub">Write to us from Account. A person replies within one working day (proposal).</p></div></div>')
+    document.body.appendChild(d)
+    function open(v) { d.classList.toggle('open', v); if (v) d.querySelector('#hp-x').focus() }
+    b.addEventListener('click', function () { open(true) })
+    d.querySelector('#hp-x').addEventListener('click', function () { open(false) })
+    d.addEventListener('click', function (e) { if (e.target === d) open(false) })
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') open(false) })
+  }
+  // Pause / Resume on any customer screen: the button flips, the row says so, and the change can be undone
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || state.role !== 'customer') return
+    var label = b.textContent.trim(); if (label !== 'Pause' && label !== 'Resume') return
+    var row = b.closest('tr, article, li'), name = row && row.querySelector('b, h3')
+    var who = name ? name.textContent.trim() : 'This'
+    function set(paused) {
+      b.textContent = paused ? 'Resume' : 'Pause'; b.classList.toggle('primary', paused)
+      if (row) { row.classList.toggle('paused', paused); var st = row.querySelector('.st, .tag'); if (st) { if (!st.dataset.was) st.dataset.was = st.innerHTML; st.innerHTML = paused ? '<span class="dot off"></span>Paused' : st.dataset.was } }
+    }
+    var paused = label === 'Pause'; set(paused)
+    window.mockToast(paused ? who + ' is paused. Nothing more is done or spent until you resume.' : who + ' has resumed.', function () { set(!paused) })
+  })
+  // a short message after an action, with Undo where the action can be undone
+  window.mockToast = function (msg, undo) {
+    var t = document.querySelector('.toast'); if (t) t.remove()
+    t = el('<div class="toast" role="status"><span>' + msg + '</span>' + (undo ? '<button type="button">Undo</button>' : '') + '</div>')
+    document.body.appendChild(t)
+    if (undo) t.querySelector('button').addEventListener('click', function () { undo(); t.remove() })
+    setTimeout(function () { if (t.parentNode) t.remove() }, 7000)
   }
 
   function addPopup() {
