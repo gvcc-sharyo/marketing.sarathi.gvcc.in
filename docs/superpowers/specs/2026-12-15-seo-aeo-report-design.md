@@ -1,7 +1,7 @@
 # SEO and AEO report: design
 
 **Date:** 2026-12-15
-**Status:** Draft, awaiting the owner's approval
+**Status:** Draft, awaiting the owner's approval (screens added 16 Dec after the owner said the UI and UX may need to change)
 **Brings forward:** the "SEO specialist" of milestone M16 (PRD P0-11, Phase 3 spec section 5.8), ahead of leads (Phase 4). Only its first slice: the report.
 
 ## 1. Intent and why
@@ -78,16 +78,80 @@ A re-run is a **new report** that says which report it came from. It **reuses th
 
 Everything read from a site or returned by a search is untrusted data, handed to the model inside delimiters as the research agent already does, never as instructions. An evaluation case has a page that tries to instruct the model.
 
-## 6. What the owner sees
+## 6. What the owner sees (screens and flow)
 
-- **Search** (new section, per brand): the list of reports with date, score and state, and a **Run a report** form.
-- **Report screen:** the score and one plain paragraph; **AI visibility** (the questions, whether the business was named or cited, who was instead); **Fix first** (the findings in order of effect, each with what it means and what to do, and its evidence); the full findings list; "how this was measured" (date, pages read, the one engine). A **Questions** panel lets the owner edit them and re-run. **Download PDF.** Progress while running; a plain reason when it fails (site not reachable, site blocks us).
-- **Cost** is shown on the screen for the owner only, never in the PDF.
-- Empty states say what will appear and what causes it.
+Scope of the UI work: the screens below only. They use the dashboard's existing frame, menu, cards and plain-words rules. A wider redesign of the dashboard (for example making it something customers log into) is a separate project and is not assumed here.
+
+### 6.1 Where it lives
+
+- **All brands** (owner only) gets one new primary button, **Check a website**, and a second list below the customers: **Prospects** (name, site, latest score, date, state). This is the sales entry point: it takes three taps from the home screen to a running report.
+- A real brand gets a new side-menu entry **Search** (owner and brand admin run and read; approver and viewer read). A prospect brand shows only Search and Settings in its menu, because everything else needs onboarding.
+- Prospects can be closed from their row, and a closed prospect moves to a collapsed "Closed" group.
+
+### 6.2 Check a website (the form)
+
+```
+Check a website
+We read the public pages of the site and ask an AI assistant the questions its buyers ask.
+
+  Website address       [ https://                    ]
+  Business name         [                             ]
+  Other names it uses   [                             ]  (optional, comma between)
+  Place                 [ Pune                        ]  (optional)
+  Competitors           [ domain ] [ domain ] [ domain ]  (optional)
+
+  [ Check this website ]        It takes about two minutes and costs us a few cents.
+```
+
+One next action. Errors are said plainly and next to the field ("That address does not start with https:// or http://").
+
+### 6.3 While it runs
+
+```
+Checking example.com                                   started 14:02
+  [x] Read the site            23 pages
+  [x] Measured the pages
+  [ ] Asked 10 questions an AI assistant gets     4 of 10
+  [ ] Wrote the report
+You can leave this page; the report keeps going.
+```
+
+The stages are the real ones, updated without a reload. A failure names the stage and the plain reason, and offers **Try again**.
+
+### 6.4 The report
+
+```
+example.com                                  [ Download PDF ]   [ Run again ]
+Checked 16 Dec 2026, 14:04 · 23 pages read · AI answers from Claude with web search
+
+ Site health   62 / 100        AI answers name you in 3 of 10 questions
+ "A short plain paragraph: what is working, what is costing you visitors, what to do first."
+
+ Fix first
+  1. [High]  Your home page has no title.            Why it matters / What to do
+  2. [High]  robots.txt blocks AI crawlers.          ...
+  3. [Med]   14 images have no description.          ...
+  (show all 17 findings)
+
+ AI visibility                                 named 3/10 · cited 1/10
+  Question                          You named   You cited   Named instead
+  "best PPF installer in Pune"      no          no          competitor.in, other.com
+  ...                               (open a row: the answer, the sentence, the sources)
+
+ Questions asked   [ edit the list ]  [ Run again with these ]
+ How this was measured (date, pages, engine, what "named" and "cited" mean)
+ Cost for us: US$0.41 (not in the PDF)
+```
+
+Rules for every report screen: the score never stands alone (it always has the sentence beside it); severity is a word and an icon, never colour only; each finding opens to "why it matters", "what to do" and its evidence; "not measured" is shown as such, never as zero; it reads on a phone with the Download button kept in view; and nothing is called a guarantee.
+
+### 6.5 The Search section of a real brand
+
+A list of that brand's reports (date, score, change since the last one once there are two, state) with **Run a report** at the top. When there are none: "No report yet. Run one to see how findable this site is." Two reports of the same site show the score change and which findings are new and which are fixed (a small, cheap first step toward the later weekly view).
 
 ## 7. The PDF
 
-Generated **on each request** by the core from the stored report (nothing is stored, so there is no file to isolate; the PDF's date fields are the report's own, so the same report gives the same file) with `pdf-lib` and a vendored Latin font (the picture renderer's fonts, if their licence allows; English only in v1): cover (business, site, date, score), summary, AI visibility, fix first, all findings, and a method note ("measured on <date>; search results change; this is a snapshot, not a promise"). No cost, no internal ids, no links to the platform. Text is drawn, never interpreted, so page text cannot inject anything. The footer names the product (my call: "Prepared with Marketing Sarathi"); the owner can change it later.
+Generated **on each request** by the core from the stored report (nothing is stored, so there is no file to isolate; the PDF's date fields are the report's own, so the same report gives the same file) with `pdf-lib` and a vendored Latin font (the picture renderer's fonts, if their licence allows; English only in v1): cover (business, site, date, score), summary, AI visibility, fix first, all findings, and a method note ("measured on <date>; search results change; this is a snapshot, not a promise"). No cost, no internal ids, no links to the platform. Layout (A4, portrait): page 1 cover with the business, site, date and score; page 2 summary and Fix first; page 3 AI visibility table; then the full findings and the method note. Large plain type, one idea per block, and the same words as the screen. Text is drawn, never interpreted, so page text cannot inject anything. The footer names the product (my call: "Prepared with Marketing Sarathi"); the owner can change it later.
 
 ## 8. Failure behaviour
 
