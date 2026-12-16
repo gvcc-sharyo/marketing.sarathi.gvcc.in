@@ -13,6 +13,7 @@ interface BrandRow {
   slug: string
   status: string
   shadowMode: boolean
+  kind: string
 }
 
 // Row-level security shows only the brand that was set, so this can never return another brand's row; the
@@ -20,12 +21,19 @@ interface BrandRow {
 async function readBrand(pool: Pool, brandId: string): Promise<BrandRow | null> {
   return withBrand(pool, brandId, async (client) => {
     const result = await client.query(
-      'select id, name, slug, status, shadow_mode from app.brand where id = $1',
+      'select id, name, slug, status, shadow_mode, kind from app.brand where id = $1',
       [brandId],
     )
     const row = result.rows[0]
     return row
-      ? { id: row.id, name: row.name, slug: row.slug, status: row.status, shadowMode: row.shadow_mode }
+      ? {
+          id: row.id,
+          name: row.name,
+          slug: row.slug,
+          status: row.status,
+          shadowMode: row.shadow_mode,
+          kind: row.kind,
+        }
       : null
   })
 }

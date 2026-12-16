@@ -15,6 +15,7 @@ describe('brand settings', () => {
           slug: 'aztek',
           status: 'active',
           shadowMode: true,
+          kind: 'customer',
           role: 'platform_owner',
         }}
       />,
@@ -34,7 +35,15 @@ describe('brand settings', () => {
         renderToStaticMarkup(
           <BrandSettingsView
             brandId={brandId}
-            brand={{ id: brandId, name: 'A', slug: 'a', status, shadowMode: false, role: 'brand_admin' }}
+            brand={{
+              id: brandId,
+              name: 'A',
+              slug: 'a',
+              status,
+              shadowMode: false,
+              kind: 'customer',
+              role: 'brand_admin',
+            }}
           />,
         ),
       )?.[1]

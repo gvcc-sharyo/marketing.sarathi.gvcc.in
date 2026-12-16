@@ -82,7 +82,7 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
   const overdueCount = overdue?.brands.find((b) => b.brandId === brandId)?.count ?? 0
   return (
     <div className="app">
-      <SideMenu brandId={brandId} role={role} current={pathname} />
+      <SideMenu brandId={brandId} role={role} kind={brand.kind} current={pathname} />
       <div className="col">
         <TopBar
           brandId={brandId}

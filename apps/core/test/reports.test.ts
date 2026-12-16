@@ -2,6 +2,7 @@ import { agentFilesHash } from '@mkt/db'
 import type { ReportResult } from '@mkt/shared'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { reportStartedReply } from '../../dashboard/src/api/schemas.ts'
 import { registerReportHandlers } from '../src/reports/results.ts'
 import {
   postResult,
@@ -236,7 +237,9 @@ describe('reading reports', () => {
 describe('applying the worker result', () => {
   it('a ready result is stored and shown, partial included; the owner sees the cost and the brand admin does not', async () => {
     await clearRunning()
-    const reportId = (await owner.request('POST', base(brandA), { body: INPUT })).json.reportId as string
+    const startedReply = await owner.request('POST', base(brandA), { body: INPUT })
+    // The dashboard parses this reply with its own schema.
+    const reportId = reportStartedReply.parse(startedReply.json).reportId
     const claims = await claimFor(await runOf(reportId))
     // One model call with two searches goes to the ledger: 1000 in, 500 out, 2 searches = 14000 + 20000.
     const reg = await registerModelCall(jobs, claims, {

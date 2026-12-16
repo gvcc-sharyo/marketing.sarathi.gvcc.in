@@ -37,6 +37,13 @@ const MENU: Entry[] = [
   },
   // The photos posts are made from: those who edit the brand's profile.
   { id: 'photos', label: 'Photos', path: (b) => `/b/${b}/photos`, roles: ADMIN },
+  // The website report: the owner and brand admin run and read it, everyone who can read the brand reads it.
+  {
+    id: 'search',
+    label: 'Search',
+    path: (b) => `/b/${b}/search`,
+    roles: ['owner', 'brand_admin', 'approver', 'viewer'],
+  },
   { id: 'agents', label: 'Agents', path: (b) => `/b/${b}/agents`, roles: ADMIN },
   { id: 'alerts', label: 'Alerts and incidents', path: () => '/alerts', roles: ADMIN },
   { id: 'settings', label: 'Settings', path: (b) => `/b/${b}/settings`, roles: ADMIN },
@@ -44,16 +51,26 @@ const MENU: Entry[] = [
   { id: 'onboarding', label: 'Onboarding', path: (b) => `/b/${b}/onboarding`, roles: ['owner'] },
 ]
 
-export function menuFor(role: MenuRole): Entry[] {
-  return MENU.filter((entry) => entry.roles.includes(role))
+// A prospect (a business known only by its website) has Search and Settings: everything else needs onboarding.
+const PROSPECT_ENTRIES = ['search', 'settings']
+
+export function menuFor(role: MenuRole, kind: 'customer' | 'prospect' = 'customer'): Entry[] {
+  return MENU.filter(
+    (entry) => entry.roles.includes(role) && (kind === 'customer' || PROSPECT_ENTRIES.includes(entry.id)),
+  )
 }
 
-export function SideMenu(props: { brandId: string; role: MenuRole; current?: string }) {
+export function SideMenu(props: {
+  brandId: string
+  role: MenuRole
+  kind?: 'customer' | 'prospect'
+  current?: string
+}) {
   return (
     <nav className="rail" aria-label="Main">
       <div className="logo">Marketing platform</div>
       <div className="railnav">
-        {menuFor(props.role).map((entry) => {
+        {menuFor(props.role, props.kind).map((entry) => {
           const href = entry.path(props.brandId)
           const active = props.current === href
           return (

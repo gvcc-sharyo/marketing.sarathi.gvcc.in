@@ -35,6 +35,10 @@ import {
   suggestionsReply,
   overdueAllReply,
   overdueReply,
+  prospectCreatedReply,
+  prospectsReply,
+  reportListReply,
+  reportReply,
   agentQuestionsReply,
   questionnaireFinishedReply,
   questionnaireReply,
@@ -188,6 +192,91 @@ describe('the dashboard schemas accept the core’s replies', () => {
     expect(item.versions[0]?.checks).toEqual([
       expect.objectContaining({ name: 'placeholder_length', kind: 'blocking', passed: true }),
     ])
+  })
+  it('website reports: a started one, a ready one, the list, and the prospects', async () => {
+    // Starting needs live report agents and prices, which reports.test covers; here a running report is seeded.
+    const running = await stack.db.admin.query(
+      `insert into app.site_report (brand_id, state, site_url, business_name, progress)
+       values ($1, 'running', 'https://example.com', 'Example', '{"stage":"ask","done":4,"of":10}') returning id`,
+      [c.brandId],
+    )
+    const startedId = running.rows[0].id as string
+    // Running: progress is set, and the result columns are still null.
+    const open = reportReply.parse(await get('owner', api(c.brandId, `/reports/${startedId}`)))
+    expect(open.progress).toEqual({ stage: 'ask', done: 4, of: 10 })
+    const ready = await stack.db.admin.query(
+      `insert into app.site_report (brand_id, state, site_url, business_name, other_names, place, competitors,
+         measurements, findings, questions, probes, summary, score, partial, partial_reasons, created_at, finished_at)
+       values ($1, 'ready', 'https://example.com', 'Example', '{Example Traders}', 'Pune', '{rival.in}',
+         $2::jsonb, $3::jsonb, $4::jsonb, $5::jsonb, $6::jsonb, 62, false, '{}', now() - interval '2 days', now() - interval '2 days')
+       returning id`,
+      [
+        c.brandId,
+        JSON.stringify({
+          measuredAt: '2026-12-14T10:00:00.000Z',
+          host: 'example.com',
+          pagesRead: 23,
+          pages: [],
+        }),
+        JSON.stringify([
+          {
+            id: 'title_missing',
+            severity: 'high',
+            title: 'Your home page has no title.',
+            evidence: { urls: ['https://example.com/'], value: null },
+          },
+        ]),
+        JSON.stringify(['Which film is best?']),
+        JSON.stringify([
+          {
+            question: 'Which film is best?',
+            answer: 'A plain answer.',
+            sources: ['https://other.example/a'],
+            named: false,
+            namedSentence: null,
+            cited: false,
+            otherDomains: ['other.example'],
+            competitorsNamed: [],
+            notMeasured: false,
+          },
+        ]),
+        JSON.stringify({
+          summary: 'We read the site.',
+          findings: [{ id: 'title_missing', meaning: 'Search shows the title.', action: 'Add a title.' }],
+        }),
+      ],
+    )
+    const readyId = ready.rows[0].id as string
+    for (const who of ['admin', 'owner', 'viewer'] as const) {
+      const view = reportReply.parse(await get(who, api(c.brandId, `/reports/${readyId}`)))
+      expect(view.state).toBe('ready')
+      expect(view.findings).toHaveLength(1)
+      // The cost belongs to the platform owner and to a report that ran; this one was seeded without a run.
+      expect('costUsdMicros' in view).toBe(false)
+    }
+    const list = reportListReply.parse(await get('viewer', api(c.brandId, '/reports')))
+    expect(list.reports.map((r) => r.id)).toEqual(expect.arrayContaining([startedId, readyId]))
+    const made = await c.owner.request('POST', '/api/v1/prospects', {
+      body: { siteUrl: 'https://prospect.example', businessName: 'Prospect' },
+    })
+    expect(made.status).toBe(201)
+    const prospectId = prospectCreatedReply.parse(made.json).brandId
+    expect(
+      prospectsReply.parse(await get('owner', '/api/v1/prospects')).prospects.map((p) => p.brandId),
+    ).toContain(prospectId)
+    // A prospect is a brand whose own read says so, and the platform owner's brand list leaves it out.
+    expect(brandReply.parse(await get('owner', api(prospectId, ''))).kind).toBe('prospect')
+    expect(brandReply.parse(await get('owner', api(c.brandId, ''))).kind).toBe('customer')
+    expect(brandsReply.parse(await get('owner', '/api/v1/brands')).brands.map((b) => b.id)).not.toContain(
+      prospectId,
+    )
+    const closed = await c.owner.request('POST', api(prospectId, '/prospect/close'), { body: {} })
+    expect(closed.status).toBe(204)
+    expect(
+      prospectsReply
+        .parse(await get('owner', '/api/v1/prospects'))
+        .prospects.find((p) => p.brandId === prospectId)?.state,
+    ).toBe('closed')
   })
   it('approval settings and alerts, brand and platform', async () => {
     approvalSettingsReply.parse(await get('admin', api(c.brandId, '/approval-settings')))

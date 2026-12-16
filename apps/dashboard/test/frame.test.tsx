@@ -143,6 +143,7 @@ describe('the side menu', () => {
       'Content',
       'Calendar',
       'Photos',
+      'Search',
       'Agents',
       'Alerts and incidents',
       'Settings',
@@ -154,13 +155,14 @@ describe('the side menu', () => {
       'Content',
       'Calendar',
       'Photos',
+      'Search',
       'Agents',
       'Alerts and incidents',
       'Settings',
     ])
-    expect(labels('approver')).toEqual(['Home', 'Approval inbox', 'Content', 'Calendar'])
+    expect(labels('approver')).toEqual(['Home', 'Approval inbox', 'Content', 'Calendar', 'Search'])
     expect(labels('sales_contact')).toEqual(['Home'])
-    expect(labels('viewer')).toEqual(['Home', 'Content', 'Calendar'])
+    expect(labels('viewer')).toEqual(['Home', 'Content', 'Calendar', 'Search'])
   })
 
   it('renders only those items, under the brand’s own address', () => {

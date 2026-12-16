@@ -22,6 +22,7 @@ const brand = {
   slug: 'aztek',
   status: 'active',
   shadowMode: false,
+  kind: 'customer',
   role: 'owner',
 }
 const refusal = (status: number, code: string, message: string) => ({

@@ -223,6 +223,8 @@ export const brandReply = z.strictObject({
   slug: z.string(),
   status: z.string(),
   shadowMode: z.boolean(),
+  // A prospect is a business known only by its website; it has Search and Settings and nothing else.
+  kind: z.enum(['customer', 'prospect']),
   role: z.string(),
 })
 
@@ -998,3 +1000,97 @@ export const photoReply = z.looseObject({ photo: photoView })
 export const imageHostReply = z.looseObject({ imageHost: z.string().nullable() })
 export const photoImportReply = z.looseObject({ import: photoImportView })
 export const okReply = z.looseObject({ ok: z.literal(true) })
+
+// --- website reports ------------------------------------------------------------------------------------
+
+export const reportState = z.enum(['queued', 'running', 'ready', 'failed'])
+export const reportStage = z.enum(['read', 'measure', 'ask', 'write'])
+
+export const reportStartedReply = z.strictObject({ reportId: z.uuid() })
+export const prospectCreatedReply = z.strictObject({ brandId: z.uuid() })
+
+export const prospectsReply = z.strictObject({
+  prospects: z.array(
+    z.strictObject({
+      brandId: z.uuid(),
+      name: z.string(),
+      siteUrl: z.string().nullable(),
+      latestScore: z.number().int().nullable(),
+      latestAt: iso.nullable(),
+      state: z.enum(['open', 'closed']),
+    }),
+  ),
+})
+
+export const reportListReply = z.strictObject({
+  reports: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      createdAt: iso,
+      state: reportState,
+      score: z.number().int().nullable(),
+      scoreChange: z.number().int().nullable(),
+      partial: z.boolean(),
+    }),
+  ),
+})
+
+export const reportFinding = z.strictObject({
+  id: z.string(),
+  severity: z.enum(['high', 'medium', 'low']),
+  title: z.string(),
+  evidence: z.strictObject({
+    urls: z.array(z.string()),
+    value: z.union([z.string(), z.number()]).nullable(),
+  }),
+})
+
+export const reportProbe = z.strictObject({
+  question: z.string(),
+  answer: z.string(),
+  sources: z.array(z.string()),
+  named: z.boolean(),
+  namedSentence: z.string().nullable(),
+  cited: z.boolean(),
+  otherDomains: z.array(z.string()),
+  competitorsNamed: z.array(z.string()),
+  notMeasured: z.boolean(),
+})
+
+export const reportReply = z.strictObject({
+  id: z.uuid(),
+  state: reportState,
+  siteUrl: z.string(),
+  businessName: z.string(),
+  otherNames: z.array(z.string()),
+  place: z.string().nullable(),
+  competitors: z.array(z.string()),
+  rerunOf: z.uuid().nullable(),
+  progress: z.strictObject({ stage: reportStage, done: z.number().int(), of: z.number().int() }).nullable(),
+  // Only what the screen reads; the page-by-page measurements stay on the server.
+  measurements: z.looseObject({ measuredAt: iso, host: z.string(), pagesRead: z.number().int() }).nullable(),
+  findings: z.array(reportFinding),
+  questions: z.array(z.string()),
+  probes: z.array(reportProbe),
+  summary: z
+    .strictObject({
+      summary: z.string(),
+      findings: z.array(z.strictObject({ id: z.string(), meaning: z.string(), action: z.string() })),
+    })
+    .nullable(),
+  score: z.number().int().nullable(),
+  scoreChange: z.number().int().nullable(),
+  partial: z.boolean(),
+  partialReasons: z.array(z.string()),
+  failure: z
+    .strictObject({
+      stage: reportStage,
+      code: z.enum(['unreachable', 'blocked', 'not_html', 'not_english', 'internal']),
+      message: z.string(),
+    })
+    .nullable(),
+  createdAt: iso,
+  finishedAt: iso.nullable(),
+  // Present for the platform owner only.
+  costUsdMicros: micros.optional(),
+})

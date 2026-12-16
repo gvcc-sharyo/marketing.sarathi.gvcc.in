@@ -206,7 +206,15 @@ describe('the safety screen, driven', () => {
     })
     const brand = {
       status: 200,
-      body: { id: brandId, name: 'Aztek', slug: 'aztek', status: 'active', shadowMode: false, role: 'x' },
+      body: {
+        id: brandId,
+        name: 'Aztek',
+        slug: 'aztek',
+        status: 'active',
+        shadowMode: false,
+        kind: 'customer',
+        role: 'x',
+      },
     }
     // The frame first (brand, status, the owner's brand list), then the screen.
     dom.replies.push(brand, status(false), { status: 200, body: { brands: [] } })
