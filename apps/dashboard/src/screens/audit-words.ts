@@ -79,6 +79,7 @@ export const ACTIONS: Record<string, string> = {
   'report.rerun_started': 'Ran a website report again',
   'prospect.created': 'Added a prospect',
   'prospect.closed': 'Closed a prospect',
+  'prospect.reopened': 'Opened a closed prospect again',
   'jobs.dead': 'Moved a job to dead letters',
   'jobs.requeued': 'Requeued a dead job',
   'jobs.cancelled': 'Cancelled a dead job',

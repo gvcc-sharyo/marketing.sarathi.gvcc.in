@@ -6,6 +6,7 @@ import {
   explainOutputSchema,
   healthScore,
   isMostlyEnglish,
+  reportResultSchema,
   templateExplanation,
   type ExplainOutput,
   type Finding,
@@ -133,6 +134,17 @@ export async function runReport(
     const readable = measurements.pages.filter((p) => p.status === 200)
     if (readable.length > 0 && !isMostlyEnglish(readable.map((p) => ({ lang: p.lang, text: p.textSample }))))
       return failure('measure', 'not_english', 'This version reads English sites only.')
+    // A site with no readable page (a redirect to another website, an empty answer) gets no score and no findings.
+    if (readable.length === 0) {
+      const away = crawl.foreignRedirect
+      return failure(
+        'read',
+        'unreachable',
+        away
+          ? `This address sends visitors to ${away.slice(0, 200)}. Check that address instead.`
+          : 'We could not read any page of this website.',
+      )
+    }
     findings = evaluateRules(measurements)
     score = healthScore(findings, measurements.pagesRead)
   }
@@ -164,7 +176,7 @@ export async function runReport(
           const raw = parsed.success ? parsed.data.questions : []
           const seen = new Set<string>()
           questions = raw
-            .map((q) => q.trim())
+            .map((q) => q.trim().slice(0, 200))
             .filter((q) => {
               const key = q.toLowerCase()
               if (seen.has(key)) return false
@@ -233,12 +245,12 @@ export async function runReport(
       probes.push({
         question,
         answer: turn.text.slice(0, 8000),
-        sources: sources.slice(0, 40),
+        sources: sources.filter((u) => u.length <= 2000).slice(0, 40),
         named: mention.named,
-        namedSentence: mention.namedSentence,
+        namedSentence: mention.namedSentence === null ? null : mention.namedSentence.slice(0, 1000),
         cited: mention.cited,
         otherDomains: mention.otherDomains.slice(0, 40),
-        competitorsNamed: mention.competitorsNamed,
+        competitorsNamed: mention.competitorsNamed.slice(0, 10),
         notMeasured: false,
       })
     } catch (error) {
@@ -318,7 +330,7 @@ export async function runReport(
     if (problems.length === 0) reasons.push('The plain-words explanation uses standard text (cost limit).')
   }
 
-  return {
+  const result: ReportResult = {
     measurements,
     findings,
     score,
@@ -329,6 +341,11 @@ export async function runReport(
     partialReasons: reasons,
     failure: null,
   }
+  // The core refuses a result of the wrong shape and the queue would try the whole job again, paying again. Check it
+  // here: a result that cannot be stored is a plain failure, not a retry.
+  if (!reportResultSchema.safeParse(result).success)
+    return failure('write', 'internal', 'The report could not be put together. Try again.')
+  return result
 }
 
 const emptyUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }

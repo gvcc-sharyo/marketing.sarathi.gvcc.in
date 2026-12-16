@@ -54,4 +54,20 @@ describe('parseRobots', () => {
       parseRobots('Sitemap: https://example.com/s1.xml\nSitemap: https://example.com/s2.xml\n', ME).sitemaps,
     ).toEqual(['https://example.com/s1.xml', 'https://example.com/s2.xml'])
   })
+
+  it('matches many wildcards in linear time, whatever the pattern and path', () => {
+    const r = parseRobots('User-agent: *\nDisallow: /*a*a*a*a*a*a*a*b$\n', ME)
+    const started = Date.now()
+    expect(r.allows(`/${'a'.repeat(2000)}`)).toBe(true)
+    expect(Date.now() - started).toBeLessThan(500)
+  })
+
+  it('still reads * and $ the usual way', () => {
+    const r = parseRobots('User-agent: *\nDisallow: /private*\nDisallow: /*.pdf$\nAllow: /private/open\n', ME)
+    expect(r.allows('/private/x')).toBe(false)
+    expect(r.allows('/private/open')).toBe(true)
+    expect(r.allows('/a/b.pdf')).toBe(false)
+    expect(r.allows('/a/b.pdf?x=1')).toBe(true)
+    expect(r.allows('/public')).toBe(true)
+  })
 })

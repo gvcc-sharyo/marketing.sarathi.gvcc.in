@@ -12,9 +12,7 @@
         "severity": "high",
         "title": "Your home page has no title.",
         "evidence": {
-          "urls": [
-            "https://example.com/"
-          ],
+          "urls": ["https://example.com/"],
           "value": null
         }
       },
@@ -23,11 +21,7 @@
         "severity": "low",
         "title": "3 pages have images with no description.",
         "evidence": {
-          "urls": [
-            "https://example.com/a",
-            "https://example.com/b",
-            "https://example.com/c"
-          ],
+          "urls": ["https://example.com/a", "https://example.com/b", "https://example.com/c"],
           "value": 14
         }
       }

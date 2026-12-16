@@ -52,6 +52,7 @@ describe('brands', () => {
       slug: 'brand-a',
       status: 'onboarding',
       shadowMode: false,
+      kind: 'customer',
       role: 'viewer',
     })
     expect((await viewer.request('GET', `/api/v1/brands/${brandB}`)).status).toBe(404)

@@ -1,7 +1,10 @@
 import { RULES } from './rules.ts'
 import type { ExplainOutput, Finding } from './schema.ts'
 
-const FORBIDDEN = /\b(?:rank(?:s|ed|ing)?|guarantee[sd]?|first page|traffic will)\b/i
+// A promise about results: ranking and its forms, guarantees, "first page", "page one", "top of Google",
+// "number one" and "#1", and a promise of traffic.
+const FORBIDDEN =
+  /(?:\b(?:out)?rank\w*|\bguarantee\w*|\b(?:first|front) page\b|\bpage (?:one|1)\b|\btop of (?:google|the (?:search|results|page))|\bnumber (?:one|1)\b|\btraffic will\b|#\s?1\b)/i
 const NUMBER = /\d[\d,]*(?:\.\d+)?/g
 
 export const numbersIn = (text: string): string[] =>

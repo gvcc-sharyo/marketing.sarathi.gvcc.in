@@ -174,6 +174,20 @@ describe('crawlSite', () => {
     expect(r.failure).toBeNull()
   })
 
+  it('fails with not_html when the home page answers 200 with nothing in it', async () => {
+    const { deps } = site({ 'https://example.com/': reply({ body: Buffer.alloc(0) }) })
+    const r = await crawlSite('https://example.com', deps, OPTS)
+    expect(r.failure?.code).toBe('not_html')
+  })
+
+  it('fails with not_html when a 200 without a content type is not markup', async () => {
+    const { deps } = site({
+      'https://example.com/': reply({ headers: {}, body: Buffer.from('{"ok":true}') }),
+    })
+    const r = await crawlSite('https://example.com', deps, OPTS)
+    expect(r.failure?.code).toBe('not_html')
+  })
+
   it('fails with not_html when the home page is not a web page', async () => {
     const { deps } = site({
       'https://example.com/': reply({

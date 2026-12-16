@@ -344,4 +344,51 @@ describe('runReport', () => {
     const result = await runReport(h.ctx, JOB(), h.deps)
     expect(result.failure).toBeNull()
   })
+
+  it('a home page that redirects to another website is a plain failure, not a scored report', async () => {
+    const h = harness(standard, {
+      crawl: crawlOf(
+        [page('https://autoshield.example/', '', '', 'en')].map((p) => ({ ...p, status: 301, html: '' })),
+        {
+          foreignRedirect: 'autoshield.com',
+        },
+      ),
+    })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.failure).toMatchObject({ stage: 'read', code: 'unreachable' })
+    expect(result.failure?.message).toContain('autoshield.com')
+    expect(result.score).toBeNull()
+    expect(h.steps).toEqual([])
+  })
+
+  it('a site where no page could be read gets no score', async () => {
+    const h = harness(standard, {
+      crawl: crawlOf([{ ...page('https://autoshield.example/', 'x', 'x'), status: 204, html: '' }]),
+    })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.failure?.code).toBe('unreachable')
+    expect(result.score).toBeNull()
+    expect(result.findings).toEqual([])
+  })
+
+  it('a very long AI sentence still gives a result the core accepts', async () => {
+    const long = `AutoShield ${'is a good choice '.repeat(300)}in Pune.`
+    const h = harness((step, request) =>
+      step.startsWith('probe-') ? probeReply(long, ['https://other.com/b']) : standard(step, request),
+    )
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(reportResultSchema.safeParse(result).success).toBe(true)
+    expect(result.probes[0]?.namedSentence?.length).toBeLessThanOrEqual(1000)
+  })
+
+  it('a result that would not fit the core is a plain failure, never a thrown error', async () => {
+    const h = harness(standard, {
+      crawl: crawlOf([
+        page('https://autoshield.example/', 'AutoShield', 'We install film in Pune.', 'en'),
+        page(`https://autoshield.example/${'p'.repeat(3000)}`, 'Long', 'A page with an absurd address.'),
+      ]),
+    })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(reportResultSchema.safeParse(result).success).toBe(true)
+  })
 })

@@ -84,3 +84,14 @@ describe('detectMention: others', () => {
     expect(r.competitorsNamed).toEqual(['rival.in'])
   })
 })
+
+describe('detectMention: short names', () => {
+  it('ignores a one-letter name, which would match every "a"', () => {
+    expect(run({ names: ['Aztek', 'A'], answer: 'A good film is a good buy.' }).named).toBe(false)
+  })
+
+  it('matches a short name only with its own capitals (3M, not 3m)', () => {
+    expect(run({ names: ['3M'], answer: 'Use 3M film for cars.' }).named).toBe(true)
+    expect(run({ names: ['Ax'], answer: 'ax handles are cheap.' }).named).toBe(false)
+  })
+})

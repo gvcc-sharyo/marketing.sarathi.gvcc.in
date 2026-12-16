@@ -22,13 +22,23 @@ export interface Robots {
   allows(path: string): boolean
 }
 
+// robots.txt pattern against a path: "*" is any run of characters and a trailing "$" anchors the end. Matched
+// segment by segment from the left, so a pattern full of stars cannot make it slow.
 function patternMatches(pattern: string, path: string): boolean {
   const anchored = pattern.endsWith('$')
-  const body = (anchored ? pattern.slice(0, -1) : pattern)
-    .split('*')
-    .map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-  const re = new RegExp(`^${body.join('.*')}${anchored ? '$' : ''}`)
-  return re.test(path)
+  const segments = (anchored ? pattern.slice(0, -1) : pattern).split('*')
+  const first = segments[0]!
+  if (!path.startsWith(first)) return false
+  if (segments.length === 1) return anchored ? path === first : true
+  let at = first.length
+  for (const segment of segments.slice(1, -1)) {
+    const found = path.indexOf(segment, at)
+    if (found === -1) return false
+    at = found + segment.length
+  }
+  const last = segments[segments.length - 1]!
+  if (!anchored) return path.indexOf(last, at) !== -1
+  return path.length - last.length >= at && path.endsWith(last)
 }
 
 // The longest matching pattern wins; on a tie, Allow wins. No match means allowed.

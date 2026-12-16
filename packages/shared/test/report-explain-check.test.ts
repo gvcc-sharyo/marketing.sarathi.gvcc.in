@@ -78,4 +78,16 @@ describe('templateExplanation', () => {
       ),
     ).toEqual([])
   })
+
+  it.each([
+    'Fixing these will improve your rankings.',
+    'This is guaranteeing a better result.',
+    'You will outrank your rivals.',
+    'You will be at the top of Google.',
+    'You can reach page one quickly.',
+    'You will be number one in Pune.',
+    'You will be #1 for film.',
+  ])('refuses a promise worded as: %s', (summary) => {
+    expect(checkExplanation({ ...good, summary }, findings, measured).join(' ')).toMatch(/forbidden/i)
+  })
 })

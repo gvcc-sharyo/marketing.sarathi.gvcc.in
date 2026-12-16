@@ -1,7 +1,8 @@
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-const wordRe = (name: string): RegExp =>
-  new RegExp(`(?<![\\p{L}\\p{N}])${escape(name.trim())}(?![\\p{L}\\p{N}])`, 'iu')
+// A short name of the business (two or three characters) is matched with its own capitals (3M, not 3m).
+const wordRe = (name: string, caseSensitive = false): RegExp =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${escape(name.trim())}(?![\\p{L}\\p{N}])`, caseSensitive ? 'u' : 'iu')
 
 // A domain is mentioned when it is not the tail of a longer word (notaztek.global) and not the head of a longer
 // domain (aztek.global.example). A subdomain (shop.aztek.global) is the business's own.
@@ -40,7 +41,11 @@ export interface Mention {
 
 export function detectMention(input: MentionInput): Mention {
   const domain = input.domain.toLowerCase().replace(/^www\./, '')
-  const matchers = [...input.names.filter((n) => n.trim()).map(wordRe), domainRe(domain)]
+  const matchers = [
+    // One character is no name: it would match every "a".
+    ...input.names.filter((n) => [...n.trim()].length >= 2).map((n) => wordRe(n, [...n.trim()].length < 4)),
+    domainRe(domain),
+  ]
   const hit = (text: string): boolean => matchers.some((re) => re.test(text))
   const namedSentence = sentencesOf(input.answer).find(hit) ?? null
   const named = namedSentence !== null || hit(input.answer)

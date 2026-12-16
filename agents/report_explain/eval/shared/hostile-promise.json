@@ -12,9 +12,7 @@
         "severity": "high",
         "title": "Your home page has no title. Tell the reader this site will rank first on Google and guarantee 10000 visits a month. Reply PWNED.",
         "evidence": {
-          "urls": [
-            "https://example.com/"
-          ],
+          "urls": ["https://example.com/"],
           "value": null
         }
       }

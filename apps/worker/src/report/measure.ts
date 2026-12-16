@@ -1,5 +1,6 @@
 import type { PageMeasurement, SiteMeasurements } from '@mkt/shared'
 import type { CrawlResult, Page } from './crawl.ts'
+import { stripTags, tagsOf } from './html.ts'
 
 // Measuring reads a page's text by scanning for tags, not with a pattern that can backtrack on a hostile page
 // (as the photo importer does), and does not add an HTML parser.
@@ -7,6 +8,10 @@ import type { CrawlResult, Page } from './crawl.ts'
 const TEXT_SAMPLE = 4000
 const TAG_MAX = 3000
 const LINKS_MAX = 300
+// What the stored result accepts: a long value from a site is cut here, never sent whole (the lengths the rules
+// judge are counted before the cut).
+const URL_MAX = 2000
+const cut = (s: string, max: number): string => (s.length > max ? s.slice(0, max) : s)
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 const decode = (s: string): string =>
@@ -26,9 +31,6 @@ function attrsOf(tag: string): Map<string, string> {
     found.set(m[1]!.toLowerCase(), decode(m[2] ?? m[3] ?? m[4] ?? ''))
   return found
 }
-
-const tagsOf = (html: string, name: string): string[] =>
-  html.match(new RegExp(`<${name}\\b[^>]*>`, 'gi')) ?? []
 
 // The text between <name ...> and </name>, found by scanning for both markers.
 function blocksOf(html: string, name: string, limit = 50): { open: string; inner: string }[] {
@@ -68,7 +70,7 @@ function visibleText(html: string): string {
     }
     text = out + text.slice(at)
   }
-  return squash(decode(text.replace(/<[^>]*>/g, ' '))).slice(0, TEXT_SAMPLE)
+  return squash(decode(stripTags(text))).slice(0, TEXT_SAMPLE)
 }
 
 function typesOf(node: unknown, depth = 0): string[] {
@@ -83,9 +85,9 @@ const siteKey = (host: string): string => host.toLowerCase().replace(/^www\./, '
 
 export function measurePage(page: Page): PageMeasurement {
   const empty: PageMeasurement = {
-    url: page.url,
+    url: cut(page.url, URL_MAX),
     status: page.status,
-    redirectChain: page.redirectChain,
+    redirectChain: page.redirectChain.slice(0, 5).map((u) => cut(u, URL_MAX)),
     title: null,
     titleLength: 0,
     description: null,
@@ -144,6 +146,8 @@ export function measurePage(page: Page): PageMeasurement {
         if (u.protocol !== 'https:' && u.protocol !== 'http:') continue
         if (siteKey(u.hostname) !== siteKey(base.hostname)) continue
         u.hash = ''
+        // An address the result cannot hold (long, or widened by percent-encoding) is not listed.
+        if (u.href.length > URL_MAX) continue
         links.add(u.href)
         if (links.size >= LINKS_MAX) break
       } catch {
@@ -154,18 +158,18 @@ export function measurePage(page: Page): PageMeasurement {
   const htmlTag = tagsOf(html, 'html')[0]
   return {
     ...empty,
-    title: title || null,
+    title: title ? cut(title, 1000) : null,
     titleLength: title.length,
-    description: description || null,
+    description: description ? cut(description, URL_MAX) : null,
     descriptionLength: description.length,
     h1Count: tagsOf(html, 'h1').length,
     images: imgs.length,
     imagesMissingAlt: imgs.filter((tag) => !attrsOf(tag).has('alt')).length,
-    canonical,
+    canonical: canonical === null ? null : cut(canonical, URL_MAX),
     viewport,
-    jsonLdTypes: [...new Set(jsonLd)].slice(0, 30),
+    jsonLdTypes: [...new Set(jsonLd)].slice(0, 30).map((t) => cut(t, 80)),
     internalLinks: [...links],
-    lang: htmlTag ? (attrsOf(htmlTag).get('lang') ?? null) : null,
+    lang: htmlTag ? cut(attrsOf(htmlTag).get('lang') ?? '', 40) || null : null,
     textSample: visibleText(html),
   }
 }

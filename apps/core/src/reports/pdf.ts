@@ -20,10 +20,25 @@ const SEVERITY_COLOUR = {
 }
 const SEVERITY_WORD = { high: 'High', medium: 'Medium', low: 'Low' } as const
 
+// The typographic characters AI text is full of, written as the plain ones the font has.
+const PLAIN: Record<string, string> = {
+  '\u2018': "'",
+  '\u2019': "'",
+  '\u201c': '"',
+  '\u201d': '"',
+  '\u2013': '-',
+  '\u2014': '-',
+  '\u2026': '...',
+}
+
 // Printable Latin-1 only: one '?' for each character outside it (an emoji counts once).
 export function winAnsiSafe(text: string): string {
   let out = ''
   for (const ch of text) {
+    if (PLAIN[ch] !== undefined) {
+      out += PLAIN[ch]
+      continue
+    }
     const c = ch.codePointAt(0)!
     if (c === 9 || c === 10 || c === 13) out += ' '
     else if ((c >= 0x20 && c <= 0x7e) || (c >= 0xa0 && c <= 0xff)) out += ch
@@ -245,6 +260,8 @@ export async function renderReportPdf(report: ReportView): Promise<Uint8Array> {
   const asked = report.probes.filter((p) => !p.notMeasured)
   if (report.probes.length === 0) {
     w.text('No questions were asked of an AI assistant for this report.')
+  } else if (asked.length === 0) {
+    w.text('AI answers were not measured for this report.')
   } else {
     w.text(
       `We asked ${asked.length} buyer questions. Your business was named in ${asked.filter((p) => p.named).length} answers and your website was cited in ${asked.filter((p) => p.cited).length}.`,

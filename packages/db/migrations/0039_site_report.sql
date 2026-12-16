@@ -44,6 +44,19 @@ alter function app.close_prospect(uuid) owner to mkt_definer;
 revoke all on function app.close_prospect(uuid) from public;
 grant execute on function app.close_prospect(uuid) to mkt_app;
 
+-- A closed prospect whose website is added again is opened again.
+create function app.reopen_prospect(p_brand_id uuid)
+returns void
+language plpgsql security definer set search_path = pg_catalog, app
+as $$
+begin
+  update app.brand set status = 'onboarding', updated_at = now()
+   where id = p_brand_id and kind = 'prospect' and status = 'closed';
+end $$;
+alter function app.reopen_prospect(uuid) owner to mkt_definer;
+revoke all on function app.reopen_prospect(uuid) from public;
+grant execute on function app.reopen_prospect(uuid) to mkt_app;
+
 -- The owner's brand list is customers only; prospects have their own list.
 create or replace function app.brands_for_platform_owner(p_user uuid)
 returns table (id uuid, name text, slug text, status app.brand_status)
@@ -142,6 +155,7 @@ language sql stable security definer set search_path = pg_catalog, app
 as $$ select id from app.brand where auto_plan and status <> 'closed' order by created_at, id $$;
 revoke create on schema app from mkt_definer;
 drop function app.prospects_for_platform_owner(uuid);
+drop function app.reopen_prospect(uuid);
 drop function app.close_prospect(uuid);
 drop function app.create_prospect(text, text);
 revoke update (status, updated_at) on app.brand from mkt_definer;

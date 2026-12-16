@@ -31,12 +31,16 @@ export function slugFromSite(siteUrl: string): string {
   return slug
 }
 
-async function prospectBySlug(pool: Pool, userId: string, slug: string): Promise<string | null> {
-  const found = await pool.query<{ id: string }>(
-    'select id from app.prospects_for_platform_owner($1) where slug = $2',
+async function prospectBySlug(
+  pool: Pool,
+  userId: string,
+  slug: string,
+): Promise<{ id: string; status: string } | null> {
+  const found = await pool.query<{ id: string; status: string }>(
+    'select id, status from app.prospects_for_platform_owner($1) where slug = $2',
     [userId, slug],
   )
-  return found.rows[0]?.id ?? null
+  return found.rows[0] ?? null
 }
 
 export async function createProspect(
@@ -55,9 +59,27 @@ export async function createProspect(
   } catch (error) {
     if ((error as { code?: string }).code === '23505') {
       const existing = await prospectBySlug(pool, input.actor.userId, slug)
+      if (existing?.status === 'closed') {
+        // Checking a closed prospect's website again opens it again, with its reports.
+        await pool.query('select app.reopen_prospect($1)', [existing.id])
+        await withBrand(pool, existing.id, (client) =>
+          deps.audit.record(
+            {
+              action: 'prospect.reopened',
+              actor: input.actor.userId,
+              brandId: existing.id,
+              subject: existing.id,
+              outcome: 'success',
+              detail: {},
+            },
+            client,
+          ),
+        )
+        return { brandId: existing.id }
+      }
       if (existing)
         throw new AppError(409, 'prospect_exists', 'This website is already in the prospects list.', {
-          brandId: existing,
+          brandId: existing.id,
         })
       throw new AppError(409, 'slug_taken', 'A brand with this website name already exists.')
     }

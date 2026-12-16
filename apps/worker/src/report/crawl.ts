@@ -10,6 +10,7 @@ import {
   type Fetched,
   type SiteDeps,
 } from '../photo-import.ts'
+import { tagsOf } from './html.ts'
 import { parseRobots, type Robots } from './robots.ts'
 
 // The website report's crawler. It reads only the site's own host (HTTPS, public addresses, three redirects at
@@ -190,11 +191,17 @@ async function getText(reader: Reader, url: string): Promise<{ status: number; t
 const locs = (xml: string): string[] =>
   [...xml.matchAll(/<loc>\s*([^<\s][^<]*?)\s*<\/loc>/gi)].map((m) => m[1]!.replace(/&amp;/g, '&'))
 
+const looksLikeHtml = (text: string): boolean =>
+  /<\s*(?:!doctype|html|head|body|title|h1|p|div)\b/i.test(text.slice(0, 2000))
+
 function linksOf(html: string, base: string): string[] {
   const out: string[] = []
-  for (const m of html.matchAll(/<a\s[^>]*?href\s*=\s*["']([^"']+)["']/gi)) {
+  for (const tag of tagsOf(html, 'a')) {
+    const href = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag)
+    const target = href?.[1] ?? href?.[2]
+    if (!target) continue
     try {
-      const u = new URL(m[1]!, base)
+      const u = new URL(target, base)
       u.hash = ''
       out.push(u.href)
     } catch {
@@ -270,6 +277,12 @@ export async function crawlSite(
       )
     if (home.status === 200 && home.contentType !== '' && !home.contentType.includes('html'))
       return finish(fail('not_html', 'That address is not a web page.'))
+    // A 200 with nothing in it, or with no content type and no markup, is not a page either.
+    if (
+      home.status === 200 &&
+      (home.html.trim() === '' || (home.contentType === '' && !looksLikeHtml(home.html)))
+    )
+      return finish(fail('not_html', 'That address returned no web page to read.'))
   }
 
   // Sitemap (and the ones robots.txt lists, own host only), then llms.txt.

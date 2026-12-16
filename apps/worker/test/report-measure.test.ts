@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CrawlResult, Page } from '../src/report/crawl.ts'
+import { pageMeasurementSchema } from '@mkt/shared'
 import { parseRobots } from '../src/report/robots.ts'
 import { fetchSpeed, measurePage, measureSite } from '../src/report/measure.ts'
 
@@ -205,5 +206,39 @@ describe('fetchSpeed', () => {
         JSON.stringify({ lighthouseResult: { categories: { performance: { score: 0.724 } } } }),
       )) as typeof fetch
     expect(await fetchSpeed('example.com', 'k', f)).toBe(72)
+  })
+
+  it('reads a page of unclosed tags in linear time', () => {
+    const started = Date.now()
+    const hostile = page('https://example.com/', `<html><body>${'<'.repeat(200_000)}`)
+    const m = measurePage(hostile)
+    expect(m.status).toBe(200)
+    const spaced = measurePage(page('https://example.com/', `<html><body>${'<a '.repeat(100_000)}`))
+    expect(spaced.internalLinks).toEqual([])
+    expect(Date.now() - started).toBeLessThan(2000)
+  })
+
+  it('keeps every site-derived value inside what the result accepts', () => {
+    const long = 'x'.repeat(3000)
+    const m = measurePage(
+      page(
+        'https://example.com/',
+        doc(
+          `<title>${long}</title><meta name="description" content="${long}"><link rel="canonical" href="https://example.com/${long}">`,
+          `<a href="/${'é'.repeat(900)}">a</a><a href="/ok">ok</a>`,
+        ).replace('lang="en-IN"', `lang="${'e'.repeat(100)}"`),
+      ),
+    )
+    expect(pageMeasurementSchema.safeParse(m).success).toBe(true)
+    // The lengths stay the real ones: the rules judge those.
+    expect(m.titleLength).toBe(3000)
+    expect(m.internalLinks).toEqual(['https://example.com/ok'])
+  })
+
+  it('a sitemap address over the limit is cut, not carried whole', () => {
+    const m = measurePage(
+      page(`https://example.com/${'p'.repeat(3000)}`, '', { status: 0, error: 'refused', html: '' }),
+    )
+    expect(pageMeasurementSchema.safeParse(m).success).toBe(true)
   })
 })

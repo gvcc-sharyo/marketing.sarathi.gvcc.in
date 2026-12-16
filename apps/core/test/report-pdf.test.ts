@@ -88,14 +88,14 @@ describe('renderReportPdf', () => {
     expect(pages).toBeGreaterThanOrEqual(4)
   })
 
-  it('draws a rupee sign, curly quotes, Devanagari and an emoji as question marks, without failing', async () => {
+  it('draws curly quotes and dashes as plain ones, and a rupee sign, Devanagari and an emoji as question marks, without failing', async () => {
     const odd = 'Price ₹500 – “quoted” नमस्ते 😀 done'
     const { text } = await textOf(
       await renderReportPdf(
         view({ businessName: odd, summary: { summary: odd, findings: [] }, findings: [finding(1)] }),
       ),
     )
-    expect(text).toContain('Price ?500 ? ?quoted? ?????? ? done')
+    expect(text).toContain('Price ?500 - "quoted" ?????? ? done')
     expect([...text].every((c) => c === '\n' || c.charCodeAt(0) < 256)).toBe(true)
   })
 
@@ -123,7 +123,7 @@ describe('renderReportPdf', () => {
         view({
           partial: true,
           partialReasons: ['The cost limit was reached after 3 of 10 questions.'],
-          probes: [{ ...probe, notMeasured: true, named: false }],
+          probes: [probe, { ...probe, question: 'And another?', notMeasured: true, named: false }],
         }),
       ),
     )
@@ -142,6 +142,27 @@ describe('text wrapping', () => {
     expect(lines.length).toBeGreaterThan(3)
     for (const line of lines) expect(font.widthOfTextAtSize(line, 10)).toBeLessThanOrEqual(200)
     expect(lines.join('').replace(/ /g, '')).toBe(long.replace(/ /g, ''))
+  })
+
+  it('writes curly quotes, dashes and the ellipsis as plain characters', () => {
+    expect(winAnsiSafe('Don’t ‘x’ “y” – — …')).toBe("Don't 'x' \"y\" - - ...")
+  })
+
+  it('says AI answers were not measured when no question could be asked, never "0 questions"', async () => {
+    const unmeasured = {
+      question: 'Which shop is best?',
+      answer: '',
+      sources: [],
+      named: false,
+      namedSentence: null,
+      cited: false,
+      otherDomains: [],
+      competitorsNamed: [],
+      notMeasured: true,
+    }
+    const { text } = await textOf(await renderReportPdf(view({ probes: [unmeasured] })))
+    expect(text).toContain('AI answers were not measured for this report.')
+    expect(text).not.toMatch(/asked 0|named in 0 answers/i)
   })
 
   it('keeps one question mark for each character it cannot draw', () => {

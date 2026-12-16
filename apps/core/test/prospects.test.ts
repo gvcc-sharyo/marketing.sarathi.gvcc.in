@@ -163,4 +163,34 @@ describe('prospects', () => {
     expect(again.status).toBe(409)
     expect(again.json.error.code).toBe('brand_not_active')
   })
+
+  it('a closed prospect is opened again when its website is added again', async () => {
+    const again = await owner.request('POST', '/api/v1/prospects', {
+      body: { siteUrl: INPUT.siteUrl, businessName: INPUT.businessName },
+    })
+    expect(again.status).toBe(201)
+    expect(again.json.brandId).toBe(prospectId)
+    const item = (await owner.request('GET', '/api/v1/prospects')).json.prospects.find(
+      (p: { brandId: string }) => p.brandId === prospectId,
+    )
+    expect(item.state).toBe('open')
+    const start = await owner.request('POST', `/api/v1/brands/${prospectId}/reports`, { body: INPUT })
+    expect(start.json.error?.code).not.toBe('brand_not_active')
+    const audited = await q(`select 1 from audit.log where chain_key = $1 and action = 'prospect.reopened'`, [
+      prospectId,
+    ])
+    expect(audited).toHaveLength(1)
+  })
+
+  it('a prospect takes no users, and one that somehow has a member never shows in that member’s brands', async () => {
+    const invite = await owner.request('POST', `/api/v1/brands/${prospectId}/users/invites`, {
+      body: { email: 'new@pr.test', role: 'viewer' },
+    })
+    expect(invite.status).toBe(409)
+    expect(invite.json.error.code).toBe('prospect_takes_no_users')
+    await addUser(stack, { email: 'member@pr.test', password: PASSWORD, role: 'viewer', brandId: prospectId })
+    const member = (await enrolledClient(stack, 'member@pr.test', PASSWORD)).client
+    const brands = (await member.request('GET', '/api/v1/brands')).json.brands
+    expect(brands).toEqual([])
+  })
 })

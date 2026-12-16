@@ -69,7 +69,8 @@ export async function visibleBrands(pool: Pool, principal: Principal): Promise<V
   const brands: VisibleBrand[] = []
   for (const membership of principal.memberships) {
     const row = await readBrand(pool, membership.brandId)
-    if (row)
+    // A prospect is the owner's alone, whoever is a member of it.
+    if (row && row.kind === 'customer')
       brands.push({
         id: row.id,
         name: row.name,
