@@ -178,3 +178,42 @@ export {
   type PhotoInput,
   type PostColours,
 } from './post-visual.ts'
+export { isMostlyEnglish, type LanguageSample } from './report/language.ts'
+export {
+  AI_CRAWLERS,
+  explainOutputSchema,
+  findingSchema,
+  pageMeasurementSchema,
+  probeResultSchema,
+  progressSchema,
+  questionListSchema,
+  REPORT_QUESTION_MAX,
+  REPORT_QUESTIONS_MAX,
+  REPORT_RESULT,
+  reportFailureSchema,
+  reportInputSchema,
+  reportResultSchema,
+  reportViewSchema,
+  SEVERITIES,
+  siteMeasurementsSchema,
+  type ExplainOutput,
+  type Finding,
+  type PageMeasurement,
+  type ProbeResult,
+  type QuestionList,
+  type ReportFailure,
+  type ReportInput,
+  type ReportProgress,
+  type ReportResult,
+  type ReportView,
+  type SiteMeasurements,
+} from './report/schema.ts'
+export { evaluateRules, healthScore, RULES, type Rule } from './report/rules.ts'
+export { detectMention, type Mention, type MentionInput } from './report/mention.ts'
+export {
+  checkExplanation,
+  collectMeasuredNumbers,
+  numbersIn,
+  templateExplanation,
+  type NumberSource,
+} from './report/explain-check.ts'

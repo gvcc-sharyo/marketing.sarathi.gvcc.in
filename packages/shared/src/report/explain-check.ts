@@ -1,0 +1,94 @@
+import { RULES } from './rules.ts'
+import type { ExplainOutput, Finding } from './schema.ts'
+
+const FORBIDDEN = /\b(?:rank(?:s|ed|ing)?|guarantee[sd]?|first page|traffic will)\b/i
+const NUMBER = /\d[\d,]*(?:\.\d+)?/g
+
+export const numbersIn = (text: string): string[] =>
+  (text.match(NUMBER) ?? []).map((n) => n.replace(/,/g, '').replace(/\.0+$/, ''))
+
+export interface NumberSource {
+  score: number | null
+  pagesRead: number
+  findings: Finding[]
+  named: number
+  cited: number
+  asked: number
+}
+
+// Every number the explainer is allowed to write: the ones it was handed as data.
+export function collectMeasuredNumbers(src: NumberSource): ReadonlySet<string> {
+  const set = new Set<string>(['100'])
+  const add = (n: number | null): void => {
+    if (n !== null) set.add(String(n))
+  }
+  add(src.score)
+  add(src.pagesRead)
+  add(src.named)
+  add(src.cited)
+  add(src.asked)
+  add(src.findings.length)
+  for (const f of src.findings) {
+    for (const n of numbersIn(f.title)) set.add(n)
+    if (typeof f.evidence.value === 'number') add(f.evidence.value)
+    add(f.evidence.urls.length)
+  }
+  return set
+}
+
+// Returns the reasons the explanation is refused; an empty list means it is accepted.
+export function checkExplanation(
+  output: ExplainOutput,
+  findings: Finding[],
+  measured: ReadonlySet<string>,
+): string[] {
+  const problems: string[] = []
+  const known = new Set(findings.map((f) => f.id))
+  const given = new Set(output.findings.map((f) => f.id))
+  for (const id of given) if (!known.has(id)) problems.push(`unknown finding id ${id}`)
+  for (const id of known) if (!given.has(id)) problems.push(`finding ${id} is not explained`)
+  const texts = [output.summary, ...output.findings.flatMap((f) => [f.meaning, f.action])]
+  for (const t of texts) {
+    if (FORBIDDEN.test(t)) problems.push(`forbidden word in: ${t.slice(0, 60)}`)
+    for (const n of numbersIn(t)) if (!measured.has(n)) problems.push(`number ${n} was not measured`)
+  }
+  return problems
+}
+
+const ACTIONS: Record<string, string> = {
+  https_missing: 'Ask your web host to send every visitor to the https version.',
+  robots_blocks_site: 'Remove the line in robots.txt that blocks the whole site.',
+  home_title_missing: 'Add a short, clear title to the home page.',
+  foreign_redirect: 'Check that the address you gave is the one visitors should land on.',
+  ai_crawlers_blocked: 'Allow the AI crawlers in robots.txt if you want AI assistants to read the site.',
+  titles_missing_or_duplicate: 'Give each page its own title.',
+  descriptions_missing: 'Write a one-sentence description for each page.',
+  main_heading_wrong: 'Give each page exactly one main heading.',
+  broken_internal_links: 'Fix or remove the links that lead to missing pages.',
+  no_structured_data: 'Add structured data that says what the business is and where it is.',
+  no_sitemap: 'Publish a sitemap listing your pages.',
+  no_viewport: 'Add the viewport tag so pages fit phone screens.',
+  images_without_alt: 'Describe each image in a few words.',
+  canonical_missing: 'Add a canonical link to each page.',
+  title_length: 'Keep each title short, clear and different from the others.',
+  description_length: 'Keep each description to a sentence or two.',
+  no_llms_txt: 'Add an llms.txt file that says what the site is for.',
+  speed_slow: 'Make the home page lighter so it opens faster on a phone.',
+}
+
+// The fixed text used when the model's wording fails the check twice, so a report is never blocked by wording.
+export function templateExplanation(findings: Finding[]): ExplainOutput {
+  const reasons = new Map(RULES.map((r) => [r.id, r.reason]))
+  const n = findings.length
+  return {
+    summary:
+      n === 0
+        ? 'We found nothing to fix in what we measured.'
+        : `We found ${n} ${n === 1 ? 'thing' : 'things'} to fix. The ones marked High matter most, so start there.`,
+    findings: findings.map((f) => ({
+      id: f.id,
+      meaning: reasons.get(f.id) ?? 'This affects how easily your site is found.',
+      action: ACTIONS[f.id] ?? 'Fix this, then run the check again.',
+    })),
+  }
+}
