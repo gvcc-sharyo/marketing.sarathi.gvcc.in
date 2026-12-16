@@ -40,6 +40,7 @@
     { id: 'ccalendar', label: 'Calendar', href: 'c-calendar.html', icon: 'cal', roles: 'customer' },
     { id: 'ccampaigns', label: 'Campaigns', href: 'c-campaigns.html', icon: 'camp', roles: 'customer' },
     { id: 'ccontent', label: 'Content', href: 'c-content.html', icon: 'film', roles: 'customer' },
+    { id: 'cideas', label: 'Ideas and scripts', href: 'c-ideas.html', icon: 'search', roles: 'customer' },
     { id: 'cconnect', label: 'Connected accounts', href: 'c-connect.html', icon: 'leads', roles: 'customer' },
     { id: 'activity', grp: 'Watch and control', label: 'Agents', href: 'activity.html', icon: 'agents', roles: 'customer' },
     { id: 'spending', label: 'Spending', href: 'spending.html', icon: 'chart', roles: 'customer' },
@@ -51,7 +52,8 @@
     { id: 'apayments', label: 'Payments and refunds', href: 'admin-payments.html', icon: 'chart', roles: 'superadmin' },
     { id: 'acoupons', grp: 'Selling', label: 'Coupons', href: 'admin-coupons.html', icon: 'camp', roles: 'superadmin' },
     { id: 'aprices', label: 'Prices and plans', href: 'admin-prices.html', icon: 'film', roles: 'superadmin' },
-    { id: 'ahealth', grp: 'Platform', label: 'Agents and health', href: 'admin-health.html', icon: 'agents', count: '1', roles: 'superadmin' }
+    { id: 'ahealth', grp: 'Platform', label: 'Agents and health', href: 'admin-health.html', icon: 'agents', count: '1', roles: 'superadmin' },
+    { id: 'asettings', label: 'Payments setup', href: 'admin-settings.html', icon: 'gear', roles: 'superadmin' }
   ]
   var SUB = {
     settings: [
@@ -99,6 +101,7 @@
     ['c-post.html', 'Review one post', 'Run', 'The post as it will look, the checks it passed, and approve, ask for changes or reject.'],
     ['c-calendar.html', 'Calendar', 'Run', 'What is planned, waiting, approved and published, week by week.'],
     ['c-campaigns.html', 'Campaigns', 'Run', 'Each platform: posts and ads, budget caps, results, and suggestions to approve.'],
+    ['c-ideas.html', 'Ideas and scripts', 'Run', 'Ask the AI for research and a script first. A video or picture is made only after you like the script and approve its price.'],
     ['spending.html', 'Spending', 'Run', 'Used so far, where you will be by month end, and what happens when a limit is reached.'],
     ['c-reports.html', 'Reports', 'Report and renew', 'Weekly reports, website reports and the monthly report, each as a PDF.'],
     ['search-report.html', 'Website report', 'Report and renew', 'SEO, AEO and GEO findings, AI visibility and what changed since last time.'],

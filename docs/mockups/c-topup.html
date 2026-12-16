@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Top up AI credit — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+</style>
+</head>
+<body data-page="ctopup" data-nav="spending" data-title="Spending / Top up AI credit" data-role="customer">
+<main id="content">
+
+<div class="crumbs"><a href="spending.html">Spending</a> / Top up AI credit</div>
+<div class="page-head"><div><h1>Top up AI credit</h1><p>AI credit pays for designs and videos made by AI tools. It is a one-time payment: it never renews by itself.</p></div></div>
+<div class="cols">
+<div class="stack-l">
+<section class="panel pad stack" aria-labelledby="h-now"><h2 id="h-now" style="font-size:18px">Your credit now</h2>
+<div class="kv" style="grid-template-columns:220px 1fr"><dt>Left</dt><dd><b>₹3,690</b> of ₹6,000</dd><dt>At today's pace</dt><dd>Lasts until about 12 January</dd><dt>Waiting for your yes</dt><dd>4 reels, ₹1,800. After that, ₹1,890 left.</dd></div></section>
+<section class="panel pad stack" aria-labelledby="h-amt"><h2 id="h-amt" style="font-size:18px">How much to add</h2>
+<div class="grid3">
+<label class="opt"><span><input type="radio" name="amt"> ₹2,000</span><span class="small sub">About 4 AI reels or 33 designs</span></label>
+<label class="opt"><span><input type="radio" name="amt" checked> ₹5,000</span><span class="small sub">About 11 AI reels or 83 designs</span></label>
+<label class="opt"><span><input type="radio" name="amt"> ₹10,000</span><span class="small sub">About 22 AI reels or 166 designs</span></label></div>
+<div class="field" style="max-width:260px"><label>Or another amount</label><input class="input" placeholder="At least ₹2,000"></div></section>
+<section class="panel pad stack" aria-labelledby="h-pay"><h2 id="h-pay" style="font-size:18px">Payment</h2>
+<div class="drop">Razorpay's secure form appears here: UPI, cards, net banking and wallets.<br><span class="small">We never see or store your card or bank details.</span></div>
+<label class="small"><input type="checkbox"> I accept the service terms and the <a href="refunds.html">refund rules</a>.</label></section>
+</div>
+<aside class="panel pad stack sticky"><h2 style="font-size:17px">Summary</h2>
+<div class="tot"><span>AI credit</span><span>₹5,000</span></div><div class="tot"><span>GST 18%</span><span>₹900</span></div><div class="tot big"><span>Total</span><span>₹5,900</span></div>
+<button class="btn primary" type="button" id="paytop">Pay ₹5,900</button>
+<ul class="list small" style="margin:0"><li><span>Lasts 12 months from today.</span></li><li><span>Unused credit is refunded if you close your account.</span></li><li><span>Every batch still shows you its price first.</span></li></ul>
+<p class="small sub">Your ₹30,000 limit is different: it is a cap you set, not money you pay us. Raising it is free, on <a href="spending.html#limits">Spending</a>.</p></aside>
+</div></main>
+<script src="assets/app.js"></script>
+<script>document.getElementById('paytop').addEventListener('click',function(){window.mockToast&&mockToast('In the product, Razorpay opens here. Your credit is added as soon as the payment goes through.')})</script></body>
+</html>
