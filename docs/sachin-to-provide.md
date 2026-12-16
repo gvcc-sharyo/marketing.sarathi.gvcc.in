@@ -114,10 +114,12 @@ The first four take weeks and can be refused. Starting now avoids a stall later.
 |---|---|---|---|---|
 | G1 | Product name | The name to use in the product and documents | Everything currently says "the platform" (PRD question 1) | Open |
 | G2 | Target customer | Industry, company size and country of the first outside customers | Shapes onboarding, pricing and which platform rules apply (PRD question 12) | Not yet due |
-| G3 | Pricing and plans | Prices, plan limits, and what the managed tier includes | Needed for billing, margin per plan and service commitments (PRD question 11) | Not yet due |
+| G3 | Pricing and plans | Enter the real prices on the admin Prices and plans page (services, optional bundles, AI credit packs, AI tool prices, GST). Decided 2026-12-16: you set them there; AEO and GEO are separate services. Still to say: what the managed tier includes | Needed for billing, margin per plan and service commitments (PRD questions 11 and 30) | Decided 2026-12-16; enter before the storefront opens |
 | G4 | Customer support | Who answers customers of the product | None of the 22 agent roles covers it (PRD question 20) | Not yet due |
 | G5 | Selling the product | Who finds and signs new customers | None of the 22 agent roles covers it (PRD question 21) | Not yet due |
-| G6 | Payment provider account | A merchant account for subscription billing | Subscription billing runs through it | Not yet due |
+| G6 | Razorpay account and keys | Decided 2026-12-16: Razorpay. A live merchant account, plus test keys first (Key ID, Key secret, webhook secret), handed over as in section 9 | Payments and renewals run through it (PRD question 31) | Provide when the payment step is built |
+| G7 | Invoice details | Business name for invoices, GSTIN, SAC code for the services, and who issues the tax invoice | Every receipt and invoice carries them (PRD question 31) | Not yet due |
+| G8 | Refund rules reviewed by a lawyer | The rules in PRD section 6a (`refunds.html`) read by your lawyer before real customers pay | Consumer rules apply to online sales (PRD question 32) | Accepted by you 2026-12-16; review before launch |
 
 ## 8. Recommended defaults for you to confirm
 
@@ -154,12 +156,14 @@ These are my recommendations from PRD section 21. Each works as a starting point
 | n8n shared secret | I generate it; it is stored as an n8n credential and in the server's secrets file |
 | Platform authorisations (D1 to D4) | You sign in on each platform's own consent screen from the dashboard. No password is ever typed into the product or given to me. |
 | Paid tool keys (D7) | The server's secrets file |
+| Razorpay keys (G6) | Typed by you into the Payments setup page of the back office, or in the server's secrets file; never sent in chat. They are stored encrypted and never shown again. |
 
 ## 10. Already provided
 
 | Item | What was provided | Date |
 |---|---|---|
 | Commercial model | Self-serve tier and managed tier | 2026-10-03 |
+| Storefront decisions | The limit covers AI content and ads only; the fee shows as paid; agents never act on their own; AI credit is a one-time top-up with more available at a limit; prices set by you on an admin page; Razorpay; AEO and GEO sold separately; refund rules; default alerts; 40 ideas and scripts a month; several businesses per sign-in; the back office | 2026-12-16 |
 | Success criteria | Lead volume, content output and quality, low owner time, organic growth | 2026-10-03 |
 | Launch channels | Instagram, Facebook, LinkedIn, YouTube | 2026-10-03 |
 | Lead types | Car owners, installers and studios, distributors abroad | 2026-10-03 |
