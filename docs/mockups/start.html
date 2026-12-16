@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Start here: the customer journey</title>
+<meta name="claude:search" content="A guided start page for clickable mockups of a self-serve marketing service. Eleven numbered steps walk a business from ordering services and paying, through a questionnaire, to watching each agent work, seeing spending and stopping everything. Static sample data.">
+<style>
+:root{--ink:#16203a;--sub:#5b6480;--line:#dde1ec;--bg:#f6f7fb;--acc:#2f5fd0}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);padding:24px 16px 56px}
+main{max-width:760px;margin:0 auto}h1{font-size:28px;margin:0 0 6px}p{margin:0 0 12px;color:var(--sub)}
+.note{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:16px 0}
+ol{list-style:none;margin:18px 0;padding:0;display:grid;gap:10px;counter-reset:s}
+li{counter-increment:s}
+a.step{display:flex;gap:14px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none;color:inherit}
+a.step:hover,a.step:focus-visible{border-color:var(--acc);outline:none}
+a.step:before{content:counter(s);flex:none;width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700}
+b{display:block}span{color:var(--sub);font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.row a{padding:9px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--acc);text-decoration:none;font-weight:600;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>The customer journey</h1>
+<p>What a business sees when it buys marketing from you: choose, pay, answer, then watch the agents and what they cost. Click the steps in order.</p>
+<div class="note">All names, prices and numbers are sample data (a made-up shop called Greenleaf Organics). Nothing here is connected to anything real. Prices are placeholders until you decide them.</div>
+<ol>
+<li><a class="step" href="billing.html"><div><b>Sign up</b><span>Create an account with the business name and website</span></div></a></li>
+<li><a class="step" href="shop.html"><div><b>Choose services</b><span>SEO, AEO, GEO, campaigns, content. The price updates as you tick.</span></div></a></li>
+<li><a class="step" href="campaign-setup.html"><div><b>Pick campaign platforms</b><span>Meta, Google, LinkedIn, X. Posts or ads. Goal and budget caps.</span></div></a></li>
+<li><a class="step" href="content-source.html"><div><b>How content is made</b><span>Upload your own, make it with AI (Canva, Runway, Higgsfield) with estimates, or both</span></div></a></li>
+<li><a class="step" href="checkout.html"><div><b>Pay</b><span>The order, tax, how to stop, what happens next</span></div></a></li>
+<li><a class="step" href="customer-questionnaire.html"><div><b>Questionnaire</b><span>Only the questions for what you bought. The agents start when it is done.</span></div></a></li>
+<li><a class="step" href="customer-home.html"><div><b>My services</b><span>Each service, what needs you, spend against your limits</span></div></a></li>
+<li><a class="step" href="activity.html"><div><b>What the agents are doing</b><span>Every agent live, its cost, pause or stop. Try "Stop everything".</span></div></a></li>
+<li><a class="step" href="spending.html"><div><b>Spending</b><span>Used, expected by month end, AI credit, ad spend, limits, invoices</span></div></a></li>
+<li><a class="step" href="search-report.html"><div><b>Website report</b><span>SEO, AEO and GEO findings, AI visibility, PDF download</span></div></a></li>
+<li><a class="step" href="check-website.html"><div><b>Check a website (you, the owner)</b><span>Make a report for a prospect to send as a PDF</span></div></a></li>
+</ol>
+<div class="row"><a href="index.html">All screens (owner and brand team too)</a></div>
+</main>
+<script>
+try{var m=JSON.parse(localStorage.getItem('mockState')||'{}');m.role='customer';m.kill=false;localStorage.setItem('mockState',JSON.stringify(m))}catch(e){}
+document.querySelector('a[href="check-website.html"]').addEventListener('click',function(){try{var m=JSON.parse(localStorage.getItem('mockState')||'{}');m.role='owner';localStorage.setItem('mockState',JSON.stringify(m))}catch(e){}});
+</script>
+</body>
+</html>
