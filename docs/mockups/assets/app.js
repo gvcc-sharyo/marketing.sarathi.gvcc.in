@@ -36,7 +36,7 @@
     // The self-serve customer (a business that buys services): its own short menu, in groups.
     { id: 'chome', grp: 'Overview', label: 'Home', href: 'customer-home.html', icon: 'home', roles: 'customer' },
     { id: 'shop', label: 'Order a service', href: 'shop.html', icon: 'camp', roles: 'customer' },
-    { id: 'capprovals', grp: 'Your work', label: 'Approvals', href: 'c-approvals.html', icon: 'inbox', count: '3', roles: 'customer' },
+    { id: 'capprovals', grp: 'Your work', label: 'Approvals', href: 'c-approvals.html', icon: 'inbox', count: '5', roles: 'customer' },
     { id: 'ccalendar', label: 'Calendar', href: 'c-calendar.html', icon: 'cal', roles: 'customer' },
     { id: 'ccampaigns', label: 'Campaigns', href: 'c-campaigns.html', icon: 'camp', roles: 'customer' },
     { id: 'ccontent', label: 'Content', href: 'c-content.html', icon: 'film', roles: 'customer' },
@@ -195,7 +195,7 @@
   var TERMS = {
     SEO: 'Search engine optimisation: getting your website found on Google and Bing when people search.',
     AEO: 'Answer engine optimisation: making your pages the answer that Google and voice assistants show directly.',
-    GEO: 'Generative engine optimisation: getting ChatGPT, Gemini and other AI assistants to name your business.',
+    GEO: 'Generative engine optimisation: getting AI assistants such as Claude, ChatGPT and Gemini to name your business. Today we check Claude; others follow.',
     'AI credit': 'Money set aside for designs and videos made by AI tools such as Canva and Runway. You approve an estimate before anything is made.',
     'ad cap': 'The most that can be spent on ads on one platform in a month. You pay it to the platform, never to us.'
   }
