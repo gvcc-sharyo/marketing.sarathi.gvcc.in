@@ -32,7 +32,13 @@
     { id: 'agents', label: 'Agents', href: 'agents.html', icon: 'agents', roles: 'owner admin' },
     { id: 'reports', label: 'Reports', href: 'reports.html', icon: 'chart', roles: 'owner admin approver viewer' },
     { id: 'alerts', label: 'Alerts and incidents', href: 'alerts.html', icon: 'bell', count: '3', roles: 'owner admin' },
-    { id: 'settings', label: 'Settings', href: 'settings.html', icon: 'gear', roles: 'owner admin' }
+    { id: 'settings', label: 'Settings', href: 'settings.html', icon: 'gear', roles: 'owner admin' },
+    // The self-serve customer (a business that buys services): its own short menu.
+    { id: 'chome', label: 'My services', href: 'customer-home.html', icon: 'home', count: '3', roles: 'customer' },
+    { id: 'shop', label: 'Order a service', href: 'shop.html', icon: 'camp', roles: 'customer' },
+    { id: 'activity', label: 'What the agents are doing', href: 'activity.html', icon: 'agents', roles: 'customer' },
+    { id: 'spending', label: 'Spending', href: 'spending.html', icon: 'chart', roles: 'customer' },
+    { id: 'creport', label: 'Reports', href: 'search-report.html', icon: 'search', roles: 'customer' }
   ]
   var SUB = {
     settings: [
@@ -46,8 +52,8 @@
     agents: [['agents', 'Agents', 'agents.html'], ['dead-letters', 'Dead letters', 'dead-letters.html'], ['actions', 'Unresolved actions', 'actions.html']],
     leads: [['leads', 'Pipeline', 'leads.html'], ['replies', 'Reply log', 'replies.html']]
   }
-  var ROLES = { owner: 'Platform owner', admin: 'Brand admin', approver: 'Brand approver', sales: 'Sales contact', viewer: 'Viewer' }
-  var WHO = { owner: ['Sachin Tripathi', 'ST'], admin: ['Brand admin (sample)', 'BA'], approver: ['Brand approver (sample)', 'AP'], sales: ['Sales contact (sample)', 'SC'], viewer: ['Viewer (sample)', 'VW'] }
+  var ROLES = { owner: 'Platform owner', admin: 'Brand admin', approver: 'Brand approver', sales: 'Sales contact', viewer: 'Viewer', customer: 'Customer (self-serve)' }
+  var WHO = { owner: ['Sachin Tripathi', 'ST'], admin: ['Brand admin (sample)', 'BA'], approver: ['Brand approver (sample)', 'AP'], sales: ['Sales contact (sample)', 'SC'], viewer: ['Viewer (sample)', 'VW'], customer: ['Customer (sample)', 'CU'] }
 
   var state = { role: 'owner', late: true, shadow: false, kill: false, phone: false }
   try {
@@ -69,23 +75,24 @@
       var allowed = NAV.filter(function (n) { return n.roles.split(' ').indexOf(state.role) > -1 })
       var rail = '<nav class="rail" aria-label="Main">' +
         '<div class="logo">' + icon('film') + '<span>Marketing platform</span></div>' +
-        '<button class="brandpick" type="button" onclick="location.href=\'brands.html\'" title="Switch brand"><span class="mark">AG</span><span><small>Brand</small><strong>Aztek Global</strong></span></button>' +
+        (state.role === 'customer' ? '<div class="brandpick" style="cursor:default"><span class="mark">GO</span><span><small>Your business</small><strong>Greenleaf Organics</strong></span></div>' : '<button class="brandpick" type="button" onclick="location.href=\'brands.html\'" title="Switch brand"><span class="mark">AG</span><span><small>Brand</small><strong>Aztek Global</strong></span></button>') +
         '<div class="railnav">' + allowed.map(function (n) {
           var c = n.count ? '<span class="count' + (n.late && state.late ? ' late' : '') + '">' + (n.late && state.late ? n.late + ' late' : n.count) + '</span>' : ''
           return '<a href="' + n.href + '"' + (navId === n.id ? ' aria-current="page"' : '') + '>' + icon(n.icon) + '<span>' + n.label + '</span>' + c + '</a>'
         }).join('') + '</div>' +
-        '<div class="foot"><b>' + WHO[state.role][0] + '</b>' + ROLES[state.role] + (state.role === 'owner' ? ' · sees all brands' : ' · one brand only') + '</div></nav>'
+        '<div class="foot"><b>' + WHO[state.role][0] + '</b>' + ROLES[state.role] + (state.role === 'owner' ? ' · sees all brands' : state.role === 'customer' ? ' · your own business only' : ' · one brand only') + '</div></nav>'
 
       var banners = ''
-      if (state.kill) banners += '<div class="banner danger"><b>Kill switch is on for Aztek Global.</b> Waiting work is held and nothing is being sent.<a href="safety.html">Review and release</a></div>'
+      if (state.kill && state.role === 'customer') banners += '<div class="banner danger"><b>You stopped everything.</b> Nothing is being worked on or published. Your plan and your data are kept.<a href="activity.html">Start again</a></div>'
+      else if (state.kill) banners += '<div class="banner danger"><b>Kill switch is on for Aztek Global.</b> Waiting work is held and nothing is being sent.<a href="safety.html">Review and release</a></div>'
       if (state.shadow) banners += '<div class="banner info"><b>Shadow mode is on.</b> Everything is produced and approved as usual, and nothing is published.<a href="safety.html">Settings</a></div>'
-      if (state.late && /owner|admin|approver/.test(state.role)) banners += '<div class="banner warn"><b>2 items are overdue for approval.</b> They stay unapproved and unpublished until someone decides.<a href="inbox.html?filter=overdue">Review overdue items</a></div>'
+      if (state.late && /owner|admin|approver/.test(state.role) && state.role !== 'customer') banners += '<div class="banner warn"><b>2 items are overdue for approval.</b> They stay unapproved and unpublished until someone decides.<a href="inbox.html?filter=overdue">Review overdue items</a></div>'
 
-      var canStop = state.role === 'owner' || state.role === 'admin'
-      var top = '<header class="topbar"><div class="where"><span>Aztek Global /</span> ' + (body.dataset.title || '') + '</div>' +
+      var canStop = state.role === 'owner' || state.role === 'admin' || state.role === 'customer'
+      var top = '<header class="topbar"><div class="where"><span>' + (state.role === 'customer' ? 'Greenleaf Organics' : 'Aztek Global') + ' /</span> ' + (body.dataset.title || '') + '</div>' +
         '<span class="sample-tag" title="Every number, name and message on these screens is made up for the mockup">Sample data</span>' +
         '<div class="sp"></div>' +
-        (canStop ? '<a class="stopbtn" href="safety.html" title="Stop activity for this brand">Stop</a>' : '') +
+        (canStop ? '<a class="stopbtn" href="' + (state.role === 'customer' ? 'activity.html#stop' : 'safety.html') + '" title="Stop activity">Stop</a>' : '') +
         '<button class="iconbtn" type="button" aria-label="Notifications">' + icon('bell') + '<span class="pip">3</span></button>' +
         '<div class="userchip"><span class="avatar">' + WHO[state.role][1] + '</span><span>' + WHO[state.role][0].split(' (')[0] + '</span></div></header>'
 

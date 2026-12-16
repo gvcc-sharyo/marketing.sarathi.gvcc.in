@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How content is made — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}@media(max-width:760px){.grid3{grid-template-columns:1fr}}
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+.phone .cols,.phone .grid3,.phone .grid2,.phone .plans{grid-template-columns:minmax(0,1fr)}.phone .sticky{position:static}
+</style>
+</head>
+<body data-page="content-source" data-nav="shop" data-title="Order a service / Content">
+<main id="content">
+
+<div class="crumbs"><a href="shop.html">Order a service</a> / Content</div>
+<div class="page-head"><div><h1>How should your content be made?</h1><p>Use what you already have, let AI make it, or mix both. You can change this at any time and every piece waits for your approval.</p></div><div class="actions"><span class="phase">Self-serve</span></div></div>
+<ol class="steps" aria-label="How ordering works">
+<li class="done"><b>Choose</b>What you want marketed</li>
+<li class="now"><b>Details</b>For what you chose</li>
+<li class=""><b>Pay</b>One clear price</li>
+<li class=""><b>Questionnaire</b>Tell us about your business</li>
+<li class=""><b>Agents start</b>You watch, you can stop</li></ol>
+<div class="stack-l" style="margin-top:18px">
+<section class="grid3 radios" role="radiogroup" aria-label="Content source">
+  <label class="opt"><span style="display:flex;gap:10px;font-weight:600"><input type="radio" name="src"> I will upload my own</span><span class="small sub">Your photos and videos. We write the words, check them and fit them to each platform.</span></label>
+  <label class="opt"><span style="display:flex;gap:10px;font-weight:600"><input type="radio" name="src"> Make it with AI</span><span class="small sub">Designs, images and short videos made by AI tools. You see a price estimate first.</span></label>
+  <label class="opt"><span style="display:flex;gap:10px;font-weight:600"><input type="radio" name="src" checked> Both</span><span class="small sub">Your own first. AI fills the gaps, so the calendar is never empty.</span></label>
+</section>
+
+<section class="panel pad stack-l" aria-labelledby="h-up">
+  <div class="sec-head" style="margin:0"><h2 id="h-up">Upload your own</h2><p>Pictures (JPEG, PNG, WebP) and videos (MP4, MOV, WebM, up to 100 MB each)</p></div>
+  <div class="drop"><b>Drop files here, or choose them</b><p class="small sub" style="margin-top:4px">Each file is stored as you give it. We never edit your file without showing you.</p><button class="btn sm" type="button" style="margin-top:10px">Choose files</button></div>
+  <ul class="list">
+    <li><div class="row" style="width:100%"><span class="thumb" style="width:44px;height:44px"></span><div><b>shop-front.jpg</b><div class="small sub">1.8 MB · picture</div></div><span class="tag ok plain" style="margin-left:auto">Ready</span></div></li>
+    <li><div class="row" style="width:100%"><span class="thumb" style="width:44px;height:44px"></span><div><b>harvest-day.mp4</b><div class="small sub">64 MB · video, 38 seconds</div></div><span class="tag ok plain" style="margin-left:auto">Ready</span></div></li>
+    <li><div class="row" style="width:100%"><span class="thumb" style="width:44px;height:44px"></span><div><b>brochure.pdf</b><div class="small sub">PDF</div></div><span class="tag danger plain" style="margin-left:auto">Not a picture or video</span></div></li>
+  </ul>
+  <label class="small"><input type="checkbox" checked> I own these files or have permission to use them, and anyone shown has agreed.</label>
+</section>
+
+<section class="panel pad stack-l" aria-labelledby="h-ai">
+  <div class="sec-head" style="margin:0"><h2 id="h-ai">Make it with AI tools</h2><p>Choose the tools you are happy with. Prices are estimates until the work is done.</p></div>
+  <div class="t-wrap" style="overflow-x:auto"><table class="t">
+    <thead><tr><th>Use</th><th>Tool</th><th>Good for</th><th class="num">Estimate</th></tr></thead><tbody>
+    <tr><td><input type="checkbox" checked aria-label="Use Canva"></td><td><b>Canva</b></td><td>Branded designs, carousels, thumbnails</td><td class="num">about ₹60 per design</td></tr>
+    <tr><td><input type="checkbox" checked aria-label="Use Runway"></td><td><b>Runway</b></td><td>Short product and lifestyle videos</td><td class="num">about ₹450 per 10-second clip</td></tr>
+    <tr><td><input type="checkbox" aria-label="Use Higgsfield"></td><td><b>Higgsfield</b></td><td>AI images, video effects and presenter videos</td><td class="num">about ₹300 per image set, ₹550 per clip</td></tr>
+    </tbody></table></div>
+  <h3 style="font-size:16px">Estimate for a typical month with your plan</h3>
+  <div style="overflow-x:auto"><table class="t">
+    <thead><tr><th>What</th><th class="num">How many</th><th>Tool</th><th class="num">Estimate</th></tr></thead><tbody>
+    <tr><td>Post and carousel designs</td><td class="num">12</td><td>Canva</td><td class="num">₹720</td></tr>
+    <tr><td>Short videos for reels and ads</td><td class="num">4</td><td>Runway</td><td class="num">₹1,800</td></tr>
+    <tr><td>Retouching your own pictures</td><td class="num">10</td><td>Canva</td><td class="num">₹300</td></tr>
+    </tbody><tfoot><tr><td colspan="3" class="strong" style="padding:12px 16px">Estimated for the month</td><td class="num strong">₹2,820</td></tr></tfoot></table></div>
+  <div class="grid2">
+    <div class="field"><label for="cap">Most AI content may cost in a month</label><input class="input" id="cap" value="₹6,000"><p class="small sub">When it is reached we stop making AI content and ask you.</p></div>
+    <div class="field"><label for="batch">Ask me before any batch that costs more than</label><input class="input" id="batch" value="₹500"><p class="small sub">You see the price first and say yes or no.</p></div>
+  </div>
+  <div class="proposal"><b>How AI content is paid (proposal):</b> from a credit you top up. Unused credit stays for 12 months. Estimates are shown before each batch and the real cost is shown after.</div>
+</section>
+<div class="row"><a class="btn primary" href="shop.html">Save and back to your order</a></div>
+</div></main>
+<script src="assets/app.js"></script>
+</body>
+</html>

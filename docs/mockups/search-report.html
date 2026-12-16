@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Website report — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media(max-width:760px){.grid2{grid-template-columns:1fr}}
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+.phone .cols,.phone .grid3,.phone .grid2,.phone .plans{grid-template-columns:minmax(0,1fr)}.phone .sticky{position:static}
+</style>
+</head>
+<body data-page="search-report" data-nav="creport" data-title="Reports / Website report">
+<main id="content">
+
+<div class="crumbs"><a href="customer-home.html">My services</a> / Reports / greenleaf.example</div>
+<div class="page-head"><div><h1>greenleaf.example</h1><p>Checked 16 Dec 2026, 14:04 · 23 pages read · AI answers from Claude with web search</p></div><div class="actions"><button class="btn primary" type="button">Download PDF</button><button class="btn" type="button">Run again</button><span class="phase">Self-serve</span></div></div>
+<div class="seg" role="group" aria-label="Report part" style="margin-bottom:14px"><button type="button" aria-pressed="true">SEO</button><button type="button" aria-pressed="false">AEO</button><button type="button" aria-pressed="false">GEO</button></div>
+<div class="grid2" style="margin-bottom:20px">
+ <div class="panel pad"><div class="small sub">Site health</div><div style="font-size:34px;font-weight:700">62 <span class="small sub" style="font-weight:400">out of 100</span></div><p class="small sub">Last report: 54. Six findings fixed, two new.</p></div>
+ <div class="panel pad"><div class="small sub">AI assistants name you in</div><div style="font-size:34px;font-weight:700">3 <span class="small sub" style="font-weight:400">of 10 answers</span></div><p class="small sub">Cited as a source in 1 of 10. Last report: 2 and 0.</p></div>
+</div>
+<div class="callout" style="margin-bottom:20px">Your shop is easy to read for people but hard for search engines: the home page has no title and AI crawlers are blocked. Fixing the first three items below is the quickest gain. This is a snapshot from today; results change and nothing here is a promise of rankings.</div>
+<section class="sec" aria-labelledby="h-fix"><div class="sec-head"><h2 id="h-fix">Fix first</h2><p>In order of effect. Send this list to your developer, or ask us to do it.</p></div>
+<div class="panel"><ul class="list">
+<li><div style="width:100%"><div class="row wrap" style="gap:10px"><span class="tag danger">High</span><b>Your home page has no title</b></div><p class="small sub" style="margin-top:4px"><b>Why it matters:</b> Search results and browser tabs show your page title. Without one, search engines make up their own.</p><p class="small" style="margin-top:2px"><b>What to do:</b> Add a title of 30 to 60 characters that names what you sell and where, for example "Organic vegetable boxes in Pune | Greenleaf".</p></div></li><li><div style="width:100%"><div class="row wrap" style="gap:10px"><span class="tag danger">High</span><b>Your robots file blocks AI crawlers</b></div><p class="small sub" style="margin-top:4px"><b>Why it matters:</b> GPTBot and ClaudeBot are told not to read your site, so AI assistants cannot learn about you.</p><p class="small" style="margin-top:2px"><b>What to do:</b> Remove the two "Disallow" lines for these crawlers in robots.txt, unless you want them blocked.</p></div></li><li><div style="width:100%"><div class="row wrap" style="gap:10px"><span class="tag warn">Medium</span><b>14 images have no description</b></div><p class="small sub" style="margin-top:4px"><b>Why it matters:</b> Search engines and screen readers use the description to understand a picture.</p><p class="small" style="margin-top:2px"><b>What to do:</b> Add a short description to each image. The list is in the appendix.</p></div></li>
+</ul></div><p class="small" style="margin-top:8px"><a href="#">Show all 17 findings</a></p></section>
+<section class="sec" aria-labelledby="h-vis"><div class="sec-head"><h2 id="h-vis">AI visibility</h2><p>Questions your buyers ask, put to an AI assistant today</p></div>
+<div class="panel"><div style="overflow-x:auto"><table class="t"><thead><tr><th>Question</th><th>Named</th><th>Cited</th><th>Named instead</th></tr></thead><tbody>
+<tr><td>Where can I buy organic vegetable boxes in Pune?</td><td><span class="tag ok plain">Yes</span></td><td><span class="tag plain">No</span></td><td class="sub">farmfresh.example, basket.example</td></tr>
+<tr><td>Best organic grocery delivery in Mumbai</td><td><span class="tag plain">No</span></td><td><span class="tag plain">No</span></td><td class="sub">organico.example, basket.example</td></tr>
+<tr><td>How do I choose a certified organic supplier?</td><td><span class="tag ok plain">Yes</span></td><td><span class="tag ok plain">Yes</span></td><td class="sub">your own site was cited</td></tr>
+</tbody></table></div></div>
+<p class="small sub" style="margin-top:8px">One assistant, one run, today. "Named" means the answer mentions your name or website; "cited" means your site is among its sources. Open a row to read the answer and the exact sentence.</p></section>
+<section class="sec" aria-labelledby="h-q"><div class="sec-head"><h2 id="h-q">Questions asked</h2></div><div class="panel pad row wrap" style="gap:10px"><span class="small sub">10 questions, written from your site.</span><button class="btn sm" type="button">Edit the list</button><button class="btn sm" type="button">Run again with these</button></div></section>
+<p class="small sub">How this was measured: pages read, date and tools are listed in the PDF method note. Cost to you for this report is on the <a href="spending.html">Spending</a> screen.</p></main>
+<script src="assets/app.js"></script>
+</body>
+</html>

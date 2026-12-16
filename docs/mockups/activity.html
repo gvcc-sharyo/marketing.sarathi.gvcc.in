@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What the agents are doing — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+.phone .cols,.phone .grid3,.phone .grid2,.phone .plans{grid-template-columns:minmax(0,1fr)}.phone .sticky{position:static}
+</style>
+</head>
+<body data-page="activity" data-nav="activity" data-title="What the agents are doing">
+<main id="content">
+
+<div class="page-head"><div><h1>What your agents are doing</h1><p>Each agent, what it is doing right now, and what it has cost. You can pause or stop one, a service, or everything.</p></div><div class="actions"><span class="tag info">Updating live</span><button class="btn danger" type="button" id="open-stop">Stop everything</button></div></div>
+<div class="seg" role="group" aria-label="Service" style="margin-bottom:14px"><button type="button" aria-pressed="true">All services</button><button type="button" aria-pressed="false">SEO</button><button type="button" aria-pressed="false">GEO</button><button type="button" aria-pressed="false">Meta</button><button type="button" aria-pressed="false">LinkedIn</button></div>
+<div class="panel"><div style="overflow-x:auto"><table class="t"><thead><tr><th>Agent</th><th>Doing now</th><th>State</th><th class="num">Cost this month</th><th>Control</th></tr></thead><tbody>
+<tr><td><b>SEO Specialist</b></td><td>Reading your website: page 14 of 23</td><td><span class="tag info plain">Working</span></td><td class="num nowrap">₹820</td><td class="nowrap"><button class="btn sm ghost" type="button">Pause</button> <button class="btn sm ghost" type="button">Stop</button></td></tr><tr><td><b>Market Research</b></td><td>Asking an AI assistant question 4 of 10 for your GEO check</td><td><span class="tag info plain">Working</span></td><td class="num nowrap">₹410</td><td class="nowrap"><button class="btn sm ghost" type="button">Pause</button> <button class="btn sm ghost" type="button">Stop</button></td></tr><tr><td><b>Copywriter</b></td><td>Waiting for you: 3 posts to approve (nothing more is written until then)</td><td><span class="tag warn plain">Waiting for you</span></td><td class="num nowrap">₹1,150</td><td class="nowrap"><button class="btn sm ghost" type="button">Pause</button> <button class="btn sm ghost" type="button">Stop</button></td></tr><tr><td><b>Graphic Designer</b></td><td>Making the carousel for Thursday in Canva</td><td><span class="tag info plain">Working</span></td><td class="num nowrap">₹360</td><td class="nowrap"><button class="btn sm ghost" type="button">Pause</button> <button class="btn sm ghost" type="button">Stop</button></td></tr><tr><td><b>Performance Marketing</b></td><td>Not started: no ad has been approved</td><td><span class="tag plain plain">Idle</span></td><td class="num nowrap">₹0</td><td class="nowrap"><button class="btn sm ghost" type="button">Pause</button> <button class="btn sm ghost" type="button">Stop</button></td></tr><tr><td><b>Compliance and Legal</b></td><td>Checked 12 of 12 items today</td><td><span class="tag ok plain">Done for now</span></td><td class="num nowrap">₹140</td><td class="nowrap"><button class="btn sm ghost" type="button">Pause</button> <button class="btn sm ghost" type="button">Stop</button></td></tr><tr><td><b>Agency Head</b></td><td>Planning next week from your approved plan</td><td><span class="tag info plain">Working</span></td><td class="num nowrap">₹210</td><td class="nowrap"><button class="btn sm ghost" type="button">Pause</button> <button class="btn sm ghost" type="button">Stop</button></td></tr>
+</tbody><tfoot><tr><td colspan="3" class="strong" style="padding:12px 16px">All agents this month</td><td class="num strong">₹3,090</td><td></td></tr></tfoot></table></div></div>
+<section class="sec" aria-labelledby="h-rec"><div class="sec-head"><h2 id="h-rec">What happened today</h2></div>
+<ol class="timeline">
+<li class="now"><b>14:21</b> SEO Specialist is reading your website (page 14 of 23)</li>
+<li class="done"><b>14:16</b> Graphic Designer used Canva for 1 design: ₹60</li>
+<li class="done"><b>14:02</b> 3 Instagram posts passed the checks and are waiting for you</li>
+<li class="done"><b>13:40</b> Market Research finished question 3 of 10: you were named in 1 answer</li>
+<li class="done"><b>11:05</b> Compliance and Legal held 1 caption: it promised a result. The copywriter is rewriting it.</li>
+<li class="done"><b>09:00</b> Agents started the day's plan</li>
+</ol></section>
+
+<div class="scrim" id="stop" role="dialog" aria-modal="true" aria-labelledby="st-h"><div class="modal">
+<div class="mh"><h2 id="st-h">Stop everything?</h2><p class="muted small" style="margin-top:4px">This stops all your agents now.</p></div>
+<div class="mb"><ul class="list">
+<li><span><b>Stops now:</b> all agents, all posting, all ads and all AI content being made.</span></li>
+<li><span><b>Kept:</b> your plan, your answers, your uploads and everything made so far.</span></li>
+<li><span><b>Charged:</b> nothing more. Services do not renew until you start them again. Work already done this month is not refunded (proposal).</span></li>
+<li><span><b>Ads running on a platform:</b> paused there too, where the platform lets us. You can check in the ad account.</span></li></ul>
+<div class="field" style="margin-top:12px"><label for="why">Why are you stopping? (optional)</label><select class="input" id="why"><option>Choose</option><option>Too expensive</option><option>Not what I expected</option><option>Just pausing for now</option></select></div></div>
+<div class="mf"><button class="btn" type="button" id="no-stop">Keep working</button><button class="btn danger" type="button" id="yes-stop">Stop everything</button></div></div></div></main>
+<script src="assets/app.js"></script>
+<script>
+(function(){var s=document.getElementById('stop');function o(){s.classList.add('open')}
+document.getElementById('open-stop').addEventListener('click',o);document.getElementById('no-stop').addEventListener('click',function(){s.classList.remove('open')});
+document.getElementById('yes-stop').addEventListener('click',function(){try{var m=JSON.parse(localStorage.getItem('mockState')||'{}');m.kill=true;localStorage.setItem('mockState',JSON.stringify(m))}catch(e){}location.href='activity.html'});
+if(location.hash==='#stop')o()})();
+</script></body>
+</html>

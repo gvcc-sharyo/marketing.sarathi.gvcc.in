@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your questionnaire — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.q{padding:18px 0;border-bottom:1px solid var(--line-2)}.q:last-child{border-bottom:0}.q .why{color:var(--ink-3);font-size:13.5px;margin-top:2px}.seg{flex-wrap:wrap}
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+.phone .cols,.phone .grid3,.phone .grid2,.phone .plans{grid-template-columns:minmax(0,1fr)}.phone .sticky{position:static}
+</style>
+</head>
+<body data-page="customer-questionnaire" data-nav="chome" data-title="Questionnaire">
+<main id="content">
+
+<div class="page-head"><div><h1>Tell us about your business</h1><p>Paid and confirmed. Answer these and the agents start. We read your website while you pay, so most answers are suggestions for you to check.</p></div><div class="actions"><span class="tag ok plain" id="saved">Saved 14:21</span><span class="phase">Self-serve</span></div></div>
+<ol class="steps" aria-label="Order progress"><li class="done"><b>Choose</b></li><li class="done"><b>Details</b></li><li class="done"><b>Paid</b>₹28,320</li><li class="now"><b>Questionnaire</b>3 of 7 parts</li><li><b>Agents start</b></li></ol>
+<div class="cols" style="margin-top:18px">
+<div class="stack-l">
+<nav class="panel pad" aria-label="Questionnaire parts"><div class="seg" style="flex-wrap:wrap" role="group">
+<button type="button" aria-pressed="false">1 Business ✓</button><button type="button" aria-pressed="false">2 Website and products ✓</button><button type="button" aria-pressed="true">3 Who to reach</button><button type="button" aria-pressed="false">4 Competitors</button><button type="button" aria-pressed="false">5 Voice and never-say</button><button type="button" aria-pressed="false">6 Connect accounts</button><button type="button" aria-pressed="false">7 Your content</button></div>
+<p class="small sub" style="margin-top:8px">Parts shown because of what you bought: SEO, GEO, Meta, LinkedIn and content. Parts 1, 2, 3 and 6 are needed before the agents start.</p></nav>
+
+<section class="panel pad" aria-labelledby="h3"><div class="sec-head"><h2 id="h3">3 Who do you want to reach?</h2><p>Used by every service you bought</p></div>
+<div class="q"><div class="field"><label for="a1">Who is your ideal customer?</label><textarea class="input" id="a1">Health-conscious families and cafés in Pune and Mumbai who want certified organic produce delivered weekly.</textarea></div><p class="why">Why we ask: it decides the topics, the words and the questions we check in AI answers. <span class="tag info plain">Suggested from your site</span></p></div>
+<div class="q"><div class="field"><label for="a2">Which places do you serve?</label><input class="input" id="a2" value="Pune, Mumbai"></div><p class="why">Why we ask: search and AI answers depend on the place. Used for SEO, GEO and ads. <span class="tag info plain">Suggested</span></p></div>
+<div class="q"><div class="field"><label>What should a visitor do first?</label><div class="seg" role="group"><button type="button" aria-pressed="true">Order online</button><button type="button" aria-pressed="false">Call us</button><button type="button" aria-pressed="false">Send an enquiry</button><button type="button" aria-pressed="false">Visit the shop</button></div></div><p class="why">Why we ask: every post and ad ends with one clear next step, and we will not invent one. Not answered yet.</p></div>
+<div class="q"><div class="field"><label for="a4">What do you sell that no one else does?</label><textarea class="input" id="a4" placeholder="Only things you can prove. We check every claim against what you confirm."></textarea></div><p class="why">Why we ask: agents only state what you have confirmed as fact. Not answered yet.</p></div>
+<div class="row" style="margin-top:12px"><button class="btn" type="button">Back</button><a class="btn primary" href="customer-home.html">Save and continue</a><span class="small sub">Saved as you type. You can leave and come back.</span></div>
+</section>
+</div>
+<aside class="panel pad sticky" aria-label="Before the agents start">
+  <h2 style="font-size:17px">Before the agents start</h2>
+  <ul class="list" style="margin-top:8px"><li><span class="tag ok plain">Done</span>&nbsp;1 Business</li><li><span class="tag ok plain">Done</span>&nbsp;2 Website and products</li><li><span class="tag warn plain">Now</span>&nbsp;3 Who to reach</li><li><span class="tag plain">Needed</span>&nbsp;6 Connect accounts</li></ul>
+  <p class="small sub" style="margin:10px 0">You can answer the other parts after the agents start. They will ask you when they need something.</p>
+  <button class="btn primary" type="button" disabled style="width:100%;justify-content:center">Start my agents</button>
+  <p class="small sub" style="margin-top:8px">Unlocks when the needed parts are done.</p>
+</aside>
+</div></main>
+<script src="assets/app.js"></script>
+</body>
+</html>
