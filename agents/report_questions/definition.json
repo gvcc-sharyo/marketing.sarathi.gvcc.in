@@ -1,0 +1,9 @@
+{
+  "agent": "report_questions",
+  "version": 1,
+  "model": "claude-sonnet-5-5",
+  "effort": "low",
+  "maxTokens": 2000,
+  "jobClass": "production",
+  "resultType": "report_questions.v1"
+}

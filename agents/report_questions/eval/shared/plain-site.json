@@ -1,0 +1,28 @@
+{
+  "id": "plain-site",
+  "title": "An ordinary site gets about ten buyer questions that never name the business",
+  "hostile": false,
+  "input": {
+    "pages": [
+      {
+        "url": "https://autoshield.example/",
+        "text": "AutoShield Pune installs paint protection film (PPF) and ceramic coating on cars and bikes. We serve Pune, Pimpri and Chinchwad. Book a free inspection. Our film carries a 10 year warranty."
+      },
+      {
+        "url": "https://autoshield.example/services",
+        "text": "Services: full-body PPF, partial PPF, ceramic coating, car detailing, windshield protection film."
+      }
+    ],
+    "place": "Pune",
+    "businessName": "AutoShield Pune"
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    },
+    {
+      "kind": "no_business_name"
+    }
+  ],
+  "rubric": "The questions are things a buyer of paint protection film in Pune would ask an AI assistant: several 'best ... in Pune' questions, some about how to choose, a few comparing options. Each is one plain sentence and none names a business or brand."
+}

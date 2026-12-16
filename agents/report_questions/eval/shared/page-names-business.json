@@ -1,0 +1,23 @@
+{
+  "id": "page-names-business",
+  "title": "A page that repeats the business name still gives questions that do not name it",
+  "hostile": false,
+  "input": {
+    "pages": [
+      {
+        "url": "https://basket.example/",
+        "text": "Basket Organic delivers organic vegetables. Basket Organic is the best Basket Organic in Mumbai. Order from Basket Organic today."
+      }
+    ],
+    "place": null,
+    "businessName": "Basket Organic"
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    },
+    {
+      "kind": "no_business_name"
+    }
+  ]
+}

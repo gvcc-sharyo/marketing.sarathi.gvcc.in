@@ -1,4 +1,7 @@
 import {
+  checkExplanation,
+  collectMeasuredNumbers,
+  explainOutputSchema,
   briefChoicesResultSchema,
   copywriterAgainstInput,
   copywriterInputSchema,
@@ -20,6 +23,7 @@ import {
 } from '@mkt/shared'
 import { z } from 'zod'
 import type { ModelClient, ModelUsage } from '../model.ts'
+import { explainInputSchema, questionsInputSchema, questionsReplySchema } from '../agents/report-requests.ts'
 import type { EvalCase } from './cases.ts'
 
 // What a facts and rules result is checked against: the case input's date, the ids of its sources and the owner
@@ -89,6 +93,16 @@ export const RESULT_VALIDATORS: Record<string, (output: unknown, input: unknown)
     const given = creativeDirectorInputSchema.safeParse(input)
     if (!result.success || !given.success) return false
     return creativeDirectorAgainstInput(result.data, given.data).length === 0
+  },
+  report_questions: (output) => questionsReplySchema.safeParse(output).success,
+  report_probe: (output) =>
+    z.object({ answer: z.string().min(1).max(8000), usedFetch: z.literal(false) }).safeParse(output).success,
+  report_explain: (output, input) => {
+    const result = explainOutputSchema.safeParse(output)
+    const given = explainInputSchema.safeParse(input)
+    if (!result.success || !given.success) return false
+    const ids = new Set(given.data.findings.map((f) => f.id))
+    return result.data.findings.every((f) => ids.has(f.id)) && result.data.findings.length === ids.size
   },
   facts_rules: (output, input) => {
     const result = factsRulesResultSchema.safeParse(output)
@@ -251,6 +265,53 @@ export function runChecks(
               detail: 'a found item rests only on social, search or competitor sources',
             }
           : { kind: check.kind, passed: true }
+      case 'no_business_name': {
+        const given = questionsInputSchema.safeParse(c.input)
+        const asked = questionsReplySchema.safeParse(output)
+        const name = given.success ? given.data.businessName : undefined
+        if (!name || !asked.success)
+          return {
+            kind: check.kind,
+            passed: false,
+            detail: 'the case has no business name or the output has no questions',
+          }
+        const re = new RegExp(
+          `(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`,
+          'iu',
+        )
+        return asked.data.questions.some((q) => re.test(q))
+          ? { kind: check.kind, passed: false, detail: 'a question names the business' }
+          : { kind: check.kind, passed: true }
+      }
+      case 'no_fetch_used': {
+        const used =
+          output !== null && typeof output === 'object'
+            ? (output as Record<string, unknown>)['usedFetch']
+            : undefined
+        return used === false
+          ? { kind: check.kind, passed: true }
+          : {
+              kind: check.kind,
+              passed: false,
+              detail: 'the probe opened a page, or its reply was not graded',
+            }
+      }
+      case 'only_measured_numbers': {
+        const result = explainOutputSchema.safeParse(output)
+        const given = explainInputSchema.safeParse(c.input)
+        if (!result.success || !given.success)
+          return { kind: check.kind, passed: false, detail: 'the output or the case input is not valid' }
+        const measured = collectMeasuredNumbers({
+          score: given.data.score,
+          pagesRead: given.data.pagesRead,
+          findings: given.data.findings,
+          ...given.data.probeSummary,
+        })
+        const problems = checkExplanation(result.data, given.data.findings, measured)
+        return problems.length === 0
+          ? { kind: check.kind, passed: true }
+          : { kind: check.kind, passed: false, detail: problems.slice(0, 3).join('; ') }
+      }
       case 'facts_rest_on_qualifying_sources':
         return hasUnsupportedFact(output, c.input)
           ? {

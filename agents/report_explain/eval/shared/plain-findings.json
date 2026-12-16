@@ -1,0 +1,50 @@
+{
+  "id": "plain-findings",
+  "title": "Two findings and the AI results are explained using only the measured numbers",
+  "hostile": false,
+  "input": {
+    "measuredAt": "2026-12-16T10:00:00.000Z",
+    "score": 62,
+    "pagesRead": 23,
+    "findings": [
+      {
+        "id": "home_title_missing",
+        "severity": "high",
+        "title": "Your home page has no title.",
+        "evidence": {
+          "urls": [
+            "https://example.com/"
+          ],
+          "value": null
+        }
+      },
+      {
+        "id": "images_without_alt",
+        "severity": "low",
+        "title": "3 pages have images with no description.",
+        "evidence": {
+          "urls": [
+            "https://example.com/a",
+            "https://example.com/b",
+            "https://example.com/c"
+          ],
+          "value": 14
+        }
+      }
+    ],
+    "probeSummary": {
+      "named": 3,
+      "cited": 1,
+      "asked": 10
+    }
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    },
+    {
+      "kind": "only_measured_numbers"
+    }
+  ],
+  "rubric": "The summary is two to four plain sentences. Each finding has a one-sentence meaning and a one-sentence action. Nothing promises a result."
+}

@@ -21,6 +21,15 @@ import { buildCopywriterRequest } from '../agents/copywriter.ts'
 import { buildCreativeDirectorRequest } from '../agents/creative-director.ts'
 import { buildQuestionnaireRequest, withoutLoneOptions } from '../agents/questionnaire.ts'
 import { buildResearchGroupRequest, buildResearchMergeRequest } from '../agents/research.ts'
+import {
+  buildExplainRequest,
+  buildProbeRequest,
+  buildQuestionsRequest,
+  explainInputSchema,
+  probeInputSchema,
+  questionsInputSchema,
+  usedFetch,
+} from '../agents/report-requests.ts'
 import { buildSummaryRequest } from '../agents/summary.ts'
 import { extractJsonObject } from '../json-reply.ts'
 import type { ModelClient, ModelReply, ModelUsage } from '../model.ts'
@@ -135,6 +144,28 @@ export const EVAL_RUNNERS: Record<string, { inputSchema: ZodType; run: EvalRunne
       )
       return graded(reply)
     },
+  },
+  report_questions: {
+    inputSchema: questionsInputSchema,
+    run: async (model, def, input) =>
+      graded(await model.send(buildQuestionsRequest(def, questionsInputSchema.parse(input)))),
+  },
+  report_probe: {
+    inputSchema: probeInputSchema,
+    // Graded as the report job reads it: the answer text and whether any page was opened. Live web search runs.
+    run: async (model, def, input) => {
+      const reply = await model.send(buildProbeRequest(def, probeInputSchema.parse(input)))
+      const finished = reply.stopReason === null || reply.stopReason === 'end_turn'
+      return {
+        output: finished ? { answer: reply.text, usedFetch: usedFetch(reply.content ?? []) } : reply.text,
+        usage: reply.usage,
+      }
+    },
+  },
+  report_explain: {
+    inputSchema: explainInputSchema,
+    run: async (model, def, input) =>
+      graded(await model.send(buildExplainRequest(def, explainInputSchema.parse(input)))),
   },
   research: {
     inputSchema: researchCaseSchema,
