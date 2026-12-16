@@ -186,7 +186,7 @@ Added 16 Dec 2026 at the owner's direction: the product is sold as a storefront 
 | 3 | Order, pay, questionnaire | Service catalogue and live price from the admin prices, Razorpay, receipt, refund rules, AI credit top-up, questionnaire after payment, agents start only after both | Razorpay keys (test first) and the invoice details (GSTIN, SAC code); the real prices entered by the owner |
 | 4 | Stop and limits | Pause or stop an agent, a service or everything; spend limits (AI content and ads only) that stop work and offer a top-up; default alerts | None |
 | 5 | Campaigns by platform | Platform choice and caps; each platform's posting and ads as its approval and connection arrive | D1 to D4 approvals; Meta and LinkedIn ads route |
-| 6 | Content source and ideas and scripts | Customer uploads (already built for posts), AI content with Canva, Runway, Higgsfield, estimates and a credit; ideas and scripts with research before any costly make | Tool routes and real unit prices (PRD open question 33) |
+| 6 | Content source and ideas and scripts | Customer uploads (already built for posts), AI content with Canva, Runway, Higgsfield, estimates and a credit; ideas and scripts with research before any costly make | Tool budget (B5) and accounts (D7); a short trial of the route for Runway, Higgsfield and Canva and their real unit prices (PRD open question 33, partly answered) |
 | 7 | Back office | Platform owner screens: overview, customers, one customer read only, payments and refunds, coupons, prices and plans, agents and health, payments setup | Slices 2 and 3 (customers and payments exist); order to be confirmed by the owner |
 
 Slices 1, 2 and 4 do not wait for any platform approval, which is why this phase can run ahead of leads.
