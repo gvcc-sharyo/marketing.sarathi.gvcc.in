@@ -591,14 +591,16 @@ export async function restoreCheck(target: string, env: Env): Promise<CheckResul
                 run: string | null
                 photo: string | null
                 version: string | null
+                report: string | null
               }>(
                 `select (select id from app.content_item where brand_id = $1 limit 1) as item,
                       (select id from app.content_version where brand_id = $1 limit 1) as version,
                       (select id from app.run where brand_id = $1 limit 1) as run,
-                      (select id from app.brand_photo where brand_id = $1 limit 1) as photo`,
+                      (select id from app.brand_photo where brand_id = $1 limit 1) as photo,
+                      (select id from app.site_report where brand_id = $1 limit 1) as report`,
                 [brand],
               )
-              return r.rows[0] ?? { item: null, run: null, photo: null, version: null }
+              return r.rows[0] ?? { item: null, run: null, photo: null, version: null, report: null }
             }
             const fillFor =
               (
@@ -608,6 +610,7 @@ export async function restoreCheck(target: string, env: Env): Promise<CheckResul
                   run: string | null
                   photo: string | null
                   version: string | null
+                  report: string | null
                 },
               ) =>
               (path: string) =>
@@ -617,6 +620,7 @@ export async function restoreCheck(target: string, env: Env): Promise<CheckResul
                   .replace(':runId', rows.run ?? NO_ROW)
                   .replace(':photoId', rows.photo ?? NO_ROW)
                   .replace(':versionId', rows.version ?? NO_ROW)
+                  .replace(':reportId', rows.report ?? NO_ROW)
                   .replace(':index', '0')
                   .replace(/:[a-zA-Z]+/g, NO_ROW)
             const request = (method: string, path: string, body: unknown) =>

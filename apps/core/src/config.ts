@@ -18,6 +18,8 @@ const schema = z.object({
   ATTEMPT_TOKEN_SECRET: z.string().min(32),
   TRIGGER_SECRET: z.string().min(32),
   QUEUE_BACKLOG_LIMIT: z.coerce.number().int().positive().default(2000),
+  // The most one website report may spend, in US dollars (the worker stops asking when the next call could pass it).
+  REPORT_COST_CEILING_USD: z.coerce.number().min(0.05).max(20).default(1),
   PUBLIC_ORIGIN: z.url(),
   // No missing-heartbeat alert until the daily n8n workflow is live.
   N8N_HEARTBEAT_EXPECTED: z
@@ -81,6 +83,7 @@ export interface Config {
   attemptTokenSecret: string
   triggerSecret: string
   queueBacklogLimit: number
+  reportCostCeilingUsd?: number
   publicOrigin: string
   n8nHeartbeatExpected: boolean
   smtpUrl?: string
@@ -151,6 +154,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     attemptTokenSecret: value.ATTEMPT_TOKEN_SECRET,
     triggerSecret: value.TRIGGER_SECRET,
     queueBacklogLimit: value.QUEUE_BACKLOG_LIMIT,
+    reportCostCeilingUsd: value.REPORT_COST_CEILING_USD,
     publicOrigin: new URL(value.PUBLIC_ORIGIN).origin,
     n8nHeartbeatExpected: value.N8N_HEARTBEAT_EXPECTED,
     smtpUrl: value.SMTP_URL,

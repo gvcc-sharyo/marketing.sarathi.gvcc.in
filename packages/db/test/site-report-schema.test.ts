@@ -87,6 +87,18 @@ describe('prospect brands', () => {
     )
   })
 
+  it('the weekly planner list never includes a prospect, even with auto_plan on', async () => {
+    const pid = await asApp(
+      async (c) => (await c.query("select app.create_prospect('P3', 'pros-three') as id")).rows[0].id,
+    )
+    await db.admin.query('update app.brand set auto_plan = true where id = any($1::uuid[])', [[pid, A]])
+    const ids = (await asApp((c) => c.query('select app.brands_with_auto_plan() as id'))).rows.map(
+      (r) => r.id,
+    )
+    expect(ids).toContain(A)
+    expect(ids).not.toContain(pid)
+  })
+
   it('the owner brand list leaves prospects out and the prospect list has only them', async () => {
     const user = await db.admin.query('select user_id from app.membership limit 1')
     const owner = user.rows[0].user_id as string

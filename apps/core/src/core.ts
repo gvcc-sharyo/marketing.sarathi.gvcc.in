@@ -108,6 +108,7 @@ export function buildCore(deps: CoreDeps): {
       origin: config.publicOrigin,
       onMailFailure: (error) => deps.logger.error({ err: errorName(error) }, 'mail not sent'),
       jobs: deps.jobs,
+      reportCostCeilingUsdMicros: BigInt(Math.round((config.reportCostCeilingUsd ?? 1) * 1_000_000)),
       changeHandlers: deps.changeHandlers,
       notify,
       triggers: {

@@ -122,6 +122,7 @@ export async function createStack(
     attemptTokenSecret: 'attempt-secret-'.padEnd(48, 'a'),
     triggerSecret: TRIGGER_SECRET,
     queueBacklogLimit: options.backlogLimit ?? 2000,
+    reportCostCeilingUsd: 1,
     publicOrigin: ORIGIN,
     n8nHeartbeatExpected: false,
     trustProxy: options.trustProxy ?? 0,

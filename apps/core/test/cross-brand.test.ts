@@ -36,6 +36,8 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
   const facts = new Map<string, string>()
   const slots = new Map<string, string>()
   const photos = new Map<string, string>()
+  // And a real website report in each brand, for the report routes.
+  const reports = new Map<string, string>()
   const versions = new Map<string, string>()
   const rules = new Map<string, string>()
 
@@ -153,6 +155,12 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
         [brand, brand.replaceAll('-', '').padEnd(64, '0')],
       )
       photos.set(brand, photo.rows[0].id as string)
+      const report = await stack.db.admin.query(
+        `insert into app.site_report (brand_id, state, site_url, business_name)
+         values ($1, 'ready', 'https://example.com', 'Example') returning id`,
+        [brand],
+      )
+      reports.set(brand, report.rows[0].id as string)
       // A finished picture beside the photo: the photo routes read it too, and no brand reads another's.
       await stack.db.admin.query(
         `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source, kind)
@@ -176,6 +184,7 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
       .replace(':ruleId', rules.get(brand) ?? SOME_USER)
       .replace(':slotId', slots.get(brand) ?? SOME_USER)
       .replace(':photoId', photos.get(brand) ?? SOME_USER)
+      .replace(':reportId', reports.get(brand) ?? SOME_USER)
       .replace(':versionId', versions.get(brand) ?? SOME_USER)
       .replace(':index', '0')
       .replace(/:[a-zA-Z]+/g, SOME_USER)

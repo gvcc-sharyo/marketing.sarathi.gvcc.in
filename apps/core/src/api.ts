@@ -29,6 +29,7 @@ import { registerAgentReadRoutes, registerAgentRoutes } from './routes/agents.ts
 import { registerJobRoutes } from './routes/jobs.ts'
 import { registerAuditRoutes, type OwnerView } from './routes/audit.ts'
 import { registerHomeRoutes } from './routes/home.ts'
+import { registerReportRoutes, registerReportWorkerRoutes } from './routes/reports.ts'
 import { registerStatusRoutes } from './routes/status.ts'
 import { registerUserRoutes } from './routes/users.ts'
 import { registerWorkerRoutes } from './routes/worker.ts'
@@ -57,6 +58,8 @@ export interface ApiDeps {
   // The owner-view pool and the export store: the audit screens and the run detail read the log through them.
   // Unset, the routes that read the audit log are not declared.
   ownerView?: OwnerView
+  // The most one website report may spend, in micro-USD (config REPORT_COST_CEILING_USD). Default 1 USD.
+  reportCostCeilingUsdMicros?: bigint
   // The service's clock, for "this month" and the time of a verify. Unset: the system clock.
   now?: () => Date
   logger?: Logger
@@ -154,6 +157,15 @@ export function createApi(
     registerPhotoWorkerRoutes(table, { pool: deps.pool, audit: deps.audit })
     registerJobRoutes(table, deps.jobs)
     registerAgentRoutes(table, deps.jobs)
+    registerReportRoutes(table, {
+      pool: deps.pool,
+      queue: deps.jobs.queue,
+      backlogLimit: deps.jobs.backlogLimit,
+      audit: deps.audit,
+      now: deps.jobs.now,
+      ceilingUsdMicros: deps.reportCostCeilingUsdMicros ?? 1_000_000n,
+    })
+    registerReportWorkerRoutes(table, deps.jobs)
   }
 
   if (deps.triggers) registerTriggerRoutes(table, { audit: deps.audit, daily: deps.daily })

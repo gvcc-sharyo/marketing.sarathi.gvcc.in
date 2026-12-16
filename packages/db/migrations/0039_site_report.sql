@@ -66,6 +66,11 @@ alter function app.prospects_for_platform_owner(uuid) owner to mkt_definer;
 revoke all on function app.prospects_for_platform_owner(uuid) from public;
 grant execute on function app.prospects_for_platform_owner(uuid) to mkt_app;
 
+-- The weekly planner never visits a prospect, whatever its auto_plan setting says.
+create or replace function app.brands_with_auto_plan() returns setof uuid
+language sql stable security definer set search_path = pg_catalog, app
+as $$ select id from app.brand where auto_plan and status <> 'closed' and kind = 'customer' order by created_at, id $$;
+
 revoke create on schema app from mkt_definer;
 
 create table app.site_report (
@@ -132,6 +137,9 @@ as $$
    where exists (select 1 from app.platform_owner o where o.user_id = p_user)
    order by b.slug
 $$;
+create or replace function app.brands_with_auto_plan() returns setof uuid
+language sql stable security definer set search_path = pg_catalog, app
+as $$ select id from app.brand where auto_plan and status <> 'closed' order by created_at, id $$;
 revoke create on schema app from mkt_definer;
 drop function app.prospects_for_platform_owner(uuid);
 drop function app.close_prospect(uuid);
