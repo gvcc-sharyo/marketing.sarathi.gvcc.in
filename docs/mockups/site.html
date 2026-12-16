@@ -274,9 +274,9 @@ footer p{max-width:46ch;line-height:1.55}
     <div class="room" id="room" aria-labelledby="room-title">
       <div class="room-bar"><b id="room-title">Greenleaf Organics</b><span>December plan</span><span class="live" id="livetag"><i></i><span id="livetxt">Live</span></span></div>
       <div class="spend">
-        <div class="big"><span class="amt num" id="total">₹6,320</span><span class="of">used of your ₹30,000 limit for AI content and ads</span></div>
+        <div class="big"><span class="amt num" id="total">₹4,665</span><span class="of">used of your ₹30,000 limit for AI content and ads</span></div>
         <div class="meter" role="img" aria-label="Share of your monthly limit used"><span id="bar" style="width:21%"></span></div>
-        <div class="split num"><span>Agents' work <b id="s-agents" style="color:#fff;font-weight:600">₹3,090</b> (in your fee)</span><span>AI tools <b style="color:#fff;font-weight:600">₹2,310</b></span><span>Ads, paid by you <b style="color:#fff;font-weight:600">₹4,010</b></span></div>
+        <div class="split num"><span>Agents' work <b id="s-agents" style="color:#fff;font-weight:600">₹3,090</b> (in your fee)</span><span>AI tools <b style="color:#fff;font-weight:600">₹655</b></span><span>Ads, paid by you <b style="color:#fff;font-weight:600">₹4,010</b></span></div>
       </div>
       <ul class="agents" id="agents"></ul>
       <div class="room-foot">
@@ -333,9 +333,9 @@ footer p{max-width:46ch;line-height:1.55}
           <label class="pick"><input type="radio" name="src" value="ai" data-src><span class="t">Make it with AI tools</span><span class="p num">₹6,000 <small>credit</small></span><span class="d">Designs and videos made with Canva, Runway and Higgsfield, paid from a credit you top up.</span></label>
           <label class="pick"><input type="radio" name="src" value="both" data-src checked><span class="t">Both</span><span class="p num">₹6,000 <small>credit</small></span><span class="d">Your own files first. AI fills the gaps.</span></label>
           <div class="est" id="est">
-            <div><span>Canva design</span><span class="num">about ₹60 each</span></div>
-            <div><span>Runway video clip, 10 seconds</span><span class="num">about ₹450 each</span></div>
-            <div><span>Higgsfield image set or clip</span><span class="num">about ₹300 or ₹550</span></div>
+            <div><span>Canva design</span><span class="num">about ₹30 each</span></div>
+            <div><span>Runway video clip, 10 seconds</span><span class="num">about ₹150 each</span></div>
+            <div><span>Higgsfield image or clip</span><span class="num">about ₹25 or ₹250</span></div>
             <p>You see an estimate before every batch, and work stops at the limit you set.</p>
           </div>
         </div>
@@ -461,7 +461,7 @@ footer p{max-width:46ch;line-height:1.55}
    {n:'Compliance and Legal',c:140,t:['Checking a claim against your confirmed facts','Checked 12 of 12 items today'],s:'working'},
    {n:'Agency Head',c:210,t:['Planning next week from your approved plan','Assigning the 3 new posts'],s:'working'}
   ];
-  var FIXED=2310+4010, LIMIT=30000, stopped=false, ul=document.getElementById('agents');
+  var FIXED=655+4010, LIMIT=30000, stopped=false, ul=document.getElementById('agents');
   var label={working:'Working',waiting:'Waiting for you',paused:'Paused',stopped:'Stopped'};
   A.forEach(function(a,i){a.i=0;a.base=a.s;var li=document.createElement('li');li.dataset.s=a.s;
     li.innerHTML='<span class="who"><i class="dot"></i>'+a.n+' <span class="state"></span></span><span class="cost num"></span><span class="what"></span><button class="pz" type="button" aria-label="Pause '+a.n+'">Pause</button>';
