@@ -169,3 +169,29 @@ export const reportViewSchema = z.strictObject({
   costUsdMicros: z.string().optional(),
 })
 export type ReportView = z.infer<typeof reportViewSchema>
+
+// What core hands the worker when it starts a report. `reuse` (a re-run) carries the stored crawl, findings and
+// score so the site is not read again; `questions` is the list to ask (a re-run), or null for the writer to make one.
+export const reportJobInputSchema = z.strictObject({
+  reportId: z.uuid(),
+  input: reportInputSchema,
+  reuse: z
+    .strictObject({
+      measurements: siteMeasurementsSchema,
+      findings: z.array(findingSchema).max(60),
+      score: z.number().int().min(0).max(100).nullable(),
+    })
+    .nullable(),
+  questions: z.array(text(REPORT_QUESTION_MAX)).max(REPORT_QUESTIONS_MAX).nullable(),
+  // The cost ceiling for this report and the price of each model it may call, in micro-USD (strings: bigint).
+  ceilingUsdMicros: z.string().regex(/^\d{1,15}$/),
+  prices: z.record(
+    z.string(),
+    z.strictObject({
+      inputMicros: z.string().regex(/^\d{1,15}$/),
+      outputMicros: z.string().regex(/^\d{1,15}$/),
+      searchMicros: z.string().regex(/^\d{1,15}$/),
+    }),
+  ),
+})
+export type ReportJobInput = z.infer<typeof reportJobInputSchema>

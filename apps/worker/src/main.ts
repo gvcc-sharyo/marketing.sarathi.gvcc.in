@@ -1,3 +1,4 @@
+import { REPORT_PROBE_DIR, siteReportHandler } from './agents/report.ts'
 import { agentFilesHash, initErrorTracking } from '@mkt/shared'
 import { openQueue, type JobClass } from '@mkt/queue'
 import { anthropicModel } from './anthropic.ts'
@@ -99,6 +100,11 @@ export function defaultHandlers(): Record<string, HandlerEntry> {
       handler: researchGroupHandler,
       agent: 'research',
       filesHash: agentFilesHash(RESEARCH_DIR),
+    },
+    'site_report.v1': {
+      handler: siteReportHandler,
+      agent: 'report_probe',
+      filesHash: agentFilesHash(REPORT_PROBE_DIR),
     },
     'research.v1': {
       handler: researchMergeHandler,

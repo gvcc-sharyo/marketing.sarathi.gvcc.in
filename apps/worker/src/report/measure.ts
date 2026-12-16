@@ -128,7 +128,7 @@ export function measurePage(page: Page): PageMeasurement {
       // Not JSON: it names no type.
     }
   }
-  let base: URL | null = null
+  let base: URL | null
   try {
     base = new URL(page.url)
   } catch {

@@ -1,0 +1,347 @@
+import { describe, expect, it } from 'vitest'
+import {
+  loadAgentDefinition,
+  reportResultSchema,
+  templateExplanation,
+  type ReportJobInput,
+  type ReportProgress,
+} from '@mkt/shared'
+import { ModelStopped, type ModelRequest } from '../src/model.ts'
+import { JobStopped, type JobContext, type ModelStepResult } from '../src/runner.ts'
+import type { CrawlResult, Page } from '../src/report/crawl.ts'
+import { parseRobots } from '../src/report/robots.ts'
+import { runReport, type ReportDeps } from '../src/report/run.ts'
+import { NO_DOCUMENTS, NO_QUESTIONS } from './no-documents.ts'
+
+const dir = (n: string) => new URL(`../../../agents/${n}/`, import.meta.url).pathname
+const agents = {
+  questions: loadAgentDefinition(dir('report_questions')),
+  probe: loadAgentDefinition(dir('report_probe')),
+  explain: loadAgentDefinition(dir('report_explain')),
+}
+
+const page = (url: string, title: string, text: string, lang = 'en'): Page => ({
+  url,
+  status: 200,
+  redirectChain: [],
+  contentType: 'text/html',
+  html: `<html lang="${lang}"><head><title>${title}</title><meta name="viewport" content="x"></head><body><h1>${title}</h1><p>${text}</p></body></html>`,
+  bytes: 200,
+  truncated: false,
+  error: null,
+})
+const crawlOf = (pages: Page[], over: Partial<CrawlResult> = {}): CrawlResult => ({
+  home: pages[0] ?? null,
+  pages,
+  robots: parseRobots(null, 'x'),
+  sitemapUrls: [],
+  llmsTxt: false,
+  httpRedirectsToHttps: true,
+  foreignRedirect: null,
+  timedOut: false,
+  failure: null,
+  ...over,
+})
+const HEALTHY = crawlOf([
+  page(
+    'https://autoshield.example/',
+    'AutoShield Pune home',
+    'We install paint protection film on cars in Pune.',
+  ),
+  page('https://autoshield.example/ppf', 'Paint protection film', 'Full body and partial film.'),
+])
+
+const PRICE = { inputMicros: '3000000', outputMicros: '15000000', searchMicros: '10000' }
+const model = 'claude-sonnet-5-5'
+const JOB = (over: Partial<ReportJobInput> = {}): ReportJobInput => ({
+  reportId: '11111111-1111-4111-8111-111111111111',
+  input: {
+    siteUrl: 'https://autoshield.example',
+    businessName: 'AutoShield',
+    otherNames: [],
+    place: 'Pune',
+    competitors: ['rival.in'],
+  },
+  reuse: null,
+  questions: null,
+  ceilingUsdMicros: '1000000',
+  prices: { [model]: PRICE },
+  ...over,
+})
+
+const usage = (inputTokens = 1000, outputTokens = 300, serverToolSearches = 0) => ({
+  inputTokens,
+  outputTokens,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  serverToolSearches,
+  serverToolFetches: 0,
+})
+const done = (text: string, content: unknown[] = [], u = usage()): ModelStepResult => ({
+  text,
+  stopReason: 'end_turn',
+  content,
+  usage: u,
+})
+const QUESTIONS = Array.from(
+  { length: 10 },
+  (_, i) => `Which paint protection film is best for a car, number ${i}?`,
+)
+const questionsReply = (qs = QUESTIONS) => done(JSON.stringify({ questions: qs }))
+const probeReply = (text: string, urls: string[] = []) =>
+  done(
+    text,
+    [{ type: 'text', text, citations: urls.map((url) => ({ type: 'web_search_result_location', url })) }],
+    usage(1000, 300, 1),
+  )
+// The finding ids the explainer was handed, read from its request.
+const idsIn = (request: ModelRequest): string[] => [
+  ...new Set([...String(request.messages[0]?.content).matchAll(/"id":\s*"([a-z_]+)"/g)].map((m) => m[1]!)),
+]
+const GOOD_EXPLAIN = (ids: string[]) =>
+  done(
+    JSON.stringify({
+      summary: 'We read the site and looked at how AI answers treat it.',
+      findings: ids.map((id) => ({
+        id,
+        meaning: 'It affects how easily the site is found.',
+        action: 'Fix it.',
+      })),
+    }),
+  )
+
+type Script = (step: string, request: ModelRequest) => ModelStepResult | Promise<ModelStepResult>
+function harness(script: Script, over: { crawl?: CrawlResult; clock?: () => number; stopAt?: number } = {}) {
+  const steps: string[] = []
+  const progress: ReportProgress[] = []
+  let crawls = 0
+  let stops = 0
+  const ctx: JobContext = {
+    jobId: 'j',
+    jobClass: 'production',
+    input: {},
+    deadline: new Date(Date.now() + 3_600_000),
+    async modelStep(step, request) {
+      steps.push(step)
+      return script(step, request)
+    },
+    async checkStop() {
+      stops += 1
+      if (over.stopAt !== undefined && stops >= over.stopAt) throw new JobStopped('cancelled')
+    },
+    async progress(update) {
+      progress.push({ stage: update.stage as ReportProgress['stage'], done: update.done, of: update.of })
+    },
+    ...NO_DOCUMENTS,
+    ...NO_QUESTIONS,
+  }
+  const deps: ReportDeps = {
+    crawl: async () => {
+      crawls += 1
+      return over.crawl ?? HEALTHY
+    },
+    fetcher: (async () => new Response('{}')) as typeof fetch,
+    pagespeedKey: undefined,
+    clock: over.clock ?? (() => Date.parse('2026-12-16T10:00:00Z')),
+    agents,
+  }
+  return { ctx, deps, steps, progress, crawls: () => crawls }
+}
+
+const standard: Script = (step, request) => {
+  if (step === 'questions') return questionsReply()
+  if (step.startsWith('probe-')) {
+    const n = Number(step.slice(6, step.indexOf('#')))
+    return n < 3
+      ? probeReply('AutoShield is a popular choice in Pune.', [
+          'https://autoshield.example/ppf',
+          'https://other.com/a',
+        ])
+      : probeReply('Many shops do this.', ['https://other.com/b'])
+  }
+  return GOOD_EXPLAIN(idsIn(request))
+}
+
+describe('runReport', () => {
+  it('reads, measures, asks ten questions and explains: a complete report', async () => {
+    const h = harness(standard)
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(reportResultSchema.safeParse(result).success).toBe(true)
+    expect(result.failure).toBeNull()
+    expect(result.partial).toBe(false)
+    expect(result.probes).toHaveLength(10)
+    expect(result.probes.filter((p) => p.named)).toHaveLength(3)
+    expect(result.probes.filter((p) => p.cited)).toHaveLength(3)
+    expect(result.probes[0]?.otherDomains).toEqual(['other.com'])
+    expect(result.score).toBeGreaterThan(0)
+    expect(result.findings.map((f) => f.id)).toContain('no_sitemap')
+    expect(h.steps.filter((s) => s === 'questions')).toHaveLength(1)
+    expect(h.progress.map((p) => p.stage)).toEqual(
+      expect.arrayContaining(['read', 'measure', 'ask', 'write']),
+    )
+  })
+
+  it('stops asking when the cost ceiling would be passed and says so (a partial report)', async () => {
+    const h = harness(standard)
+    const result = await runReport(h.ctx, JOB({ ceilingUsdMicros: '150000' }), h.deps)
+    expect(result.probes.length).toBeLessThan(10)
+    expect(result.probes.length).toBeGreaterThan(0)
+    expect(result.partial).toBe(true)
+    expect(result.partialReasons.join(' ')).toMatch(/cost limit was reached after \d+ of 10/)
+    expect(result.failure).toBeNull()
+  })
+
+  it('stops asking when the 3 minutes are spent', async () => {
+    let t = Date.parse('2026-12-16T10:00:00Z')
+    const h = harness(standard, { clock: () => (t += 70_000) })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.partial).toBe(true)
+    expect(result.partialReasons.join(' ')).toMatch(/Time ran out after \d+ of 10/)
+    expect(result.probes.length).toBeLessThan(10)
+  })
+
+  it('marks one question not measured when its search fails, and keeps the rest', async () => {
+    const h = harness((step, request) => {
+      if (step === 'probe-2#0') throw new ModelStopped('refusal')
+      return standard(step, request)
+    })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.probes).toHaveLength(10)
+    expect(result.probes[2]?.notMeasured).toBe(true)
+    expect(result.probes.filter((p) => p.notMeasured)).toHaveLength(1)
+    expect(result.partial).toBe(false)
+  })
+
+  it('marks a question not measured when the search tool answers with an error', async () => {
+    const h = harness((step, request) => {
+      if (step === 'probe-0#0')
+        return done('x', [
+          {
+            type: 'web_search_tool_result',
+            content: { type: 'web_search_tool_result_error', error_code: 'unavailable' },
+          },
+        ])
+      return standard(step, request)
+    })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.probes[0]?.notMeasured).toBe(true)
+  })
+
+  it('retries an explanation that invents a number, then uses the second', async () => {
+    let calls = 0
+    const h = harness((step, request) => {
+      if (step.startsWith('explain')) {
+        calls += 1
+        return calls === 1
+          ? done(JSON.stringify({ summary: 'You got 9999 visits.', findings: [] }))
+          : GOOD_EXPLAIN(idsIn(request))
+      }
+      return standard(step, request)
+    })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(h.steps.filter((s) => s.startsWith('explain'))).toEqual(['explain-1', 'explain-2'])
+    expect(result.summary?.summary).toBe('We read the site and looked at how AI answers treat it.')
+  })
+
+  it('uses the fixed text when both explanations fail the check, and the report is still complete', async () => {
+    const h = harness((step, request) =>
+      step.startsWith('explain')
+        ? done(JSON.stringify({ summary: 'You will rank first.', findings: [] }))
+        : standard(step, request),
+    )
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.partial).toBe(false)
+    expect(result.summary).toEqual(templateExplanation(result.findings))
+  })
+
+  it('drops questions that name the business and keeps the rest', async () => {
+    const mixed = [
+      ...Array.from({ length: 6 }, (_, i) => `Where can I get film for my car, number ${i}?`),
+      'Is AutoShield any good?',
+      'What does autoshield charge?',
+      'Reviews of AutoShield Pune?',
+      'Best car film shop near me?',
+    ]
+    const h = harness((step, request) =>
+      step === 'questions' ? questionsReply(mixed) : standard(step, request),
+    )
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.questions).toHaveLength(7)
+    expect(result.questions.every((q) => !/autoshield/i.test(q))).toBe(true)
+  })
+
+  it('asks nothing and says why when too few usable questions come back', async () => {
+    const h = harness((step, request) =>
+      step === 'questions'
+        ? questionsReply(Array.from({ length: 8 }, () => 'Is AutoShield good?'))
+        : standard(step, request),
+    )
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.probes).toEqual([])
+    expect(result.partial).toBe(true)
+    expect(result.partialReasons.join(' ')).toMatch(/could not be written/)
+    expect(result.failure).toBeNull()
+  })
+
+  it('a re-run reuses the stored reading: no crawl, no question writer, identical findings and score', async () => {
+    const first = await runReport(harness(standard).ctx, JOB(), harness(standard).deps)
+    const h = harness(standard)
+    const again = await runReport(
+      h.ctx,
+      JOB({
+        reuse: { measurements: first.measurements!, findings: first.findings, score: first.score },
+        questions: ['What film suits a black car?', 'How long does film last?'],
+      }),
+      h.deps,
+    )
+    expect(h.crawls()).toBe(0)
+    expect(h.steps).not.toContain('questions')
+    expect(again.findings).toEqual(first.findings)
+    expect(again.score).toBe(first.score)
+    expect(again.questions).toEqual(['What film suits a black car?', 'How long does film last?'])
+    expect(again.probes).toHaveLength(2)
+  })
+
+  it('a site that cannot be read is a failure result, not an exception, and no model is called', async () => {
+    const h = harness(standard, {
+      crawl: crawlOf([], { failure: { code: 'unreachable', message: 'We could not reach that website.' } }),
+    })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.failure).toEqual({
+      stage: 'read',
+      code: 'unreachable',
+      message: 'We could not reach that website.',
+    })
+    expect(h.steps).toEqual([])
+  })
+
+  it('a site that is not English fails with the plain reason before any model call', async () => {
+    const hindi = crawlOf([
+      page(
+        'https://autoshield.example/',
+        'दुकान',
+        'हमारी दुकान में आपका स्वागत है। ताज़ा सब्ज़ियाँ और फल।',
+        'hi',
+      ),
+    ])
+    const h = harness(standard, { crawl: hindi })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.failure?.code).toBe('not_english')
+    expect(result.failure?.message).toBe('This version reads English sites only.')
+    expect(h.steps).toEqual([])
+  })
+
+  it('stops with JobStopped when the job is cancelled mid run', async () => {
+    const h = harness(standard, { stopAt: 4 })
+    await expect(runReport(h.ctx, JOB(), h.deps)).rejects.toBeInstanceOf(JobStopped)
+  })
+
+  it('does not fail when the screen cannot be told the progress', async () => {
+    const h = harness(standard)
+    h.ctx.progress = async () => {
+      throw new Error('core unreachable')
+    }
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.failure).toBeNull()
+  })
+})
