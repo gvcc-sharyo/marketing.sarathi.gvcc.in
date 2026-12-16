@@ -44,7 +44,14 @@
     { id: 'activity', grp: 'Watch and control', label: 'Agents', href: 'activity.html', icon: 'agents', roles: 'customer' },
     { id: 'spending', label: 'Spending', href: 'spending.html', icon: 'chart', roles: 'customer' },
     { id: 'creport', grp: 'Results', label: 'Reports', href: 'c-reports.html', icon: 'search', roles: 'customer' },
-    { id: 'caccount', label: 'Account', href: 'c-account.html', icon: 'gear', roles: 'customer' }
+    { id: 'caccount', label: 'Account', href: 'c-account.html', icon: 'gear', roles: 'customer' },
+    // The platform owner's back office: every customer, money, coupons, prices, platform health.
+    { id: 'aoverview', grp: 'Business', label: 'Overview', href: 'admin-home.html', icon: 'home', roles: 'superadmin' },
+    { id: 'acustomers', label: 'Customers', href: 'admin-customers.html', icon: 'leads', count: '2', roles: 'superadmin' },
+    { id: 'apayments', label: 'Payments and refunds', href: 'admin-payments.html', icon: 'chart', roles: 'superadmin' },
+    { id: 'acoupons', grp: 'Selling', label: 'Coupons', href: 'admin-coupons.html', icon: 'camp', roles: 'superadmin' },
+    { id: 'aprices', label: 'Prices and plans', href: 'admin-prices.html', icon: 'film', roles: 'superadmin' },
+    { id: 'ahealth', grp: 'Platform', label: 'Agents and health', href: 'admin-health.html', icon: 'agents', count: '1', roles: 'superadmin' }
   ]
   var SUB = {
     settings: [
@@ -58,8 +65,8 @@
     agents: [['agents', 'Agents', 'agents.html'], ['dead-letters', 'Dead letters', 'dead-letters.html'], ['actions', 'Unresolved actions', 'actions.html']],
     leads: [['leads', 'Pipeline', 'leads.html'], ['replies', 'Reply log', 'replies.html']]
   }
-  var ROLES = { owner: 'Platform owner', admin: 'Brand admin', approver: 'Brand approver', sales: 'Sales contact', viewer: 'Viewer', customer: 'Customer (self-serve)' }
-  var WHO = { owner: ['Sachin Tripathi', 'ST'], admin: ['Brand admin (sample)', 'BA'], approver: ['Brand approver (sample)', 'AP'], sales: ['Sales contact (sample)', 'SC'], viewer: ['Viewer (sample)', 'VW'], customer: ['Customer (sample)', 'CU'] }
+  var ROLES = { owner: 'Platform owner', admin: 'Brand admin', approver: 'Brand approver', sales: 'Sales contact', viewer: 'Viewer', customer: 'Customer (self-serve)', superadmin: 'Super admin (platform owner)' }
+  var WHO = { owner: ['Sachin Tripathi', 'ST'], admin: ['Brand admin (sample)', 'BA'], approver: ['Brand approver (sample)', 'AP'], sales: ['Sales contact (sample)', 'SC'], viewer: ['Viewer (sample)', 'VW'], customer: ['Meera (sample)', 'ME'], superadmin: ['Sachin Tripathi', 'ST'] }
 
   var state = { role: 'owner', late: true, shadow: false, kill: false, phone: false }
   try {
@@ -87,7 +94,7 @@
     ['sign-in.html', 'Sign in (every later visit)', 'Run', 'Email and password.'],
     ['sign-in-verify.html', 'Enter your code', 'Run', 'The six-digit code from the authenticator app.'],
     ['customer-home.html', 'Home', 'Run', 'What needs you first, then each service, its state and its spend.'],
-    ['activity.html', 'Agents', 'Run', 'Each agent, what it is doing now and what it costs. Pause one, undo a step, or choose what agents may do without asking.'],
+    ['activity.html', 'Agents', 'Run', 'Each agent, what it is doing now and what it costs. Pause one, undo a step, and see what they do without asking.'],
     ['c-approvals.html', 'Approvals', 'Run', 'Posts that passed every check can be approved together. Anything that spends money needs its own yes.'],
     ['c-post.html', 'Review one post', 'Run', 'The post as it will look, the checks it passed, and approve, ask for changes or reject.'],
     ['c-calendar.html', 'Calendar', 'Run', 'What is planned, waiting, approved and published, week by week.'],
@@ -106,6 +113,10 @@
     if (st && st[0] !== 'site.html' && st[0] !== 'free-check.html' && state.role !== 'customer') { state.role = 'customer'; save() }
     try { history.replaceState(null, '', location.pathname + location.hash) } catch (e) { /* ignore */ }
   }
+  var BIZ = [['Greenleaf Organics', 'GO', 5], ['Greenleaf Café', 'GC', 1], ['Meera Pickles', 'MP', 0]]
+  var forced = document.body && document.body.dataset.role
+  if (forced && state.role !== forced) { state.role = forced; save() }
+  else if (!forced && state.role === 'superadmin' && document.body && (document.body.dataset.layout || 'app') === 'app') { state.role = 'owner'; save() }
   var THUMB = qs.get('thumb') === '1'
   if (THUMB) document.documentElement.classList.add('is-thumb')
 
@@ -148,13 +159,13 @@
       var allowed = NAV.filter(function (n) { return n.roles.split(' ').indexOf(state.role) > -1 })
       var rail = '<nav class="rail" aria-label="Main">' +
         '<div class="logo">' + '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><path d="M12 3v6.8M12 14.2V21M3 12h6.8M14.2 12H21M5.6 5.6l4.8 4.8M13.6 13.6l4.8 4.8M18.4 5.6l-4.8 4.8M10.4 13.6l-4.8 4.8"/></svg><span>Sarathi</span></div>' +
-        (state.role === 'customer' ? '<div class="brandpick" style="cursor:default"><span class="mark">GO</span><span><small>Your business</small><strong>Greenleaf Organics</strong></span></div>' : '<button class="brandpick" type="button" onclick="location.href=\'brands.html\'" title="Switch brand"><span class="mark">AG</span><span><small>Brand</small><strong>Aztek Global</strong></span></button>') +
+        (state.role === 'customer' ? bizPicker() : state.role === 'superadmin' ? '<div class="brandpick" style="cursor:default"><span class="mark">BO</span><span><small>Platform owner</small><strong>Back office</strong></span></div>' : '<button class="brandpick" type="button" onclick="location.href=\'brands.html\'" title="Switch brand"><span class="mark">AG</span><span><small>Brand</small><strong>Aztek Global</strong></span></button>') +
         '<div class="railnav">' + allowed.map(function (n) {
           var g = n.grp ? '<div class="grp">' + n.grp + '</div>' : ''
           var c = n.count ? '<span class="count' + (n.late && state.late ? ' late' : '') + '">' + (n.late && state.late ? n.late + ' late' : n.count) + '</span>' : ''
           return g + '<a href="' + n.href + '"' + (navId === n.id ? ' aria-current="page"' : '') + '>' + icon(n.icon) + '<span>' + n.label + '</span>' + c + '</a>'
         }).join('') + '</div>' +
-        '<div class="foot"><b>' + WHO[state.role][0] + '</b>' + ROLES[state.role] + (state.role === 'owner' ? ' · sees all brands' : state.role === 'customer' ? ' · your own business only' : ' · one brand only') + '</div></nav>'
+        '<div class="foot"><b>' + WHO[state.role][0] + '</b>' + ROLES[state.role] + (state.role === 'owner' ? ' · sees all brands' : state.role === 'superadmin' ? ' · sees every customer' : state.role === 'customer' ? ' · your businesses only' : ' · one brand only') + '</div></nav>'
 
       var banners = ''
       if (state.kill && state.role === 'customer') banners += '<div class="banner danger"><b>You stopped everything.</b> Nothing is being worked on or published. Your plan and your data are kept.<a href="activity.html">Start again</a></div>'
@@ -163,7 +174,7 @@
       if (state.late && /owner|admin|approver/.test(state.role) && state.role !== 'customer') banners += '<div class="banner warn"><b>2 items are overdue for approval.</b> They stay unapproved and unpublished until someone decides.<a href="inbox.html?filter=overdue">Review overdue items</a></div>'
 
       var canStop = state.role === 'owner' || state.role === 'admin' || state.role === 'customer'
-      var top = '<header class="topbar"><div class="where"><span>' + (state.role === 'customer' ? 'Greenleaf Organics' : 'Aztek Global') + ' /</span> ' + (body.dataset.title || '') + '</div>' +
+      var top = '<header class="topbar"><div class="where"><span>' + (state.role === 'customer' ? BIZ[state.biz || 0][0] : state.role === 'superadmin' ? 'Back office' : 'Aztek Global') + ' /</span> ' + (body.dataset.title || '') + '</div>' +
         '<span class="sample-tag" title="Every number, name and message on these screens is made up for the mockup">Sample data</span>' +
         '<div class="sp"></div>' +
         (canStop ? '<a class="stopbtn" href="' + (state.role === 'customer' ? 'activity.html#stop' : 'safety.html') + '" title="' + (state.role === 'customer' ? 'Stop every agent now. You confirm first, and you can start again.' : 'Stop activity') + '">' + (state.role === 'customer' ? 'Stop all' : 'Stop') + '</a>' : '') +
@@ -187,7 +198,7 @@
     }
     if (state.phone) body.classList.add('phone')
     if (layout !== 'site' && !THUMB) { addControls(); addPopup() }
-    if (layout === 'app') { addTerms(); addHelp() }
+    if (layout === 'app') { addTerms(); addHelp(); bindBiz() }
     addTour()
   }
 
@@ -222,6 +233,7 @@
       '<ol class="hsteps"><li><b>You choose and pay</b>Pick services, see one price, pay monthly.</li><li><b>Agents do the work</b>They read, plan, write and design. Watch each one on Agents.</li><li><b>You approve</b>Nothing is posted, bought or made with AI money until you say yes on Approvals.</li><li><b>You see results</b>A report every week and every month. Spending shows every rupee.</li></ol>' +
       '<h3>Words we use</h3><dl class="gloss">' + Object.keys(TERMS).map(function (k) { return '<dt>' + k + '</dt><dd>' + TERMS[k] + '</dd>' }).join('') +
       '<dt>Checks</dt><dd>Before anything reaches you it is checked for wrong facts, promised results, rights to every picture, and your spend limits.</dd>' +
+      '<dt>Your fee and your limit</dt><dd>Your monthly fee is paid up front and covers all the agents\' work. Your spending limit covers only what costs extra: AI content and ads.</dd>' +
       '<dt>Pause and Stop all</dt><dd>Pause holds one agent or service until you resume it. Stop all halts every agent and every ad at once. Your plan and your files are kept.</dd></dl>' +
       '<h3>Need a person?</h3><p class="small sub">Write to us from Account. A person replies within one working day (proposal).</p></div></div>')
     document.body.appendChild(d)
@@ -251,6 +263,22 @@
     document.body.appendChild(t)
     if (undo) t.querySelector('button').addEventListener('click', function () { undo(); t.remove() })
     setTimeout(function () { if (t.parentNode) t.remove() }, 7000)
+  }
+
+  // a customer with several businesses: one sign-in, a switcher at the top of the menu
+  function bizPicker() {
+    var cur = BIZ[state.biz || 0]
+    return '<div class="bizwrap"><button class="brandpick" type="button" id="bizbtn" aria-expanded="false" aria-haspopup="true"><span class="mark">' + cur[1] + '</span><span><small>Your business</small><strong>' + cur[0] + '</strong></span><span class="chev" aria-hidden="true">▾</span></button>' +
+      '<div class="bizmenu" id="bizmenu" hidden><div class="small sub" style="padding:6px 10px">Switch business</div>' +
+      BIZ.map(function (b, k) { return '<button type="button" data-biz="' + k + '"' + (k === (state.biz || 0) ? ' aria-current="true"' : '') + '><span class="mark">' + b[1] + '</span><span>' + b[0] + '</span>' + (b[2] ? '<span class="count">' + b[2] + '</span>' : '') + '</button>' }).join('') +
+      '<a href="c-businesses.html">See all your businesses</a><a href="shop.html">Add a business</a></div></div>'
+  }
+  function bindBiz() {
+    var b = document.getElementById('bizbtn'); if (!b) return
+    var m = document.getElementById('bizmenu')
+    b.addEventListener('click', function () { m.hidden = !m.hidden; b.setAttribute('aria-expanded', !m.hidden) })
+    m.addEventListener('click', function (e) { var x = e.target.closest('[data-biz]'); if (!x) return; state.biz = +x.dataset.biz; save(); location.reload() })
+    document.addEventListener('click', function (e) { if (!e.target.closest('.bizwrap')) { m.hidden = true; b.setAttribute('aria-expanded', 'false') } })
   }
 
   function addPopup() {

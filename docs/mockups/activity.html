@@ -25,30 +25,30 @@
 .phone .cols,.phone .grid3,.phone .grid2,.phone .plans{grid-template-columns:minmax(0,1fr)}.phone .sticky{position:static}
 </style>
 </head>
-<body data-page="activity" data-nav="activity" data-title="Agents">
+<body data-role="customer" data-page="activity" data-nav="activity" data-title="Agents">
 <main id="content">
 
-<div class="page-head"><div><h1>Agents</h1><p>What each agent is doing right now and what it has cost this month. Pause one, or stop everything at once.</p></div><div class="actions"><span class="small sub"><span class="dot on"></span>Updating live</span><button class="btn danger" type="button" id="open-stop">Stop everything</button></div></div>
+<div class="page-head"><div><h1>Agents</h1><p>What each agent is doing right now, and how much work it has done this month. Their work is included in your fee. Pause one, or stop everything at once.</p></div><div class="actions"><span class="small sub"><span class="dot on"></span>Updating live</span><button class="btn danger" type="button" id="open-stop">Stop everything</button></div></div>
 <div class="seg" role="group" aria-label="Service" style="margin-bottom:14px"><button type="button" aria-pressed="true">All services</button><button type="button" aria-pressed="false">SEO</button><button type="button" aria-pressed="false">GEO</button><button type="button" aria-pressed="false">Meta</button><button type="button" aria-pressed="false">LinkedIn</button></div>
-<div class="panel"><div style="overflow-x:auto"><table class="t cards-sm"><thead><tr><th>Agent</th><th>Doing now</th><th>State</th><th class="num">Cost this month</th><th><span class="sr-only">Pause or resume</span></th></tr></thead><tbody>
+<div class="panel"><div style="overflow-x:auto"><table class="t cards-sm"><thead><tr><th>Agent</th><th>Doing now</th><th>State</th><th class="num">Work this month</th><th><span class="sr-only">Pause or resume</span></th></tr></thead><tbody>
 <tr><td><b>SEO Specialist</b></td><td>Reading your website: page 14 of 23</td><td><span class="st"><span class="dot on"></span>Working</span></td><td class="num nowrap">₹820</td><td class="nowrap"><button class="btn sm" type="button" data-pause>Pause</button></td></tr><tr><td><b>Market Research</b></td><td>Asking an AI assistant question 4 of 10 for your GEO check</td><td><span class="st"><span class="dot on"></span>Working</span></td><td class="num nowrap">₹410</td><td class="nowrap"><button class="btn sm" type="button" data-pause>Pause</button></td></tr><tr><td><b>Copywriter</b></td><td>Waiting for you: 3 posts to approve (nothing more is written until then)</td><td><span class="st"><span class="dot wait"></span><a href="c-approvals.html">Waiting for you</a></span></td><td class="num nowrap">₹1,150</td><td class="nowrap"><button class="btn sm" type="button" data-pause>Pause</button></td></tr><tr><td><b>Graphic Designer</b></td><td>Making the carousel for Thursday in Canva</td><td><span class="st"><span class="dot on"></span>Working</span></td><td class="num nowrap">₹360</td><td class="nowrap"><button class="btn sm" type="button" data-pause>Pause</button></td></tr><tr><td><b>Performance Marketing</b></td><td>Watching your Weekly box ad: ₹4,010 spent of ₹11,200 approved</td><td><span class="st"><span class="dot on"></span>Working</span></td><td class="num nowrap">₹0</td><td class="nowrap"><button class="btn sm" type="button" data-pause>Pause</button></td></tr><tr><td><b>Compliance and Legal</b></td><td>Checked 12 of 12 items today</td><td><span class="st"><span class="dot off"></span>Done for today</span></td><td class="num nowrap">₹140</td><td class="nowrap"><button class="btn sm" type="button" data-pause>Pause</button></td></tr><tr><td><b>Agency Head</b></td><td>Planning next week from your approved plan</td><td><span class="st"><span class="dot on"></span>Working</span></td><td class="num nowrap">₹210</td><td class="nowrap"><button class="btn sm" type="button" data-pause>Pause</button></td></tr>
-</tbody><tfoot><tr><td colspan="3" class="strong" style="padding:12px 16px">All agents this month</td><td class="num strong">₹3,090</td><td></td></tr></tfoot></table></div></div>
+</tbody><tfoot><tr><td colspan="3" class="strong" style="padding:12px 16px">All agents this month. Included in your fee, never charged again.</td><td class="num strong">₹3,090</td><td></td></tr></tfoot></table></div></div>
 <div class="cols" style="margin-top:26px">
 <section aria-labelledby="h-rec"><div class="sec-head"><h2 id="h-rec">What happened today</h2><p>Newest first. Anything that can be undone says so.</p></div>
 <div class="panel pad"><ol class="timeline">
 <li class="now"><b>14:21</b> SEO Specialist is reading your website (page 14 of 23)</li>
 <li class="done"><b>14:18</b> Your approved spinach recipes post was scheduled for today, 18:00. <a href="#" class="undo">Unschedule</a></li>
-<li class="done"><b>14:16</b> Graphic Designer used Canva for 1 design: ₹60 from your AI credit</li>
+<li class="done"><b>14:16</b> Graphic Designer used Canva for 1 design: ₹390 from your AI credit for a carousel</li>
 <li class="done"><b>14:02</b> 3 posts passed the checks and are waiting for you. <a href="c-approvals.html">Review them</a></li>
 <li class="done"><b>13:40</b> Market Research finished question 3 of 10: you were named in 1 answer</li>
 <li class="done"><b>11:05</b> Compliance and Legal held 1 caption because it promised a result. The Copywriter is rewriting it.</li>
 <li class="done"><b>09:00</b> Agents started the day's plan</li>
 </ol></div></section>
-<aside aria-labelledby="h-free"><div class="sec-head"><h2 id="h-free">What agents may do without asking</h2></div>
-<div class="panel pad stack"><div class="choice">
-<label><input type="radio" name="free" checked><span><b>Ask me before anything goes out (recommended)</b><span class="small sub">Every post, ad and AI estimate waits for your yes.</span></span></label>
-<label><input type="radio" name="free"><span><b>Post on their own when every check passes</b><span class="small sub">Ads, AI estimates over ₹500 and anything that spends money still wait for you.</span></span></label>
-</div><p class="small sub">Reading, planning, writing drafts and checking never need your yes. They cost money only within your limits on Spending.</p></div></aside>
+<aside aria-labelledby="h-free"><div class="sec-head"><h2 id="h-free">What agents do without asking</h2></div>
+<div class="panel pad stack"><ul class="list" style="margin:-6px 0">
+<li><span><b>Without asking:</b> read your website, plan, write drafts, design from your files, and check everything.</span></li>
+<li><span><b>Only after your yes:</b> every post, every ad, and every AI estimate above ₹500.</span></li></ul>
+<p class="small sub">Nothing goes out and no money is spent beyond your limits without your yes. This cannot be turned off.</p></div></aside>
 </div>
 
 <div class="scrim" id="stop" role="dialog" aria-modal="true" aria-labelledby="st-h"><div class="modal">

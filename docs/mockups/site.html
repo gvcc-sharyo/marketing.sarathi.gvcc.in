@@ -274,9 +274,9 @@ footer p{max-width:46ch;line-height:1.55}
     <div class="room" id="room" aria-labelledby="room-title">
       <div class="room-bar"><b id="room-title">Greenleaf Organics</b><span>December plan</span><span class="live" id="livetag"><i></i><span id="livetxt">Live</span></span></div>
       <div class="spend">
-        <div class="big"><span class="amt num" id="total">₹9,410</span><span class="of">spent this month, of your ₹30,000 limit</span></div>
-        <div class="meter" role="img" aria-label="Share of your monthly limit used"><span id="bar" style="width:31%"></span></div>
-        <div class="split num"><span>Agents <b id="s-agents" style="color:#fff;font-weight:600">₹3,090</b></span><span>AI tools <b style="color:#fff;font-weight:600">₹2,310</b></span><span>Ads, paid by you <b style="color:#fff;font-weight:600">₹4,010</b></span></div>
+        <div class="big"><span class="amt num" id="total">₹6,320</span><span class="of">used of your ₹30,000 limit for AI content and ads</span></div>
+        <div class="meter" role="img" aria-label="Share of your monthly limit used"><span id="bar" style="width:21%"></span></div>
+        <div class="split num"><span>Agents' work <b id="s-agents" style="color:#fff;font-weight:600">₹3,090</b> (in your fee)</span><span>AI tools <b style="color:#fff;font-weight:600">₹2,310</b></span><span>Ads, paid by you <b style="color:#fff;font-weight:600">₹4,010</b></span></div>
       </div>
       <ul class="agents" id="agents"></ul>
       <div class="room-foot">
@@ -291,7 +291,7 @@ footer p{max-width:46ch;line-height:1.55}
   <div class="wrap">
     <p><b>You approve first.</b>Posts, ads and budgets wait for your yes. Nothing goes out without it.</p>
     <p><b>You can stop.</b>One agent, one service, or everything. Stopping takes effect before the next step.</p>
-    <p><b>You see the cost.</b>Agents, AI tools and ad spend, as it happens, against limits you set.</p>
+    <p><b>You see the cost.</b>One monthly fee for the agents' work. AI tools and ads, as they happen, against limits you set.</p>
   </div>
 </section>
 
@@ -347,7 +347,7 @@ footer p{max-width:46ch;line-height:1.55}
         <div class="ln muted"><span>GST 18%</span><span class="num" id="gst">₹0</span></div>
         <div class="tot"><span>Total today</span><b class="num" id="grand">₹0</b></div>
         <a class="btn primary" id="cont" href="billing.html">Continue: create your account</a>
-        <p class="fine">Monthly. Stop any time and nothing renews. Ad spend is not included: you set a cap and pay the platform. Prices on this page are samples.</p>
+        <p class="fine">Services are monthly. AI credit is a one-time top-up that lasts 12 months. Stop any time and nothing renews. Ad spend is not included: you set a cap and pay the platform. Prices on this page are samples.</p>
       </aside>
     </div>
   </div>
@@ -472,7 +472,7 @@ footer p{max-width:46ch;line-height:1.55}
     var b=a.el.querySelector('.pz');b.textContent=s==='paused'?'Resume':'Pause';b.hidden=stopped||a.base==='waiting';
     b.setAttribute('aria-label',(s==='paused'?'Resume ':'Pause ')+a.n)}
   function sum(){var t=A.reduce(function(x,a){return x+a.c},0);document.getElementById('s-agents').textContent=inr(t);
-    var all=t+FIXED;document.getElementById('total').textContent=inr(all);document.getElementById('bar').style.width=Math.min(100,all/LIMIT*100)+'%'}
+    var all=FIXED;document.getElementById('total').textContent=inr(all);document.getElementById('bar').style.width=Math.min(100,all/LIMIT*100)+'%'}
   function paintAll(){A.forEach(paint);sum()}
   paintAll();
   ul.addEventListener('click',function(e){var b=e.target.closest('.pz');if(!b||stopped)return;var li=b.closest('li'),a=A[[].indexOf.call(ul.children,li)];
