@@ -3703,3 +3703,18 @@ table.t tfoot td {
   margin: 0;
   font-size: 14.5px;
 }
+.refund-wrap h1 {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.refund-wrap h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.refund-wrap .panel.stack {
+  gap: 10px;
+  align-content: start;
+}
