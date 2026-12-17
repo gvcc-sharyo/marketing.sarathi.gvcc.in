@@ -9,6 +9,7 @@ import { csrfTokenFor } from './guard.ts'
 import type { ChangeHandlers } from './content/change-handlers.ts'
 import type { AuditSink, Mailer } from './ports.ts'
 import { registerBrandRoutes } from './routes/brands.ts'
+import { registerCustomerRoutes } from './routes/customer.ts'
 import { registerAlertRoutes } from './routes/alerts.ts'
 import { registerOverdueRoutes } from './routes/overdue.ts'
 import type { NotifyDeps } from './notify/ports.ts'
@@ -144,6 +145,7 @@ export function createApi(
   const now = deps.now ?? (() => new Date())
   registerStatusRoutes(table, { pool: deps.pool })
   registerHomeRoutes(table, { pool: deps.pool, now })
+  registerCustomerRoutes(table, { pool: deps.pool, now, audit: deps.audit })
   registerAgentReadRoutes(table, {
     pool: deps.pool,
     now,
