@@ -31,6 +31,7 @@ export const ACTIONS: Record<string, string> = {
   'content.post_platform_picture_used':
     "Made a post with the platform's own picture instead of a finished one",
   'content.post_version_reused': 'Used an older version of a post again',
+  'auth.signed_up': 'Signed up and made their business',
   'order.created': 'Started an order and went to pay',
   'order.paid': 'Payment received for an order',
   'order.amount_mismatch': 'A payment did not match its order and was held for checking',

@@ -114,6 +114,7 @@ export function buildCore(deps: CoreDeps): {
       onMailFailure: (error) => deps.logger.error({ err: errorName(error) }, 'mail not sent'),
       jobs: deps.jobs,
       payments: deps.payments ?? null,
+      signUpOpen: config.selfServeSignUp === true,
       passwordMin: config.passwordMinLength,
       reportCostCeilingUsdMicros: BigInt(Math.round((config.reportCostCeilingUsd ?? 1) * 1_000_000)),
       changeHandlers: deps.changeHandlers,

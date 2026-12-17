@@ -285,8 +285,8 @@ export async function publicApi<T>(
 ): Promise<T> {
   const reply = await send(method.toUpperCase(), `${API}${path}`, body, null)
   if (reply.status < 200 || reply.status >= 300) {
-    const { code, message } = errorOf(reply.json)
-    throw new ApiError(reply.status, code, message)
+    const { code, message, details } = errorOf(reply.json)
+    throw new ApiError(reply.status, code, message, details)
   }
   const parsed = schema.safeParse(reply.json)
   if (!parsed.success) {

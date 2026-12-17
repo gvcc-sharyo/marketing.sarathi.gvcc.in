@@ -29,6 +29,7 @@ import { registerKillSwitchRoutes } from './routes/killswitch.ts'
 import { releaseHeldJobs } from './killswitch/release.ts'
 import { registerContentRoutes } from './routes/content.ts'
 import { registerInviteRoutes } from './routes/invites.ts'
+import { registerSignUpRoutes } from './routes/sign-up.ts'
 import { registerAgentReadRoutes, registerAgentRoutes } from './routes/agents.ts'
 import { registerJobRoutes } from './routes/jobs.ts'
 import { registerAuditRoutes, type OwnerView } from './routes/audit.ts'
@@ -59,6 +60,8 @@ export interface ApiDeps {
   notify?: NotifyDeps
   // The payment provider (Razorpay or, on a test site, the stand-in). Unset: payments are off.
   payments?: PaymentProvider | null
+  // Whether a visitor may make their own account (SELF_SERVE_SIGN_UP); closed by default.
+  signUpOpen?: boolean
   // Signed calls from n8n; unset, no trigger route is declared.
   triggers?: TriggerDeps
   // The daily duties behind POST /triggers/daily; unset, that route is not declared.
@@ -116,6 +119,14 @@ export function createApi(
     limiter: deps.limiter,
     audit: deps.audit,
     passwordMin: deps.passwordMin ?? PASSWORD_MIN,
+  })
+  registerSignUpRoutes(table, {
+    auth: deps.auth,
+    pool: deps.pool,
+    limiter: deps.limiter,
+    audit: deps.audit,
+    passwordMin: deps.passwordMin ?? PASSWORD_MIN,
+    open: deps.signUpOpen === true,
   })
   registerBrandRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerUserRoutes(table, {

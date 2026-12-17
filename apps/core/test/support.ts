@@ -81,6 +81,8 @@ export async function createStack(
     libraryLog?: boolean
     // A test seam: probe routes declared in the table. Production never passes it.
     extraRoutes?: CoreDeps['extraRoutes']
+    // Open self-serve sign-up (default: closed, as in production).
+    signUp?: boolean
     // The payment provider (default: none, payments off).
     payments?: CoreDeps['payments']
     // Install the queue schema and give the core a queue connection.
@@ -125,6 +127,7 @@ export async function createStack(
     triggerSecret: TRIGGER_SECRET,
     queueBacklogLimit: options.backlogLimit ?? 2000,
     reportCostCeilingUsd: 1,
+    selfServeSignUp: options.signUp === true,
     publicOrigin: ORIGIN,
     n8nHeartbeatExpected: false,
     trustProxy: options.trustProxy ?? 0,

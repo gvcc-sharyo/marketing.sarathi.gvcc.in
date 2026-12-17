@@ -36,6 +36,11 @@ const schema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  // Open self-serve sign-up: a visitor may make their own account and business. Off unless a deployment turns it on.
+  SELF_SERVE_SIGN_UP: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   // The most one website report may spend, in US dollars (the worker stops asking when the next call could pass it).
   REPORT_COST_CEILING_USD: z.coerce.number().min(0.05).max(20).default(1),
   PUBLIC_ORIGIN: z.url(),
@@ -111,6 +116,7 @@ export interface Config {
   // Absent: payments are off (unless the stand-in is on).
   razorpay?: { keyId: string; keySecret: string; webhookSecret: string }
   paymentsStandIn?: boolean
+  selfServeSignUp?: boolean
   reportCostCeilingUsd?: number
   publicOrigin: string
   n8nHeartbeatExpected: boolean
@@ -209,6 +215,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
         }
       : {}),
     paymentsStandIn: value.PAYMENTS_STAND_IN,
+    selfServeSignUp: value.SELF_SERVE_SIGN_UP,
     reportCostCeilingUsd: value.REPORT_COST_CEILING_USD,
     publicOrigin: new URL(value.PUBLIC_ORIGIN).origin,
     n8nHeartbeatExpected: value.N8N_HEARTBEAT_EXPECTED,

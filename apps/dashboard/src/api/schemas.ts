@@ -1233,3 +1233,6 @@ export const orderReply = z.strictObject({
 export const orderStatusReply = z.strictObject({
   status: z.enum(['paid', 'already_paid', 'unknown_order', 'amount_mismatch']),
 })
+
+// Self-serve sign-up: the business made for the new customer.
+export const signUpReply = z.strictObject({ brandId: z.string() })
