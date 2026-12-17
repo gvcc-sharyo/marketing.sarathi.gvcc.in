@@ -77,6 +77,7 @@ export const ACTIONS: Record<string, string> = {
   'brand.shadow_mode_changed': 'Changed shadow mode',
   'report.started': 'Started a website report',
   'report.rerun_started': 'Ran a website report again',
+  'brand.created': 'Added a customer business',
   'prospect.created': 'Added a prospect',
   'prospect.closed': 'Closed a prospect',
   'prospect.reopened': 'Opened a closed prospect again',

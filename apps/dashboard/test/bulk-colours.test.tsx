@@ -23,6 +23,7 @@ const brand = {
   status: 'active',
   shadowMode: false,
   kind: 'customer',
+  selfServe: false,
   role: 'owner',
 }
 const refusal = (status: number, code: string, message: string) => ({

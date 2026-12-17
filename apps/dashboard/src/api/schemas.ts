@@ -213,6 +213,8 @@ export const brandSummary = z.strictObject({
   slug: z.string(),
   status: z.string(),
   role: z.string(),
+  // A self-serve customer's business gets the customer menu and plain wording.
+  selfServe: z.boolean(),
 })
 
 export const brandsReply = z.strictObject({ brands: z.array(brandSummary) })
@@ -225,6 +227,7 @@ export const brandReply = z.strictObject({
   shadowMode: z.boolean(),
   // A prospect is a business known only by its website; it has Search and Settings and nothing else.
   kind: z.enum(['customer', 'prospect']),
+  selfServe: z.boolean(),
   role: z.string(),
 })
 

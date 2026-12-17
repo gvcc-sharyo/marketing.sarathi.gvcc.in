@@ -213,6 +213,7 @@ describe('the safety screen, driven', () => {
         status: 'active',
         shadowMode: false,
         kind: 'customer',
+        selfServe: false,
         role: 'x',
       },
     }

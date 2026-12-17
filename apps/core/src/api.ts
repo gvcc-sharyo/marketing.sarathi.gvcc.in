@@ -106,7 +106,7 @@ export function createApi(
     limiter: deps.limiter,
     audit: deps.audit,
   })
-  registerBrandRoutes(table, { pool: deps.pool })
+  registerBrandRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerUserRoutes(table, {
     auth: deps.auth,
     pool: deps.pool,

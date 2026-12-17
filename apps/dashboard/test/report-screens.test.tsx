@@ -337,7 +337,16 @@ describe('Prospects and the menu', () => {
       {
         status: 200,
         body: {
-          brands: [{ id: brandId, name: 'Aztek', slug: 'aztek', status: 'active', role: 'platform_owner' }],
+          brands: [
+            {
+              id: brandId,
+              name: 'Aztek',
+              slug: 'aztek',
+              status: 'active',
+              role: 'platform_owner',
+              selfServe: false,
+            },
+          ],
         },
       },
       { status: 200, body: { prospects: [prospect(1, 'open'), prospect(2, 'closed')] } },

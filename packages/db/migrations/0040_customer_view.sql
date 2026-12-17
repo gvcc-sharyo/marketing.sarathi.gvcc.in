@@ -44,7 +44,22 @@ create policy brand_isolation on app.brand_service
 grant select, insert, update on app.brand_service to mkt_app;
 grant select on app.brand_service to mkt_readonly;
 
+-- The owner's brand list needs to know which businesses are self-serve; like the other owner lists it answers only
+-- for a platform owner.
+grant create on schema app to mkt_definer;
+create function app.self_serve_brand_ids(p_user uuid) returns setof uuid
+language sql stable security definer set search_path = pg_catalog, app
+as $$
+  select b.id from app.brand b
+   where b.self_serve and exists (select 1 from app.platform_owner o where o.user_id = p_user)
+$$;
+alter function app.self_serve_brand_ids(uuid) owner to mkt_definer;
+revoke all on function app.self_serve_brand_ids(uuid) from public;
+grant execute on function app.self_serve_brand_ids(uuid) to mkt_app;
+revoke create on schema app from mkt_definer;
+
 -- Down Migration
+drop function app.self_serve_brand_ids(uuid);
 drop table app.brand_service;
 drop table app.service;
 alter table app.brand drop column self_serve;

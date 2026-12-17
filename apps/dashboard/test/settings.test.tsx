@@ -16,6 +16,7 @@ describe('brand settings', () => {
           status: 'active',
           shadowMode: true,
           kind: 'customer',
+          selfServe: false,
           role: 'platform_owner',
         }}
       />,
@@ -42,6 +43,7 @@ describe('brand settings', () => {
               status,
               shadowMode: false,
               kind: 'customer',
+              selfServe: false,
               role: 'brand_admin',
             }}
           />,
