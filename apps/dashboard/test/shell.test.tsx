@@ -38,7 +38,9 @@ describe('who the shell asks about overdue items, and who gets the switcher', ()
   })
 
   it('gives the brand list to the platform owner only', () => {
-    const brands = [{ id: 'b1', name: 'Aztek', slug: 'aztek', status: 'active', role: 'platform_owner' }]
+    const brands = [
+      { id: 'b1', name: 'Aztek', slug: 'aztek', status: 'active', role: 'platform_owner', selfServe: false },
+    ]
     expect(switcherBrands(owner, brands)).toEqual(brands)
     expect(switcherBrands(member('brand_admin'), brands)).toBeNull()
     expect(switcherBrands(member('approver'), brands)).toBeNull()

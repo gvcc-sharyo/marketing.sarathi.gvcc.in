@@ -1097,3 +1097,57 @@ export const reportReply = z.strictObject({
   // Present for the platform owner only.
   costUsdMicros: micros.optional(),
 })
+
+// The customer view: the businesses of one account, the services of one, and what its agents' work cost.
+
+export const accountBusinessesReply = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id: z.string(),
+      name: z.string(),
+      slug: z.string(),
+      status: z.string(),
+      role: z.string(),
+      selfServe: z.boolean(),
+      services: z.array(z.string()),
+      stopped: z.boolean(),
+      waitingForYou: z.number(),
+      // Null when this person may not see money (an approver or a viewer).
+      costThisMonth: money.nullable(),
+    }),
+  ),
+})
+
+export const servicesReply = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      key: z.string(),
+      name: z.string(),
+      plain: z.string(),
+      state: z.enum(['setting_up', 'working', 'paused', 'ended']),
+      paused: z.boolean(),
+      periodStart: z.string().nullable(),
+      periodEnd: z.string().nullable(),
+      monthlyFeeInrMicros: z.string().nullable(),
+    }),
+  ),
+})
+
+export const spendingReply = z.strictObject({
+  month: z.string(),
+  from: z.string(),
+  to: z.string(),
+  agentWork: z.strictObject({
+    total: money,
+    byAgent: z.array(z.strictObject({ agent: z.string(), cost: money })),
+  }),
+  fee: z.strictObject({
+    monthlyInrMicros: z.string().nullable(),
+    periodStart: z.string().nullable(),
+    periodEnd: z.string().nullable(),
+  }),
+  aiTools: z.null(),
+  ads: z.null(),
+})
+
+export const inviteSignedInReply = z.strictObject({ brandId: z.string(), role: z.string() })

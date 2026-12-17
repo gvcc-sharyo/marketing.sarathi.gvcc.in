@@ -9,18 +9,18 @@ import { roleIn } from '../api/session'
 import { keepIfSame } from '../api/same-data'
 import { useLoad } from '../api/use-load'
 import { FrameContext } from './frame-context'
-import { switcherBrands } from './gating'
+import { hasSwitcher, switcherBrands } from './gating'
 import { LoadError } from './LoadError'
 import { SideMenu } from './SideMenu'
 import { useShell } from './shell-context'
 import { StatusBanner } from './StatusBanner'
 import { TopBar } from './TopBar'
 
-const frameData = async (brandId: string, platformOwner: boolean) => {
+const frameData = async (brandId: string, needsBrands: boolean) => {
   const [brand, status, brands] = await Promise.all([
     api(brandReply, 'GET', `/brands/${brandId}`),
     api(statusReply, 'GET', `/brands/${brandId}/status`),
-    platformOwner ? api(brandsReply, 'GET', '/brands') : Promise.resolve(null),
+    needsBrands ? api(brandsReply, 'GET', '/brands') : Promise.resolve(null),
   ])
   return { brand, status, brands: brands?.brands ?? null }
 }
@@ -31,7 +31,7 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
   const router = useRouter()
   const pathname = usePathname()
   const { session, overdue } = useShell()
-  const loaded = useLoad(() => frameData(brandId, session.platformOwner), brandId)
+  const loaded = useLoad(() => frameData(brandId, hasSwitcher(session)), brandId)
   const [status, setStatus] = useState<z.infer<typeof statusReply> | null>(null)
 
   // A screen that changed the kill switch or shadow mode asks for this at once. A failed read changes nothing:
@@ -82,7 +82,13 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
   const overdueCount = overdue?.brands.find((b) => b.brandId === brandId)?.count ?? 0
   return (
     <div className="app">
-      <SideMenu brandId={brandId} role={role} kind={brand.kind} current={pathname} />
+      <SideMenu
+        brandId={brandId}
+        role={role}
+        kind={brand.kind}
+        selfServe={brand.selfServe}
+        current={pathname}
+      />
       <div className="col">
         <TopBar
           brandId={brandId}
@@ -90,7 +96,11 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
           userName={session.user.name}
           brands={switcherBrands(session, brands)}
           canStop={live.canStop}
-          onSwitch={(target) => router.push(target ? `/b/${target}` : '/brands')}
+          allLabel={session.platformOwner ? 'All brands' : 'All businesses'}
+          switcherLabel={session.platformOwner ? 'Brand' : 'Business'}
+          onSwitch={(target) =>
+            router.push(target ? `/b/${target}` : session.platformOwner ? '/brands' : '/businesses')
+          }
           onSignOut={() =>
             void signOut().then(
               () => router.push('/sign-in'),

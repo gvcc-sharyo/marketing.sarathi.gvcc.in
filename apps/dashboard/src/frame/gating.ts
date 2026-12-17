@@ -16,12 +16,13 @@ export function shouldPollOverdue(who: WhoAmI): boolean {
   return who.platformOwner || who.memberships.some((m) => m.role === 'approver' || m.role === 'brand_admin')
 }
 
-// The brand switcher is for the platform owner only; everyone else is fixed to their brand.
-export function switcherBrands(
-  who: Pick<WhoAmI, 'platformOwner'>,
-  brands: BrandSummary[] | null,
-): BrandSummary[] | null {
-  return who.platformOwner ? brands : null
+// The switcher is for the platform owner and for anyone with two or more businesses; a person with one is fixed to it.
+export function hasSwitcher(who: WhoAmI): boolean {
+  return who.platformOwner || who.memberships.length >= 2
+}
+
+export function switcherBrands(who: WhoAmI, brands: BrandSummary[] | null): BrandSummary[] | null {
+  return hasSwitcher(who) ? brands : null
 }
 
 // Dead letters are the platform owner's: the core refuses everyone else (see_other_brands), so links to them

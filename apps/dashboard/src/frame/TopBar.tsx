@@ -8,6 +8,8 @@ export function TopBar(props: {
   brands: BrandSummary[] | null
   canStop: boolean
   onSwitch: (target: string | null) => void
+  allLabel?: string
+  switcherLabel?: string
   onSignOut: () => void
 }) {
   return (
@@ -16,7 +18,13 @@ export function TopBar(props: {
         Marketing platform <span>/ {props.brandName}</span>
       </div>
       {props.brands ? (
-        <BrandSwitcher brands={props.brands} currentId={props.brandId} onSwitch={props.onSwitch} />
+        <BrandSwitcher
+          brands={props.brands}
+          currentId={props.brandId}
+          onSwitch={props.onSwitch}
+          allLabel={props.allLabel}
+          label={props.switcherLabel}
+        />
       ) : null}
       <div className="sp" />
       <StopButton brandId={props.brandId} canStop={props.canStop} />

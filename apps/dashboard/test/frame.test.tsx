@@ -187,8 +187,22 @@ describe('the stop button and the brand switcher', () => {
       <BrandSwitcher
         currentId="b1"
         brands={[
-          { id: 'b1', name: 'Aztek', slug: 'aztek', status: 'active', role: 'platform_owner' },
-          { id: 'b2', name: '11oils', slug: '11oils', status: 'active', role: 'platform_owner' },
+          {
+            id: 'b1',
+            name: 'Aztek',
+            slug: 'aztek',
+            status: 'active',
+            role: 'platform_owner',
+            selfServe: false,
+          },
+          {
+            id: 'b2',
+            name: '11oils',
+            slug: '11oils',
+            status: 'active',
+            role: 'platform_owner',
+            selfServe: false,
+          },
         ]}
         onSwitch={noop}
       />,
