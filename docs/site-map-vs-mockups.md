@@ -14,18 +14,18 @@ The shell (side menu, top bar, fonts, colours, buttons, tables, tags) is aligned
 | # | Mockup | Staging screen | State |
 |---|---|---|---|
 | 1 | site.html (public website) | `/` for a visitor; sign-in is a dialog on this page | Aligned (compared by screenshot 2026-12-17) |
-| 2 | free-check.html (free website check, no account) | `/check-website` is staff-only | Missing |
+| 2 | free-check.html (free website check, no account) | `/free-check` (public) | Built (not yet compared by screenshot) |
 | 3 | billing.html (create an account) | `/sign-up` (self-serve, behind `SELF_SERVE_SIGN_UP`; staging on) | Built (not yet compared by screenshot) |
 | 4 | enrol.html (second step) | `/enrol` | Built (off on staging) |
-| 5 | shop.html (choose services) | `/b/x/order` | Built (not yet compared by screenshot) |
-| 6 | campaign-setup.html | `/b/x/order/platforms` | Built (not yet compared by screenshot) |
-| 7 | content-source.html | `/b/x/order/content` | Built (not yet compared by screenshot) |
-| 8 | checkout.html | `/b/x/order/pay` (Razorpay test mode; a stand-in button on a staging address with no keys) | Built (not yet compared by screenshot) |
-| 9 | welcome.html (payment confirmed) | `/b/x/order/welcome?order=…` | Built (not yet compared by screenshot) |
+| 5 | shop.html (choose services) | `/b/x/order` | Aligned by screenshot 2026-12-17. Gaps: Website field (can use `brand.site_url`), customer menu lacks Order a service, Campaigns, Ideas and scripts, Connected accounts; top bar lacks Help and bell |
+| 6 | campaign-setup.html | `/b/x/order/platforms` | Aligned by screenshot 2026-12-17. Gaps: Organic/Paid options show only once a platform is ticked (mockup always shows them); no YouTube posts option under Google |
+| 7 | content-source.html | `/b/x/order/content` | Aligned by screenshot 2026-12-17. Gaps: uploads are on the Content page (a button, not a drop zone and file list here); no month estimate table; limit boxes lack the ₹ sign |
+| 8 | checkout.html | `/b/x/order/pay` (Razorpay test mode; a stand-in button on a staging address with no keys) | Aligned by screenshot 2026-12-17. Gap: renewal line has no start date (mockup: "From 16 Jan") |
+| 9 | welcome.html (payment confirmed) | `/b/x/order/welcome?order=…` | Compared by wording only: not seen on screen, because that needs a real test payment. Gaps: no Download invoice, no "receipt emailed" line, CTA says Answer the questionnaire (mockup: Start the questionnaire) |
 | 10 | customer-questionnaire.html | `/b/x/onboarding/questionnaire` (owner-run) | Built |
 | 11 | c-connect.html (connect accounts) | none | Missing |
 | 12 | c-content.html | `/b/x/content`, `/b/x/photos` | Built |
-| 13 | starting.html (agents starting) | `/b/x/order/starting` (real service states) | Built (not yet compared by screenshot) |
+| 13 | starting.html (agents starting) | `/b/x/order/starting` (real service states) | Compared by wording only. Gaps: heading "Your services are being set up" (mockup: Your agents are starting), no per-agent steps list, button Go to Home (mockup: Go to My services), no "Done for today" link |
 | 14 | sign-in.html | `/sign-in` | Aligned |
 | 15 | sign-in-verify.html | `/sign-in/verify` | Built (off on staging) |
 | 16 | customer-home.html | `/b/x` for a customer | Aligned |
