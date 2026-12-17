@@ -30,6 +30,7 @@ import { releaseHeldJobs } from './killswitch/release.ts'
 import { registerContentRoutes } from './routes/content.ts'
 import { registerInviteRoutes } from './routes/invites.ts'
 import { registerSignUpRoutes } from './routes/sign-up.ts'
+import { registerAccountRoutes } from './routes/accounts.ts'
 import { registerCustomerQuestionnaireRoutes } from './routes/customer-questionnaire.ts'
 import { registerAgentReadRoutes, registerAgentRoutes } from './routes/agents.ts'
 import { registerJobRoutes } from './routes/jobs.ts'
@@ -155,6 +156,7 @@ export function createApi(
   registerPostColoursRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerPhotoRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerCustomerQuestionnaireRoutes(table, { pool: deps.pool, audit: deps.audit })
+  registerAccountRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerOnboardingRoutes(table, { pool: deps.pool, audit: deps.audit, jobs: deps.jobs, now: deps.now })
   registerDocumentRoutes(table, { pool: deps.pool, audit: deps.audit, logger: deps.logger })
   registerKillSwitchRoutes(table, {

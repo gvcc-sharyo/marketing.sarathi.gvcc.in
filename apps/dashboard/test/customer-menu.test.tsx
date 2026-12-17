@@ -8,12 +8,13 @@ const entries = (role: Parameters<typeof menuFor>[0], selfServe: boolean) =>
   menuFor(role, 'customer', selfServe).map((e) => [e.label, e.path('b1')])
 
 describe('the customer menu', () => {
-  it('gives a customer (brand admin of a self-serve business) the eight customer screens', () => {
+  it('gives a customer (brand admin of a self-serve business) the nine customer screens', () => {
     expect(entries('brand_admin', true)).toEqual([
       ['Home', '/b/b1'],
       ['Approvals', '/b/b1/inbox'],
       ['Calendar', '/b/b1/calendar'],
       ['Content', '/b/b1/content'],
+      ['Connected accounts', '/b/b1/accounts'],
       ['Agents', '/b/b1/agents'],
       ['Spending', '/b/b1/spending'],
       ['Reports', '/b/b1/search'],

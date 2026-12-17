@@ -3734,3 +3734,27 @@ table.t tfoot td {
 .refund-wrap.legal h1 {
   margin-top: 8px;
 }
+
+/* Connected accounts (docs/mockups/c-connect.html). */
+.acct {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line-2);
+}
+.acct:last-child {
+  border-bottom: 0;
+}
+.acct-main {
+  flex: 1;
+  min-width: 0;
+}
+.aside-list {
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 14.5px;
+}
+.row.between {
+  justify-content: space-between;
+}

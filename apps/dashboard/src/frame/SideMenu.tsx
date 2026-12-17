@@ -134,6 +134,13 @@ const CUSTOMER_MENU: Entry[] = [
   { id: 'calendar', icon: 'cal', label: 'Calendar', path: (b) => `/b/${b}/calendar`, roles: BRAND_ROLES },
   { id: 'content', icon: 'film', label: 'Content', path: (b) => `/b/${b}/content`, roles: BRAND_ROLES },
   {
+    id: 'connect',
+    icon: 'people',
+    label: 'Connected accounts',
+    path: (b) => `/b/${b}/accounts`,
+    roles: ['brand_admin'],
+  },
+  {
     id: 'agents',
     icon: 'agents',
     group: 'Watch and control',

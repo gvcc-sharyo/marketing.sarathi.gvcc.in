@@ -318,6 +318,11 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
                   Next: {data.parts[index + 1]!.title}
                 </button>
               ) : null}
+              {last ? (
+                <Link className="btn primary" href={`/b/${brandId}/accounts`}>
+                  Next: connect your accounts
+                </Link>
+              ) : null}
               <span className="small sub">Saved as you type. You can leave and come back.</span>
             </div>
           </section>

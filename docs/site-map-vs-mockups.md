@@ -23,7 +23,7 @@ The shell (side menu, top bar, fonts, colours, buttons, tables, tags) is aligned
 | 8 | checkout.html | `/b/x/order/pay` (Razorpay test mode; a stand-in button on a staging address with no keys) | Aligned by screenshot 2026-12-17. Gap: renewal line has no start date (mockup: "From 16 Jan") |
 | 9 | welcome.html (payment confirmed) | `/b/x/order/welcome?order=…` | Compared by wording only: not seen on screen, because that needs a real test payment. Gaps: no Download invoice, no "receipt emailed" line, CTA now says Start the questionnaire and opens the customer questionnaire |
 | 10 | customer-questionnaire.html | `/b/x/order/questionnaire` (self-serve customer, after payment; the owner-run one stays at `/b/x/onboarding/questionnaire`) | Built, not yet seen on staging (needs a paid order). Gaps: parts 6 (connect accounts) and 7 (your content) are not parts yet; no "suggested from your site" until research runs for a self-serve business |
-| 11 | c-connect.html (connect accounts) | none | Missing |
+| 11 | c-connect.html (connect accounts) | `/b/x/accounts` (menu: Connected accounts) | Built 2026-12-17: records the customer's account details per bought platform (no sign-in to the platforms: posting stays by hand). Gaps: Search Console and Analytics show Coming later; not yet seen on staging |
 | 12 | c-content.html | `/b/x/content`, `/b/x/photos` | Built |
 | 13 | starting.html (agents starting) | `/b/x/order/starting` (real service states) | Compared by wording only. Gaps: heading "Your services are being set up" (mockup: Your agents are starting), no per-agent steps list, button Go to Home (mockup: Go to My services), no "Done for today" link |
 | 14 | sign-in.html | `/sign-in` | Aligned |

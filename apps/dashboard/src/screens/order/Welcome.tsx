@@ -94,9 +94,14 @@ export function Welcome({ brandId }: { brandId: string }) {
                 <div>
                   <b>Connect your accounts</b>
                   <div className="small sub">
-                    {order.selection.platforms.length > 0
-                      ? 'Your social and ad accounts, so approved posts can be published.'
-                      : 'Nothing to connect for the services you chose.'}
+                    {order.selection.platforms.length > 0 ? (
+                      <>
+                        Your social and ad accounts, so the right posts are prepared.{' '}
+                        <Link href={`/b/${brandId}/accounts`}>Connect your accounts</Link>
+                      </>
+                    ) : (
+                      'Nothing to connect for the services you chose.'
+                    )}
                   </div>
                 </div>
               </li>

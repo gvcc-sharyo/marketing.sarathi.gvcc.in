@@ -1270,3 +1270,24 @@ export const customerQuestionnaireReply = z.strictObject({
 })
 export const customerAnswerSaved = z.strictObject({ answered: z.boolean() })
 export const customerQuestionnaireFinished = z.strictObject({ answered: z.number(), blank: z.number() })
+
+// Connected accounts: the platforms bought and the account details given for each.
+export const accountsReply = z.strictObject({
+  platforms: z.array(
+    z.strictObject({
+      platform: z.enum(['meta', 'google', 'linkedin', 'x']),
+      organic: z.boolean(),
+      paid: z.boolean(),
+      adCapInr: z.number().nullable(),
+      link: z
+        .strictObject({
+          handle: z.string(),
+          url: z.string().nullable(),
+          adAccount: z.string().nullable(),
+          addedAt: z.string(),
+        })
+        .nullable(),
+    }),
+  ),
+})
+export const accountSavedReply = z.strictObject({ platform: z.string() })

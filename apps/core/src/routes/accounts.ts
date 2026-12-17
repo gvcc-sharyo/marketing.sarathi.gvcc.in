@@ -1,0 +1,170 @@
+import { withBrand, type Pool } from '@mkt/db'
+import { z } from 'zod'
+import { brandContextOf } from '../access/brand-access.ts'
+import type { RouteTable } from '../access/routes.ts'
+import { principalOf } from '../auth/session.ts'
+import { AppError } from '../errors.ts'
+import { PLATFORM_KEYS, selectionSchema } from '../payments/pricing.ts'
+import type { AuditSink } from '../ports.ts'
+import { inputOf, validate } from '../validate.ts'
+
+// Connected accounts (docs/mockups/c-connect.html). Nothing is sent to a platform yet, so "connected" means the
+// customer has told us which account is theirs for each platform they bought. The platforms come from their latest
+// paid order; the details are theirs to add, change and remove.
+
+const brandParams = z.strictObject({ brandId: z.uuid() })
+const platformParams = z.strictObject({ brandId: z.uuid(), platform: z.enum(PLATFORM_KEYS) })
+const web = z
+  .string()
+  .trim()
+  .max(300)
+  .refine((v) => /^https?:\/\/[^\s/]+\.[^\s/]+/i.test(v), 'The address must start with https://')
+const linkBody = z.strictObject({
+  handle: z.string().trim().min(1).max(200),
+  url: web.nullable().optional(),
+  adAccount: z.string().trim().max(200).nullable().optional(),
+})
+
+interface LinkRow {
+  platform: string
+  handle: string
+  url: string | null
+  ad_account: string | null
+  added_at: Date
+  updated_at: Date
+}
+
+export function registerAccountRoutes(table: RouteTable, deps: { pool: Pool; audit: AuditSink }): void {
+  const boughtPlatforms = async (
+    client: import('@mkt/db').PoolClient,
+    brandId: string,
+  ): Promise<z.infer<typeof selectionSchema>['platforms']> => {
+    const order = await client.query<{ selection: unknown }>(
+      `select selection from app.checkout_order where brand_id = $1 and state = 'paid'
+        order by paid_at desc, id desc limit 1`,
+      [brandId],
+    )
+    const parsed = selectionSchema.safeParse(order.rows[0]?.selection)
+    return parsed.success ? parsed.data.platforms : []
+  }
+
+  table.add({
+    method: 'get',
+    path: '/brands/:brandId/accounts',
+    access: { kind: 'permission', permission: 'view_content' },
+    summary: 'The platforms the customer bought and, for each, the account details they gave',
+    handlers: [
+      validate({ params: brandParams }),
+      async (_req, res) => {
+        const brandId = brandContextOf(res).brandId
+        res.json(
+          await withBrand(deps.pool, brandId, async (client) => {
+            const platforms = await boughtPlatforms(client, brandId)
+            const links = await client.query<LinkRow>(
+              'select platform, handle, url, ad_account, added_at, updated_at from app.account_link where brand_id = $1',
+              [brandId],
+            )
+            const byPlatform = new Map(links.rows.map((l) => [l.platform, l]))
+            return {
+              platforms: platforms.map((p) => {
+                const l = byPlatform.get(p.key)
+                return {
+                  platform: p.key,
+                  organic: p.organic,
+                  paid: p.paid,
+                  adCapInr: p.adCapInr ?? null,
+                  link: l
+                    ? {
+                        handle: l.handle,
+                        url: l.url,
+                        adAccount: l.ad_account,
+                        addedAt: l.added_at.toISOString(),
+                      }
+                    : null,
+                }
+              }),
+            }
+          }),
+        )
+      },
+    ],
+  })
+
+  table.add({
+    method: 'put',
+    path: '/brands/:brandId/accounts/:platform',
+    access: { kind: 'permission', permission: 'connect_accounts' },
+    summary: 'Give or change the account details for a platform the customer bought',
+    handlers: [
+      validate({ params: platformParams, body: linkBody }),
+      async (_req, res) => {
+        const brandId = brandContextOf(res).brandId
+        const { params, body } = inputOf<{
+          params: z.infer<typeof platformParams>
+          body: z.infer<typeof linkBody>
+        }>(res)
+        const actor = principalOf(res).userId
+        await withBrand(deps.pool, brandId, async (client) => {
+          const bought = await boughtPlatforms(client, brandId)
+          if (!bought.some((p) => p.key === params.platform)) {
+            throw new AppError(409, 'not_bought', 'This platform is not part of your order.')
+          }
+          await client.query(
+            `insert into app.account_link (brand_id, platform, handle, url, ad_account, added_by)
+             values ($1, $2, $3, $4, $5, $6)
+             on conflict (brand_id, platform)
+             do update set handle = excluded.handle, url = excluded.url, ad_account = excluded.ad_account,
+                           added_by = excluded.added_by, updated_at = now()`,
+            [brandId, params.platform, body.handle, body.url ?? null, body.adAccount ?? null, actor],
+          )
+          await deps.audit.record(
+            {
+              action: 'account.linked',
+              actor,
+              brandId,
+              subject: params.platform,
+              outcome: 'success',
+              detail: { platform: params.platform },
+            },
+            client,
+          )
+        })
+        res.json({ platform: params.platform })
+      },
+    ],
+  })
+
+  table.add({
+    method: 'delete',
+    path: '/brands/:brandId/accounts/:platform',
+    access: { kind: 'permission', permission: 'connect_accounts' },
+    summary: 'Remove the account details for a platform (disconnect)',
+    handlers: [
+      validate({ params: platformParams }),
+      async (_req, res) => {
+        const brandId = brandContextOf(res).brandId
+        const { params } = inputOf<{ params: z.infer<typeof platformParams> }>(res)
+        const actor = principalOf(res).userId
+        await withBrand(deps.pool, brandId, async (client) => {
+          const gone = await client.query(
+            'delete from app.account_link where brand_id = $1 and platform = $2',
+            [brandId, params.platform],
+          )
+          if (gone.rowCount === 0) throw new AppError(404, 'not_found', 'There is nothing at this address.')
+          await deps.audit.record(
+            {
+              action: 'account.removed',
+              actor,
+              brandId,
+              subject: params.platform,
+              outcome: 'success',
+              detail: { platform: params.platform },
+            },
+            client,
+          )
+        })
+        res.json({ platform: params.platform })
+      },
+    ],
+  })
+}
