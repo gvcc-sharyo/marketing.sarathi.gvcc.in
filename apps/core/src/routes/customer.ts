@@ -40,7 +40,12 @@ async function brandStopped(client: PoolClient, brandId: string): Promise<boolea
   return rows.length > 0
 }
 
-export async function listServices(client: PoolClient, brandId: string): Promise<ServiceView[]> {
+// Fees are money: only those who may see spending (edit_profile) get them.
+export async function listServices(
+  client: PoolClient,
+  brandId: string,
+  seesMoney: boolean,
+): Promise<ServiceView[]> {
   const stopped = await brandStopped(client, brandId)
   const { rows } = await client.query<{
     key: string
@@ -68,7 +73,7 @@ export async function listServices(client: PoolClient, brandId: string): Promise
     paused: stopped || r.state === 'paused',
     periodStart: r.period_start,
     periodEnd: r.period_end,
-    monthlyFeeInrMicros: r.fee,
+    monthlyFeeInrMicros: seesMoney ? r.fee : null,
   }))
 }
 
@@ -162,8 +167,11 @@ export function registerCustomerRoutes(table: RouteTable, deps: CustomerRouteDep
     handlers: [
       validate({ params: brandParams }),
       async (_req, res) => {
-        const { brandId } = brandContextOf(res)
-        res.json({ items: await withBrand(deps.pool, brandId, (client) => listServices(client, brandId)) })
+        const { brandId, actor } = brandContextOf(res)
+        const seesMoney = Boolean(grantFor(actor, 'edit_profile'))
+        res.json({
+          items: await withBrand(deps.pool, brandId, (client) => listServices(client, brandId, seesMoney)),
+        })
       },
     ],
   })
@@ -241,18 +249,21 @@ export function registerCustomerRoutes(table: RouteTable, deps: CustomerRouteDep
                 where x.brand_id = $1 and x.state <> 'ended' order by s.sort`,
               [b.id],
             )
-            const cost = await client.query<{ usd: string | null; inr: string | null }>(
-              `select sum(usd_micros)::text as usd, sum(inr_micros)::text as inr
-                 from app.cost_ledger where brand_id = $1 and at >= $2`,
-              [b.id, monthStart(now)],
-            )
+            const seesMoney = Boolean(grantFor(actor, 'edit_profile'))
+            const cost = seesMoney
+              ? await client.query<{ usd: string | null; inr: string | null }>(
+                  `select sum(usd_micros)::text as usd, sum(inr_micros)::text as inr
+                     from app.cost_ledger where brand_id = $1 and at >= $2`,
+                  [b.id, monthStart(now)],
+                )
+              : null
             return {
               services: services.rows.map((r) => r.key),
               stopped: await brandStopped(client, b.id),
               waitingForYou: grantFor(actor, 'approve_content')
                 ? (await awaitingApproval(client, b.id)).awaitingApproval
                 : 0,
-              costThisMonth: money(cost.rows[0]?.usd ?? null, cost.rows[0]?.inr ?? null),
+              costThisMonth: cost ? money(cost.rows[0]?.usd ?? null, cost.rows[0]?.inr ?? null) : null,
             }
           })
           items.push({

@@ -41,8 +41,11 @@ describe('services of a business', () => {
     }
     expect((await c.admin.request('PUT', api(c.brandId, '/services'), { body })).status).toBe(403)
     expect((await c.owner.request('PUT', api(c.brandId, '/services'), { body })).status).toBe(200)
-    const res = await c.viewer.request('GET', api(c.brandId, '/services'))
-    expect(res.json.items.map((i: { key: string }) => i.key)).toEqual(['seo', 'geo'])
+    const asViewer = await c.viewer.request('GET', api(c.brandId, '/services'))
+    expect(asViewer.json.items.map((i: { key: string }) => i.key)).toEqual(['seo', 'geo'])
+    // Money is for those who may see spending (edit_profile): a viewer sees the service, not its fee.
+    expect(asViewer.json.items[1].monthlyFeeInrMicros).toBeNull()
+    const res = await c.admin.request('GET', api(c.brandId, '/services'))
     expect(res.json.items[1]).toEqual({
       key: 'geo',
       name: 'GEO',
@@ -107,7 +110,9 @@ describe('the businesses of one account', () => {
     expect(mine.services).toEqual(['seo', 'geo'])
     const theirs = items.find((i) => i.id === d.brandId)!
     expect(theirs).toMatchObject({ role: 'approver', waitingForYou: 0 })
-    expect(theirs.costThisMonth).toEqual({ usdMicros: '1000000', inrMicros: '83000000' })
+    // An approver may approve posts but does not see money; the admin side of the same account does.
+    expect(theirs.costThisMonth).toBeNull()
+    expect(mine.costThisMonth).toEqual({ usdMicros: '0', inrMicros: '0' })
   })
 
   it('never lists a business the person does not belong to', async () => {
