@@ -7,6 +7,7 @@ export function TopBar(props: {
   userName: string
   brands: BrandSummary[] | null
   canStop: boolean
+  selfServe?: boolean
   onSwitch: (target: string | null) => void
   allLabel?: string
   switcherLabel?: string
@@ -27,7 +28,7 @@ export function TopBar(props: {
         />
       ) : null}
       <div className="sp" />
-      <StopButton brandId={props.brandId} canStop={props.canStop} />
+      <StopButton brandId={props.brandId} canStop={props.canStop} selfServe={props.selfServe} />
       <div className="userchip">
         <span className="avatar">{props.userName.slice(0, 1).toUpperCase()}</span>
         <span>{props.userName}</span>

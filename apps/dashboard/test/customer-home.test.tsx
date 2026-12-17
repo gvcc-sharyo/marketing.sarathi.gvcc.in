@@ -55,7 +55,9 @@ describe('the customer home', () => {
       { status: 200, body: home() },
       {
         status: 200,
-        body: { items: [service('seo', 'SEO', 'working'), service('linkedin', 'LinkedIn campaigns', 'setting_up')] },
+        body: {
+          items: [service('seo', 'SEO', 'working'), service('linkedin', 'LinkedIn campaigns', 'setting_up')],
+        },
       },
       { status: 200, body: today },
     )
@@ -78,7 +80,10 @@ describe('the customer home', () => {
   })
 
   it('says what to do when no service has been bought yet', async () => {
-    dom.replies.push({ status: 200, body: home({ waiting: null, results: null, progress: null }) }, { status: 200, body: { items: [] } })
+    dom.replies.push(
+      { status: 200, body: home({ waiting: null, results: null, progress: null }) },
+      { status: 200, body: { items: [] } },
+    )
     await dom.mount(<CustomerHome brandId={brandId} />, sessionAs('viewer'))
     expect(dom.text()).toContain('No services yet.')
     expect(dom.text()).not.toContain('Agents working now')
@@ -94,7 +99,10 @@ describe('the customer home', () => {
   })
 
   it('shows a plain error with Try again when the home figures cannot be read', async () => {
-    dom.replies.push({ status: 500, body: { error: { code: 'internal_error', message: 'x' } } }, { status: 200, body: { items: [] } })
+    dom.replies.push(
+      { status: 500, body: { error: { code: 'internal_error', message: 'x' } } },
+      { status: 200, body: { items: [] } },
+    )
     await dom.mount(<CustomerHome brandId={brandId} />, sessionAs('brand_admin'))
     expect(dom.text()).toContain('Try again')
   })
@@ -121,7 +129,10 @@ describe('the stop banner for a customer', () => {
       <StatusBanner
         brandId="b1"
         brandName="Greenleaf"
-        status={{ ...stopped, killSwitch: { active: true, scopes: [{ scope: 'agent', target: 'copywriter' }] } }}
+        status={{
+          ...stopped,
+          killSwitch: { active: true, scopes: [{ scope: 'agent', target: 'copywriter' }] },
+        }}
         overdueCount={0}
         selfServe
       />,

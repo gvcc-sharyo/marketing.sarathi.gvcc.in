@@ -103,6 +103,7 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
           userName={session.user.name}
           brands={switcherBrands(session, brands)}
           canStop={live.canStop}
+          selfServe={brand.selfServe && role !== 'owner'}
           allLabel={session.platformOwner ? 'All brands' : 'All businesses'}
           switcherLabel={session.platformOwner ? 'Brand' : 'Business'}
           onSwitch={(target) =>

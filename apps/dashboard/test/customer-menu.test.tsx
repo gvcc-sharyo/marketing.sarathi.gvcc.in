@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { BrandSwitcher } from '../src/frame/BrandSwitcher'
 import { SideMenu, menuFor } from '../src/frame/SideMenu'
 import { switcherBrands } from '../src/frame/gating'
+import { StopButton } from '../src/frame/StopButton'
 
 const entries = (role: Parameters<typeof menuFor>[0], selfServe: boolean) =>
   menuFor(role, 'customer', selfServe).map((e) => [e.label, e.path('b1')])
@@ -86,5 +87,13 @@ describe('who gets the business switcher', () => {
     expect(html).toContain('All businesses')
     expect(html).toContain('Greenleaf Café')
     expect(html).toMatch(/<select[^>]*aria-label="Business"/)
+  })
+})
+
+describe('the stop button for a customer', () => {
+  it('says Stop all and goes to the Agents screen, where stopping is confirmed', () => {
+    const html = renderToStaticMarkup(<StopButton brandId="b1" canStop selfServe />)
+    expect(html).toContain('Stop all')
+    expect(html).toContain('href="/b/b1/agents#stop"')
   })
 })
