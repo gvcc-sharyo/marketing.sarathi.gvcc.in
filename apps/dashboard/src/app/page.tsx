@@ -25,5 +25,5 @@ export default function Front() {
       </Shell>
     )
   }
-  return <SiteHome />
+  return <SiteHome onSignedIn={() => setSignedIn(true)} />
 }

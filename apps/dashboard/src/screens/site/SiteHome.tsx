@@ -17,6 +17,7 @@ import {
   type Platform,
   type ServiceName,
 } from './site-data'
+import { SignInDialog } from './SignInDialog'
 
 // The public website at the front address (docs/mockups/site.html): what the service is, a live sample of the control
 // room, a price builder, how it works, the free check and the questions people ask. Names, prices and numbers are
@@ -352,8 +353,13 @@ function PriceBuilder() {
   )
 }
 
-export function SiteHome() {
+export function SiteHome({ onSignedIn }: { onSignedIn?: () => void } = {}) {
   const router = useRouter()
+  const [signingIn, setSigningIn] = useState(false)
+  const openSignIn = (e: React.MouseEvent) => {
+    e.preventDefault()
+    setSigningIn(true)
+  }
   const inputRef = useRef<HTMLInputElement>(null)
   const [site, setSite] = useState('')
   const [placeholder, setPlaceholder] = useState('greenleaf.example')
@@ -394,7 +400,7 @@ export function SiteHome() {
             <a href="#questions">Questions</a>
           </nav>
           <div className="end">
-            <Link className="signin" href="/sign-in">
+            <Link className="signin" href="/sign-in" onClick={openSignIn}>
               Sign in
             </Link>
             <a className="btn primary sm" href="#check-site" onClick={focusCheck}>
@@ -655,10 +661,19 @@ export function SiteHome() {
           <nav aria-label="Footer">
             <Link href="/free-check">Free website check</Link>
             <Link href="/refunds">Refunds and stopping</Link>
-            <Link href="/sign-in">Sign in</Link>
+            <Link href="/sign-in" onClick={openSignIn}>
+              Sign in
+            </Link>
           </nav>
         </div>
       </footer>
+      {signingIn ? (
+        <SignInDialog
+          onClose={() => setSigningIn(false)}
+          onSignedIn={() => (onSignedIn ? onSignedIn() : router.push('/'))}
+          onEnrol={() => router.push('/enrol')}
+        />
+      ) : null}
     </div>
   )
 }

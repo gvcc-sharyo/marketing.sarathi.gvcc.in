@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
+import { act } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SiteHome } from '../src/screens/site/SiteHome'
 import { inr, orderLines } from '../src/screens/site/site-data'
-import { Dom, sessionAs } from './dom-support'
+import { Dom, failure, sessionAs } from './dom-support'
 
 const pushed: string[] = []
 vi.mock('next/navigation', () => ({
@@ -106,5 +107,91 @@ describe('the public homepage', () => {
 
   it('writes no style attribute into the page the server sends', () => {
     expect(renderToStaticMarkup(<SiteHome />)).not.toMatch(/\sstyle=/)
+  })
+})
+
+describe('signing in from the homepage', () => {
+  const openDialog = async () => {
+    const link = [...dom.host.querySelectorAll('a')].find((a) => a.getAttribute('href') === '/sign-in')
+    expect(link).toBeDefined()
+    act(() => link!.click())
+    await dom.settle()
+  }
+  const signedIn = { status: 200, body: sessionAs('brand_admin') }
+  // A sign-in first asks whether a session already holds a request token: nobody does yet.
+  const noSession = { status: 401, body: {} }
+
+  it('opens a dialog over the page instead of going to another page', async () => {
+    await dom.mount(<SiteHome />, sessionAs('brand_admin'))
+    expect(dom.host.querySelector('[role=dialog]')).toBeNull()
+    await openDialog()
+    const dialog = dom.host.querySelector('[role=dialog]')
+    expect(dialog?.getAttribute('aria-modal')).toBe('true')
+    expect(dialog?.textContent).toContain('Sign in')
+    expect(pushed).toEqual([])
+    // the first field has the focus, and Escape closes it
+    expect(document.activeElement?.id).toBe('email')
+    act(() => {
+      dialog!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    await dom.settle()
+    expect(dom.host.querySelector('[role=dialog]')).toBeNull()
+  })
+
+  it('shows the wrong-password message in the dialog and stays on the page', async () => {
+    await dom.mount(<SiteHome />, sessionAs('brand_admin'))
+    await openDialog()
+    dom.replies.push(noSession, { status: 401, body: { message: 'Invalid email or password', code: 'INVALID_EMAIL_OR_PASSWORD' } })
+    dom.type('email', 'me@example.test')
+    dom.type('pw', 'wrong')
+    await dom.submit('Sign in')
+    expect(dom.host.querySelector('[role=alert]')?.textContent).toBe('The email or password is not right.')
+    expect(dom.host.querySelector('[role=dialog]')).not.toBeNull()
+    expect(pushed).toEqual([])
+  })
+
+  it('tells the front page when the password is enough (a viewer), without any navigation', async () => {
+    const done = vi.fn()
+    await dom.mount(<SiteHome onSignedIn={done} />, sessionAs('viewer'))
+    await openDialog()
+    dom.replies.push(noSession, { status: 200, body: {} }, signedIn)
+    dom.type('email', 'me@example.test')
+    dom.type('pw', 'a-password')
+    await dom.submit('Sign in')
+    expect(dom.writes()[0]?.url).toBe('/api/auth/sign-in/email')
+    expect(done).toHaveBeenCalledTimes(1)
+    expect(pushed).toEqual([])
+  })
+
+  it('asks for the 6-digit code in the same dialog, then finishes', async () => {
+    const done = vi.fn()
+    await dom.mount(<SiteHome onSignedIn={done} />, sessionAs('brand_admin'))
+    await openDialog()
+    dom.replies.push(noSession, { status: 200, body: { twoFactorRedirect: true } })
+    dom.type('email', 'me@example.test')
+    dom.type('pw', 'a-password')
+    await dom.submit('Sign in')
+    expect(dom.host.querySelector('[role=dialog]')?.textContent).toContain('Enter your code')
+    expect(done).not.toHaveBeenCalled()
+    dom.replies.push(noSession, { status: 200, body: {} }, signedIn)
+    dom.type('code', '123456')
+    await dom.submit('Verify')
+    expect(dom.writes()[1]?.url).toBe('/api/auth/two-factor/verify-totp')
+    expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends someone who still has to set up the second factor to the enrolment page', async () => {
+    await dom.mount(<SiteHome onSignedIn={vi.fn()} />, sessionAs('brand_admin'))
+    await openDialog()
+    dom.replies.push(noSession, { status: 200, body: {} }, { status: 200, body: { ...sessionAs('brand_admin'), enrolmentRequired: true } })
+    dom.type('email', 'me@example.test')
+    dom.type('pw', 'a-password')
+    await dom.submit('Sign in')
+    expect(pushed).toEqual(['/enrol'])
+  })
+
+  it('keeps a plain link to the sign-in page for anyone the dialog cannot help', () => {
+    expect(renderToStaticMarkup(<SiteHome />)).toContain('href="/sign-in"')
+    void failure
   })
 })
