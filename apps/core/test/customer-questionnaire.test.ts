@@ -143,4 +143,71 @@ describe('the customer questionnaire', () => {
     const res = await owned.admin.request('PUT', url(owned.brandId, `/answers/${qq[0].id}`), { body: { value: 'x' } })
     expect([404, 409]).toContain(res.status)
   })
+
+  describe('part 6, connect accounts', () => {
+    const bought = {
+      services: ['seo'],
+      platforms: [
+        { key: 'meta', organic: true, paid: true, adCapInr: 20000 },
+        { key: 'linkedin', organic: true, paid: false },
+      ],
+      content: 'own',
+      aiTools: [],
+    }
+    const NEEDED = ['business_name', 'what_they_sell', 'main_products', 'audiences', 'places_served']
+    async function withPlatforms(): Promise<Cast> {
+      const cc = await selfServe(true)
+      await q('update app.checkout_order set selection = $2::jsonb where brand_id = $1', [
+        cc.brandId,
+        JSON.stringify(bought),
+      ])
+      return cc
+    }
+    async function answerNeeded(cc: Cast) {
+      const read = await cc.admin.request('GET', url(cc.brandId))
+      for (const key of NEEDED) {
+        await cc.admin.request('PUT', url(cc.brandId, `/answers/${idOf(read, key)}`), { body: { value: `${key} done` } })
+      }
+    }
+
+    it('is only there for a business that bought a platform, and is needed before the agents start', async () => {
+      const none = await c.admin.request('GET', url(c.brandId))
+      expect(none.json.parts.map((p: { id: number }) => p.id)).toEqual([1, 2, 3, 4, 5])
+      const cc = await withPlatforms()
+      const res = await cc.admin.request('GET', url(cc.brandId))
+      const part = res.json.parts.at(-1)
+      expect(part).toMatchObject({
+        id: 6,
+        title: 'Connect accounts',
+        kind: 'accounts',
+        needed: true,
+        done: false,
+        answered: 0,
+        questions: [],
+      })
+      expect(res.json.parts[0].kind).toBe('questions')
+    })
+
+    it('counts the platforms the customer has chosen, and holds Start my agents back until all are chosen', async () => {
+      const cc = await withPlatforms()
+      await answerNeeded(cc)
+      const before = await cc.admin.request('GET', url(cc.brandId))
+      expect(before.json.parts.slice(0, 5).every((p: { done: boolean }) => p.done)).toBe(true)
+      expect(before.json.canStart).toBe(false)
+      const early = await cc.admin.request('POST', url(cc.brandId, '/finish'), { body: {} })
+      expect(early.status).toBe(409)
+      expect(early.json.error.code).toBe('needed_parts')
+      await cc.admin.request('PUT', api(cc.brandId, '/accounts/meta'), { body: { mode: 'gvcc' } })
+      const half = await cc.admin.request('GET', url(cc.brandId))
+      expect(half.json.parts.at(-1)).toMatchObject({ done: false, answered: 1 })
+      await cc.admin.request('PUT', api(cc.brandId, '/accounts/linkedin'), {
+        body: { mode: 'own', handle: 'Greenleaf' },
+      })
+      const all = await cc.admin.request('GET', url(cc.brandId))
+      expect(all.json.parts.at(-1)).toMatchObject({ done: true, answered: 2 })
+      expect(all.json.canStart).toBe(true)
+      const done = await cc.admin.request('POST', url(cc.brandId, '/finish'), { body: {} })
+      expect(done.status).toBe(200)
+    })
+  })
 })

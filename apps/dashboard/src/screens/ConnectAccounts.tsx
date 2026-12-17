@@ -193,6 +193,91 @@ function Row({
   )
 }
 
+// One row per platform bought, with the one-tap "GVCC's accounts for all". Used here and as part 6 of the
+// questionnaire; `refresh` runs after every change.
+export function AccountChoices({
+  brandId,
+  platforms,
+  canEdit,
+  refresh,
+}: {
+  brandId: string
+  platforms: Platform[]
+  canEdit: boolean
+  refresh: () => Promise<void>
+}) {
+  const [all, setAll] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const undecided = platforms.filter((p) => p.link === null)
+  async function gvccForAll() {
+    setAll('busy')
+    try {
+      for (const p of undecided) {
+        await api(accountSavedReply, 'PUT', `/brands/${brandId}${putBody(p.platform)}`, { mode: 'gvcc' })
+      }
+      await refresh()
+      setAll('idle')
+    } catch {
+      setAll('failed')
+    }
+  }
+  return (
+    <>
+                {canEdit && undecided.length > 0 ? (
+                  <div className="panel pad row wrap between top-gap-l">
+                    <span>
+                      <b>Not sure? Use GVCC’s accounts for everything.</b>
+                      <span className="small sub"> One tap, and you can still change any of them later.</span>
+                    </span>
+                    <button className="btn primary" type="button" disabled={all === 'busy'} onClick={() => void gvccForAll()}>
+                      {all === 'busy' ? 'Saving…' : 'Use GVCC’s accounts for all'}
+                    </button>
+                  </div>
+                ) : null}
+                {all === 'failed' ? (
+                  <p className="small" role="alert">
+                    Not everything was saved. Try again in a moment.
+                  </p>
+                ) : null}
+      <div className="panel">
+        <ul className="list">
+          {platforms.map((p) => (
+            <Row
+              key={`${p.platform}-${p.link?.mode ?? 'none'}-${p.link?.addedAt ?? ''}`}
+              brandId={brandId}
+              p={p}
+              canEdit={canEdit}
+              onChanged={refresh}
+            />
+          ))}
+        </ul>
+      </div>
+    </>
+  )
+}
+
+// The same choices inside the questionnaire (part 6): loads the platforms bought, and tells the questionnaire after
+// each change so it can count the part as done.
+export function AccountsPart({ brandId, onChanged }: { brandId: string; onChanged: () => Promise<void> }) {
+  const session = useContext(ShellContext)?.session
+  const canEdit =
+    session !== undefined &&
+    (session.platformOwner || session.memberships.some((m) => m.brandId === brandId && m.role === 'brand_admin'))
+  const loaded = useLoad(() => api(accountsReply, 'GET', `/brands/${brandId}/accounts`), `accounts-${brandId}`)
+  if (loaded.state === 'error') return <LoadError what="your accounts" error={loaded.error} onRetry={loaded.retry} />
+  if (!loaded.data) return <p className="sub">Loading…</p>
+  return (
+    <AccountChoices
+      brandId={brandId}
+      platforms={loaded.data.platforms}
+      canEdit={canEdit}
+      refresh={async () => {
+        await loaded.refresh()
+        await onChanged()
+      }}
+    />
+  )
+}
+
 // Connect your accounts (docs/mockups/c-connect.html). For each platform the customer bought there is one easy
 // choice: use GVCC's own account (a single tap, nothing to give) or give their own account's details. Nothing is
 // sent to a platform for the customer yet, so this records the choice; removing it is the disconnect.
@@ -202,7 +287,6 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
     session !== undefined &&
     (session.platformOwner || session.memberships.some((m) => m.brandId === brandId && m.role === 'brand_admin'))
   const loaded = useLoad(() => api(accountsReply, 'GET', `/brands/${brandId}/accounts`), `accounts-${brandId}`)
-  const [all, setAll] = useState<'idle' | 'busy' | 'failed'>('idle')
   if (loaded.state === 'error') {
     return (
       <main id="content" className="page">
@@ -219,20 +303,6 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
     )
   }
   const paid = data.platforms.filter((p) => p.paid)
-  const undecided = data.platforms.filter((p) => p.link === null)
-
-  async function gvccForAll() {
-    setAll('busy')
-    try {
-      for (const p of undecided) {
-        await api(accountSavedReply, 'PUT', `/brands/${brandId}${putBody(p.platform)}`, { mode: 'gvcc' })
-      }
-      await loaded.refresh()
-      setAll('idle')
-    } catch {
-      setAll('failed')
-    }
-  }
 
   return (
     <main id="content" className="page">
@@ -267,35 +337,7 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
               </div>
             ) : (
               <>
-                {canEdit && undecided.length > 0 ? (
-                  <div className="panel pad row wrap between top-gap-l">
-                    <span>
-                      <b>Not sure? Use GVCC’s accounts for everything.</b>
-                      <span className="small sub"> One tap, and you can still change any of them later.</span>
-                    </span>
-                    <button className="btn primary" type="button" disabled={all === 'busy'} onClick={() => void gvccForAll()}>
-                      {all === 'busy' ? 'Saving…' : 'Use GVCC’s accounts for all'}
-                    </button>
-                  </div>
-                ) : null}
-                {all === 'failed' ? (
-                  <p className="small" role="alert">
-                    Not everything was saved. Try again in a moment.
-                  </p>
-                ) : null}
-                <div className="panel">
-                  <ul className="list">
-                    {data.platforms.map((p) => (
-                      <Row
-                        key={`${p.platform}-${p.link?.mode ?? 'none'}-${p.link?.addedAt ?? ''}`}
-                        brandId={brandId}
-                        p={p}
-                        canEdit={canEdit}
-                        onChanged={loaded.refresh}
-                      />
-                    ))}
-                  </ul>
-                </div>
+                <AccountChoices brandId={brandId} platforms={data.platforms} canEdit={canEdit} refresh={loaded.refresh} />
               </>
             )}
           </section>

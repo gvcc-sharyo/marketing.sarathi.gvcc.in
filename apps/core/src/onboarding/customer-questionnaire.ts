@@ -1,6 +1,7 @@
 import { withBrand, type Pool, type PoolClient } from '@mkt/db'
-import { CUSTOMER_PARTS } from '@mkt/shared'
+import { ACCOUNTS_PART, CUSTOMER_PARTS } from '@mkt/shared'
 import { AppError } from '../errors.ts'
+import { boughtPlatforms } from '../routes/accounts.ts'
 import type { AuditSink } from '../ports.ts'
 import { asText } from './input-text.ts'
 import { finishQuestionnaire, saveAnswer } from './questionnaire.ts'
@@ -106,6 +107,8 @@ export interface CustomerQuestionView {
 }
 export interface CustomerPartView {
   id: number
+  // 'questions' are answered here; 'accounts' (part 6) is the choice of an account for each platform bought.
+  kind: 'questions' | 'accounts'
   title: string
   blurb: string
   needed: boolean
@@ -164,8 +167,28 @@ export async function readCustomerQuestionnaire(pool: Pool, brandId: string): Pr
       const needed = questions.some((x) => x.needed)
       const answered = questions.filter((x) => x.answer !== null && x.answer.trim() !== '').length
       const done = questions.filter((x) => x.needed).every((x) => x.answer !== null && x.answer.trim() !== '')
-      return { id: part.id, title: part.title, blurb: part.blurb, needed, done, answered, questions }
+      return { id: part.id, kind: 'questions', title: part.title, blurb: part.blurb, needed, done, answered, questions }
     })
+    // Part 6: every platform bought needs a choice, GVCC's account or the customer's own.
+    const platforms = await boughtPlatforms(client, brandId)
+    if (platforms.length > 0) {
+      const linked = await client.query<{ platform: string }>(
+        'select platform from app.account_link where brand_id = $1',
+        [brandId],
+      )
+      const have = new Set(linked.rows.map((l) => l.platform))
+      const chosen = platforms.filter((p) => have.has(p.key)).length
+      parts.push({
+        id: ACCOUNTS_PART.id,
+        kind: 'accounts',
+        title: ACCOUNTS_PART.title,
+        blurb: ACCOUNTS_PART.blurb,
+        needed: true,
+        done: chosen === platforms.length,
+        answered: chosen,
+        questions: [],
+      })
+    }
     return {
       parts,
       answered: parts.reduce((n, p) => n + p.answered, 0),
@@ -206,7 +229,7 @@ export async function finishCustomerQuestionnaire(
     throw new AppError(409, 'questionnaire_finished', 'You have already finished the questionnaire.')
   }
   if (!view.canStart) {
-    throw new AppError(409, 'needed_parts', 'Answer the questions marked needed before the agents start.')
+    throw new AppError(409, 'needed_parts', 'Answer the questions marked needed and choose your accounts before the agents start.')
   }
   return finishQuestionnaire(pool, deps, input)
 }

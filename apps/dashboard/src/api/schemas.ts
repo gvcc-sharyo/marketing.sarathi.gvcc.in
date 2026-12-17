@@ -1253,6 +1253,8 @@ export const customerQuestionnaireReply = z.strictObject({
   parts: z.array(
     z.strictObject({
       id: z.number(),
+      // 'accounts' (part 6) is the choice of an account for each platform bought, not questions.
+      kind: z.enum(['questions', 'accounts']),
       title: z.string(),
       blurb: z.string(),
       needed: z.boolean(),

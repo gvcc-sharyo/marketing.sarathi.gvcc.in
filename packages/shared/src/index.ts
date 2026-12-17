@@ -220,6 +220,7 @@ export {
   type NumberSource,
 } from './report/explain-check.ts'
 export {
+  ACCOUNTS_PART,
   CUSTOMER_PARTS,
   CUSTOMER_QUESTIONS,
   partOfKey,

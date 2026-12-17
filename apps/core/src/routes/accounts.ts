@@ -1,4 +1,4 @@
-import { withBrand, type Pool } from '@mkt/db'
+import { withBrand, type Pool, type PoolClient } from '@mkt/db'
 import { z } from 'zod'
 import { brandContextOf } from '../access/brand-access.ts'
 import type { RouteTable } from '../access/routes.ts'
@@ -40,20 +40,21 @@ interface LinkRow {
   updated_at: Date
 }
 
-export function registerAccountRoutes(table: RouteTable, deps: { pool: Pool; audit: AuditSink }): void {
-  const boughtPlatforms = async (
-    client: import('@mkt/db').PoolClient,
-    brandId: string,
-  ): Promise<z.infer<typeof selectionSchema>['platforms']> => {
-    const order = await client.query<{ selection: unknown }>(
-      `select selection from app.checkout_order where brand_id = $1 and state = 'paid'
-        order by paid_at desc, id desc limit 1`,
-      [brandId],
-    )
-    const parsed = selectionSchema.safeParse(order.rows[0]?.selection)
-    return parsed.success ? parsed.data.platforms : []
-  }
+// The platforms on the customer's latest paid order, in the order they were chosen.
+export async function boughtPlatforms(
+  client: PoolClient,
+  brandId: string,
+): Promise<z.infer<typeof selectionSchema>['platforms']> {
+  const order = await client.query<{ selection: unknown }>(
+    `select selection from app.checkout_order where brand_id = $1 and state = 'paid'
+      order by paid_at desc, id desc limit 1`,
+    [brandId],
+  )
+  const parsed = selectionSchema.safeParse(order.rows[0]?.selection)
+  return parsed.success ? parsed.data.platforms : []
+}
 
+export function registerAccountRoutes(table: RouteTable, deps: { pool: Pool; audit: AuditSink }): void {
   table.add({
     method: 'get',
     path: '/brands/:brandId/accounts',

@@ -10,6 +10,7 @@ import {
   customerQuestionnaireReply,
 } from '../../api/schemas'
 import { LoadError } from '../../frame/LoadError'
+import { AccountsPart } from '../ConnectAccounts'
 import { useLoad } from '../../api/use-load'
 import { OrderSteps } from './OrderParts'
 
@@ -25,11 +26,18 @@ const MAX_ANSWER = 2000
 function words(error: unknown, otherwise: string): string {
   if (error instanceof ApiError) {
     if (error.code === 'payment_needed') return 'The questionnaire opens once your payment is confirmed.'
-    if (error.code === 'needed_parts') return 'Answer the questions marked needed first.'
+    if (error.code === 'needed_parts') return 'Answer the questions marked needed and choose your accounts first.'
     if (error.code === 'questionnaire_finished') return 'You have already finished the questionnaire.'
     if (error.status === 403) return 'Only the business admin can answer the questionnaire.'
   }
   return otherwise
+}
+
+// "Parts 1, 2 and 6" for the needed parts.
+function neededNote(ids: number[]): string {
+  if (ids.length === 0) return 'No part'
+  if (ids.length === 1) return `Part ${ids[0]}`
+  return `Parts ${ids.slice(0, -1).join(', ')} and ${ids.at(-1)}`
 }
 
 const clock = (iso: string) =>
@@ -179,7 +187,7 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
   }
 
   const filled = (q: Question) => (values[q.id] ?? q.answer ?? '').trim() !== ''
-  const partDone = (p: Part) => p.questions.filter((q) => q.needed).every(filled)
+  const partDone = (p: Part) => (p.kind === 'accounts' ? p.done : p.questions.filter((q) => q.needed).every(filled))
   const part = data.parts.find((p) => p.id === partId) ?? data.parts[0]!
   const canStart = data.parts.every(partDone) && !data.finished
   const doneParts = data.parts.filter((p) => p.needed && partDone(p)).length
@@ -227,8 +235,8 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
               ))}
             </div>
             <p className="small sub top-gap-l">
-              Parts 1, 2 and 3 are needed before the agents start. The others make the work better, and you can
-              answer them later.
+              {neededNote(data.parts.filter((p) => p.needed).map((p) => p.id))} are needed before the agents start.
+              The others make the work better, and you can answer them later.
             </p>
           </nav>
           <section className="panel pad" aria-labelledby="part-h">
@@ -238,6 +246,11 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
               </h2>
               <p>{part.blurb}</p>
             </div>
+            {part.kind === 'accounts' ? (
+              <div className="top-gap-l">
+                <AccountsPart brandId={brandId} onChanged={loaded.refresh} />
+              </div>
+            ) : null}
             {part.questions.map((q) => {
               const value = values[q.id] ?? q.answer ?? ''
               const suggestion = q.suggestedAnswer
@@ -317,11 +330,6 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
                 >
                   Next: {data.parts[index + 1]!.title}
                 </button>
-              ) : null}
-              {last ? (
-                <Link className="btn primary" href={`/b/${brandId}/accounts`}>
-                  Next: connect your accounts
-                </Link>
               ) : null}
               <span className="small sub">Saved as you type. You can leave and come back.</span>
             </div>

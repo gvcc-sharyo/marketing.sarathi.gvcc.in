@@ -27,6 +27,7 @@ const reply = (over: Record<string, unknown> = {}) => ({
   parts: [
     {
       id: 1,
+      kind: 'questions',
       title: 'Business',
       blurb: 'Used by every service you bought',
       needed: true,
@@ -39,6 +40,7 @@ const reply = (over: Record<string, unknown> = {}) => ({
     },
     {
       id: 2,
+      kind: 'questions',
       title: 'Who to reach',
       blurb: 'Used by every service you bought',
       needed: true,
@@ -144,7 +146,7 @@ describe('the customer questionnaire screen', () => {
     await open(answered)
     dom.replies.push({ status: 409, body: { error: { code: 'needed_parts', message: 'x' } } })
     await dom.click('Start my agents')
-    expect(dom.host.querySelector('[role=alert]')?.textContent).toBe('Answer the questions marked needed first.')
+    expect(dom.host.querySelector('[role=alert]')?.textContent).toBe('Answer the questions marked needed and choose your accounts first.')
     expect(pushed).toEqual([])
   })
 
@@ -160,5 +162,67 @@ describe('the customer questionnaire screen', () => {
     await dom.mount(<CustomerQuestionnaire brandId={brandId} />, sessionAs('brand_admin'))
     expect(dom.text()).toContain('The questionnaire opens once your payment is confirmed.')
     expect(dom.text()).toContain('Back to your order')
+  })
+
+  describe('part 6, connect accounts', () => {
+    const accountsPart = (over: Record<string, unknown> = {}) => ({
+      id: 6,
+      kind: 'accounts',
+      title: 'Connect accounts',
+      blurb: 'Where your posts and ads go',
+      needed: true,
+      done: false,
+      answered: 0,
+      questions: [],
+      ...over,
+    })
+    const withAccounts = (over: Record<string, unknown> = {}) => {
+      const r = reply()
+      return { ...r, parts: [...r.parts, accountsPart(over)] }
+    }
+    const platforms = (mode: 'gvcc' | null) => ({
+      platforms: [
+        {
+          platform: 'meta',
+          organic: true,
+          paid: true,
+          adCapInr: 20000,
+          link: mode ? { mode, handle: null, url: null, adAccount: null, addedAt: '2026-12-17T10:00:00Z' } : null,
+        },
+      ],
+    })
+
+    it('is a needed part: listed beside the others, with the note naming it', async () => {
+      await open(withAccounts())
+      expect(dom.button('6 Connect accounts')).toBeTruthy()
+      expect(dom.text()).toContain('Parts 1, 2 and 6 are needed before the agents start.')
+      expect(dom.text()).toContain('0 of 3 needed parts done')
+    })
+
+    it('lets the customer pick GVCC’s account inside the questionnaire, and then counts the part as done', async () => {
+      await open(withAccounts())
+      dom.replies.push({ status: 200, body: platforms(null) })
+      await dom.click('6 Connect accounts')
+      expect(dom.text()).toContain('Instagram and Facebook (Meta)')
+      expect(dom.text()).toContain('Not chosen')
+      dom.replies.push({ status: 200, body: { platform: 'meta' } })
+      dom.replies.push({ status: 200, body: platforms('gvcc') })
+      dom.replies.push({ status: 200, body: withAccounts({ done: true, answered: 1 }) })
+      await dom.click('Use GVCC’s account')
+      expect(dom.writes()).toEqual([
+        { url: `/api/v1/brands/${brandId}/accounts/meta`, method: 'PUT', body: { mode: 'gvcc' } },
+      ])
+      expect(dom.text()).toContain('We use GVCC’s Meta account for you')
+      expect(dom.button('6 Connect accounts ✓')).toBeTruthy()
+      expect(dom.text()).toContain('1 of 3 needed parts done')
+    })
+
+    it('keeps Start my agents locked while the accounts are not chosen, even when every question is answered', async () => {
+      const r = withAccounts()
+      for (const part of r.parts)
+        for (const question of part.questions) if (question.needed) question.answer = `${question.key} done`
+      await open(r)
+      expect(dom.button('Start my agents').disabled).toBe(true)
+    })
   })
 })

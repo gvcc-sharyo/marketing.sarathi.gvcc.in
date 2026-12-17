@@ -23,6 +23,14 @@ export interface CustomerPart {
   questions: CustomerQuestion[]
 }
 
+// Part 6 is not questions: it is the customer choosing, for each platform they bought, GVCC's account or their own
+// (docs/mockups/customer-questionnaire.html). It is shown only to a business that bought a platform.
+export const ACCOUNTS_PART = {
+  id: 6,
+  title: 'Connect accounts',
+  blurb: 'Where your posts and ads go',
+} as const
+
 export const CUSTOMER_PARTS: readonly CustomerPart[] = [
   {
     id: 1,

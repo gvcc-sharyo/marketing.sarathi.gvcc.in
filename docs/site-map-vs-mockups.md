@@ -71,3 +71,5 @@ admin-settings: **Missing** (all eight).
 
 index.html, start.html, journey.html, flow.html, design.html, ux-notes.html: the mockup set's own guides.
 
+
+- 2026-12-17: order screens compared on staging with a seeded paid order. Questionnaire part 6 (Connect accounts) built (R225). Still open from that comparison: questionnaire part 7 (Your content), paid amount and parts count under the progress bar, Download invoice, starting screen buttons and spending limits, a Not in your plan row for platforms not bought.
