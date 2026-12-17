@@ -661,6 +661,8 @@ export function SiteHome({ onSignedIn }: { onSignedIn?: () => void } = {}) {
           <nav aria-label="Footer">
             <Link href="/free-check">Free website check</Link>
             <Link href="/refunds">Refunds and stopping</Link>
+            <Link href="/terms">Service terms</Link>
+            <Link href="/privacy">Privacy notice</Link>
             <Link href="/sign-in" onClick={openSignIn}>
               Sign in
             </Link>

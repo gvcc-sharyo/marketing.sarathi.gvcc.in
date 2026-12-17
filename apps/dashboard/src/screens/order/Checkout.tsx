@@ -161,8 +161,9 @@ export function Checkout({ brandId }: { brandId: string }) {
               </div>
             )}
             <label className="small">
-              <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /> I accept the
-              service terms, the privacy notice and the refund rules below.
+              <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /> I accept the{' '}
+              <Link href="/terms">service terms</Link>, the <Link href="/privacy">privacy notice</Link> and the refund
+              rules below.
             </label>
             <div className="proposal">
               <b>
