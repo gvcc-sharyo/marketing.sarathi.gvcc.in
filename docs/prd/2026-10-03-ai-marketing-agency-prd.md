@@ -497,6 +497,7 @@ The verified-facts list stops invented facts. It does not stop the other ways an
 | AI-18 | Maker and checker are separate | No agent approves its own work. Each check is a separate step from the step that produced the item. |
 | AI-19 | Quality scoring | Each content type has a scoring guide covering accuracy, brand voice, clarity, originality, platform fit, call to action and visual quality. The Creative Director agent scores each item, and its scores are compared with the approver's decisions. |
 | AI-21 | Synthetic people | Every video with an AI presenter or cloned voice carries the platform's AI-content label, and a visible "AI presenter" note where the platform has no label. The Legal agent blocks any presenter video without a valid presenter approval, and any cloned likeness without a current consent record (section 15.9). Scripts follow the verified-facts rule like any other copy. |
+| AI-22 | AI video ad is five parts | An AI video ad (the owner's definition) is delivered as five parts, each shown to the customer before the next is made: an AI idea and script; product scenes and supporting visuals; a natural AI voiceover; music, captions and transitions; and a fully edited video ad, ready for social channels in the right sizes. The customer approves the script first, then the price of making the rest (R194). | The customer can read and approve the script before any cost; the finished file plays at the channel's size and length; AI-21 labels apply when a presenter or cloned voice is used. |
 
 ### 15.5 Prompt-injection protection
 

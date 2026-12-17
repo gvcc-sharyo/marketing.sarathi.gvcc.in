@@ -352,6 +352,30 @@ export async function startStack(env: Record<string, string | undefined> = proce
 
   const handlers: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {
     'POST /brand': async (body) => ({ brandId: await addBrand({ db }, String(body.slug)) }),
+    // A business that bought from the storefront: self-serve, with its services working, and a person (already made)
+    // as its admin. What checkout and the owner's Add screen do through the core's own routes.
+    'POST /customer-brand': async (body) => {
+      const brandId = await addBrand({ db }, String(body.slug))
+      await db.admin.query('update app.brand set self_serve = true, name = $2 where id = $1', [
+        brandId,
+        String(body.name ?? body.slug),
+      ])
+      for (const key of (body.services as string[] | undefined) ?? []) {
+        await db.admin.query(
+          `insert into app.brand_service (brand_id, service_key, state, period_start, period_end, monthly_fee_inr_micros)
+           values ($1, $2, 'working', current_date, current_date + 30, 6000000000)`,
+          [brandId, key],
+        )
+      }
+      if (body.adminEmail) {
+        await db.admin.query(
+          `insert into app.membership (brand_id, user_id, role)
+           select $1, id, 'brand_admin' from auth."user" where email = $2`,
+          [brandId, String(body.adminEmail).toLowerCase()],
+        )
+      }
+      return { brandId }
+    },
     'POST /user': async (raw) => {
       const body = userBody.parse(raw)
       const id = await addUser(seed, { ...body, password: PASSWORD })
