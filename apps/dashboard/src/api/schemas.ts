@@ -217,6 +217,14 @@ export const brandSummary = z.strictObject({
   selfServe: z.boolean(),
 })
 
+// POST /brands: a business added by the platform owner for a customer who buys from the storefront.
+export const brandCreatedReply = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+  slug: z.string(),
+  selfServe: z.boolean(),
+})
+
 export const brandsReply = z.strictObject({ brands: z.array(brandSummary) })
 
 export const brandReply = z.strictObject({

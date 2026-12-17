@@ -205,9 +205,14 @@ export function AllBrandsScreen({ single }: { single: boolean }) {
           <p>Each brand’s figures for this month. Open a brand for its home, inbox and settings.</p>
         </div>
         {session.platformOwner ? (
-          <Link className="btn primary" href="/check-website">
-            Check a website
-          </Link>
+          <div className="row wrap">
+            <Link className="btn" href="/brands/new">
+              Add a customer business
+            </Link>
+            <Link className="btn primary" href="/check-website">
+              Check a website
+            </Link>
+          </div>
         ) : null}
       </div>
       {loaded.data.length === 0 ? (
