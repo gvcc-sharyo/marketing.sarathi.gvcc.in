@@ -2767,6 +2767,8 @@ table.t tbody tr:hover td {
 .page .opt ul {
   margin-left: 28px;
   gap: 6px;
+  list-style: none;
+  padding-left: 0;
 }
 .page .opt ul li {
   position: relative;
