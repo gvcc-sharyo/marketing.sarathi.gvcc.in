@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import { reportListReply } from '../api/schemas'
 import { useLoad } from '../api/use-load'
 import { Empty } from '../frame/Empty'
+import { useFrame } from '../frame/frame-context'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
 import { ReportForm } from './CheckWebsite'
@@ -17,6 +18,8 @@ import { NO_REPORTS, changeWords } from './report-words'
 export function SearchReportsScreen({ brandId }: { brandId: string }) {
   const router = useRouter()
   const { session } = useShell()
+  // A customer of a self-serve business reads reports; only the platform owner runs them.
+  const customer = useFrame().brand?.selfServe === true && !session.platformOwner
   const loaded = useLoad(() => api(reportListReply, 'GET', `/brands/${brandId}/reports`), brandId)
   const [form, setForm] = useState(false)
 
@@ -24,7 +27,7 @@ export function SearchReportsScreen({ brandId }: { brandId: string }) {
     <main id="content" className="page">
       <div className="page-head">
         <div>
-          <h1>Search</h1>
+          <h1>{customer ? 'Reports' : 'Search'}</h1>
           <p>How findable the site is: its pages, and what an AI assistant says when buyers ask about it.</p>
         </div>
         {session.platformOwner ? (
@@ -44,7 +47,9 @@ export function SearchReportsScreen({ brandId }: { brandId: string }) {
       ) : loaded.state === 'loading' ? (
         <p className="muted">Loading…</p>
       ) : loaded.data.reports.length === 0 ? (
-        <Empty title="No report yet">{NO_REPORTS}</Empty>
+        <Empty title="No report yet">
+          {customer ? 'Your website report appears here once your first check has run.' : NO_REPORTS}
+        </Empty>
       ) : (
         <div className="panel">
           <ul className="list">
