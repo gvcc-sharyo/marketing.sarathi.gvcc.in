@@ -13,6 +13,7 @@ describe('content and approval tables', () => {
   it('has every application table: tenancy, content, approval, knowledge and evaluation', async () => {
     const result = await db.admin.query("select tablename from pg_tables where schemaname = 'app' order by 1")
     expect(result.rows.map((r) => r.tablename)).toEqual([
+      'account_link',
       'agent_definition_version',
       'agent_question',
       'alert',
