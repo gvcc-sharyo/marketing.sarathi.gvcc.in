@@ -14,8 +14,11 @@ import { apiRouting } from './api-routing'
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
 ]
+// The browser's payment feature is off everywhere except the pay screen, where Razorpay's own form may use it.
+const NO_PAYMENT = 'camera=(), microphone=(), geolocation=(), payment=()'
+const RAZORPAY_PAYMENT = 'camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com")'
+const PAY_SCREEN = 'b/:brand/order/pay'
 
 export default function config(phase: string): NextConfig {
   const { core } = apiRouting(phase, process.env)
@@ -32,6 +35,11 @@ export default function config(phase: string): NextConfig {
     async headers() {
       return [
         { source: '/:path*', headers: securityHeaders },
+        {
+          source: '/:path((?!b/[^/]+/order/pay$).*)',
+          headers: [{ key: 'Permissions-Policy', value: NO_PAYMENT }],
+        },
+        { source: `/${PAY_SCREEN}`, headers: [{ key: 'Permissions-Policy', value: RAZORPAY_PAYMENT }] },
         {
           source: '/:path((?!reset-password|accept-invite|invite).*)',
           headers: [{ key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }],

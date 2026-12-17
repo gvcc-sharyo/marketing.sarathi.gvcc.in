@@ -17,15 +17,15 @@ The shell (side menu, top bar, fonts, colours, buttons, tables, tags) is aligned
 | 2 | free-check.html (free website check, no account) | `/check-website` is staff-only | Missing |
 | 3 | billing.html (create an account) | none (sign-up is by invitation only) | Missing |
 | 4 | enrol.html (second step) | `/enrol` | Built (off on staging) |
-| 5 | shop.html (choose services) | none | Missing |
-| 6 | campaign-setup.html | none | Missing |
-| 7 | content-source.html | none | Missing |
-| 8 | checkout.html | none (needs the Razorpay keys) | Missing |
-| 9 | welcome.html (payment confirmed) | none | Missing |
+| 5 | shop.html (choose services) | `/b/x/order` | Built (not yet compared by screenshot) |
+| 6 | campaign-setup.html | `/b/x/order/platforms` | Built (not yet compared by screenshot) |
+| 7 | content-source.html | `/b/x/order/content` | Built (not yet compared by screenshot) |
+| 8 | checkout.html | `/b/x/order/pay` (Razorpay test mode; a stand-in button on a staging address with no keys) | Built (not yet compared by screenshot) |
+| 9 | welcome.html (payment confirmed) | `/b/x/order/welcome?order=…` | Built (not yet compared by screenshot) |
 | 10 | customer-questionnaire.html | `/b/x/onboarding/questionnaire` (owner-run) | Built |
 | 11 | c-connect.html (connect accounts) | none | Missing |
 | 12 | c-content.html | `/b/x/content`, `/b/x/photos` | Built |
-| 13 | starting.html (agents starting) | none | Missing |
+| 13 | starting.html (agents starting) | `/b/x/order/starting` (real service states) | Built (not yet compared by screenshot) |
 | 14 | sign-in.html | `/sign-in` | Aligned |
 | 15 | sign-in-verify.html | `/sign-in/verify` | Built (off on staging) |
 | 16 | customer-home.html | `/b/x` for a customer | Aligned |
