@@ -9,12 +9,20 @@ import { roleIn } from '../api/session'
 import { keepIfSame } from '../api/same-data'
 import { useLoad } from '../api/use-load'
 import { FrameContext } from './frame-context'
+import { BusinessPicker } from './BusinessPicker'
 import { hasSwitcher, switcherBrands } from './gating'
 import { LoadError } from './LoadError'
 import { SideMenu } from './SideMenu'
 import { useShell } from './shell-context'
 import { StatusBanner } from './StatusBanner'
 import { TopBar } from './TopBar'
+
+const ROLE_WORDS: Record<string, string> = {
+  brand_admin: 'Brand admin',
+  approver: 'Approver',
+  sales_contact: 'Sales contact',
+  viewer: 'Viewer',
+}
 
 const frameData = async (brandId: string, needsBrands: boolean) => {
   const [brand, status, brands] = await Promise.all([
@@ -95,20 +103,35 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
         kind={brand.kind}
         selfServe={brand.selfServe}
         current={pathname}
+        picker={
+          <BusinessPicker
+            currentId={brandId}
+            currentName={brand.name}
+            brands={switcherBrands(session, brands)}
+            label={session.platformOwner ? 'Brand' : 'Your business'}
+            allLabel={session.platformOwner ? 'All brands' : 'All businesses'}
+            onSwitch={(target) =>
+              router.push(target ? `/b/${target}` : session.platformOwner ? '/brands' : '/businesses')
+            }
+          />
+        }
+        foot={{
+          name: session.user.name,
+          role:
+            role === 'owner'
+              ? 'Platform owner'
+              : brand.selfServe
+                ? 'Customer'
+                : (ROLE_WORDS[role] ?? 'Member'),
+        }}
       />
       <div className="col">
         <TopBar
           brandId={brandId}
           brandName={brand.name}
           userName={session.user.name}
-          brands={switcherBrands(session, brands)}
           canStop={live.canStop}
           selfServe={brand.selfServe && role !== 'owner'}
-          allLabel={session.platformOwner ? 'All brands' : 'All businesses'}
-          switcherLabel={session.platformOwner ? 'Brand' : 'Business'}
-          onSwitch={(target) =>
-            router.push(target ? `/b/${target}` : session.platformOwner ? '/brands' : '/businesses')
-          }
           onSignOut={() =>
             void signOut().then(
               () => router.push('/sign-in'),

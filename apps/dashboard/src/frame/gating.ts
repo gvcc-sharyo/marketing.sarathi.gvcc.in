@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 import type { overdueAllReply } from '../api/schemas'
-import type { BrandSummary } from './BrandSwitcher'
+import type { BrandSummary } from './BusinessPicker'
 
 export type OverdueAll = z.infer<typeof overdueAllReply>
 export type OverdueBrand = OverdueAll['brands'][number]

@@ -10,13 +10,17 @@ import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
 import { afterWrite, readAfterWrite } from './after-write'
 import { CodeForm, codeFailure } from './CodeForm'
+import { ROLES, rosterCounts, type Role } from './agency-roster'
 import { customerAgent } from './customer-agent-words'
 import { formatRupees } from './customer-words'
 import { formatTime } from './format'
 
-interface Group {
+// One row a customer sees: an agent by the name of its role. 'live' is an AI agent with a live version, 'waiting' an AI
+// role with none yet, 'built_in' a role the platform does in code, 'coming' a role nobody has built yet.
+export interface Group {
   name: string
   does: string
+  kind: 'live' | 'waiting' | 'built_in' | 'coming'
   targets: string[]
   running: boolean
   paused: boolean
@@ -33,30 +37,42 @@ const load = async (brandId: string) => {
 }
 type Data = Awaited<ReturnType<typeof load>>
 
-// One row per agent a customer knows by name; the agents behind one name are paused and resumed together.
+// Every role of the agency, one row each, in three blocks: working for the customer, built into the platform, and
+// coming soon. The agents behind one role are paused and resumed together. An agent no role claims yet still shows.
 export function groupAgents(data: Data): { groups: Group[]; stopped: boolean } {
   const stopped = data.switches.some((s) => s.scope === 'brand')
   const pausedTargets = new Set(data.switches.filter((s) => s.scope === 'agent').map((s) => s.target))
-  const byName = new Map<string, Group>()
-  for (const item of data.agents) {
-    const known = customerAgent(item.agent)
-    if (!known) continue
-    const group = byName.get(known.name) ?? {
-      name: known.name,
-      does: known.does,
-      targets: [],
-      running: false,
-      paused: false,
-      inrMicros: 0n,
-    }
-    group.targets.push(item.agent)
-    group.running ||= item.state === 'running'
-    group.paused ||= pausedTargets.has(item.agent)
-    group.inrMicros += BigInt(item.costThisMonth.inrMicros)
-    byName.set(known.name, group)
-  }
-  return { groups: [...byName.values()].sort((a, b) => a.name.localeCompare(b.name)), stopped }
+  const claimed = new Set(ROLES.flatMap((r) => r.agents))
+  const rowOf = (name: string, does: string, kind: Group['kind'], mine: Data['agents']): Group => ({
+    name,
+    does,
+    kind,
+    targets: mine.map((a) => a.agent),
+    running: mine.some((a) => a.state === 'running'),
+    paused: mine.some((a) => pausedTargets.has(a.agent)),
+    inrMicros: mine.reduce((sum, a) => sum + BigInt(a.costThisMonth.inrMicros), 0n),
+  })
+  const rows: Group[] = ROLES.map((role: Role) => {
+    if (role.status === 'planned') return rowOf(role.customerName, role.does, 'coming', [])
+    if (role.status === 'platform') return rowOf(role.customerName, role.does, 'built_in', [])
+    const mine = data.agents.filter((a) => role.agents.includes(a.agent))
+    return rowOf(role.customerName, role.does, mine.length > 0 ? 'live' : 'waiting', mine)
+  })
+  const extras = data.agents
+    .filter((a) => a.agent !== 'summary' && !claimed.has(a.agent))
+    .map((a) => {
+      const known = customerAgent(a.agent)
+      return rowOf(known?.name ?? a.agent, known?.does ?? '', 'live', [a])
+    })
+  const order = { live: 0, waiting: 1, built_in: 2, coming: 3 } as const
+  return { groups: [...extras, ...rows].sort((a, b) => order[a.kind] - order[b.kind]), stopped }
 }
+
+const BLOCKS: Array<{ title: string; kinds: Group['kind'][] }> = [
+  { title: 'Working for you', kinds: ['live', 'waiting'] },
+  { title: 'Built into your plan', kinds: ['built_in'] },
+  { title: 'Coming soon', kinds: ['coming'] },
+]
 
 type Action = { kind: 'pause' | 'resume'; group: Group } | { kind: 'stop' | 'start' }
 
@@ -155,6 +171,7 @@ export function CustomerAgents({ brandId }: { brandId: string }) {
     .filter((r) => r.known !== null)
     .slice(0, 8)
   const total = groups.reduce((sum, g) => sum + g.inrMicros, 0n)
+  const counts = rosterCounts()
 
   return (
     <main id="content" className="page">
@@ -188,55 +205,100 @@ export function CustomerAgents({ brandId }: { brandId: string }) {
         </p>
       ) : null}
 
-      {groups.length === 0 ? (
-        <Empty title="No agents are working for you yet.">
-          They appear here as soon as your first service starts.
-        </Empty>
-      ) : (
-        <div className="panel">
-          <ul className="list">
-            {groups.map((group) => {
-              const state =
-                stopped || group.paused ? 'Paused by you' : group.running ? 'Working' : 'Waiting for work'
+      <div className="panel">
+        <p className="small sub" style={{ padding: '14px 20px 12px' }}>
+          {`${ROLES.length} roles in your agency: ${counts.ai} AI agents, ${counts.platform} built into the platform, ${counts.planned} coming soon.`}
+        </p>
+        <div style={{ overflowX: 'auto' }}>
+          <table className="t cards-sm">
+            <thead>
+              <tr>
+                <th>Agent</th>
+                <th>What it does</th>
+                <th>State</th>
+                <th className="num">Work this month</th>
+                <th>
+                  <span className="sr-only">Pause or resume</span>
+                </th>
+              </tr>
+            </thead>
+            {BLOCKS.map((block) => {
+              const rows = groups.filter((g) => block.kinds.includes(g.kind))
+              if (rows.length === 0) return null
               return (
-                <li key={group.name} className="wrap-row">
-                  <div className="grow">
-                    <b>{group.name}</b>
-                    <div className="muted small">{group.does}</div>
-                  </div>
-                  <span className="muted small">{formatRupees(group.inrMicros.toString())}</span>
-                  <span
-                    className={`tag ${state === 'Working' ? 'ok' : state === 'Paused by you' ? 'danger' : ''}`}
-                  >
-                    {state}
-                  </span>
-                  {stopped ? null : group.paused ? (
-                    <button
-                      className="btn sm"
-                      type="button"
-                      onClick={() => setAction({ kind: 'resume', group })}
-                    >
-                      Resume
-                    </button>
-                  ) : (
-                    <button
-                      className="btn sm"
-                      type="button"
-                      onClick={() => setAction({ kind: 'pause', group })}
-                    >
-                      Pause
-                    </button>
-                  )}
-                </li>
+                <tbody key={block.title}>
+                  <tr className="block-head">
+                    <th colSpan={5}>{block.title}</th>
+                  </tr>
+                  {rows.map((group) => {
+                    const state =
+                      stopped || group.paused
+                        ? 'Paused by you'
+                        : group.running
+                          ? 'Working'
+                          : 'Waiting for work'
+                    return (
+                      <tr key={group.name} className={group.kind === 'coming' ? 'paused' : undefined}>
+                        <td>
+                          <b>{group.name}</b>
+                        </td>
+                        <td>{group.does}</td>
+                        <td>
+                          {group.kind === 'live' ? (
+                            <span className="st">
+                              <span
+                                className={`dot ${state === 'Working' ? 'on' : state === 'Paused by you' ? 'wait' : 'off'}`}
+                              />
+                              {state}
+                            </span>
+                          ) : group.kind === 'waiting' ? (
+                            <span className="tag plain">Not started yet</span>
+                          ) : group.kind === 'built_in' ? (
+                            <span className="tag info">Built in</span>
+                          ) : (
+                            <span className="tag plain">Coming soon</span>
+                          )}
+                        </td>
+                        <td className="num nowrap">
+                          {group.kind === 'live' ? formatRupees(group.inrMicros.toString()) : ''}
+                        </td>
+                        <td className="nowrap">
+                          {group.kind !== 'live' || stopped ? null : group.paused ? (
+                            <button
+                              className="btn sm"
+                              type="button"
+                              onClick={() => setAction({ kind: 'resume', group })}
+                            >
+                              Resume
+                            </button>
+                          ) : (
+                            <button
+                              className="btn sm"
+                              type="button"
+                              onClick={() => setAction({ kind: 'pause', group })}
+                            >
+                              Pause
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
               )
             })}
-          </ul>
-          <p className="muted small pad">
-            All agents this month: {formatRupees(total.toString())}. Included in your fee, never charged
-            again.
-          </p>
+            <tfoot>
+              <tr>
+                <td colSpan={3} className="strong" style={{ padding: '12px 16px' }}>
+                  All agents this month. Included in your fee, never charged again.
+                </td>
+                <td className="num strong">{formatRupees(total.toString())}</td>
+                <td />
+              </tr>
+            </tfoot>
+          </table>
         </div>
-      )}
+      </div>
 
       {action?.kind === 'pause' ? (
         <CodeForm
@@ -313,28 +375,51 @@ export function CustomerAgents({ brandId }: { brandId: string }) {
         />
       ) : null}
 
-      <section className="sec" aria-labelledby="h-recent">
-        <div className="sec-head">
-          <h2 id="h-recent">What happened recently</h2>
-          <p>Newest first.</p>
-        </div>
-        {recent.length === 0 ? (
-          <Empty title="Nothing yet.">Your agents’ work appears here as it happens.</Empty>
-        ) : (
-          <div className="panel">
-            <ul className="list">
-              {recent.map(({ run: r, known }) => (
-                <li key={r.id}>
-                  <div>
-                    <b>{known?.name}</b> {RUN_WORDS[r.state] ?? r.state}
-                    <div className="muted small">{formatTime(r.startedAt)}</div>
-                  </div>
-                </li>
-              ))}
-            </ul>
+      <div className="cols" style={{ marginTop: 26 }}>
+        <section aria-labelledby="h-recent">
+          <div className="sec-head">
+            <h2 id="h-recent">What happened recently</h2>
+            <p>Newest first.</p>
           </div>
-        )}
-      </section>
+          {recent.length === 0 ? (
+            <Empty title="Nothing yet.">Your agents’ work appears here as it happens.</Empty>
+          ) : (
+            <div className="panel">
+              <ul className="list">
+                {recent.map(({ run: r, known }) => (
+                  <li key={r.id}>
+                    <div>
+                      <b>{known?.name}</b> {RUN_WORDS[r.state] ?? r.state}
+                      <div className="muted small">{formatTime(r.startedAt)}</div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+        <aside aria-labelledby="h-free">
+          <div className="sec-head">
+            <h2 id="h-free">What agents do without asking</h2>
+          </div>
+          <div className="panel pad stack">
+            <ul className="list" style={{ margin: '-6px 0' }}>
+              <li>
+                <span>
+                  <b>Without asking:</b> read your website, plan, research, write drafts, and check
+                  everything.
+                </span>
+              </li>
+              <li>
+                <span>
+                  <b>Only after your yes:</b> every post. Nothing goes out without your approval.
+                </span>
+              </li>
+            </ul>
+            <p className="small sub">This cannot be turned off.</p>
+          </div>
+        </aside>
+      </div>
     </main>
   )
 }

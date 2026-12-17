@@ -68,7 +68,7 @@ describe('the customer home', () => {
     expect(text).toContain('3')
     expect(text).toContain('Agents working now')
     expect(text).toContain('₹83')
-    expect(text).toContain('included in your fee')
+    expect(text).toContain('Included in your fee')
     expect(text).toContain('Your services')
     expect(text).toContain('SEO')
     expect(text).toContain('Working')

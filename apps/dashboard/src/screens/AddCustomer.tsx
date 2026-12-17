@@ -203,7 +203,9 @@ export function AddCustomer() {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
           />
-          <span className="hint">They are invited as the business’s admin and sign in with their own account.</span>
+          <span className="hint">
+            They are invited as the business’s admin and sign in with their own account.
+          </span>
         </div>
         {error ? (
           <p className="errtext" role="alert">

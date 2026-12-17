@@ -74,10 +74,13 @@ beforeEach(() => dom.start())
 afterEach(() => dom.stop())
 
 describe('the agents, named for a customer', () => {
-  it('hides the helper agent and merges the three website agents into one', () => {
+  it('hides the helper agent and names each agent by the role it does', () => {
     expect(customerAgent('summary')).toBeNull()
-    expect(customerAgent('report_probe')?.name).toBe('Website checker')
-    expect(customerAgent('report_explain')?.name).toBe('Website checker')
+    expect(customerAgent('report_probe')?.name).toBe('SEO Specialist')
+    expect(customerAgent('report_explain')?.name).toBe('SEO Specialist')
+    expect(customerAgent('research')?.name).toBe('Market Research')
+    expect(customerAgent('questionnaire')?.name).toBe('Market Research')
+    expect(customerAgent('facts_rules')?.name).toBe('Compliance and Legal')
     expect(customerAgent('copywriter')?.name).toBe('Copywriter')
     expect(customerAgent('some_new_agent')?.name).toBe('Some new agent')
   })
@@ -96,8 +99,8 @@ describe('the customer agents screen', () => {
     await mount()
     const text = dom.text()
     expect(text).toContain('Copywriter')
-    expect(text).toContain('Market researcher')
-    expect(text.match(/Website checker/g)).toHaveLength(1)
+    expect(text).toContain('Market Research')
+    expect(text.match(/SEO Specialist/g)).toHaveLength(1)
     expect(text).not.toContain('Summary')
     expect(text).toContain('Working')
     expect(text).toContain('₹115')
@@ -107,9 +110,31 @@ describe('the customer agents screen', () => {
     expect(text).toContain('What happened recently')
   })
 
+  it('shows the whole agency: AI agents, what the platform does itself, and what is not built yet', async () => {
+    await mount()
+    const text = dom.text()
+    expect(text).toContain('22 roles in your agency: 6 AI agents, 8 built into the platform, 8 coming soon.')
+    expect(text).toContain('Working for you')
+    expect(text).toContain('Built into your plan')
+    expect(text).toContain('Coming soon')
+    for (const name of [
+      'Agency Head',
+      'Photographer',
+      'Performance Marketing',
+      'Email Marketing',
+      'Web Developer',
+    ]) {
+      expect(text).toContain(name)
+    }
+    // an AI role with no live version yet is shown as not started, never as working
+    expect(text).toContain('Not started yet')
+    // only the roles with a live agent can be paused: three here
+    expect(dom.buttons('Pause')).toHaveLength(3)
+  })
+
   it('pauses one agent with the person’s own code, then reads the screen again', async () => {
     await mount()
-    await dom.click('Pause', 0)
+    await dom.click('Pause', 1)
     expect(dom.text()).toContain('Pause the Copywriter')
     dom.type('agent-code-code', '123456')
     dom.replies.push(
@@ -134,7 +159,7 @@ describe('the customer agents screen', () => {
       { status: 200, body: setReply('agent', 'report_probe') },
       { status: 200, body: setReply('agent', 'report_questions') },
     )
-    await dom.submit('Pause the Website checker')
+    await dom.submit('Pause the SEO Specialist')
     const posts = dom.calls.filter((c) => c.method === 'POST').map((c) => c.body)
     expect(posts).toEqual([
       { scope: 'agent', target: 'report_explain', code: '654321' },
@@ -171,7 +196,7 @@ describe('the customer agents screen', () => {
 
   it('says a wrong code is wrong, in plain words', async () => {
     await mount()
-    await dom.click('Pause', 0)
+    await dom.click('Pause', 1)
     dom.type('agent-code-code', '000000')
     dom.replies.push({ status: 403, body: { error: { code: 'second_factor_invalid', message: 'x' } } })
     await dom.submit('Pause the Copywriter')

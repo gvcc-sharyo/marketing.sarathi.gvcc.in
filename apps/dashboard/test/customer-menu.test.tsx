@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { BrandSwitcher } from '../src/frame/BrandSwitcher'
 import { SideMenu, menuFor } from '../src/frame/SideMenu'
 import { switcherBrands } from '../src/frame/gating'
 import { StopButton } from '../src/frame/StopButton'
@@ -72,21 +71,6 @@ describe('who gets the business switcher', () => {
     expect(switcherBrands(memberOf(2), brands)).toEqual(brands)
     expect(switcherBrands(memberOf(1), brands)).toBeNull()
     expect(switcherBrands({ platformOwner: true, memberships: [] }, brands)).toEqual(brands)
-  })
-
-  it('names its "all" choice for what the person has', () => {
-    const html = renderToStaticMarkup(
-      <BrandSwitcher
-        currentId="b1"
-        brands={brands}
-        onSwitch={() => {}}
-        allLabel="All businesses"
-        label="Business"
-      />,
-    )
-    expect(html).toContain('All businesses')
-    expect(html).toContain('Greenleaf Café')
-    expect(html).toMatch(/<select[^>]*aria-label="Business"/)
   })
 })
 

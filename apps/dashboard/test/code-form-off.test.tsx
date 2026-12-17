@@ -19,7 +19,10 @@ const form = (onSubmit: (code: string) => void) => (
 describe('the code form', () => {
   it('asks for the six digits and waits for them when the second factor is on', async () => {
     const sent: string[] = []
-    await dom.mount(form((c) => sent.push(c)), sessionAs('brand_admin'))
+    await dom.mount(
+      form((c) => sent.push(c)),
+      sessionAs('brand_admin'),
+    )
     expect(dom.button('Go').disabled).toBe(true)
     dom.type('x-code', '123456')
     await dom.submit('Go')
@@ -29,7 +32,10 @@ describe('the code form', () => {
   it('hides the code field and sends a placeholder when staging has the second factor off', async () => {
     const sent: string[] = []
     const session = { ...sessionAs('brand_admin'), secondFactorOff: true }
-    await dom.mount(form((c) => sent.push(c)), session)
+    await dom.mount(
+      form((c) => sent.push(c)),
+      session,
+    )
     expect(dom.button('Go').disabled).toBe(false)
     expect(dom.field('x-code')?.closest('.field')?.hasAttribute('hidden')).toBe(true)
     await dom.submit('Go')

@@ -46,7 +46,7 @@ describe('the spending screen', () => {
     expect(text).toContain('Copywriter')
     expect(text).toContain('₹1,162')
     // report_probe + report_explain = 415 + 166 = 581
-    expect(text).toContain('Website checker')
+    expect(text).toContain('SEO Specialist')
     expect(text).toContain('₹581')
     expect(text).not.toContain('₹1,328')
     expect(text).toContain('AI tools')

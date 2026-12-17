@@ -16,6 +16,17 @@ const STATE_WORDS = {
   ended: 'Ended',
 } as const
 
+const STATE_TAG = { working: 'info', setting_up: 'plain', paused: 'warn', ended: 'plain' } as const
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+// 2026-12-17 as 17 Dec; anything else as it came.
+function shortDay(iso: string): string {
+  const match = /^\d{4}-(\d{2})-(\d{2})/.exec(iso)
+  const month = match ? MONTHS[Number(match[1]) - 1] : undefined
+  return match && month ? `${Number(match[2])} ${month}` : iso
+}
+
 function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || name
 }
@@ -46,29 +57,33 @@ export function CustomerHome({ brandId }: { brandId: string }) {
       ) : null}
       {loaded.state === 'ready' ? (
         <>
-          <section className="tiles" aria-label="At a glance">
+          <div className="grid3" style={{ marginBottom: 22 }}>
             {loaded.data.home.waiting ? (
-              <div className="tile">
-                <span className="muted small">Waiting for you</span>
-                <b className="big">{loaded.data.home.waiting.awaitingApproval}</b>
-                <Link href={`/b/${brandId}/inbox`}>Open approvals</Link>
+              <div className="panel pad">
+                <div className="small sub">Waiting for you</div>
+                <div>{loaded.data.home.waiting.awaitingApproval}</div>
+                <div className="small sub">
+                  <Link href={`/b/${brandId}/inbox`}>Open approvals</Link>
+                </div>
               </div>
             ) : null}
             {loaded.data.home.progress ? (
-              <div className="tile">
-                <span className="muted small">Agents working now</span>
-                <b className="big">{loaded.data.home.progress.jobs.running}</b>
-                <Link href={`/b/${brandId}/agents`}>See what each one is doing</Link>
+              <div className="panel pad">
+                <div className="small sub">Agents working now</div>
+                <div>{loaded.data.home.progress.jobs.running}</div>
+                <div className="small sub">
+                  <Link href={`/b/${brandId}/agents`}>See what each one is doing</Link>
+                </div>
               </div>
             ) : null}
             {loaded.data.home.results ? (
-              <div className="tile">
-                <span className="muted small">Agent work this month</span>
-                <b className="big">{formatRupees(loaded.data.home.results.costThisMonth.inrMicros)}</b>
-                <span className="muted small">included in your fee</span>
+              <div className="panel pad">
+                <div className="small sub">Agent work this month</div>
+                <div>{formatRupees(loaded.data.home.results.costThisMonth.inrMicros)}</div>
+                <div className="small sub">Included in your fee</div>
               </div>
             ) : null}
-          </section>
+          </div>
 
           {loaded.data.home.waiting && loaded.data.home.waiting.awaitingApproval > 0 ? (
             <section className="sec" aria-labelledby="h-needs">
@@ -89,33 +104,37 @@ export function CustomerHome({ brandId }: { brandId: string }) {
                 When you order a service it appears here, with what its agents are doing.
               </Empty>
             ) : (
-              <div className="panel">
-                <ul className="list">
-                  {loaded.data.services.map((service) => {
-                    const state = service.paused ? 'paused' : service.state
-                    return (
-                      <li key={service.key} className="wrap-row">
-                        <div className="grow">
-                          <b>{service.name}</b>
-                          <div className="muted small">{service.plain}</div>
-                          {service.periodStart && service.periodEnd ? (
-                            <div className="muted small">
-                              {service.monthlyFeeInrMicros
-                                ? `Monthly fee ${formatRupees(service.monthlyFeeInrMicros)}, `
-                                : ''}
-                              {service.periodStart} to {service.periodEnd}
-                            </div>
-                          ) : null}
+              <div className="grid2">
+                {loaded.data.services.map((service) => {
+                  const state = service.paused ? 'paused' : service.state
+                  return (
+                    <article key={service.key} className="panel pad stack">
+                      <div className="row wrap" style={{ gap: 10, justifyContent: 'space-between' }}>
+                        <h3 style={{ fontSize: 18 }}>{service.name}</h3>
+                        <span className={`tag ${STATE_TAG[state]}`}>{STATE_WORDS[state]}</span>
+                      </div>
+                      <p className="small sub">{service.plain}</p>
+                      {service.periodStart && service.periodEnd ? (
+                        <div className="row" style={{ justifyContent: 'space-between' }}>
+                          <span className="small sub">Monthly fee</span>
+                          <span className="small">
+                            {service.monthlyFeeInrMicros ? (
+                              <>
+                                <b>{formatRupees(service.monthlyFeeInrMicros)}</b> paid for{' '}
+                              </>
+                            ) : null}
+                            {shortDay(service.periodStart)} to {shortDay(service.periodEnd)}
+                          </span>
                         </div>
-                        <span
-                          className={`tag ${state === 'working' ? 'ok' : state === 'paused' ? 'danger' : ''}`}
-                        >
-                          {STATE_WORDS[state]}
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
+                      ) : null}
+                      <div className="row wrap" style={{ gap: 8 }}>
+                        <Link className="btn sm" href={`/b/${brandId}/agents`}>
+                          See what is happening
+                        </Link>
+                      </div>
+                    </article>
+                  )
+                })}
               </div>
             )}
           </section>

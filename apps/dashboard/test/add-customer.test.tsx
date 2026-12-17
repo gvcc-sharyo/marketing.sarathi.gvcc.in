@@ -58,7 +58,10 @@ describe('add a customer business', () => {
       ['seo', 'working'],
       ['linkedin', 'working'],
     ])
-    expect(invite).toMatchObject({ method: 'POST', url: expect.stringContaining(`/brands/${brandId}/users/invites`) })
+    expect(invite).toMatchObject({
+      method: 'POST',
+      url: expect.stringContaining(`/brands/${brandId}/users/invites`),
+    })
     expect(invite!.body).toEqual({ email: 'owner@greenleaf.test', role: 'brand_admin' })
     expect(dom.text()).toContain('Invite sent to owner@greenleaf.test')
   })
@@ -73,8 +76,9 @@ describe('add a customer business', () => {
       { status: 200, body: invited },
     )
     await dom.submit('Add the business')
-    const services = (dom.calls[1]!.body as { services: Array<{ key: string; monthlyFeeInrMicros?: string }> })
-      .services
+    const services = (
+      dom.calls[1]!.body as { services: Array<{ key: string; monthlyFeeInrMicros?: string }> }
+    ).services
     expect(services.find((s) => s.key === 'seo')?.monthlyFeeInrMicros).toBe('6000000000')
     expect(services.find((s) => s.key === 'linkedin')?.monthlyFeeInrMicros).toBeUndefined()
   })
