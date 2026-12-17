@@ -4,7 +4,7 @@ import type { RouteTable } from '../access/routes.ts'
 import { acceptInvite, acceptInviteSignedIn, lookupInvite } from '../auth/invites.ts'
 import { attemptKey, type AttemptLimiter } from '../auth/limiter.ts'
 import type { Auth } from '../auth/options.ts'
-import { PASSWORD_MAX, PASSWORD_MIN } from '../auth/policy.ts'
+import { PASSWORD_MAX } from '../auth/policy.ts'
 import { principalOf } from '../auth/session.ts'
 import { AppError } from '../errors.ts'
 import type { AuditSink } from '../ports.ts'
@@ -12,11 +12,12 @@ import { inputOf, validate } from '../validate.ts'
 
 const token = z.string().min(20).max(200)
 const lookupBody = z.strictObject({ token })
-const acceptBody = z.strictObject({
-  token,
-  name: z.string().trim().min(1).max(100),
-  password: z.string().min(PASSWORD_MIN).max(PASSWORD_MAX),
-})
+const acceptBody = (passwordMin: number) =>
+  z.strictObject({
+    token,
+    name: z.string().trim().min(1).max(100),
+    password: z.string().min(passwordMin).max(PASSWORD_MAX),
+  })
 
 // Public: the person has no session yet. The origin check in the request guard still applies.
 export function registerInviteRoutes(
@@ -26,8 +27,10 @@ export function registerInviteRoutes(
     pool: Pool
     limiter: AttemptLimiter
     audit: AuditSink
+    passwordMin: number
   },
 ): void {
+  const acceptSchema = acceptBody(deps.passwordMin)
   table.add({
     method: 'post',
     path: '/invites/lookup',
@@ -65,9 +68,9 @@ export function registerInviteRoutes(
     access: { kind: 'public' },
     summary: 'Accept an invite: make the account and the membership',
     handlers: [
-      validate({ body: acceptBody }),
+      validate({ body: acceptSchema }),
       async (req, res) => {
-        const { body } = inputOf<{ body: z.infer<typeof acceptBody> }>(res)
+        const { body } = inputOf<{ body: z.infer<typeof acceptSchema> }>(res)
         const key = attemptKey('/invites/accept', req.ip ?? 'unknown')
         if (deps.limiter.check(key) > 0) {
           await deps.audit.record({

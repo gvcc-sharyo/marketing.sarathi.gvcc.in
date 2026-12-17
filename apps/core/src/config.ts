@@ -18,6 +18,8 @@ const schema = z.object({
   ATTEMPT_TOKEN_SECRET: z.string().min(32),
   TRIGGER_SECRET: z.string().min(32),
   QUEUE_BACKLOG_LIMIT: z.coerce.number().int().positive().default(2000),
+  // The shortest password accepted. 12 unless a deployment lowers it (the owner's choice for staging); never below 4.
+  PASSWORD_MIN_LENGTH: z.coerce.number().int().min(4).max(128).default(12),
   // The most one website report may spend, in US dollars (the worker stops asking when the next call could pass it).
   REPORT_COST_CEILING_USD: z.coerce.number().min(0.05).max(20).default(1),
   PUBLIC_ORIGIN: z.url(),
@@ -83,6 +85,8 @@ export interface Config {
   attemptTokenSecret: string
   triggerSecret: string
   queueBacklogLimit: number
+  // Absent in a hand-built config (tests): PASSWORD_MIN then applies.
+  passwordMinLength?: number
   reportCostCeilingUsd?: number
   publicOrigin: string
   n8nHeartbeatExpected: boolean
@@ -154,6 +158,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     attemptTokenSecret: value.ATTEMPT_TOKEN_SECRET,
     triggerSecret: value.TRIGGER_SECRET,
     queueBacklogLimit: value.QUEUE_BACKLOG_LIMIT,
+    passwordMinLength: value.PASSWORD_MIN_LENGTH,
     reportCostCeilingUsd: value.REPORT_COST_CEILING_USD,
     publicOrigin: new URL(value.PUBLIC_ORIGIN).origin,
     n8nHeartbeatExpected: value.N8N_HEARTBEAT_EXPECTED,

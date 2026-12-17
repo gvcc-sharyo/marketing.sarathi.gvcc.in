@@ -27,7 +27,6 @@ export function ResetForm(props: {
             id="p1"
             type="password"
             required
-            minLength={12}
             autoComplete="new-password"
             value={p1}
             onChange={(e) => setP1(e.target.value)}

@@ -2,6 +2,7 @@ import type { Pool } from '@mkt/db'
 import type { Router } from 'express'
 import type { Logger } from 'pino'
 import { RouteTable } from './access/routes.ts'
+import { PASSWORD_MIN } from './auth/policy.ts'
 import { principalOf } from './auth/session.ts'
 import type { AttemptLimiter } from './auth/limiter.ts'
 import type { Auth } from './auth/options.ts'
@@ -48,6 +49,8 @@ export interface ApiDeps {
   // The configured public origin: invite links never use anything from the request.
   origin: string
   onMailFailure?: (error: unknown) => void
+  // The shortest password an invited person may choose; PASSWORD_MIN when unset.
+  passwordMin?: number
   // The work engine; unset, no worker route is declared.
   jobs?: JobsDeps
   // Notification and alert delivery; the reconciliation timer route runs it.
@@ -106,6 +109,7 @@ export function createApi(
     pool: deps.pool,
     limiter: deps.limiter,
     audit: deps.audit,
+    passwordMin: deps.passwordMin ?? PASSWORD_MIN,
   })
   registerBrandRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerUserRoutes(table, {

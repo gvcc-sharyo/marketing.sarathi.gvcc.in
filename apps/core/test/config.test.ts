@@ -32,6 +32,13 @@ describe('loadConfig', () => {
     })
   })
 
+  it('keeps the password minimum at 12 unless the deployment lowers it, and never below 4', () => {
+    expect(loadConfig(base).passwordMinLength).toBe(12)
+    expect(loadConfig({ ...base, PASSWORD_MIN_LENGTH: '5' }).passwordMinLength).toBe(5)
+    expect(() => loadConfig({ ...base, PASSWORD_MIN_LENGTH: '3' })).toThrow()
+    expect(() => loadConfig({ ...base, PASSWORD_MIN_LENGTH: '129' })).toThrow()
+  })
+
   it('reads the backlog limit when it is set', () => {
     expect(loadConfig({ ...base, QUEUE_BACKLOG_LIMIT: '50' }).queueBacklogLimit).toBe(50)
   })

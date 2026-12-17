@@ -69,6 +69,7 @@ export function buildCore(deps: CoreDeps): {
     mailer: deps.mailer,
     audit: deps.audit,
     limiter,
+    passwordMin: config.passwordMinLength,
     logger: deps.authLogger ?? libraryLogger(deps.logger),
     // The error only: the message and the address stay out of the log.
     onMailFailure: (error) => deps.logger.error({ err: errorName(error) }, 'mail not sent'),
@@ -108,6 +109,7 @@ export function buildCore(deps: CoreDeps): {
       origin: config.publicOrigin,
       onMailFailure: (error) => deps.logger.error({ err: errorName(error) }, 'mail not sent'),
       jobs: deps.jobs,
+      passwordMin: config.passwordMinLength,
       reportCostCeilingUsdMicros: BigInt(Math.round((config.reportCostCeilingUsd ?? 1) * 1_000_000)),
       changeHandlers: deps.changeHandlers,
       notify,
