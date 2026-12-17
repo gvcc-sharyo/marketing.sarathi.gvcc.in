@@ -76,6 +76,20 @@ describe('loadConfig', () => {
     }
   })
 
+  it('refuses a live Razorpay key on a staging address, and accepts it on the real one', () => {
+    const live = {
+      RAZORPAY_KEY_ID: 'rzp_live_abcdefgh12',
+      RAZORPAY_KEY_SECRET: 'secret-value-123',
+      RAZORPAY_WEBHOOK_SECRET: 'webhook-value-123',
+    }
+    expect(() =>
+      loadConfig({ ...base, PUBLIC_ORIGIN: 'https://stg.marketing.sarathi.gvcc.in', ...live }),
+    ).toThrow('RAZORPAY_KEY_ID')
+    expect(loadConfig({ ...base, PUBLIC_ORIGIN: 'https://marketing.sarathi.gvcc.in', ...live }).razorpay?.keyId).toBe(
+      'rzp_live_abcdefgh12',
+    )
+  })
+
   it('takes stand-in test payments only on a staging address, and not by default', () => {
     expect(loadConfig(base).paymentsStandIn).toBe(false)
     const staging = { ...base, PUBLIC_ORIGIN: 'https://stg.marketing.example.test' }
