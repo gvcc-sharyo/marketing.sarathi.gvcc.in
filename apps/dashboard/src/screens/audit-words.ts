@@ -78,6 +78,7 @@ export const ACTIONS: Record<string, string> = {
   'report.started': 'Started a website report',
   'report.rerun_started': 'Ran a website report again',
   'brand.created': 'Added a customer business',
+  'brand.services_set': 'Set the services of a business',
   'prospect.created': 'Added a prospect',
   'prospect.closed': 'Closed a prospect',
   'prospect.reopened': 'Opened a closed prospect again',

@@ -44,7 +44,14 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
       // Left to the next poll.
     }
   }, [brandId])
-  const frameValue = useMemo(() => ({ refreshStatus }), [refreshStatus])
+  const loadedBrand = loaded.state === 'ready' ? loaded.data.brand : null
+  const frameValue = useMemo(
+    () => ({
+      refreshStatus,
+      brand: loadedBrand ? { name: loadedBrand.name, selfServe: loadedBrand.selfServe } : null,
+    }),
+    [refreshStatus, loadedBrand],
+  )
 
   // The banner follows the kill switch and shadow mode while a person stays on a screen.
   useEffect(() => {
@@ -108,7 +115,13 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
             )
           }
         />
-        <StatusBanner brandId={brandId} brandName={brand.name} status={live} overdueCount={overdueCount} />
+        <StatusBanner
+          brandId={brandId}
+          brandName={brand.name}
+          status={live}
+          overdueCount={overdueCount}
+          selfServe={brand.selfServe && role !== 'owner'}
+        />
         <FrameContext value={frameValue}>{children}</FrameContext>
       </div>
     </div>

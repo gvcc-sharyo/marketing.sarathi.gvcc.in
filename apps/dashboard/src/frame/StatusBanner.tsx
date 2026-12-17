@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { z } from 'zod'
 import type { statusReply } from '../api/schemas'
+import { customerAgent } from '../screens/customer-agent-words'
 
 export type Status = z.infer<typeof statusReply>
 
@@ -36,10 +37,35 @@ export function StatusBanner(props: {
   brandName: string
   status: Status | null
   overdueCount: number
+  // A self-serve customer reads plain words, not the kill switch's.
+  selfServe?: boolean
 }) {
-  const { brandId, brandName, status, overdueCount } = props
+  const { brandId, brandName, status, overdueCount, selfServe } = props
   const bars: React.ReactNode[] = []
-  if (status?.killSwitch.active) {
+  if (status?.killSwitch.active && selfServe) {
+    const scopes = status.killSwitch.scopes
+    const all = scopes.length === 0 || scopes.some((s) => s.scope === 'brand')
+    const agents = scopes
+      .filter((s) => s.scope === 'agent')
+      .map((s) => customerAgent(s.target ?? '')?.name ?? 'an agent')
+    bars.push(
+      <div className="banner danger" role="alert" key="kill">
+        <span>
+          {all ? (
+            <>
+              <b>You stopped everything.</b> Nothing is being worked on or published. Your plan and your data
+              are kept.
+            </>
+          ) : (
+            <>
+              <b>You paused the {[...new Set(agents)].join(' and the ')}.</b> Other work continues.
+            </>
+          )}
+        </span>
+        <Link href={`/b/${brandId}/agents`}>{all ? 'Start again' : 'See your agents'}</Link>
+      </div>,
+    )
+  } else if (status?.killSwitch.active) {
     bars.push(
       <div className="banner danger" role="alert" key="kill">
         <span>{killMessage(brandName, status.killSwitch.scopes)}</span>
@@ -47,7 +73,7 @@ export function StatusBanner(props: {
       </div>,
     )
   }
-  if (status?.shadowMode) {
+  if (status?.shadowMode && !selfServe) {
     bars.push(
       <div className="banner warn" key="shadow">
         <b>Shadow mode is on.</b> Everything is produced and approved as usual, and nothing is published.
