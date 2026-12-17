@@ -13,9 +13,9 @@ The shell (side menu, top bar, fonts, colours, buttons, tables, tags) is aligned
 
 | # | Mockup | Staging screen | State |
 |---|---|---|---|
-| 1 | site.html (public website) | none: `/` goes to sign-in | Missing |
+| 1 | site.html (public website) | `/` for a visitor; sign-in is a dialog on this page | Aligned (compared by screenshot 2026-12-17) |
 | 2 | free-check.html (free website check, no account) | `/check-website` is staff-only | Missing |
-| 3 | billing.html (create an account) | none (sign-up is by invitation only) | Missing |
+| 3 | billing.html (create an account) | `/sign-up` (self-serve, behind `SELF_SERVE_SIGN_UP`; staging on) | Built (not yet compared by screenshot) |
 | 4 | enrol.html (second step) | `/enrol` | Built (off on staging) |
 | 5 | shop.html (choose services) | `/b/x/order` | Built (not yet compared by screenshot) |
 | 6 | campaign-setup.html | `/b/x/order/platforms` | Built (not yet compared by screenshot) |
