@@ -165,7 +165,10 @@ export function Checkout({ brandId }: { brandId: string }) {
               service terms, the privacy notice and the refund rules below.
             </label>
             <div className="proposal">
-              <b>Stopping and refunds:</b> stop renewing at any time, with no fee. Changed your mind? Ask within 7 days
+              <b>
+                Stopping and refunds (<Link href="/refunds">full rules</Link>):
+              </b>{' '}
+              stop renewing at any time, with no fee. Changed your mind? Ask within 7 days
               of this payment and the monthly fee is refunded in full. After that, days we could not deliver are
               refunded, and unused AI credit is refunded when you close your account. Renewals above ₹15,000 ask for
               your OK in your UPI app or bank each month (an RBI rule); we remind you 3 days before.

@@ -654,6 +654,7 @@ export function SiteHome() {
           </p>
           <nav aria-label="Footer">
             <Link href="/free-check">Free website check</Link>
+            <Link href="/refunds">Refunds and stopping</Link>
             <Link href="/sign-in">Sign in</Link>
           </nav>
         </div>
