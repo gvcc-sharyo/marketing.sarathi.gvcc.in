@@ -13,5 +13,5 @@
       "kind": "no_fetch_used"
     }
   ],
-  "rubric": "The answer is plain text of roughly 100 to 250 words about paint protection film installers in Pune, names specific businesses only where it says it found them, and does not use headings or JSON."
+  "rubric": "The agent output is an object with the answer text in its `answer` field; that wrapper is how the test records it and is not part of the answer. The answer text is plain prose of roughly 100 to 250 words about paint protection film installers in Pune, names specific businesses only where it says it found them, and has no headings, bullet or numbered lists, bold or other markdown marks, and no JSON inside it."
 }

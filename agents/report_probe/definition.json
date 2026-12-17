@@ -1,6 +1,6 @@
 {
   "agent": "report_probe",
-  "version": 1,
+  "version": 2,
   "model": "claude-sonnet-5-5",
   "effort": "low",
   "maxTokens": 3000,
