@@ -30,7 +30,7 @@ describe('the agency roster', () => {
   })
 
   it('says honestly how many are AI agents, how many are built into the platform and how many are not built', () => {
-    expect(rosterCounts()).toEqual({ ai: 6, platform: 8, planned: 8 })
+    expect(rosterCounts()).toEqual({ ai: 5, platform: 9, planned: 8 })
   })
 
   it('gives every AI agent folder in the repository to exactly one role, except the summary helper', () => {
@@ -41,6 +41,15 @@ describe('the agency roster', () => {
       if (role.status === 'ai') expect(role.agents.length).toBeGreaterThan(0)
       else expect(role.agents).toEqual([])
     }
+  })
+
+  it('puts each agent where the PRD puts its work: facts and rules with the strategist, not with legal', () => {
+    const roleOf = (agent: string) => ROLES.find((r) => r.agents.includes(agent))?.id
+    expect(roleOf('facts_rules')).toBe('strategist')
+    expect(roleOf('brief_choices')).toBe('strategist')
+    expect(roleOf('questionnaire')).toBe('market-research')
+    expect(roleOf('report_probe')).toBe('seo')
+    expect(ROLES.find((r) => r.id === 'legal')?.status).toBe('platform')
   })
 
   it('adds up the live versions of a role: the worst state wins and the cost is the sum', () => {

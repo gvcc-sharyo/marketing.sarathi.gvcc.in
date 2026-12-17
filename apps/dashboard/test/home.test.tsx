@@ -55,20 +55,27 @@ describe('the home screen', () => {
     )
   })
 
-  it('lists every brand with its figures for the owner', () => {
+  it('lists every brand as a row of figures, as in the design: waiting, overdue, shadow mode, alerts, Open', () => {
     const html = renderToStaticMarkup(
       <AllBrandsList
         now={NOW}
         rows={[
-          { brand: { id: brandId, name: 'Aztek Global', slug: 'aztek', status: 'active' }, home: full },
+          {
+            brand: { id: brandId, name: 'Aztek Global', slug: 'aztek', status: 'active' },
+            home: full,
+            shadowMode: false,
+            overdue: 2,
+          },
           {
             brand: {
               id: '7c77c301-7cb4-4c81-8551-1a0fbe6dce41',
               name: 'Test brand',
               slug: 't',
-              status: 'active',
+              status: 'onboarding',
             },
             home: null,
+            shadowMode: true,
+            overdue: 0,
           },
         ]}
       />,
@@ -76,7 +83,12 @@ describe('the home screen', () => {
     expect(html).toContain('Aztek Global')
     expect(html).toContain('Test brand')
     expect(html).toContain(`href="/b/${brandId}"`)
-    expect(html).toContain('3 awaiting approval')
+    for (const label of ['Items waiting', 'Overdue', 'Shadow mode', 'Alerts']) expect(html).toContain(label)
+    expect((html.match(/>Open</g) ?? []).length).toBe(2)
+    // the overdue figure is red when there is one; shadow mode reads On or Off
+    expect(html).toMatch(/class="v late"[^>]*>2</)
+    expect(html).toContain('>Off<')
+    expect(html).toContain('>On<')
     expect(html).toContain('Could not load the figures')
     expect(html).not.toMatch(/\sstyle=/)
   })

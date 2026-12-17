@@ -16,7 +16,7 @@ describe('the staff roster of 22 roles', () => {
   const html = renderToStaticMarkup(<RosterTable agents={[live('copywriter', 6), live('research', 2)]} />)
 
   it('counts the roles by what is behind them', () => {
-    expect(html).toContain('22 roles: 6 AI agents, 8 built into the platform, 8 not built yet.')
+    expect(html).toContain('22 roles: 5 AI agents, 9 built into the platform, 8 not built yet.')
   })
 
   it('lists every role under its group, with how it is done', () => {

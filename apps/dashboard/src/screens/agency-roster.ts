@@ -42,9 +42,9 @@ export const ROLES: Role[] = [
     name: 'Marketing and Brand Strategist',
     customerName: 'Strategist',
     group: STRATEGY,
-    does: 'Writes the strategy brief and the campaign themes.',
+    does: 'Puts the open choices to you, proposes the facts and rules you confirm, and writes the strategy brief.',
     status: 'ai',
-    agents: ['brief_choices', 'strategist'],
+    agents: ['brief_choices', 'facts_rules', 'strategist'],
   },
   {
     id: 'market-research',
@@ -237,10 +237,10 @@ export const ROLES: Role[] = [
     name: 'Legal and Contracts',
     customerName: 'Compliance and Legal',
     group: 'Finance, administration and legal',
-    does: 'Keeps what we say about you true, and holds a post that promises too much.',
-    status: 'ai',
-    agents: ['facts_rules'],
-    how: 'Also done by code: every post is checked for forbidden claims before anyone sees it. Contracts are not built.',
+    does: 'Holds a post that promises too much or breaks a rule you set.',
+    status: 'platform',
+    agents: [],
+    how: 'Done by the platform: every post is checked in code for forbidden claims and your rules before anyone sees it. Contracts are not built.',
   },
 ]
 

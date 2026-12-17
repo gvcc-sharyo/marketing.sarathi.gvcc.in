@@ -80,7 +80,7 @@ describe('the agents, named for a customer', () => {
     expect(customerAgent('report_explain')?.name).toBe('SEO Specialist')
     expect(customerAgent('research')?.name).toBe('Market Research')
     expect(customerAgent('questionnaire')?.name).toBe('Market Research')
-    expect(customerAgent('facts_rules')?.name).toBe('Compliance and Legal')
+    expect(customerAgent('facts_rules')?.name).toBe('Strategist')
     expect(customerAgent('copywriter')?.name).toBe('Copywriter')
     expect(customerAgent('some_new_agent')?.name).toBe('Some new agent')
   })
@@ -113,7 +113,7 @@ describe('the customer agents screen', () => {
   it('shows the whole agency: AI agents, what the platform does itself, and what is not built yet', async () => {
     await mount()
     const text = dom.text()
-    expect(text).toContain('22 roles in your agency: 6 AI agents, 8 built into the platform, 8 coming soon.')
+    expect(text).toContain('22 roles in your agency: 5 AI agents, 9 built into the platform, 8 coming soon.')
     expect(text).toContain('Working for you')
     expect(text).toContain('Built into your plan')
     expect(text).toContain('Coming soon')

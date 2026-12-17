@@ -4,22 +4,33 @@ import { useRouter } from 'next/navigation'
 import type { z } from 'zod'
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
-import { brandsReply, homeReply, noContent, prospectsReply } from '../api/schemas'
+import {
+  brandsReply,
+  homeReply,
+  noContent,
+  overdueAllReply,
+  prospectsReply,
+  statusReply,
+} from '../api/schemas'
 import { useLoad } from '../api/use-load'
 import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
 import { formatMicros, formatTime, waitedFor, words } from './format'
 import { failureWords } from './onboarding-words'
-import { hasProblems, type Home } from './HomeBlocks'
+import type { Home } from './HomeBlocks'
 
 export interface BrandRow {
   brand: { id: string; name: string; slug: string; status: string }
   // Null when this brand's figures could not be read; the other brands still show.
   home: Home | null
+  // Null when the brand's status could not be read.
+  shadowMode: boolean | null
+  // Items past their approval time.
+  overdue: number
 }
 
-function figures(home: Home, now: number): string[] {
+function figures(home: Home, now: number): string {
   const out: string[] = []
   if (home.results) {
     out.push(`${home.results.runsThisMonth} ${home.results.runsThisMonth === 1 ? 'run' : 'runs'} this month`)
@@ -27,55 +38,68 @@ function figures(home: Home, now: number): string[] {
       `${formatMicros(home.results.costThisMonth.usdMicros, 'USD')} (${formatMicros(home.results.costThisMonth.inrMicros, 'INR')})`,
     )
   }
-  if (home.waiting) {
-    const { awaitingApproval, oldestWaitingSince } = home.waiting
-    out.push(
-      oldestWaitingSince
-        ? `${awaitingApproval} awaiting approval, the oldest for ${waitedFor(oldestWaitingSince, now)}`
-        : `${awaitingApproval} awaiting approval`,
-    )
+  if (home.waiting?.oldestWaitingSince) {
+    out.push(`oldest waiting ${waitedFor(home.waiting.oldestWaitingSince, now)}`)
   }
-  if (hasProblems(home.problems)) {
-    const { deadJobs, openAlerts, reviewCalls } = home.problems
-    out.push(`${deadJobs + openAlerts + reviewCalls} problems`)
-  }
-  return out
+  return out.join(' · ')
 }
 
-// Every brand the person can open, each with its home figures (the platform owner sees them all).
+// Every brand the person can open, one row each as in the design: its state, the items waiting, the overdue ones,
+// shadow mode, the open alerts, and Open (the platform owner sees them all).
 export function AllBrandsList({ rows, now }: { rows: BrandRow[]; now: number }) {
   return (
     <div className="panel">
-      <ul className="list">
-        {rows.map(({ brand, home }) => (
-          <li key={brand.id} className="wrap-row">
-            <div className="grow">
-              <b>
-                <Link href={`/b/${brand.id}`}>{brand.name}</Link>
-              </b>
-              <div className="muted small">
-                {home ? figures(home, now).join(' · ') : 'Could not load the figures for this brand.'}
-              </div>
+      {rows.map(({ brand, home, shadowMode, overdue }) => (
+        <div key={brand.id} className="brandrow">
+          <div>
+            <b className="brandrow-name">{brand.name}</b>
+            <span className={`tag ${brand.status === 'active' ? 'ok' : 'info'} brandrow-tag`}>
+              {words(brand.status)}
+            </span>
+            <div className="muted small">
+              {home ? figures(home, now) : 'Could not load the figures for this brand.'}
             </div>
-            <span className={`tag ${brand.status === 'active' ? 'ok' : ''}`}>{words(brand.status)}</span>
-            {home && hasProblems(home.problems) ? <span className="tag danger">Problems</span> : null}
-          </li>
-        ))}
-      </ul>
+          </div>
+          <div>
+            <div className="k">Items waiting</div>
+            <div className="v">{home?.waiting ? home.waiting.awaitingApproval : '–'}</div>
+          </div>
+          <div>
+            <div className="k">Overdue</div>
+            <div className={overdue > 0 ? 'v late' : 'v'}>{overdue}</div>
+          </div>
+          <div>
+            <div className="k">Shadow mode</div>
+            <div className="v">{shadowMode === null ? '–' : shadowMode ? 'On' : 'Off'}</div>
+          </div>
+          <div>
+            <div className="k">Alerts</div>
+            <div className="v">{home ? home.problems.openAlerts : '–'}</div>
+          </div>
+          <Link className={`btn ${brand.status === 'active' ? 'primary' : ''}`} href={`/b/${brand.id}`}>
+            Open
+          </Link>
+        </div>
+      ))}
     </div>
   )
 }
 
 async function loadRows(): Promise<BrandRow[]> {
   const { brands } = await api(brandsReply, 'GET', '/brands')
-  const homes = await Promise.allSettled(
-    brands.map((brand) => api(homeReply, 'GET', `/brands/${brand.id}/home`)),
-  )
+  const [homes, statuses, overdue] = await Promise.all([
+    Promise.allSettled(brands.map((brand) => api(homeReply, 'GET', `/brands/${brand.id}/home`))),
+    Promise.allSettled(brands.map((brand) => api(statusReply, 'GET', `/brands/${brand.id}/status`))),
+    api(overdueAllReply, 'GET', '/overdue').catch(() => null),
+  ])
   return brands.map((brand, i) => {
     const home = homes[i]
+    const status = statuses[i]
     return {
       brand: { id: brand.id, name: brand.name, slug: brand.slug, status: brand.status },
       home: home?.status === 'fulfilled' ? home.value : null,
+      shadowMode: status?.status === 'fulfilled' ? status.value.shadowMode : null,
+      overdue: overdue?.brands.find((b) => b.brandId === brand.id)?.count ?? 0,
     }
   })
 }
@@ -202,7 +226,7 @@ export function AllBrandsScreen({ single }: { single: boolean }) {
       <div className="page-head">
         <div>
           <h1>All brands</h1>
-          <p>Each brand’s figures for this month. Open a brand for its home, inbox and settings.</p>
+          <p>Every brand on the platform. Only the platform owner sees this list.</p>
         </div>
         {session.platformOwner ? (
           <div className="row wrap">
