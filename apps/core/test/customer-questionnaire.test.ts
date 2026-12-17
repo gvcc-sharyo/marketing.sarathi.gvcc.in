@@ -1,0 +1,146 @@
+import { CUSTOMER_QUESTIONS } from '@mkt/shared'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { api, cast, type Cast } from './reads-support.ts'
+import { createStack, type Stack } from './support.ts'
+
+// The customer's own questionnaire: a self-serve business that has paid answers fixed questions in parts, saved as
+// typed; "Start my agents" finishes it the way the owner-run one finishes (owner statements and profile items).
+
+let stack: Stack
+let c: Cast
+const q = async (sql: string, params: unknown[] = []) => (await stack.db.admin.query(sql, params)).rows
+const url = (brandId: string, rest = '') => api(brandId, `/questionnaire${rest}`)
+
+async function selfServe(paid: boolean): Promise<Cast> {
+  const cc = await cast(stack, 'cq')
+  await q('update app.brand set self_serve = true, name = $2 where id = $1', [cc.brandId, 'Greenleaf Organics'])
+  if (paid) {
+    await q(
+      `insert into app.checkout_order (brand_id, state, selection, subtotal_inr_micros, gst_percent, gst_inr_micros,
+         total_inr_micros, provider, provider_order_id, created_by, paid_at)
+       values ($1, 'paid', '{}'::jsonb, 1000000, 18, 180000, 1180000, 'stand_in', $2, $3, now())`,
+      [cc.brandId, `order_cq_${cc.brandId}`, cc.adminId],
+    )
+  }
+  return cc
+}
+const idOf = (reply: { json: { parts: { questions: { id: string; key: string }[] }[] } }, key: string) =>
+  reply.json.parts.flatMap((p) => p.questions).find((x) => x.key === key)!.id
+
+describe('the customer questionnaire', () => {
+  beforeAll(async () => {
+    stack = await createStack({ realAudit: true })
+    c = await selfServe(true)
+  })
+  afterAll(async () => stack?.close())
+
+  it('is shown to the business admin once paid: every part, the business name suggested, nothing answered', async () => {
+    const res = await c.admin.request('GET', url(c.brandId))
+    expect(res.status).toBe(200)
+    expect(res.json.parts.map((p: { title: string }) => p.title)).toEqual([
+      'Business',
+      'Website and products',
+      'Who to reach',
+      'Competitors',
+      'Voice and never-say',
+    ])
+    expect(res.json.parts.flatMap((p: { questions: unknown[] }) => p.questions)).toHaveLength(
+      CUSTOMER_QUESTIONS.length,
+    )
+    const name = res.json.parts[0].questions[0]
+    expect(name).toMatchObject({ key: 'business_name', suggestedAnswer: 'Greenleaf Organics', answer: null })
+    expect(res.json).toMatchObject({ finished: false, canStart: false, answered: 0 })
+    expect(res.json.parts[0]).toMatchObject({ done: false, needed: true })
+    expect(res.json.parts[3]).toMatchObject({ done: true, needed: false })
+    // Asking again gives the same questions, not a second set.
+    const again = await c.admin.request('GET', url(c.brandId))
+    expect(idOf(again, 'goals')).toBe(idOf(res, 'goals'))
+    expect(await q('select count(*)::int as n from app.questionnaire where brand_id = $1', [c.brandId])).toEqual([
+      { n: 1 },
+    ])
+  })
+
+  it('is closed to a viewer, a stranger and the unpaid, and to a business the owner runs', async () => {
+    expect((await c.viewer.request('GET', url(c.brandId))).status).toBe(403)
+    expect((await c.stranger.request('GET', url(c.brandId))).status).toBe(404)
+    const unpaid = await selfServe(false)
+    const res = await unpaid.admin.request('GET', url(unpaid.brandId))
+    expect(res.status).toBe(409)
+    expect(res.json.error.code).toBe('payment_needed')
+    const owned = await cast(stack, 'cqo')
+    const own = await owned.admin.request('GET', url(owned.brandId))
+    expect(own.status).toBe(409)
+    expect(own.json.error.code).toBe('not_self_serve')
+  })
+
+  it('saves answers as typed, deletes an empty one, and says which parts are done', async () => {
+    const read = await c.admin.request('GET', url(c.brandId))
+    const put = (key: string, value: string) =>
+      c.admin.request('PUT', url(c.brandId, `/answers/${idOf(read, key)}`), { body: { value } })
+    expect((await put('business_name', 'Greenleaf Organics')).json).toEqual({ answered: true })
+    await put('what_they_sell', 'Certified organic produce, delivered weekly.')
+    expect((await put('goals', 'Call us')).status).toBe(200)
+    expect((await put('goals', '  ')).json).toEqual({ answered: false })
+    const after = await c.admin.request('GET', url(c.brandId))
+    expect(after.json.answered).toBe(2)
+    expect(after.json.parts[0]).toMatchObject({ done: true })
+    expect(after.json.parts[1]).toMatchObject({ done: false })
+    expect(after.json.canStart).toBe(false)
+    expect((await c.viewer.request('PUT', url(c.brandId, `/answers/${idOf(read, 'goals')}`), { body: { value: 'x' } })).status).toBe(403)
+  })
+
+  it('refuses to start the agents until the needed parts are answered, then finishes into statements and profile items', async () => {
+    const early = await c.admin.request('POST', url(c.brandId, '/finish'), { body: {} })
+    expect(early.status).toBe(409)
+    expect(early.json.error.code).toBe('needed_parts')
+    const read = await c.admin.request('GET', url(c.brandId))
+    const put = (key: string, value: string) =>
+      c.admin.request('PUT', url(c.brandId, `/answers/${idOf(read, key)}`), { body: { value } })
+    await put('main_products', 'Vegetables, fruit and staples.')
+    await put('audiences', 'Health-conscious families in Pune.')
+    await put('places_served', 'Pune, Mumbai')
+    const ready = await c.admin.request('GET', url(c.brandId))
+    expect(ready.json.canStart).toBe(true)
+    const done = await c.admin.request('POST', url(c.brandId, '/finish'), { body: {} })
+    expect(done.status).toBe(200)
+    expect(done.json).toMatchObject({ answered: 5 })
+    const items = await q(
+      `select key, value from app.profile_item where brand_id = $1 and superseded_by is null order by key`,
+      [c.brandId],
+    )
+    expect(items.map((r) => r.key)).toEqual([
+      'audiences',
+      'business_name',
+      'main_products',
+      'places_served',
+      'what_they_sell',
+    ])
+    expect(await q(`select step from app.onboarding where brand_id = $1`, [c.brandId])).toEqual([
+      { step: 'facts_rules' },
+    ])
+    const log = await q(`select action from audit.log where chain_key = $1 and action = 'onboarding.questionnaire_finished'`, [c.brandId])
+    expect(log).toHaveLength(1)
+    const final = await c.admin.request('GET', url(c.brandId))
+    expect(final.json).toMatchObject({ finished: true })
+    const late = await c.admin.request('PUT', url(c.brandId, `/answers/${idOf(read, 'goals')}`), { body: { value: 'Call us' } })
+    expect(late.status).toBe(409)
+    expect((await c.admin.request('POST', url(c.brandId, '/finish'), { body: {} })).status).toBe(409)
+  })
+
+  it('cannot reach another business, or an owner-run questionnaire, through a question id', async () => {
+    const other = await selfServe(true)
+    const theirs = await other.admin.request('GET', url(other.brandId))
+    const stolen = await c.admin.request('PUT', url(c.brandId, `/answers/${idOf(theirs, 'goals')}`), { body: { value: 'x' } })
+    expect(stolen.status).toBe(404)
+    const owned = await cast(stack, 'cqr')
+    const run = await q(`select id from app.run limit 1`)
+    void run
+    const qn = await q(`insert into app.questionnaire (brand_id, run_id) values ($1, null) returning id`, [owned.brandId])
+    const qq = await q(
+      `insert into app.question (brand_id, questionnaire_id, key, position, text, why) values ($1, $2, 'goals', 1, 't', 'w') returning id`,
+      [owned.brandId, qn[0].id],
+    )
+    const res = await owned.admin.request('PUT', url(owned.brandId, `/answers/${qq[0].id}`), { body: { value: 'x' } })
+    expect([404, 409]).toContain(res.status)
+  })
+})

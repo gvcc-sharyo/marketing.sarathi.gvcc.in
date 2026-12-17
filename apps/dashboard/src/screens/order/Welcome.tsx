@@ -85,8 +85,7 @@ export function Welcome({ brandId }: { brandId: string }) {
                 <div>
                   <b>Answer the questionnaire</b>
                   <div className="small sub">
-                    About 15 minutes. It saves as you type, and most answers are filled in from your website for you
-                    to check. Our team opens it for you; you will see it on your Home.
+                    About 15 minutes. It saves as you type, and you can leave and come back.
                   </div>
                 </div>
               </li>
@@ -113,7 +112,10 @@ export function Welcome({ brandId }: { brandId: string }) {
               </li>
             </ol>
             <div className="row top-gap-l">
-              <Link className="btn primary" href={`/b/${brandId}/order/starting`}>
+              <Link className="btn primary" href={`/b/${brandId}/order/questionnaire`}>
+                Start the questionnaire
+              </Link>
+              <Link className="btn" href={`/b/${brandId}/order/starting`}>
                 See what is being set up
               </Link>
               <Link className="btn" href={`/b/${brandId}`}>

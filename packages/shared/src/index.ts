@@ -219,3 +219,10 @@ export {
   templateExplanation,
   type NumberSource,
 } from './report/explain-check.ts'
+export {
+  CUSTOMER_PARTS,
+  CUSTOMER_QUESTIONS,
+  partOfKey,
+  type CustomerPart,
+  type CustomerQuestion,
+} from './customer-questionnaire.ts'

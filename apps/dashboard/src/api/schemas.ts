@@ -1236,3 +1236,37 @@ export const orderStatusReply = z.strictObject({
 
 // Self-serve sign-up: the business made for the new customer.
 export const signUpReply = z.strictObject({ brandId: z.string() })
+
+// The customer's own questionnaire (self-serve, after payment).
+export const customerQuestion = z.strictObject({
+  id: z.string(),
+  key: z.string(),
+  text: z.string(),
+  why: z.string(),
+  options: z.array(z.string()),
+  long: z.boolean(),
+  needed: z.boolean(),
+  suggestedAnswer: z.string().nullable(),
+  answer: z.string().nullable(),
+})
+export const customerQuestionnaireReply = z.strictObject({
+  parts: z.array(
+    z.strictObject({
+      id: z.number(),
+      title: z.string(),
+      blurb: z.string(),
+      needed: z.boolean(),
+      done: z.boolean(),
+      answered: z.number(),
+      questions: z.array(customerQuestion),
+    }),
+  ),
+  answered: z.number(),
+  total: z.number(),
+  canStart: z.boolean(),
+  finished: z.boolean(),
+  savedAt: z.string().nullable(),
+  siteUrl: z.string().nullable(),
+})
+export const customerAnswerSaved = z.strictObject({ answered: z.boolean() })
+export const customerQuestionnaireFinished = z.strictObject({ answered: z.number(), blank: z.number() })
