@@ -19,6 +19,12 @@ const schema = z.object({
   TRIGGER_SECRET: z.string().min(32),
   QUEUE_BACKLOG_LIMIT: z.coerce.number().int().positive().default(2000),
   // The shortest password accepted. 12 unless a deployment lowers it (the owner's choice for staging); never below 4.
+  // Staging only: no second factor at sign-in and no code for sensitive actions. Refused unless the public address
+  // starts with stg., so production cannot run with it on.
+  SECOND_FACTOR_OFF: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   PASSWORD_MIN_LENGTH: z.coerce.number().int().min(4).max(128).default(12),
   // The most one website report may spend, in US dollars (the worker stops asking when the next call could pass it).
   REPORT_COST_CEILING_USD: z.coerce.number().min(0.05).max(20).default(1),
@@ -87,6 +93,8 @@ export interface Config {
   queueBacklogLimit: number
   // Absent in a hand-built config (tests): PASSWORD_MIN then applies.
   passwordMinLength?: number
+  // Absent in a hand-built config: the second factor is on.
+  secondFactorOff?: boolean
   reportCostCeilingUsd?: number
   publicOrigin: string
   n8nHeartbeatExpected: boolean
@@ -133,6 +141,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     if (value.TRUST_PROXY === undefined) refused.push('TRUST_PROXY')
     if (refused.length > 0) throw new Error(`Invalid configuration: ${refused.join(', ')}`)
   }
+  if (value.SECOND_FACTOR_OFF && !new URL(value.PUBLIC_ORIGIN).hostname.startsWith('stg.')) {
+    throw new Error('Invalid configuration: SECOND_FACTOR_OFF')
+  }
   // Four secrets, four purposes: one leaking must not open the others.
   const secrets = [value.AUTH_SECRET, value.WORKER_SECRET, value.ATTEMPT_TOKEN_SECRET, value.TRIGGER_SECRET]
   if (new Set(secrets).size !== secrets.length) {
@@ -159,6 +170,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     triggerSecret: value.TRIGGER_SECRET,
     queueBacklogLimit: value.QUEUE_BACKLOG_LIMIT,
     passwordMinLength: value.PASSWORD_MIN_LENGTH,
+    secondFactorOff: value.SECOND_FACTOR_OFF,
     reportCostCeilingUsd: value.REPORT_COST_CEILING_USD,
     publicOrigin: new URL(value.PUBLIC_ORIGIN).origin,
     n8nHeartbeatExpected: value.N8N_HEARTBEAT_EXPECTED,

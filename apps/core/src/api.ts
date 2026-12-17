@@ -95,6 +95,8 @@ export function createApi(
           user: { id: principal.userId, email: principal.email, name: principal.name },
           twoFactorEnabled: principal.twoFactorEnabled,
           needsSecondFactor: principal.needsSecondFactor,
+          // Staging with the second factor off: the screens then ask for no code.
+          secondFactorOff: deps.auth.secondFactorOff,
           enrolmentRequired: principal.needsSecondFactor && !principal.twoFactorEnabled,
           platformOwner: principal.isPlatformOwner,
           memberships: principal.memberships,

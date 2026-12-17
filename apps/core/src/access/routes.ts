@@ -118,7 +118,7 @@ export class RouteTable {
 
   build(deps: { auth: Auth; pool: Pool; jobs?: JobsDeps; triggers?: TriggerDeps }): Router {
     const router = Router()
-    const principal = loadPrincipal(deps.auth, deps.pool)
+    const principal = loadPrincipal(deps.auth, deps.pool, deps.auth.secondFactorOff)
     for (const route of this.routes) {
       const chain: RequestHandler[] = []
       switch (route.access.kind) {

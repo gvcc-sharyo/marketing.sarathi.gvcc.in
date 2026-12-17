@@ -39,6 +39,18 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, PASSWORD_MIN_LENGTH: '129' })).toThrow()
   })
 
+  it('turns the second factor off only on a staging address, and not by default', () => {
+    expect(loadConfig(base).secondFactorOff).toBe(false)
+    const staging = { ...base, PUBLIC_ORIGIN: 'https://stg.marketing.example.test' }
+    expect(loadConfig({ ...staging, SECOND_FACTOR_OFF: 'true' }).secondFactorOff).toBe(true)
+    expect(loadConfig({ ...staging, SECOND_FACTOR_OFF: 'false' }).secondFactorOff).toBe(false)
+    // Production's address, or any address that does not start with stg., refuses to start with it on.
+    expect(() => loadConfig({ ...base, SECOND_FACTOR_OFF: 'true' })).toThrow('SECOND_FACTOR_OFF')
+    expect(() =>
+      loadConfig({ ...base, PUBLIC_ORIGIN: 'https://marketing.sarathi.gvcc.in', SECOND_FACTOR_OFF: 'true' }),
+    ).toThrow('SECOND_FACTOR_OFF')
+  })
+
   it('reads the backlog limit when it is set', () => {
     expect(loadConfig({ ...base, QUEUE_BACKLOG_LIMIT: '50' }).queueBacklogLimit).toBe(50)
   })

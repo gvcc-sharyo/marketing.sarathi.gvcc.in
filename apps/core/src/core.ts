@@ -70,6 +70,7 @@ export function buildCore(deps: CoreDeps): {
     audit: deps.audit,
     limiter,
     passwordMin: config.passwordMinLength,
+    secondFactorOff: config.secondFactorOff === true,
     logger: deps.authLogger ?? libraryLogger(deps.logger),
     // The error only: the message and the address stay out of the log.
     onMailFailure: (error) => deps.logger.error({ err: errorName(error) }, 'mail not sent'),

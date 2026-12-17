@@ -201,6 +201,8 @@ export const sessionReply = z.strictObject({
   user: z.strictObject({ id: z.string(), email: z.string(), name: z.string() }),
   twoFactorEnabled: z.boolean(),
   needsSecondFactor: z.boolean(),
+  // True only on a staging deployment that has the second factor turned off: no code is asked for.
+  secondFactorOff: z.boolean().optional(),
   enrolmentRequired: z.boolean(),
   platformOwner: z.boolean(),
   memberships: z.array(z.strictObject({ brandId: z.string(), role: membershipRole })),
