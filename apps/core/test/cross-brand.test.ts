@@ -24,6 +24,7 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
   const items = new Map<string, string>()
   // Likewise a real alert in each brand, for the acknowledgement route.
   const alerts = new Map<string, string>()
+  const orders = new Map<string, string>()
   // And a real run in each brand, for the run detail route.
   const runs = new Map<string, string>()
   // And a real suggestion in each brand, for the decision route.
@@ -94,6 +95,12 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
         [brand],
       )
       alerts.set(brand, alert.rows[0].id as string)
+      const order = await stack.db.admin.query(
+        `insert into app.checkout_order (brand_id, selection, subtotal_inr_micros, gst_percent, gst_inr_micros, total_inr_micros, provider, provider_order_id, created_by)
+         values ($1, '{}', 1000000, 18, 180000, 1180000, 'stand_in', 'order_standin_' || gen_random_uuid(), (select id from auth."user" limit 1)) returning id`,
+        [brand],
+      )
+      orders.set(brand, order.rows[0].id as string)
       const def = await stack.db.admin.query(
         "select id from app.agent_definition_version where agent = 'summary' and live",
       )
@@ -176,6 +183,7 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
       .replace(':brandId', brand)
       .replace(':itemId', items.get(brand) ?? SOME_USER)
       .replace(':alertId', alerts.get(brand) ?? SOME_USER)
+      .replace(':orderId', orders.get(brand) ?? SOME_USER)
       .replace(':runId', runs.get(brand) ?? SOME_USER)
       .replace(':suggestionId', suggestions.get(brand) ?? SOME_USER)
       .replace(':documentId', documents.get(brand) ?? SOME_USER)

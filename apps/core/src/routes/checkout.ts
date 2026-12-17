@@ -1,0 +1,250 @@
+import { withBrand, type Pool } from '@mkt/db'
+import { z } from 'zod'
+import { brandContextOf } from '../access/brand-access.ts'
+import type { RouteTable } from '../access/routes.ts'
+import { rawBodyOf } from '../access/trigger-auth.ts'
+import { principalOf } from '../auth/session.ts'
+import { AppError } from '../errors.ts'
+import type { AuditSink } from '../ports.ts'
+import { createOrder, OrderError, readCatalogue, readOrder, settleOrder } from '../payments/orders.ts'
+import { PricingError, selectionSchema } from '../payments/pricing.ts'
+import type { PaymentProvider } from '../payments/provider.ts'
+import { inputOf, validate } from '../validate.ts'
+
+export interface CheckoutRouteDeps {
+  pool: Pool
+  audit: AuditSink
+  now: () => Date
+  // Unset: payments are not set up, the shop shows prices and the order is refused.
+  provider: PaymentProvider | null
+  logger?: { warn(obj: object, msg?: string): void }
+}
+
+const brandParams = z.strictObject({ brandId: z.uuid() })
+const orderParams = z.strictObject({ brandId: z.uuid(), orderId: z.uuid() })
+const orderBody = z.strictObject({ selection: selectionSchema, acceptedTerms: z.literal(true) })
+const confirmBody = z.strictObject({
+  paymentId: z.string().min(1).max(100),
+  signature: z.string().min(1).max(200),
+})
+
+// Razorpay's webhook, as far as the checkout needs it: a payment that was captured, for one of our orders.
+const webhookBody = z.object({
+  event: z.string(),
+  payload: z
+    .object({
+      payment: z
+        .object({
+          entity: z.object({
+            id: z.string(),
+            order_id: z.string().nullable().optional(),
+            amount: z.number().int(),
+            method: z.string().nullable().optional(),
+          }),
+        })
+        .optional(),
+    })
+    .optional(),
+})
+
+function refuse(error: unknown): never {
+  if (error instanceof PricingError) throw new AppError(422, error.code, error.message)
+  if (error instanceof OrderError) throw new AppError(error.status, error.code, error.message)
+  throw error
+}
+
+export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDeps): void {
+  const orderDeps = deps.provider
+    ? { pool: deps.pool, provider: deps.provider, audit: deps.audit, now: deps.now }
+    : null
+
+  table.add({
+    method: 'get',
+    path: '/brands/:brandId/shop',
+    access: { kind: 'permission', permission: 'edit_profile' },
+    summary: 'What can be bought, at what price, with tax, and whether payments are set up',
+    handlers: [
+      validate({ params: brandParams }),
+      async (_req, res) => {
+        const { brandId } = brandContextOf(res)
+        const out = await withBrand(deps.pool, brandId, async (client) => {
+          const cat = await readCatalogue(client)
+          const brand = await client.query<{ name: string; self_serve: boolean }>(
+            `select name, self_serve from app.brand where id = $1`,
+            [brandId],
+          )
+          const bought = await client.query<{ service_key: string }>(
+            `select service_key from app.brand_service
+              where brand_id = $1 and state <> 'ended' and (period_end is null or period_end >= $2::date)`,
+            [brandId, deps.now().toISOString().slice(0, 10)],
+          )
+          return { cat, brand: brand.rows[0], bought: bought.rows.map((r) => r.service_key) }
+        })
+        res.json({
+          brandName: out.brand?.name ?? '',
+          selfServe: out.brand?.self_serve ?? false,
+          gstPercent: out.cat.gstPercent,
+          payments: deps.provider ? deps.provider.mode : 'off',
+          services: out.cat.services.map((s) => ({
+            key: s.key,
+            name: s.name,
+            plain: s.plain,
+            priceInrMicros: s.priceInrMicros === null ? null : s.priceInrMicros.toString(),
+            bought: out.bought.includes(s.key),
+          })),
+        })
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/orders',
+    access: { kind: 'permission', permission: 'edit_profile' },
+    summary: 'Price the chosen services on the server and open an order with the payment provider',
+    handlers: [
+      validate({ params: brandParams, body: orderBody }),
+      async (_req, res) => {
+        if (!orderDeps) throw new AppError(503, 'payments_off', 'Payments are not set up yet.')
+        const { brandId } = brandContextOf(res)
+        const { body } = inputOf<{ body: z.infer<typeof orderBody> }>(res)
+        try {
+          const made = await createOrder(orderDeps, brandId, principalOf(res).userId, body.selection)
+          res.status(201).json({
+            orderId: made.orderId,
+            provider: made.provider,
+            providerOrderId: made.providerOrderId,
+            keyId: made.keyId,
+            amountPaise: made.amountPaise,
+            lines: made.quote.lines.map((l) => ({
+              serviceKey: l.serviceKey,
+              label: l.label,
+              amountInrMicros: l.amountInrMicros.toString(),
+            })),
+            subtotalInrMicros: made.quote.subtotalInrMicros.toString(),
+            gstPercent: made.quote.gstPercent,
+            gstInrMicros: made.quote.gstInrMicros.toString(),
+            totalInrMicros: made.quote.totalInrMicros.toString(),
+          })
+        } catch (error) {
+          refuse(error)
+        }
+      },
+    ],
+  })
+
+  table.add({
+    method: 'get',
+    path: '/brands/:brandId/orders/:orderId',
+    access: { kind: 'permission', permission: 'edit_profile' },
+    summary: 'One order with its lines, totals and, once paid, its invoice number and period',
+    handlers: [
+      validate({ params: orderParams }),
+      async (_req, res) => {
+        const { brandId } = brandContextOf(res)
+        const { params } = inputOf<{ params: z.infer<typeof orderParams> }>(res)
+        const order = await withBrand(deps.pool, brandId, (client) => readOrder(client, brandId, params.orderId))
+        if (!order) throw new AppError(404, 'not_found', 'There is nothing at this address.')
+        res.json(order)
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/orders/:orderId/confirm',
+    access: { kind: 'permission', permission: 'edit_profile' },
+    summary: 'The browser reports a finished payment; the provider’s signature proves it settled this order',
+    handlers: [
+      validate({ params: orderParams, body: confirmBody }),
+      async (_req, res) => {
+        if (!orderDeps) throw new AppError(503, 'payments_off', 'Payments are not set up yet.')
+        const { brandId } = brandContextOf(res)
+        const { params, body } = inputOf<{
+          params: z.infer<typeof orderParams>
+          body: z.infer<typeof confirmBody>
+        }>(res)
+        const order = await withBrand(deps.pool, brandId, (client) => readOrder(client, brandId, params.orderId))
+        if (!order) throw new AppError(404, 'not_found', 'There is nothing at this address.')
+        if (!orderDeps.provider.verifyPayment({ orderId: order.providerOrderId, paymentId: body.paymentId, signature: body.signature })) {
+          throw new AppError(400, 'bad_signature', 'The payment could not be confirmed.')
+        }
+        const done = await settleOrder(orderDeps, {
+          providerOrderId: order.providerOrderId,
+          providerPaymentId: body.paymentId,
+          method: null,
+          paidPaise: null,
+        })
+        res.json({ status: done.status })
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/orders/:orderId/stand-in-pay',
+    access: { kind: 'permission', permission: 'edit_profile' },
+    summary: 'Test sites only: pay an order with the stand-in provider (no money moves; refused for the real provider)',
+    handlers: [
+      validate({ params: orderParams }),
+      async (_req, res) => {
+        if (!orderDeps || orderDeps.provider.mode !== 'stand_in') {
+          throw new AppError(409, 'not_stand_in', 'This site takes real payments only.')
+        }
+        const { brandId } = brandContextOf(res)
+        const { params } = inputOf<{ params: z.infer<typeof orderParams> }>(res)
+        const order = await withBrand(deps.pool, brandId, (client) => readOrder(client, brandId, params.orderId))
+        if (!order) throw new AppError(404, 'not_found', 'There is nothing at this address.')
+        const done = await settleOrder(orderDeps, {
+          providerOrderId: order.providerOrderId,
+          providerPaymentId: `pay_standin_${order.id}`,
+          method: 'test payment',
+          paidPaise: null,
+        })
+        res.json({ status: done.status })
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/webhooks/razorpay',
+    access: { kind: 'webhook' },
+    summary: 'Razorpay tells us a payment was captured; the signature over the exact bytes proves it is Razorpay',
+    handlers: [
+      async (req, res) => {
+        const provider = deps.provider
+        const raw = rawBodyOf(req.body)
+        const signature = req.headers['x-razorpay-signature']
+        if (!provider || provider.mode !== 'razorpay' || typeof signature !== 'string' || !provider.verifyWebhook(raw, signature)) {
+          deps.logger?.warn({ event: 'webhook_refused' }, 'payment webhook refused')
+          throw new AppError(400, 'webhook_refused', 'This call was refused.')
+        }
+        let json: unknown
+        try {
+          json = JSON.parse(raw.toString('utf8'))
+        } catch {
+          throw new AppError(400, 'invalid_json', 'The request body is not valid JSON.')
+        }
+        const parsed = webhookBody.safeParse(json)
+        const payment = parsed.success ? parsed.data.payload?.payment?.entity : undefined
+        // Only a captured payment for one of our orders matters; anything else is acknowledged and ignored so the
+        // provider does not keep retrying it.
+        if (!parsed.success || !payment?.order_id || !['payment.captured', 'order.paid'].includes(parsed.data.event)) {
+          res.json({ ignored: true })
+          return
+        }
+        const done = await settleOrder(
+          { pool: deps.pool, provider, audit: deps.audit, now: deps.now },
+          {
+            providerOrderId: payment.order_id,
+            providerPaymentId: payment.id,
+            method: payment.method ?? null,
+            paidPaise: payment.amount,
+          },
+        )
+        res.json({ status: done.status })
+      },
+    ],
+  })
+}

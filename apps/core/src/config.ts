@@ -26,6 +26,16 @@ const schema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   PASSWORD_MIN_LENGTH: z.coerce.number().int().min(4).max(128).default(12),
+  // Razorpay: all three or none. The key id starts rzp_test_ (test mode) or rzp_live_; the secrets are never logged.
+  RAZORPAY_KEY_ID: z.string().regex(/^rzp_(test|live)_[A-Za-z0-9]{8,}$/).optional(),
+  RAZORPAY_KEY_SECRET: z.string().min(8).max(200).optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().min(8).max(200).optional(),
+  // Staging only: with no Razorpay keys, take test orders with the stand-in. Refused unless the public address starts
+  // with stg., so production cannot run with it on.
+  PAYMENTS_STAND_IN: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   // The most one website report may spend, in US dollars (the worker stops asking when the next call could pass it).
   REPORT_COST_CEILING_USD: z.coerce.number().min(0.05).max(20).default(1),
   PUBLIC_ORIGIN: z.url(),
@@ -64,6 +74,9 @@ const schema = z.object({
 
 // Variables where an empty value means unset, so a blank line in a deployment file turns the feature off.
 const BLANK_IS_UNSET = new Set([
+  'RAZORPAY_KEY_ID',
+  'RAZORPAY_KEY_SECRET',
+  'RAZORPAY_WEBHOOK_SECRET',
   'SMTP_URL',
   'MAIL_FROM',
   'SENTRY_DSN',
@@ -95,6 +108,9 @@ export interface Config {
   passwordMinLength?: number
   // Absent in a hand-built config: the second factor is on.
   secondFactorOff?: boolean
+  // Absent: payments are off (unless the stand-in is on).
+  razorpay?: { keyId: string; keySecret: string; webhookSecret: string }
+  paymentsStandIn?: boolean
   reportCostCeilingUsd?: number
   publicOrigin: string
   n8nHeartbeatExpected: boolean
@@ -144,6 +160,14 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (value.SECOND_FACTOR_OFF && !new URL(value.PUBLIC_ORIGIN).hostname.startsWith('stg.')) {
     throw new Error('Invalid configuration: SECOND_FACTOR_OFF')
   }
+  if (value.PAYMENTS_STAND_IN && !new URL(value.PUBLIC_ORIGIN).hostname.startsWith('stg.')) {
+    throw new Error('Invalid configuration: PAYMENTS_STAND_IN')
+  }
+  const rz = [value.RAZORPAY_KEY_ID, value.RAZORPAY_KEY_SECRET, value.RAZORPAY_WEBHOOK_SECRET]
+  if (rz.some((v) => v !== undefined) && rz.some((v) => v === undefined)) {
+    const names = ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET']
+    throw new Error(`Invalid configuration: ${names.filter((_, i) => rz[i] === undefined).join(', ')}`)
+  }
   // Four secrets, four purposes: one leaking must not open the others.
   const secrets = [value.AUTH_SECRET, value.WORKER_SECRET, value.ATTEMPT_TOKEN_SECRET, value.TRIGGER_SECRET]
   if (new Set(secrets).size !== secrets.length) {
@@ -171,6 +195,16 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     queueBacklogLimit: value.QUEUE_BACKLOG_LIMIT,
     passwordMinLength: value.PASSWORD_MIN_LENGTH,
     secondFactorOff: value.SECOND_FACTOR_OFF,
+    ...(value.RAZORPAY_KEY_ID && value.RAZORPAY_KEY_SECRET && value.RAZORPAY_WEBHOOK_SECRET
+      ? {
+          razorpay: {
+            keyId: value.RAZORPAY_KEY_ID,
+            keySecret: value.RAZORPAY_KEY_SECRET,
+            webhookSecret: value.RAZORPAY_WEBHOOK_SECRET,
+          },
+        }
+      : {}),
+    paymentsStandIn: value.PAYMENTS_STAND_IN,
     reportCostCeilingUsd: value.REPORT_COST_CEILING_USD,
     publicOrigin: new URL(value.PUBLIC_ORIGIN).origin,
     n8nHeartbeatExpected: value.N8N_HEARTBEAT_EXPECTED,

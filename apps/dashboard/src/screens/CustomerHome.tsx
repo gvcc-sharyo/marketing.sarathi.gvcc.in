@@ -6,6 +6,7 @@ import { useLoad } from '../api/use-load'
 import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
+import { roleIn } from '../api/session'
 import { formatRupees } from './customer-words'
 import { TodayBlock } from './Today'
 
@@ -50,6 +51,13 @@ export function CustomerHome({ brandId }: { brandId: string }) {
           <h1>Home</h1>
           <p>Hello, {firstName(session.user.name)}. Here is what needs you and what your agents are doing.</p>
         </div>
+        {roleIn(session, brandId) === 'brand_admin' ? (
+          <div className="actions">
+            <Link className="btn primary" href={`/b/${brandId}/order`}>
+              Order a service
+            </Link>
+          </div>
+        ) : null}
       </div>
       {loaded.state === 'loading' ? <p className="muted">Loading…</p> : null}
       {loaded.state === 'error' ? (

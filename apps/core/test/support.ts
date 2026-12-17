@@ -81,6 +81,8 @@ export async function createStack(
     libraryLog?: boolean
     // A test seam: probe routes declared in the table. Production never passes it.
     extraRoutes?: CoreDeps['extraRoutes']
+    // The payment provider (default: none, payments off).
+    payments?: CoreDeps['payments']
     // Install the queue schema and give the core a queue connection.
     withQueue?: boolean
     // The class backlog at which production and bulk jobs are refused (default 2000).
@@ -168,6 +170,7 @@ export async function createStack(
     limiter,
     authLogger: options.libraryLog ? undefined : { disabled: true },
     extraRoutes: options.extraRoutes,
+    payments: options.payments,
   })
   const server = await startTestServer(core.app)
   return {

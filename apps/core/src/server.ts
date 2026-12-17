@@ -6,6 +6,7 @@ import type { Logger } from 'pino'
 import { createS3Client, S3ExportStore } from './audit/s3-store.ts'
 import type { Config } from './config.ts'
 import { buildCore } from './core.ts'
+import { RazorpayProvider, StandInProvider, type PaymentProvider } from './payments/provider.ts'
 import type { AuditSink, Mailer } from './ports.ts'
 import {
   registerBriefChoicesHandlers,
@@ -98,8 +99,15 @@ export async function startServer(
     now: () => new Date(),
   })
   // config.trustProxy tells the app how many proxies sit in front, so req.ip (the invite limiter's key) is the client's.
+  // Real keys win; the stand-in only when asked for (staging) and no keys are set; otherwise payments are off.
+  const payments: PaymentProvider | null = config.razorpay
+    ? new RazorpayProvider(config.razorpay)
+    : config.paymentsStandIn
+      ? new StandInProvider()
+      : null
   const { app } = buildCore({
     config,
+    payments,
     logger: deps.logger,
     appPool,
     authPool,

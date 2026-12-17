@@ -10,7 +10,9 @@ import { csrfTokenFor } from './guard.ts'
 import type { ChangeHandlers } from './content/change-handlers.ts'
 import type { AuditSink, Mailer } from './ports.ts'
 import { registerBrandRoutes } from './routes/brands.ts'
+import { registerCheckoutRoutes } from './routes/checkout.ts'
 import { registerCustomerRoutes } from './routes/customer.ts'
+import type { PaymentProvider } from './payments/provider.ts'
 import { registerAlertRoutes } from './routes/alerts.ts'
 import { registerOverdueRoutes } from './routes/overdue.ts'
 import type { NotifyDeps } from './notify/ports.ts'
@@ -55,6 +57,8 @@ export interface ApiDeps {
   jobs?: JobsDeps
   // Notification and alert delivery; the reconciliation timer route runs it.
   notify?: NotifyDeps
+  // The payment provider (Razorpay or, on a test site, the stand-in). Unset: payments are off.
+  payments?: PaymentProvider | null
   // Signed calls from n8n; unset, no trigger route is declared.
   triggers?: TriggerDeps
   // The daily duties behind POST /triggers/daily; unset, that route is not declared.
@@ -152,6 +156,13 @@ export function createApi(
   registerStatusRoutes(table, { pool: deps.pool })
   registerHomeRoutes(table, { pool: deps.pool, now })
   registerCustomerRoutes(table, { pool: deps.pool, now, audit: deps.audit })
+  registerCheckoutRoutes(table, {
+    pool: deps.pool,
+    now,
+    audit: deps.audit,
+    provider: deps.payments ?? null,
+    logger: deps.logger,
+  })
   registerAgentReadRoutes(table, {
     pool: deps.pool,
     now,

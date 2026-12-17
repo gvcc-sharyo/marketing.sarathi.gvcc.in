@@ -51,6 +51,41 @@ describe('loadConfig', () => {
     ).toThrow('SECOND_FACTOR_OFF')
   })
 
+  it('reads the Razorpay keys all together or not at all, and never prints them', () => {
+    const keys = {
+      RAZORPAY_KEY_ID: 'rzp_test_abcdefgh12',
+      RAZORPAY_KEY_SECRET: 'secret-value-123',
+      RAZORPAY_WEBHOOK_SECRET: 'webhook-value-123',
+    }
+    expect(loadConfig(base).razorpay).toBeUndefined()
+    expect(loadConfig({ ...base, ...keys }).razorpay).toEqual({
+      keyId: 'rzp_test_abcdefgh12',
+      keySecret: 'secret-value-123',
+      webhookSecret: 'webhook-value-123',
+    })
+    // a blank line in the deployment file is the same as unset
+    expect(loadConfig({ ...base, RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '' }).razorpay).toBeUndefined()
+    expect(() => loadConfig({ ...base, RAZORPAY_KEY_ID: keys.RAZORPAY_KEY_ID })).toThrow(
+      'RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET',
+    )
+    expect(() => loadConfig({ ...base, ...keys, RAZORPAY_KEY_ID: 'not-a-key' })).toThrow('RAZORPAY_KEY_ID')
+    try {
+      loadConfig({ ...base, RAZORPAY_KEY_SECRET: keys.RAZORPAY_KEY_SECRET })
+    } catch (error) {
+      expect(String(error)).not.toContain(keys.RAZORPAY_KEY_SECRET)
+    }
+  })
+
+  it('takes stand-in test payments only on a staging address, and not by default', () => {
+    expect(loadConfig(base).paymentsStandIn).toBe(false)
+    const staging = { ...base, PUBLIC_ORIGIN: 'https://stg.marketing.example.test' }
+    expect(loadConfig({ ...staging, PAYMENTS_STAND_IN: 'true' }).paymentsStandIn).toBe(true)
+    expect(() => loadConfig({ ...base, PAYMENTS_STAND_IN: 'true' })).toThrow('PAYMENTS_STAND_IN')
+    expect(() =>
+      loadConfig({ ...base, PUBLIC_ORIGIN: 'https://marketing.sarathi.gvcc.in', PAYMENTS_STAND_IN: 'true' }),
+    ).toThrow('PAYMENTS_STAND_IN')
+  })
+
   it('reads the backlog limit when it is set', () => {
     expect(loadConfig({ ...base, QUEUE_BACKLOG_LIMIT: '50' }).queueBacklogLimit).toBe(50)
   })

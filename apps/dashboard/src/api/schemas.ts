@@ -1161,3 +1161,75 @@ export const spendingReply = z.strictObject({
 })
 
 export const inviteSignedInReply = z.strictObject({ brandId: z.string(), role: z.string() })
+
+// --- shop and checkout ------------------------------------------------------------------------------------
+
+export const orderSelection = z.strictObject({
+  services: z.array(z.enum(['seo', 'geo', 'aeo'])),
+  platforms: z.array(
+    z.strictObject({
+      key: z.enum(['meta', 'google', 'linkedin', 'x']),
+      organic: z.boolean(),
+      paid: z.boolean(),
+      adCapInr: z.number().int().optional(),
+    }),
+  ),
+  content: z.enum(['own', 'ai', 'both']),
+  aiTools: z.array(z.enum(['canva', 'runway', 'higgsfield'])),
+  goal: z.string().optional(),
+  aiCapInr: z.number().int().optional(),
+  askAboveInr: z.number().int().optional(),
+})
+
+const orderLine = z.strictObject({ serviceKey: z.string(), label: z.string(), amountInrMicros: z.string() })
+
+export const shopReply = z.strictObject({
+  brandName: z.string(),
+  selfServe: z.boolean(),
+  gstPercent: z.number().int(),
+  payments: z.enum(['razorpay', 'stand_in', 'off']),
+  services: z.array(
+    z.strictObject({
+      key: z.string(),
+      name: z.string(),
+      plain: z.string(),
+      priceInrMicros: z.string().nullable(),
+      bought: z.boolean(),
+    }),
+  ),
+})
+
+export const orderCreatedReply = z.strictObject({
+  orderId: z.string(),
+  provider: z.enum(['razorpay', 'stand_in']),
+  providerOrderId: z.string(),
+  keyId: z.string().nullable(),
+  amountPaise: z.number().int(),
+  lines: z.array(orderLine),
+  subtotalInrMicros: z.string(),
+  gstPercent: z.number().int(),
+  gstInrMicros: z.string(),
+  totalInrMicros: z.string(),
+})
+
+export const orderReply = z.strictObject({
+  id: z.string(),
+  state: z.enum(['created', 'paid']),
+  lines: z.array(orderLine),
+  subtotalInrMicros: z.string(),
+  gstPercent: z.number().int(),
+  gstInrMicros: z.string(),
+  totalInrMicros: z.string(),
+  selection: orderSelection,
+  provider: z.enum(['razorpay', 'stand_in']),
+  providerOrderId: z.string(),
+  invoiceNo: z.string().nullable(),
+  paidAt: z.string().nullable(),
+  periodStart: z.string().nullable(),
+  periodEnd: z.string().nullable(),
+  method: z.string().nullable(),
+})
+
+export const orderStatusReply = z.strictObject({
+  status: z.enum(['paid', 'already_paid', 'unknown_order', 'amount_mismatch']),
+})

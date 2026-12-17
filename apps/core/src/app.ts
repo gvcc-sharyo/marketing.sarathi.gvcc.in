@@ -75,8 +75,12 @@ export function createApp(deps: AppDeps): Express {
   // Any Content-Type, or none, is read as the bytes sent; a Content-Encoding is refused (415), never inflated,
   // so the signature and the cap apply to what was on the wire.
   app.use('/api/v1/triggers', express.raw({ type: () => true, limit: '16kb', inflate: false }))
+  // The payment provider's webhook is signed over the bytes too: raw, capped at 64 kB, never inflated.
+  app.use('/api/v1/webhooks', express.raw({ type: () => true, limit: '64kb', inflate: false }))
   app.use((req, res, next) => {
-    if (req.originalUrl.startsWith('/api/v1/triggers/')) return next()
+    if (req.originalUrl.startsWith('/api/v1/triggers/') || req.originalUrl.startsWith('/api/v1/webhooks/')) {
+      return next()
+    }
     const path = req.originalUrl.split('?')[0] ?? ''
     if (req.method === 'POST' && (CHECKPOINT_PATH.test(path) || UPLOAD_PATH.test(path))) return next()
     return smallJson(req, res, next)
