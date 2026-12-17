@@ -18,7 +18,7 @@ export default function Refunds() {
         <p className="sub top-gap readable">Shown here, at checkout and in your account, before you pay.</p>
         <div className="grid2 top-gap-l">
           <section className="panel pad stack">
-            <h2 className="h-17">Stopping</h2>
+            <h2 className="head-17">Stopping</h2>
             <ul className="plain-list">
               <li>
                 <b>Stop renewing at any time,</b> with no fee. Your services keep working until the end of the month you
@@ -32,7 +32,7 @@ export default function Refunds() {
             </ul>
           </section>
           <section className="panel pad stack">
-            <h2 className="h-17">Your first 7 days</h2>
+            <h2 className="head-17">Your first 7 days</h2>
             <ul className="plain-list">
               <li>
                 <b>Changed your mind?</b> Ask within 7 days of your first payment and the monthly fee is refunded in
@@ -43,7 +43,7 @@ export default function Refunds() {
             </ul>
           </section>
           <section className="panel pad stack">
-            <h2 className="h-17">After that</h2>
+            <h2 className="head-17">After that</h2>
             <ul className="plain-list">
               <li>A month you paid for is not refunded once the 7 days have passed.</li>
               <li>
@@ -56,7 +56,7 @@ export default function Refunds() {
             </ul>
           </section>
           <section className="panel pad stack">
-            <h2 className="h-17">Mistakes and how refunds arrive</h2>
+            <h2 className="head-17">Mistakes and how refunds arrive</h2>
             <ul className="plain-list">
               <li>
                 <b>Charged twice, or charged after you stopped?</b> Always refunded in full, without asking.

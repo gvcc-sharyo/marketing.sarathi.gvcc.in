@@ -66,7 +66,7 @@ export function SignUpForm() {
 
   return (
     <form className="panel pad stack-l" onSubmit={(e) => void submit(e)}>
-      <h2 className="h-18">Create your account</h2>
+      <h2 className="head-18">Create your account</h2>
       <div className="field">
         <label htmlFor="biz">Business name</label>
         <input

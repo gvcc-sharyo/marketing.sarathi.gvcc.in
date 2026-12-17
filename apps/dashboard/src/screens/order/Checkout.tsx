@@ -141,7 +141,7 @@ export function Checkout({ brandId }: { brandId: string }) {
           </section>
 
           <section className="panel pad stack-l" aria-labelledby="h-pay">
-            <h2 id="h-pay" className="h-18">
+            <h2 id="h-pay" className="head-18">
               Payment
             </h2>
             {shop.payments === 'off' ? (
@@ -176,7 +176,7 @@ export function Checkout({ brandId }: { brandId: string }) {
           </section>
 
           <section className="panel pad" aria-labelledby="h-next">
-            <h2 id="h-next" className="h-18">
+            <h2 id="h-next" className="head-18">
               What happens after you pay
             </h2>
             <ol className="steps top-gap-l">
@@ -194,7 +194,7 @@ export function Checkout({ brandId }: { brandId: string }) {
         </div>
 
         <aside className="panel pad sticky" aria-label="Total">
-          <h2 className="h-17">Total today</h2>
+          <h2 className="head-17">Total today</h2>
           <div className="tot">
             <span className="sub">Services</span>
             <span>{formatRupees(est.subtotal.toString())}</span>

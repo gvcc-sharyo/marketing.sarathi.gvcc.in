@@ -3547,7 +3547,9 @@ table.t tfoot td {
 .cta-h {
   font-size: 20px;
 }
-.h-18 {
+.head-18 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
   font-size: 18px;
 }
 .readable {
@@ -3646,7 +3648,9 @@ table.t tfoot td {
     position: static;
   }
 }
-.h-17 {
+.head-17 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
   font-size: 17px;
 }
 .gap-text {

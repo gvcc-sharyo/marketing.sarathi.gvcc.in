@@ -74,7 +74,7 @@ export function Starting({ brandId }: { brandId: string }) {
           </div>
         </div>
         <aside className="panel pad">
-          <h2 className="h-17">You are in control</h2>
+          <h2 className="head-17">You are in control</h2>
           <ul className="stack control-list">
             <li>
               See every agent and its cost on <Link href={`/b/${brandId}/agents`}>Agents</Link>.

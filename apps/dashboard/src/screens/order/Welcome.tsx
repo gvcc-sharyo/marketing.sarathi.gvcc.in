@@ -78,7 +78,7 @@ export function Welcome({ brandId }: { brandId: string }) {
       <div className="cols">
         <div className="stack-l">
           <section className="panel pad">
-            <h2 className="h-18">What happens now</h2>
+            <h2 className="head-18">What happens now</h2>
             <ol className="stack steps-list">
               <li className="row top-aligned">
                 <span className="tag info plain num-tag">1</span>
@@ -123,7 +123,7 @@ export function Welcome({ brandId }: { brandId: string }) {
           </section>
         </div>
         <aside className="panel pad">
-          <h2 className="h-17">Receipt</h2>
+          <h2 className="head-17">Receipt</h2>
           <dl className="kv kv-receipt">
             <dt>Invoice</dt>
             <dd>{order.invoiceNo ?? ''}</dd>

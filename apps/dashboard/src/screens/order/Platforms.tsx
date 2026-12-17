@@ -123,7 +123,7 @@ export function Platforms({ brandId }: { brandId: string }) {
           </section>
 
           <section className="panel pad stack-l" aria-labelledby="h-goal">
-            <h2 id="h-goal" className="h-18">
+            <h2 id="h-goal" className="head-18">
               Goal and budget
             </h2>
             <div className="field">
@@ -176,7 +176,7 @@ export function Platforms({ brandId }: { brandId: string }) {
         </div>
 
         <aside className="panel pad sticky" aria-label="Platforms chosen">
-          <h2 className="h-17">Campaign fee</h2>
+          <h2 className="head-17">Campaign fee</h2>
           <div className="top-gap">
             {fee.lines.length === 0 ? (
               <p className="small sub">No platform chosen yet.</p>

@@ -65,7 +65,7 @@ export function Shop({ brandId }: { brandId: string }) {
       <div className="cols top-gap-l">
         <div className="stack-l">
           <section className="panel pad stack-l" aria-labelledby="h-where">
-            <h2 id="h-where" className="h-18">
+            <h2 id="h-where" className="head-18">
               What should we market?
             </h2>
             <div className="field">
@@ -194,7 +194,7 @@ export function Shop({ brandId }: { brandId: string }) {
         </div>
 
         <aside className="panel pad sticky" aria-label="Your order">
-          <h2 className="h-17">Your order</h2>
+          <h2 className="head-17">Your order</h2>
           <Totals est={est} gstPercent={shop.gstPercent} totalLabel="Total today" />
           <p className="small sub gap-text">
             Services renew monthly; AI credit is a one-time top-up that lasts 12 months. Stop any time; nothing
