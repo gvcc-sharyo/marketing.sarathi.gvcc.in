@@ -60,7 +60,6 @@ const MENU: Entry[] = [
     path: (b) => `/b/${b}`,
     roles: ['owner', 'brand_admin', 'approver', 'sales_contact', 'viewer'],
   },
-  { id: 'brands', icon: 'people', label: 'All brands', path: () => '/brands', roles: ['owner'] },
   {
     id: 'inbox',
     icon: 'inbox',

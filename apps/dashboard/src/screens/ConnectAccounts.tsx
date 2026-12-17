@@ -10,23 +10,26 @@ import { formatRupees } from './customer-words'
 
 type Platform = ReturnType<typeof accountsReply.parse>['platforms'][number]
 
-const NAMES: Record<Platform['platform'], { name: string; what: string; handle: string }> = {
+const NAMES: Record<Platform['platform'], { name: string; short: string; what: string; handle: string }> = {
   meta: {
     name: 'Instagram and Facebook (Meta)',
+    short: 'Meta',
     what: 'Your Instagram account and your Facebook page.',
     handle: 'Your Instagram handle and Facebook page',
   },
   google: {
     name: 'Google and YouTube',
+    short: 'Google',
     what: 'Your YouTube channel and your Google Ads account.',
     handle: 'Your YouTube channel',
   },
   linkedin: {
     name: 'LinkedIn',
+    short: 'LinkedIn',
     what: 'Your company page, so we can prepare posts for it.',
     handle: 'Your LinkedIn company page',
   },
-  x: { name: 'X (Twitter)', what: 'Your X account.', handle: 'Your X handle' },
+  x: { name: 'X (Twitter)', short: 'X', what: 'Your X account.', handle: 'Your X handle' },
 }
 
 function words(error: unknown): string {
@@ -37,6 +40,8 @@ function words(error: unknown): string {
   }
   return 'The details were not saved. Try again in a moment.'
 }
+
+const putBody = (platform: Platform['platform']) => `/accounts/${platform}`
 
 function Row({
   brandId,
@@ -56,7 +61,7 @@ function Row({
   const [adAccount, setAdAccount] = useState(p.link?.adAccount ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const base = `/brands/${brandId}/accounts/${p.platform}`
+  const base = `/brands/${brandId}${putBody(p.platform)}`
 
   async function run(work: () => Promise<unknown>, close: boolean) {
     setBusy(true)
@@ -71,11 +76,13 @@ function Row({
       setBusy(false)
     }
   }
-  const save = (event: React.FormEvent) => {
+  const useGvcc = () => void run(() => api(accountSavedReply, 'PUT', base, { mode: 'gvcc' }), true)
+  const saveOwn = (event: React.FormEvent) => {
     event.preventDefault()
     void run(
       () =>
         api(accountSavedReply, 'PUT', base, {
+          mode: 'own',
           handle,
           url: url.trim() === '' ? null : url.trim(),
           adAccount: adAccount.trim() === '' ? null : adAccount.trim(),
@@ -84,20 +91,28 @@ function Row({
     )
   }
 
+  const link = p.link
+  const tag = !link ? ['warn', 'Not chosen'] : link.mode === 'gvcc' ? ['ok', 'GVCC account'] : ['ok', 'Your account']
+  const line = !link
+    ? `${info.what} Needed before work on ${info.short} starts.`
+    : link.mode === 'gvcc'
+      ? `We use GVCC’s ${info.short} account for you. There is nothing to set up.`
+      : `${link.handle ?? ''}${link.url ? ` · ${link.url}` : ''}. Added ${new Date(link.addedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}.`
+
   return (
     <li className="acct">
       <div className="acct-main">
         <div className="row wrap gap10">
           <b>{info.name}</b>
-          <span className={`tag ${p.link ? 'ok' : 'warn'}`}>{p.link ? 'Details added' : 'Not added'}</span>
+          <span className={`tag ${tag[0]}`}>{tag[1]}</span>
         </div>
-        <div className="small sub top-gap">
-          {p.link
-            ? `${p.link.handle}${p.link.url ? ` · ${p.link.url}` : ''}. Added ${new Date(p.link.addedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}.`
-            : `${info.what} Needed before work on ${info.name.split(' (')[0]} starts.`}
-        </div>
+        <div className="small sub top-gap">{line}</div>
         {open ? (
-          <form className="stack top-gap-l" onSubmit={save}>
+          <form className="stack top-gap-l" onSubmit={saveOwn}>
+            <p className="small sub">
+              Give the account you want us to work on. When automatic posting is switched on we will ask you to approve
+              access from the platform itself; we never ask for your password.
+            </p>
             <div className="field">
               <label htmlFor={`h-${p.platform}`}>{info.handle}</label>
               <input
@@ -154,12 +169,22 @@ function Row({
       </div>
       {canEdit && !open ? (
         <div className="nowrap row">
-          <button className={`btn sm${p.link ? '' : ' primary'}`} type="button" onClick={() => setOpen(true)}>
-            {p.link ? 'Change' : 'Add details'}
+          {link?.mode !== 'gvcc' ? (
+            <button className="btn sm primary" type="button" disabled={busy} onClick={useGvcc}>
+              Use GVCC’s account
+            </button>
+          ) : null}
+          <button className="btn sm" type="button" onClick={() => setOpen(true)}>
+            {link?.mode === 'own' ? 'Change' : 'Use my own account'}
           </button>
-          {p.link ? (
-            <button className="btn sm" type="button" disabled={busy} onClick={() => void run(() => api(accountSavedReply, 'DELETE', base), false)}>
-              Remove details
+          {link ? (
+            <button
+              className="btn sm"
+              type="button"
+              disabled={busy}
+              onClick={() => void run(() => api(accountSavedReply, 'DELETE', base), false)}
+            >
+              Remove
             </button>
           ) : null}
         </div>
@@ -168,14 +193,16 @@ function Row({
   )
 }
 
-// Connect your accounts (docs/mockups/c-connect.html). Nothing is sent to a platform for the customer yet, so this
-// records which account is theirs for each platform they bought; removing the details is the disconnect.
+// Connect your accounts (docs/mockups/c-connect.html). For each platform the customer bought there is one easy
+// choice: use GVCC's own account (a single tap, nothing to give) or give their own account's details. Nothing is
+// sent to a platform for the customer yet, so this records the choice; removing it is the disconnect.
 export function ConnectAccounts({ brandId }: { brandId: string }) {
   const session = useContext(ShellContext)?.session
   const canEdit =
     session !== undefined &&
     (session.platformOwner || session.memberships.some((m) => m.brandId === brandId && m.role === 'brand_admin'))
   const loaded = useLoad(() => api(accountsReply, 'GET', `/brands/${brandId}/accounts`), `accounts-${brandId}`)
+  const [all, setAll] = useState<'idle' | 'busy' | 'failed'>('idle')
   if (loaded.state === 'error') {
     return (
       <main id="content" className="page">
@@ -192,14 +219,29 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
     )
   }
   const paid = data.platforms.filter((p) => p.paid)
+  const undecided = data.platforms.filter((p) => p.link === null)
+
+  async function gvccForAll() {
+    setAll('busy')
+    try {
+      for (const p of undecided) {
+        await api(accountSavedReply, 'PUT', `/brands/${brandId}${putBody(p.platform)}`, { mode: 'gvcc' })
+      }
+      await loaded.refresh()
+      setAll('idle')
+    } catch {
+      setAll('failed')
+    }
+  }
+
   return (
     <main id="content" className="page">
       <div className="page-head">
         <div>
           <h1>Connect your accounts</h1>
           <p>
-            Tell us which accounts are yours, so the agents prepare the right posts and the ads you set up. You stay
-            in control of every account.
+            The easy way: let us use GVCC’s own accounts, with nothing to set up. Or give us your own accounts if you
+            want posts to appear there. You can change your mind at any time.
           </p>
         </div>
         <div className="actions">
@@ -224,33 +266,56 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
                 </p>
               </div>
             ) : (
-              <div className="panel">
-                <ul className="list">
-                  {data.platforms.map((p) => (
-                    <Row
-                      key={p.platform}
-                      brandId={brandId}
-                      p={p}
-                      canEdit={canEdit}
-                      onChanged={loaded.refresh}
-                    />
-                  ))}
-                </ul>
-              </div>
+              <>
+                {canEdit && undecided.length > 0 ? (
+                  <div className="panel pad row wrap between top-gap-l">
+                    <span>
+                      <b>Not sure? Use GVCC’s accounts for everything.</b>
+                      <span className="small sub"> One tap, and you can still change any of them later.</span>
+                    </span>
+                    <button className="btn primary" type="button" disabled={all === 'busy'} onClick={() => void gvccForAll()}>
+                      {all === 'busy' ? 'Saving…' : 'Use GVCC’s accounts for all'}
+                    </button>
+                  </div>
+                ) : null}
+                {all === 'failed' ? (
+                  <p className="small" role="alert">
+                    Not everything was saved. Try again in a moment.
+                  </p>
+                ) : null}
+                <div className="panel">
+                  <ul className="list">
+                    {data.platforms.map((p) => (
+                      <Row
+                        key={`${p.platform}-${p.link?.mode ?? 'none'}-${p.link?.addedAt ?? ''}`}
+                        brandId={brandId}
+                        p={p}
+                        canEdit={canEdit}
+                        onChanged={loaded.refresh}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              </>
             )}
           </section>
           {paid.length > 0 ? (
             <section className="sec">
               <div className="sec-head">
-                <h2>Ad accounts and your monthly cap</h2>
-                <p>You pay the platform directly. The cap stops the spending.</p>
+                <h2>Ads and your monthly cap</h2>
+                <p>The cap stops the spending</p>
               </div>
               <div className="panel pad stack">
                 {paid.map((p) => (
                   <div className="row wrap gap10 between" key={p.platform}>
                     <span>
                       <b>{NAMES[p.platform].name}</b>
-                      <span className="small sub"> {p.link?.adAccount ?? 'No ad account added yet'}</span>
+                      <span className="small sub">
+                        {' '}
+                        {p.link?.mode === 'gvcc'
+                          ? 'Ads run from GVCC’s ad account'
+                          : (p.link?.adAccount ?? 'No ad account added yet')}
+                      </span>
                     </span>
                     <span>
                       Monthly cap <b>{p.adCapInr !== null ? formatRupees(String(p.adCapInr * 1_000_000)) : 'not set'}</b>
@@ -297,7 +362,7 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
           <h2 className="head-17">What we can and cannot do</h2>
           <ul className="stack aside-list">
             <li>
-              <span className="tag ok plain">Can</span> Prepare posts and ads for the accounts you list here, and
+              <span className="tag ok plain">Can</span> Prepare posts and ads for the accounts you choose here, and
               publish only after you approve that exact version.
             </li>
             <li>
@@ -307,12 +372,13 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
               <span className="tag danger plain">Cannot</span> Spend beyond the cap you set.
             </li>
             <li>
-              <span className="tag info plain">You</span> Remove any account’s details at any time.
+              <span className="tag info plain">You</span> Switch between GVCC’s account and your own, or remove a
+              choice, at any time.
             </li>
           </ul>
           <p className="small sub gap-text">
-            For now nothing is sent to Instagram, Facebook, LinkedIn or Google for you: you approve a post, then post
-            it by hand with one tap. Automatic posting comes when each platform approves our app. We never ask for
+            For now nothing is sent to Instagram, Facebook, LinkedIn or Google for you: you approve a post, then it is
+            posted by hand with one tap. Automatic posting comes when each platform approves our app. We never ask for
             your password.
           </p>
         </aside>

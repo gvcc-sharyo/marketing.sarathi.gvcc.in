@@ -46,28 +46,41 @@ describe('connected accounts', () => {
   it('saves the details of a bought platform, and changes them in place', async () => {
     const put = (platform: string, body: object, who = c.admin) =>
       who.request('PUT', url(c.brandId, `/${platform}`), { body })
-    const made = await put('meta', { handle: '@greenleaf.organics', url: 'https://instagram.com/greenleaf.organics', adAccount: 'Greenleaf ad account 1' })
+    const made = await put('meta', { mode: 'own', handle: '@greenleaf.organics', url: 'https://instagram.com/greenleaf.organics', adAccount: 'Greenleaf ad account 1' })
     expect(made.status).toBe(200)
-    const again = await put('meta', { handle: '@greenleaf', url: null, adAccount: null })
+    const again = await put('meta', { mode: 'own', handle: '@greenleaf', url: null, adAccount: null })
     expect(again.status).toBe(200)
     const res = await c.admin.request('GET', url(c.brandId))
-    expect(res.json.platforms[0].link).toMatchObject({ handle: '@greenleaf', url: null, adAccount: null })
+    expect(res.json.platforms[0].link).toMatchObject({ mode: 'own', handle: '@greenleaf', url: null, adAccount: null })
     expect(await q('select count(*)::int as n from app.account_link where brand_id = $1', [c.brandId])).toEqual([{ n: 1 }])
     const log = await q(`select action from audit.log where chain_key = $1 and action = 'account.linked' order by seq`, [c.brandId])
     expect(log).toHaveLength(2)
   })
 
+  it('lets the customer pick GVCC’s account in one step, with no details to give', async () => {
+    const res = await c.admin.request('PUT', url(c.brandId, '/linkedin'), { body: { mode: 'gvcc' } })
+    expect(res.status).toBe(200)
+    const got = await c.admin.request('GET', url(c.brandId))
+    expect(got.json.platforms[1].link).toMatchObject({ mode: 'gvcc', handle: null, url: null, adAccount: null })
+    expect((await c.admin.request('PUT', url(c.brandId, '/linkedin'), { body: { mode: 'gvcc', handle: 'x' } })).status).toBe(400)
+    expect((await c.admin.request('PUT', url(c.brandId, '/linkedin'), { body: { handle: 'x' } })).status).toBe(400)
+    const swapped = await c.admin.request('PUT', url(c.brandId, '/linkedin'), { body: { mode: 'own', handle: 'Greenleaf' } })
+    expect(swapped.status).toBe(200)
+    expect((await q('select mode, handle from app.account_link where brand_id = $1 and platform = $2', [c.brandId, 'linkedin']))).toEqual([{ mode: 'own', handle: 'Greenleaf' }])
+    expect((await c.admin.request('DELETE', url(c.brandId, '/linkedin'))).status).toBe(200)
+  })
+
   it('refuses a platform that was not bought, bad details, a viewer, an approver and a stranger', async () => {
     const put = (platform: string, body: object, who: Cast['admin']) =>
       who.request('PUT', url(c.brandId, `/${platform}`), { body })
-    expect((await put('google', { handle: 'x' }, c.admin)).status).toBe(409)
-    expect((await put('tiktok', { handle: 'x' }, c.admin)).status).toBe(400)
-    expect((await put('linkedin', { handle: '' }, c.admin)).status).toBe(400)
-    expect((await put('linkedin', { handle: 'x', url: 'javascript:alert(1)' }, c.admin)).status).toBe(400)
-    expect((await put('linkedin', { handle: 'x', extra: 1 }, c.admin)).status).toBe(400)
-    expect((await put('linkedin', { handle: 'x' }, c.viewer)).status).toBe(403)
-    expect((await put('linkedin', { handle: 'x' }, c.approver)).status).toBe(403)
-    expect((await put('linkedin', { handle: 'x' }, c.stranger)).status).toBe(404)
+    expect((await put('google', { mode: 'gvcc' }, c.admin)).status).toBe(409)
+    expect((await put('tiktok', { mode: 'gvcc' }, c.admin)).status).toBe(400)
+    expect((await put('linkedin', { mode: 'own', handle: '' }, c.admin)).status).toBe(400)
+    expect((await put('linkedin', { mode: 'own', handle: 'x', url: 'javascript:alert(1)' }, c.admin)).status).toBe(400)
+    expect((await put('linkedin', { mode: 'own', handle: 'x', extra: 1 }, c.admin)).status).toBe(400)
+    expect((await put('linkedin', { mode: 'gvcc' }, c.viewer)).status).toBe(403)
+    expect((await put('linkedin', { mode: 'gvcc' }, c.approver)).status).toBe(403)
+    expect((await put('linkedin', { mode: 'gvcc' }, c.stranger)).status).toBe(404)
   })
 
   it('removes the details on request, and says so in the audit log', async () => {
@@ -76,7 +89,7 @@ describe('connected accounts', () => {
     expect(gone.status).toBe(200)
     expect((await c.admin.request('GET', url(c.brandId))).json.platforms[0].link).toBeNull()
     const log = await q(`select action from audit.log where chain_key = $1 and action = 'account.removed'`, [c.brandId])
-    expect(log).toHaveLength(1)
+    expect(log).toHaveLength(2) // meta here, linkedin in the GVCC-account test
     expect((await c.admin.request('DELETE', url(c.brandId, '/meta'))).status).toBe(404)
   })
 

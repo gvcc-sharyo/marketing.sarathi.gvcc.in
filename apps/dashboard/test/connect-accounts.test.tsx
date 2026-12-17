@@ -5,7 +5,8 @@ import { Dom, brandId, sessionAs } from './dom-support'
 
 const base = `/api/v1/brands/${brandId}/accounts`
 interface Link {
-  handle: string
+  mode: 'gvcc' | 'own'
+  handle: string | null
   url: string | null
   adAccount: string | null
   addedAt: string
@@ -34,7 +35,7 @@ describe('the connect accounts screen', () => {
     expect(dom.host.querySelector('h1')?.textContent).toBe('Connect your accounts')
     expect(dom.text()).toContain('Instagram and Facebook (Meta)')
     expect(dom.text()).toContain('LinkedIn')
-    expect(dom.text()).toContain('Not added')
+    expect(dom.text()).toContain('Not chosen')
     expect(dom.text()).toContain('₹20,000')
     expect(dom.text()).toContain('Google Search Console')
     expect(dom.text()).toContain('Coming later')
@@ -44,36 +45,36 @@ describe('the connect accounts screen', () => {
   it('adds the details of a platform and shows them', async () => {
     dom.replies.push({ status: 200, body: reply() })
     await dom.mount(<ConnectAccounts brandId={brandId} />, sessionAs('brand_admin'))
-    await dom.click('Add details', 1)
+    await dom.click('Use my own account', 1)
     dom.type('h-linkedin', 'Greenleaf Organics')
     dom.replies.push({ status: 200, body: { platform: 'linkedin' } })
-    const added = { handle: 'Greenleaf Organics', url: null, adAccount: null, addedAt: '2026-12-17T10:00:00Z' }
+    const added = { mode: 'own' as const, handle: 'Greenleaf Organics', url: null, adAccount: null, addedAt: '2026-12-17T10:00:00Z' }
     dom.replies.push({
       status: 200,
       body: { platforms: reply().platforms.map((p) => (p.platform === 'linkedin' ? { ...p, link: added } : p)) },
     })
     await dom.submit('Save details')
     expect(dom.writes()).toEqual([
-      { url: `${base}/linkedin`, method: 'PUT', body: { handle: 'Greenleaf Organics', url: null, adAccount: null } },
+      { url: `${base}/linkedin`, method: 'PUT', body: { mode: 'own', handle: 'Greenleaf Organics', url: null, adAccount: null } },
     ])
-    expect(dom.text()).toContain('Details added')
+    expect(dom.text()).toContain('Your account')
     expect(dom.text()).toContain('Greenleaf Organics')
   })
 
   it('asks for the ad account only where ads were bought', async () => {
     dom.replies.push({ status: 200, body: reply() })
     await dom.mount(<ConnectAccounts brandId={brandId} />, sessionAs('brand_admin'))
-    await dom.click('Add details', 0)
+    await dom.click('Use my own account', 0)
     expect(dom.field('a-meta')).not.toBeNull()
     await dom.click('Cancel')
-    await dom.click('Add details', 1)
+    await dom.click('Use my own account', 1)
     expect(dom.field('a-linkedin')).toBeNull()
   })
 
   it('says why in plain words when the details are refused, and keeps the form', async () => {
     dom.replies.push({ status: 200, body: reply() })
     await dom.mount(<ConnectAccounts brandId={brandId} />, sessionAs('brand_admin'))
-    await dom.click('Add details', 1)
+    await dom.click('Use my own account', 1)
     dom.type('h-linkedin', 'x')
     dom.replies.push({ status: 400, body: { error: { code: 'invalid_request', message: 'x', details: [] } } })
     await dom.submit('Save details')
@@ -84,12 +85,41 @@ describe('the connect accounts screen', () => {
   it('shows a viewer the list without buttons to change it, and an empty order a way to the shop', async () => {
     dom.replies.push({ status: 200, body: reply() })
     await dom.mount(<ConnectAccounts brandId={brandId} />, sessionAs('viewer'))
-    expect(dom.buttons('Add details')).toHaveLength(0)
+    expect(dom.buttons('Use my own account')).toHaveLength(0)
+    expect(dom.buttons('Use GVCC’s account')).toHaveLength(0)
     dom.stop()
     dom.start()
     dom.replies.push({ status: 200, body: { platforms: [] } })
     await dom.mount(<ConnectAccounts brandId={brandId} />, sessionAs('brand_admin'))
     expect(dom.text()).toContain('nothing to connect')
     expect(dom.text()).toContain('Choose services')
+  })
+
+  it('picks GVCC’s account for one platform with a single tap', async () => {
+    dom.replies.push({ status: 200, body: reply() })
+    await dom.mount(<ConnectAccounts brandId={brandId} />, sessionAs('brand_admin'))
+    const chosen = { mode: 'gvcc' as const, handle: null, url: null, adAccount: null, addedAt: '2026-12-17T10:00:00Z' }
+    dom.replies.push({ status: 200, body: { platform: 'meta' } })
+    dom.replies.push({
+      status: 200,
+      body: { platforms: reply().platforms.map((p) => (p.platform === 'meta' ? { ...p, link: chosen } : p)) },
+    })
+    await dom.click('Use GVCC’s account', 0)
+    expect(dom.writes()).toEqual([{ url: `${base}/meta`, method: 'PUT', body: { mode: 'gvcc' } }])
+    expect(dom.text()).toContain('GVCC account')
+    expect(dom.text()).toContain('nothing to set up')
+    expect(dom.text()).toContain('Ads run from GVCC’s ad account')
+  })
+
+  it('picks GVCC’s accounts for every platform not yet chosen with one button', async () => {
+    dom.replies.push({ status: 200, body: reply() })
+    await dom.mount(<ConnectAccounts brandId={brandId} />, sessionAs('brand_admin'))
+    const chosen = { mode: 'gvcc' as const, handle: null, url: null, adAccount: null, addedAt: '2026-12-17T10:00:00Z' }
+    dom.replies.push({ status: 200, body: { platform: 'meta' } })
+    dom.replies.push({ status: 200, body: { platform: 'linkedin' } })
+    dom.replies.push({ status: 200, body: { platforms: reply().platforms.map((p) => ({ ...p, link: chosen })) } })
+    await dom.click('Use GVCC’s accounts for all')
+    expect(dom.writes().map((w) => w.url)).toEqual([`${base}/meta`, `${base}/linkedin`])
+    expect(dom.buttons('Use GVCC’s accounts for all')).toHaveLength(0)
   })
 })

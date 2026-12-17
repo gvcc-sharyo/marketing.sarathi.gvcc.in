@@ -1281,7 +1281,8 @@ export const accountsReply = z.strictObject({
       adCapInr: z.number().nullable(),
       link: z
         .strictObject({
-          handle: z.string(),
+          mode: z.enum(['gvcc', 'own']),
+          handle: z.string().nullable(),
           url: z.string().nullable(),
           adAccount: z.string().nullable(),
           addedAt: z.string(),

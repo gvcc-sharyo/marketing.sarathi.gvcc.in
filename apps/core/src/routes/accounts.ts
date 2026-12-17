@@ -19,15 +19,21 @@ const web = z
   .trim()
   .max(300)
   .refine((v) => /^https?:\/\/[^\s/]+\.[^\s/]+/i.test(v), 'The address must start with https://')
-const linkBody = z.strictObject({
-  handle: z.string().trim().min(1).max(200),
-  url: web.nullable().optional(),
-  adAccount: z.string().trim().max(200).nullable().optional(),
-})
+// Either GVCC's own account is used (nothing to give), or the customer gives their own account's details.
+const linkBody = z.discriminatedUnion('mode', [
+  z.strictObject({ mode: z.literal('gvcc') }),
+  z.strictObject({
+    mode: z.literal('own'),
+    handle: z.string().trim().min(1).max(200),
+    url: web.nullable().optional(),
+    adAccount: z.string().trim().max(200).nullable().optional(),
+  }),
+])
 
 interface LinkRow {
   platform: string
-  handle: string
+  mode: 'gvcc' | 'own'
+  handle: string | null
   url: string | null
   ad_account: string | null
   added_at: Date
@@ -61,7 +67,7 @@ export function registerAccountRoutes(table: RouteTable, deps: { pool: Pool; aud
           await withBrand(deps.pool, brandId, async (client) => {
             const platforms = await boughtPlatforms(client, brandId)
             const links = await client.query<LinkRow>(
-              'select platform, handle, url, ad_account, added_at, updated_at from app.account_link where brand_id = $1',
+              'select platform, mode, handle, url, ad_account, added_at, updated_at from app.account_link where brand_id = $1',
               [brandId],
             )
             const byPlatform = new Map(links.rows.map((l) => [l.platform, l]))
@@ -75,6 +81,7 @@ export function registerAccountRoutes(table: RouteTable, deps: { pool: Pool; aud
                   adCapInr: p.adCapInr ?? null,
                   link: l
                     ? {
+                        mode: l.mode,
                         handle: l.handle,
                         url: l.url,
                         adAccount: l.ad_account,
@@ -109,13 +116,22 @@ export function registerAccountRoutes(table: RouteTable, deps: { pool: Pool; aud
           if (!bought.some((p) => p.key === params.platform)) {
             throw new AppError(409, 'not_bought', 'This platform is not part of your order.')
           }
+          const own = body.mode === 'own' ? body : null
           await client.query(
-            `insert into app.account_link (brand_id, platform, handle, url, ad_account, added_by)
-             values ($1, $2, $3, $4, $5, $6)
+            `insert into app.account_link (brand_id, platform, mode, handle, url, ad_account, added_by)
+             values ($1, $2, $3, $4, $5, $6, $7)
              on conflict (brand_id, platform)
-             do update set handle = excluded.handle, url = excluded.url, ad_account = excluded.ad_account,
-                           added_by = excluded.added_by, updated_at = now()`,
-            [brandId, params.platform, body.handle, body.url ?? null, body.adAccount ?? null, actor],
+             do update set mode = excluded.mode, handle = excluded.handle, url = excluded.url,
+                           ad_account = excluded.ad_account, added_by = excluded.added_by, updated_at = now()`,
+            [
+              brandId,
+              params.platform,
+              body.mode,
+              own?.handle ?? null,
+              own?.url ?? null,
+              own?.adAccount ?? null,
+              actor,
+            ],
           )
           await deps.audit.record(
             {
@@ -124,7 +140,7 @@ export function registerAccountRoutes(table: RouteTable, deps: { pool: Pool; aud
               brandId,
               subject: params.platform,
               outcome: 'success',
-              detail: { platform: params.platform },
+              detail: { platform: params.platform, mode: body.mode },
             },
             client,
           )

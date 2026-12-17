@@ -90,6 +90,29 @@ describe('the business picker', () => {
     expect(picked).toEqual(['b2', null])
   })
 
+  it('gives the platform owner the two things they start from, and no page of all brands', async () => {
+    const chosen: string[] = []
+    await dom.mount(
+      <BusinessPicker
+        currentId="b1"
+        currentName="Greenleaf Organics"
+        brands={brands}
+        label="Brand"
+        allLabel={null}
+        actions={[
+          { label: 'Add a customer business', onChoose: () => chosen.push('add') },
+          { label: 'Check a website', onChoose: () => chosen.push('check') },
+        ]}
+        onSwitch={() => {}}
+      />,
+      sessionAs('owner'),
+    )
+    await press('Greenleaf Organics')
+    expect(dom.text()).not.toContain('All brands')
+    await press('Check a website')
+    expect(chosen).toEqual(['check'])
+  })
+
   it('takes its initials from the first two words', () => {
     expect(initialsOf('Greenleaf Organics')).toBe('GO')
     expect(initialsOf('11oils')).toBe('1')

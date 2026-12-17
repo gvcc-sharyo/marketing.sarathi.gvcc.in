@@ -67,3 +67,28 @@ export function stopTarget(who: WhoAmI): string | null {
   const only = admin[0]
   return admin.length === 1 && only ? `/b/${only.brandId}/settings/safety` : '/brands'
 }
+
+// The brand the platform owner was last in, remembered by the browser; the front page opens it, so there is no page
+// of "all brands" to click through first.
+export const LAST_BRAND_KEY = 'mkt.lastBrand'
+
+export function landingBrand(brands: Array<{ id: string }>, remembered: string | null): string | null {
+  if (remembered && brands.some((b) => b.id === remembered)) return remembered
+  return brands[0]?.id ?? null
+}
+
+export function rememberedBrand(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_BRAND_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function rememberBrand(id: string): void {
+  try {
+    window.localStorage.setItem(LAST_BRAND_KEY, id)
+  } catch {
+    // A browser that will not keep it just opens the first brand next time.
+  }
+}

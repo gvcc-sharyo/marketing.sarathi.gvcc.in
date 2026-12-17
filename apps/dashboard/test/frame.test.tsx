@@ -137,7 +137,6 @@ describe('the side menu', () => {
   it('lists exactly what each role may use (app-flow 6)', () => {
     expect(labels('owner')).toEqual([
       'Home',
-      'All brands',
       'Approval inbox',
       'Content',
       'Calendar',

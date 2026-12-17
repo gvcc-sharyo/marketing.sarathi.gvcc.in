@@ -36,7 +36,10 @@ export function BusinessPicker(props: {
   currentName: string
   brands: BrandSummary[] | null
   label: string
-  allLabel?: string
+  // The label of the last entry, which opens the list of all; null leaves it out.
+  allLabel?: string | null
+  // Other things to start from, shown under the brands (the platform owner adds a business or checks a website).
+  actions?: Array<{ label: string; onChoose: () => void }>
   onSwitch?: (target: string | null) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -99,9 +102,24 @@ export function BusinessPicker(props: {
               <span>{brand.name}</span>
             </button>
           ))}
-          <button type="button" role="menuitem" onClick={() => choose(null)}>
-            {props.allLabel ?? 'All brands'}
-          </button>
+          {props.actions?.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                action.onChoose()
+              }}
+            >
+              {action.label}
+            </button>
+          ))}
+          {props.allLabel === null ? null : (
+            <button type="button" role="menuitem" onClick={() => choose(null)}>
+              {props.allLabel ?? 'All brands'}
+            </button>
+          )}
         </div>
       ) : null}
     </div>

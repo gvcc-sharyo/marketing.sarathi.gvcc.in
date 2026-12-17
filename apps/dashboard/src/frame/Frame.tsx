@@ -10,7 +10,7 @@ import { keepIfSame } from '../api/same-data'
 import { useLoad } from '../api/use-load'
 import { FrameContext } from './frame-context'
 import { BusinessPicker } from './BusinessPicker'
-import { hasSwitcher, switcherBrands } from './gating'
+import { hasSwitcher, rememberBrand, switcherBrands } from './gating'
 import { LoadError } from './LoadError'
 import { SideMenu } from './SideMenu'
 import { useShell } from './shell-context'
@@ -41,6 +41,9 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
   const { session, overdue } = useShell()
   const loaded = useLoad(() => frameData(brandId, hasSwitcher(session)), brandId)
   const [status, setStatus] = useState<z.infer<typeof statusReply> | null>(null)
+  useEffect(() => {
+    if (session.platformOwner) rememberBrand(brandId)
+  }, [brandId, session.platformOwner])
 
   // A screen that changed the kill switch or shadow mode asks for this at once. A failed read changes nothing:
   // the poll below tries again.
@@ -109,7 +112,15 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
             currentName={brand.name}
             brands={switcherBrands(session, brands)}
             label={session.platformOwner ? 'Brand' : 'Your business'}
-            allLabel={session.platformOwner ? 'All brands' : 'All businesses'}
+            allLabel={session.platformOwner ? null : 'All businesses'}
+            actions={
+              session.platformOwner
+                ? [
+                    { label: 'Add a customer business', onChoose: () => router.push('/brands/new') },
+                    { label: 'Check a website', onChoose: () => router.push('/check-website') },
+                  ]
+                : undefined
+            }
             onSwitch={(target) =>
               router.push(target ? `/b/${target}` : session.platformOwner ? '/brands' : '/businesses')
             }

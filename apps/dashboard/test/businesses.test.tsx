@@ -98,4 +98,33 @@ describe('the front page', () => {
     await dom.mount(<FrontPage />, sessionAs('brand_admin'))
     expect(dom.text()).not.toContain('Your businesses')
   })
+  it('takes the platform owner straight into a brand, not to a list of all brands', async () => {
+    window.localStorage.removeItem('mkt.lastBrand')
+    dom.replies.push({
+      status: 200,
+      body: {
+        brands: [
+          { id: 'a', name: 'A', slug: 'a', status: 'active', role: 'owner', selfServe: false },
+          { id: 'b', name: 'B', slug: 'b', status: 'active', role: 'owner', selfServe: false },
+        ],
+      },
+    })
+    await dom.mount(<FrontPage />, sessionAs('owner'))
+    expect(replace).toHaveBeenCalledWith('/b/a')
+    expect(dom.text()).not.toContain('All brands')
+  })
+  it('takes the platform owner back to the brand they were last in', async () => {
+    window.localStorage.setItem('mkt.lastBrand', 'b')
+    dom.replies.push({
+      status: 200,
+      body: {
+        brands: [
+          { id: 'a', name: 'A', slug: 'a', status: 'active', role: 'owner', selfServe: false },
+          { id: 'b', name: 'B', slug: 'b', status: 'active', role: 'owner', selfServe: false },
+        ],
+      },
+    })
+    await dom.mount(<FrontPage />, sessionAs('owner'))
+    expect(replace).toHaveBeenCalledWith('/b/b')
+  })
 })
