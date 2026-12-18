@@ -303,6 +303,10 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
     )
   }
   const paid = data.platforms.filter((p) => p.paid)
+  // Offered in the shop but not on this order (X is not offered yet).
+  const missing = (['meta', 'google', 'linkedin'] as const).filter(
+    (key) => data.platforms.length > 0 && !data.platforms.some((p) => p.platform === key),
+  )
 
   return (
     <main id="content" className="page">
@@ -341,6 +345,30 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
               </>
             )}
           </section>
+          {missing.length > 0 ? (
+            <section className="sec">
+              <div className="panel">
+                <ul className="list">
+                  {missing.map((key) => (
+                    <li className="acct" key={key}>
+                      <div className="acct-main">
+                        <div className="row wrap gap10">
+                          <b>{NAMES[key].name}</b>
+                          <span className="tag plain">Not in your plan</span>
+                        </div>
+                        <div className="small sub top-gap">
+                          Not bought. Add it from Order a service when you want it.
+                        </div>
+                      </div>
+                      <Link className="btn sm" href={`/b/${brandId}/order`}>
+                        Add
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          ) : null}
           {paid.length > 0 ? (
             <section className="sec">
               <div className="sec-head">

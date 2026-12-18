@@ -119,3 +119,9 @@ export function longDay(iso: string): string {
   const month = m ? MONTHS[Number(m[2]) - 1] : undefined
   return m && month ? `${Number(m[3])} ${month} ${m[1]}` : iso
 }
+
+// A day and the time in India (UTC+5:30): "16 Dec 2026, 20:01".
+export function dayAndTime(iso: string): string {
+  const india = new Date(new Date(iso).getTime() + 5.5 * 3_600_000).toISOString()
+  return `${longDay(india.slice(0, 10))}, ${india.slice(11, 16)}`
+}

@@ -7,7 +7,7 @@ import { useLoad } from '../../api/use-load'
 import { LoadError } from '../../frame/LoadError'
 import { useShell } from '../../frame/shell-context'
 import { formatRupees } from '../customer-words'
-import { longDay } from './order-words'
+import { dayAndTime, longDay } from './order-words'
 
 function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || name
@@ -135,7 +135,7 @@ export function Welcome({ brandId }: { brandId: string }) {
             <dt>Invoice</dt>
             <dd>{order.invoiceNo ?? ''}</dd>
             <dt>Date</dt>
-            <dd>{order.paidAt ? longDay(order.paidAt) : ''}</dd>
+            <dd>{order.paidAt ? dayAndTime(order.paidAt) : ''}</dd>
             <dt>Paid by</dt>
             <dd>{order.method ?? 'Online payment'}</dd>
             <dt>Covers</dt>
@@ -160,6 +160,9 @@ export function Welcome({ brandId }: { brandId: string }) {
             <span>Paid</span>
             <span>{formatRupees(order.totalInrMicros)}</span>
           </div>
+          <button className="btn sm top-gap-l" type="button" onClick={() => window.print()}>
+            Print receipt
+          </button>
         </aside>
       </div>
     </main>

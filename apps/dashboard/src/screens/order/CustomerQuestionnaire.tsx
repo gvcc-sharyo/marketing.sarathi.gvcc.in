@@ -210,7 +210,10 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
           <span className="phase">Self-serve</span>
         </div>
       </div>
-      <OrderSteps current={3} />
+      <OrderSteps
+        current={3}
+        notes={{ 3: `${doneParts} of ${neededParts} parts` }}
+      />
       {data.finished ? (
         <div className="proposal top-gap-l" role="status">
           You finished the questionnaire. Your answers are with the agents, and the platform team has been asked

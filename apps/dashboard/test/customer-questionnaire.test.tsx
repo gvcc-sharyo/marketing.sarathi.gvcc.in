@@ -87,6 +87,8 @@ describe('the customer questionnaire screen', () => {
     expect(dom.text()).toContain('Not answered yet.')
     expect(dom.button('Start my agents').disabled).toBe(true)
     expect(dom.text()).toContain('0 of 2 needed parts done')
+    // The progress bar says how far the questionnaire is.
+    expect(dom.host.querySelector('ol.steps')?.textContent).toContain('0 of 2 parts')
   })
 
   it('uses a suggestion only when the person asks, and saves an answer once after they stop typing', async () => {

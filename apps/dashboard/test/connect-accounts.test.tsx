@@ -122,4 +122,13 @@ describe('the connect accounts screen', () => {
     expect(dom.writes().map((w) => w.url)).toEqual([`${base}/meta`, `${base}/linkedin`])
     expect(dom.buttons('Use GVCC’s accounts for all')).toHaveLength(0)
   })
+
+  it('lists a platform that was not bought as not in the plan, with a way to add it from the shop', async () => {
+    dom.replies.push({ status: 200, body: reply() })
+    await dom.mount(<ConnectAccounts brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('Google and YouTube')
+    expect(dom.text()).toContain('Not in your plan')
+    const add = [...dom.host.querySelectorAll('a')].find((a) => a.textContent === 'Add')
+    expect(add?.getAttribute('href')).toBe(`/b/${brandId}/order`)
+  })
 })

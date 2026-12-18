@@ -1,5 +1,7 @@
 'use client'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { signOut } from '../../api/auth'
 import { api } from '../../api/client'
 import { servicesReply } from '../../api/schemas'
 import { useLoad } from '../../api/use-load'
@@ -15,6 +17,12 @@ const STATE = {
 // After paying (docs/mockups/starting.html): each service you bought and where it really stands. The agents of a
 // service start once its questionnaire is done, so the list says "Setting up" until then rather than pretend.
 export function Starting({ brandId }: { brandId: string }) {
+  const router = useRouter()
+  const leave = () =>
+    void signOut().then(
+      () => router.push('/sign-in'),
+      () => router.push('/sign-in'),
+    )
   const loaded = useLoad(() => api(servicesReply, 'GET', `/brands/${brandId}/services`), `starting-${brandId}`)
   if (loaded.state === 'loading') return <p className="page muted">Loading…</p>
   if (loaded.state === 'error') {
@@ -65,7 +73,10 @@ export function Starting({ brandId }: { brandId: string }) {
             Nothing is published until you approve it. We tell you when the first work is ready.
           </div>
           <div className="row wrap">
-            <Link className="btn primary" href={`/b/${brandId}`}>
+            <button className="btn primary" type="button" onClick={leave}>
+              Done for today: sign out and come back later
+            </button>
+            <Link className="btn" href={`/b/${brandId}`}>
               Go to Home
             </Link>
             <Link className="btn" href={`/b/${brandId}/agents`}>

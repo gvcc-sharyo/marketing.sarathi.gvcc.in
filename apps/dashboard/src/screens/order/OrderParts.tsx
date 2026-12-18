@@ -13,13 +13,20 @@ const SUBS = [
 ]
 
 // The five steps of ordering, with the current one marked (docs/mockups/shop.html).
-export function OrderSteps({ current }: { current: 0 | 1 | 2 | 3 | 4 }) {
+// `notes` replaces a step's caption (the questionnaire step says how far along it is).
+export function OrderSteps({
+  current,
+  notes = {},
+}: {
+  current: 0 | 1 | 2 | 3 | 4
+  notes?: Partial<Record<number, string>>
+}) {
   return (
     <ol className="steps" aria-label="How ordering works">
       {STEPS.map((name, i) => (
         <li key={name} className={i < current ? 'done' : i === current ? 'now' : ''}>
           <b>{name}</b>
-          {SUBS[i]}
+          {notes[i] ?? SUBS[i]}
         </li>
       ))}
     </ol>

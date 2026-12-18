@@ -3758,3 +3758,15 @@ table.t tfoot td {
 .row.between {
   justify-content: space-between;
 }
+
+/* Printing a receipt: only the page's own content, not the menu and bars around it. */
+@media print {
+  .rail,
+  .topbar,
+  .btn {
+    display: none !important;
+  }
+  .app {
+    display: block;
+  }
+}

@@ -15,6 +15,11 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: (to: string) => pushed.push(to), replace: () => {} }),
   usePathname: () => '/b/x/order',
 }))
+const signedOut = vi.fn(() => Promise.resolve())
+vi.mock('../src/api/auth', async (original) => ({
+  ...(await original<typeof import('../src/api/auth')>()),
+  signOut: () => signedOut(),
+}))
 const razorpay = vi.fn()
 vi.mock('../src/screens/order/razorpay', () => ({ payWithRazorpay: (input: unknown) => razorpay(input) }))
 
@@ -22,6 +27,7 @@ const dom = new Dom()
 beforeEach(() => {
   pushed.length = 0
   razorpay.mockReset()
+  signedOut.mockClear()
   window.sessionStorage.clear()
   dom.start()
 })
@@ -319,5 +325,24 @@ describe('the receipt and what comes after', () => {
     expect(dom.text()).toContain('Your services are being set up')
     expect(dom.text()).toContain('Waiting for your questionnaire before its agents start.')
     expect(dom.text()).toContain('Its agents are working now.')
+  })
+
+  it('puts the time of payment (India time) beside the date, and prints the receipt on request', async () => {
+    window.history.pushState({}, '', '/b/x/order/welcome?order=o1')
+    dom.replies.push({ status: 200, body: order('paid') })
+    const print = vi.fn()
+    window.print = print
+    await dom.mount(<Welcome brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('16 Dec 2026, 20:01')
+    await dom.click('Print receipt')
+    expect(print).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets the customer sign out for the day from the starting screen', async () => {
+    dom.replies.push({ status: 200, body: { items: [] } })
+    await dom.mount(<Starting brandId={brandId} />, sessionAs('brand_admin'))
+    await dom.click('Done for today: sign out and come back later')
+    expect(signedOut).toHaveBeenCalledTimes(1)
+    expect(pushed).toEqual(['/sign-in'])
   })
 })
