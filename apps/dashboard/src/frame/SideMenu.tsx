@@ -210,7 +210,7 @@ export function SideMenu(props: {
 }) {
   return (
     <nav className="rail" aria-label="Main">
-      <div className="logo">
+      <Link className="logo" href={`/b/${props.brandId}`} aria-label="Sarathi, back to Home">
         <svg
           width="22"
           height="22"
@@ -225,7 +225,7 @@ export function SideMenu(props: {
           <path d="M12 3v6.8M12 14.2V21M3 12h6.8M14.2 12H21M5.6 5.6l4.8 4.8M13.6 13.6l4.8 4.8M18.4 5.6l-4.8 4.8M10.4 13.6l-4.8 4.8" />
         </svg>
         <span>Sarathi</span>
-      </div>
+      </Link>
       {props.picker}
       <div className="railnav">
         {menuFor(props.role, props.kind, props.selfServe, props.asCustomer).map((entry) => {

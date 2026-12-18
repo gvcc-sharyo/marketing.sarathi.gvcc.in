@@ -17,6 +17,7 @@ import { SideMenu } from './SideMenu'
 import { useShell } from './shell-context'
 import { StatusBanner } from './StatusBanner'
 import { TopBar } from './TopBar'
+import { pageTitleFor } from './page-title'
 
 const ROLE_WORDS: Record<string, string> = {
   brand_admin: 'Brand admin',
@@ -135,9 +136,9 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
           <BusinessPicker
             currentId={brandId}
             currentName={brand.name}
-            brands={switcherBrands(session, brands)}
+            brands={customerFrame ? brands : switcherBrands(session, brands)}
             label={session.platformOwner ? 'Brand' : 'Your business'}
-            allLabel={session.platformOwner ? null : 'All businesses'}
+            allLabel={session.platformOwner ? null : customerFrame ? 'See all your businesses' : 'All businesses'}
             actions={
               session.platformOwner
                 ? [
@@ -191,6 +192,8 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
           userName={session.user.name}
           canStop={live.canStop}
           selfServe={customerFrame}
+          pageTitle={pageTitleFor(pathname)}
+          waiting={live.awaitingApproval ?? 0}
           onSignOut={() =>
             void signOut().then(
               () => router.push('/sign-in'),

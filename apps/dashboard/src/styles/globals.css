@@ -91,6 +91,12 @@ textarea {
 .rail .logo svg {
   flex: none;
 }
+.rail a.logo {
+  text-decoration: none;
+}
+.rail a.logo:hover {
+  opacity: 0.85;
+}
 .brandpick {
   display: flex;
   align-items: center;
