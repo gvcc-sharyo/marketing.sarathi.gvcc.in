@@ -145,7 +145,9 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
             label={session.platformOwner ? 'Brand' : 'Your business'}
             allLabel={session.platformOwner ? null : customerFrame ? 'See all your businesses' : 'All businesses'}
             actions={
-              session.platformOwner
+              customerFrame && !session.platformOwner
+                ? [{ label: 'Add a business', onChoose: () => router.push('/businesses/new') }]
+                : session.platformOwner
                 ? [
                     { label: 'All brands: pause, close, hand over', onChoose: () => router.push('/brands') },
                     { label: 'Add a customer business', onChoose: () => router.push('/brands/new') },

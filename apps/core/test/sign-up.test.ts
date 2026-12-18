@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { slugOf, siteOf } from '../src/auth/sign-up.ts'
-import { enrolledClient, createStack, type Stack } from './support.ts'
+import { addBrand, addUser, enrolledClient, createStack, type Stack } from './support.ts'
 
 const good = {
   businessName: 'Greenleaf Organics',
@@ -117,5 +117,75 @@ describe('self-serve sign-up, open', () => {
       last = res.status
     }
     expect(last).toBe(429)
+  })
+})
+
+describe('a customer adding another business', () => {
+  let stack: Stack
+  let client: Awaited<ReturnType<typeof enrolledClient>>['client']
+  beforeAll(async () => {
+    stack = await createStack({ signUp: true, realAudit: true })
+    const first = await stack.newClient().request('POST', '/api/v1/sign-up', { body: good })
+    expect(first.status).toBe(201)
+    client = (await enrolledClient(stack, good.email, good.password)).client
+  })
+  afterAll(async () => stack?.close())
+  const add = (client: Awaited<ReturnType<typeof enrolledClient>>['client'], body: object) =>
+    client.request('POST', '/api/v1/account/businesses', { body })
+
+  it('makes a second business for the same person, with them as its admin, and audits it', async () => {
+    const res = await add(client, { businessName: 'Greenleaf Cafe', siteUrl: 'greenleaf-cafe.example' })
+    expect(res.status).toBe(201)
+    const brandId = res.json.brandId as string
+    const brand = await stack.db.admin.query('select name, self_serve, site_url from app.brand where id = $1', [brandId])
+    expect(brand.rows[0]).toEqual({ name: 'Greenleaf Cafe', self_serve: true, site_url: 'https://greenleaf-cafe.example' })
+    const member = await stack.db.admin.query(
+      `select m.role from app.membership m join auth."user" u on u.id = m.user_id where m.brand_id = $1 and u.email = $2`,
+      [brandId, good.email],
+    )
+    expect(member.rows.map((r) => r.role)).toEqual(['brand_admin'])
+    const log = await stack.db.admin.query(
+      `select detail from audit.log where chain_key = $1 and action = 'brand.created'`,
+      [brandId],
+    )
+    expect(log.rows[0].detail).toMatchObject({ selfServe: true, addedByCustomer: true })
+    const list = await client.request('GET', '/api/v1/account/businesses')
+    expect(list.json.items.map((b: { name: string }) => b.name).sort()).toEqual(['Greenleaf Cafe', 'Greenleaf Organics'])
+  })
+
+  it('refuses a bad website, and anyone who is not a customer', async () => {
+    expect((await add(client, { businessName: 'Bad Site', siteUrl: 'javascript:alert(1)' })).status).toBe(400)
+    const staffBrand = await addBrand(stack, 'staff-run')
+    await addUser(stack, { email: 'staff@example.test', password: 'a-long-enough-password', role: 'brand_admin', brandId: staffBrand })
+    const staff = (await enrolledClient(stack, 'staff@example.test', 'a-long-enough-password')).client
+    const res = await add(staff, { businessName: 'Staff Try', siteUrl: 'staff.example' })
+    expect(res.status).toBe(403)
+    expect(res.json.error.code).toBe('not_a_customer')
+  })
+
+  it('stops at ten businesses an account', async () => {
+    let last = 201
+    for (let i = 0; i < 10; i += 1) {
+      last = (await add(client, { businessName: `Extra ${i}`, siteUrl: `extra${i}.example` })).status
+    }
+    expect(last).toBe(409)
+  })
+})
+
+describe('adding a business while sign-up is closed', () => {
+  it('is refused', async () => {
+    const stack = await createStack({})
+    try {
+      const staffBrand = await addBrand(stack, 'staff-run')
+      await addUser(stack, { email: 's@example.test', password: 'a-long-enough-password', role: 'brand_admin', brandId: staffBrand })
+      const client = (await enrolledClient(stack, 's@example.test', 'a-long-enough-password')).client
+      const res = await client.request('POST', '/api/v1/account/businesses', {
+        body: { businessName: 'Nope', siteUrl: 'nope.example' },
+      })
+      expect(res.status).toBe(403)
+      expect(res.json.error.code).toBe('sign_up_closed')
+    } finally {
+      await stack.close()
+    }
   })
 })

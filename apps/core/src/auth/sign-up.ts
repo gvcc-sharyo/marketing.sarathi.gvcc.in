@@ -52,31 +52,44 @@ export async function signUp(
     siteUrl: string
   },
 ): Promise<SignedUp> {
-  const site = siteOf(input.siteUrl)
+  // A bad website address is refused before any account is made.
+  siteOf(input.siteUrl)
   const { id: userId } = await createUserWithPassword(auth, {
     email: input.email,
     name: input.name,
     password: input.password,
   })
   try {
-    const base = slugOf(input.businessName)
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const slug = attempt === 0 ? base : `${base.slice(0, 54)}-${randomBytes(2).toString('hex')}`
-      try {
-        const made = await pool.query<{ id: string }>('select app.sign_up_business($1, $2, $3, $4) as id', [
-          userId,
-          input.businessName,
-          slug,
-          site,
-        ])
-        return { userId, brandId: made.rows[0]!.id }
-      } catch (error) {
-        if ((error as { code?: string }).code !== '23505') throw error
-      }
-    }
-    throw new AppError(409, 'slug_taken', 'That business name could not be used. Try a slightly different one.')
+    const brandId = await addBusiness(pool, userId, input)
+    return { userId, brandId }
   } catch (error) {
     await removeAfterFailure(auth, userId, error, 'sign up: user {id} left behind after a failed business')
     throw error
   }
+}
+
+// A business for a person who already has an account: its address name is made from its name, and a taken one gets
+// a short random ending instead of failing, so the person never sees or chooses it.
+export async function addBusiness(
+  pool: Pool,
+  userId: string,
+  input: { businessName: string; siteUrl: string },
+): Promise<string> {
+  const site = siteOf(input.siteUrl)
+  const base = slugOf(input.businessName)
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const slug = attempt === 0 ? base : `${base.slice(0, 54)}-${randomBytes(2).toString('hex')}`
+    try {
+      const made = await pool.query<{ id: string }>('select app.sign_up_business($1, $2, $3, $4) as id', [
+        userId,
+        input.businessName,
+        slug,
+        site,
+      ])
+      return made.rows[0]!.id
+    } catch (error) {
+      if ((error as { code?: string }).code !== '23505') throw error
+    }
+  }
+  throw new AppError(409, 'slug_taken', 'That business name could not be used. Try a slightly different one.')
 }
