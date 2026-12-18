@@ -11,7 +11,7 @@ import { keepIfSame } from '../api/same-data'
 import { useLoad } from '../api/use-load'
 import { FrameContext } from './frame-context'
 import { BusinessPicker } from './BusinessPicker'
-import { hasSwitcher, rememberBrand, switcherBrands } from './gating'
+import { rememberBrand, switcherBrands } from './gating'
 import { LoadError } from './LoadError'
 import { SideMenu } from './SideMenu'
 import { useShell } from './shell-context'
@@ -50,7 +50,7 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
   const router = useRouter()
   const pathname = usePathname()
   const { session, overdue } = useShell()
-  const loaded = useLoad(() => frameData(brandId, hasSwitcher(session)), brandId)
+  const loaded = useLoad(() => frameData(brandId, true), brandId)
   const [status, setStatus] = useState<z.infer<typeof statusReply> | null>(null)
   const [view, setView] = useState<'customer' | 'staff'>('customer')
   useEffect(() => {
