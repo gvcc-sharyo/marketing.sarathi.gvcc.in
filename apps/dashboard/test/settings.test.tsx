@@ -30,6 +30,25 @@ describe('brand settings', () => {
     expect(html).not.toMatch(/\sstyle=/)
   })
 
+  it('gives the platform owner a Brands entry that leads to the list of every business, and nobody else', () => {
+    const brand = {
+      id: brandId,
+      name: 'Aztek Global',
+      slug: 'aztek',
+      status: 'active',
+      shadowMode: false,
+      kind: 'customer' as const,
+      selfServe: false,
+      role: 'platform_owner',
+    }
+    const owner = renderToStaticMarkup(<BrandSettingsView brandId={brandId} brand={brand} owner />)
+    expect(owner).toContain('href="/brands"')
+    expect(owner).toContain('hand over to another person')
+    expect(renderToStaticMarkup(<BrandSettingsView brandId={brandId} brand={brand} />)).not.toContain(
+      'href="/brands"',
+    )
+  })
+
   it('colours the status tag by the status', () => {
     const tag = (status: string) =>
       /<span class="tag (\w+)">/.exec(

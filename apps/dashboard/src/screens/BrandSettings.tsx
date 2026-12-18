@@ -41,7 +41,16 @@ const STATUS_TONE: Record<string, string> = {
   closed: 'danger',
 }
 
-export function BrandSettingsView({ brandId, brand }: { brandId: string; brand: Brand }) {
+export function BrandSettingsView({
+  brandId,
+  brand,
+  owner = false,
+}: {
+  brandId: string
+  brand: Brand
+  // The platform owner also gets the list of every brand, where businesses are paused, closed or handed over.
+  owner?: boolean
+}) {
   return (
     <>
       <div className="panel pad">
@@ -95,6 +104,18 @@ export function BrandSettingsView({ brandId, brand }: { brandId: string; brand: 
                 </div>
               </li>
             ))}
+            {owner ? (
+              <li className="wrap-row">
+                <div className="grow">
+                  <Link href="/brands">
+                    <b>Brands</b>
+                  </Link>
+                  <div className="muted small">
+                    Every business: pause, make active, close, open again, or hand over to another person
+                  </div>
+                </div>
+              </li>
+            ) : null}
           </ul>
         </div>
       </section>
@@ -125,7 +146,7 @@ export function BrandSettingsScreen({ brandId }: { brandId: string }) {
       ) : loaded.state === 'error' ? (
         <LoadError what="the brand settings" error={loaded.error} onRetry={loaded.retry} />
       ) : loaded.state === 'ready' && loaded.data ? (
-        <BrandSettingsView brandId={brandId} brand={loaded.data} />
+        <BrandSettingsView brandId={brandId} brand={loaded.data} owner={role === 'owner'} />
       ) : (
         <p className="muted">Loading…</p>
       )}
