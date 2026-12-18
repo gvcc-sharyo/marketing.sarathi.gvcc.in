@@ -120,8 +120,27 @@ export function longDay(iso: string): string {
   return m && month ? `${Number(m[3])} ${month} ${m[1]}` : iso
 }
 
+// The same day next month, in India, from now: "18 Jan 2027". Used for "your services renew on".
+export function renewalDay(now: Date = new Date()): string {
+  const india = new Date(now.getTime() + 5.5 * 3_600_000)
+  const next = new Date(Date.UTC(india.getUTCFullYear(), india.getUTCMonth() + 1, 1))
+  const lastDay = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate()
+  next.setUTCDate(Math.min(india.getUTCDate(), lastDay))
+  return longDay(next.toISOString().slice(0, 10))
+}
+
 // A day and the time in India (UTC+5:30): "16 Dec 2026, 20:01".
 export function dayAndTime(iso: string): string {
   const india = new Date(new Date(iso).getTime() + 5.5 * 3_600_000).toISOString()
   return `${longDay(india.slice(0, 10))}, ${india.slice(11, 16)}`
+}
+
+// "Instagram, Facebook and LinkedIn" for the platforms bought; Meta is two names.
+export function platformNames(keys: string[]): string {
+  const names = keys.flatMap((k) =>
+    k === 'meta' ? ['Instagram', 'Facebook'] : k === 'google' ? ['Google'] : k === 'linkedin' ? ['LinkedIn'] : k === 'x' ? ['X'] : [],
+  )
+  if (names.length === 0) return 'Your social and ad accounts'
+  if (names.length === 1) return names[0]!
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }

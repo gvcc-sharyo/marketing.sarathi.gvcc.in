@@ -8,6 +8,7 @@ import { AppError } from '../errors.ts'
 import type { AuditSink } from '../ports.ts'
 import { createOrder, OrderError, readCatalogue, readOrder, settleOrder } from '../payments/orders.ts'
 import { PricingError, selectionSchema } from '../payments/pricing.ts'
+import { boughtPlatforms } from './accounts.ts'
 import type { PaymentProvider } from '../payments/provider.ts'
 import { inputOf, validate } from '../validate.ts'
 
@@ -69,8 +70,8 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
         const { brandId } = brandContextOf(res)
         const out = await withBrand(deps.pool, brandId, async (client) => {
           const cat = await readCatalogue(client)
-          const brand = await client.query<{ name: string; self_serve: boolean }>(
-            `select name, self_serve from app.brand where id = $1`,
+          const brand = await client.query<{ name: string; self_serve: boolean; site_url: string | null }>(
+            `select name, self_serve, site_url from app.brand where id = $1`,
             [brandId],
           )
           const bought = await client.query<{ service_key: string }>(
@@ -78,10 +79,14 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
               where brand_id = $1 and state <> 'ended' and (period_end is null or period_end >= $2::date)`,
             [brandId, deps.now().toISOString().slice(0, 10)],
           )
-          return { cat, brand: brand.rows[0], bought: bought.rows.map((r) => r.service_key) }
+          const running = await boughtPlatforms(client, brandId)
+          return { cat, brand: brand.rows[0], bought: bought.rows.map((r) => r.service_key), running }
         })
         res.json({
           brandName: out.brand?.name ?? '',
+          siteUrl: out.brand?.site_url ?? null,
+          // What the customer already chose and pays for on each platform, so the screens can say so.
+          running: out.running.map((p) => ({ key: p.key, organic: p.organic, paid: p.paid, adCapInr: p.adCapInr ?? 0 })),
           selfServe: out.brand?.self_serve ?? false,
           gstPercent: out.cat.gstPercent,
           payments: deps.provider ? deps.provider.mode : 'off',

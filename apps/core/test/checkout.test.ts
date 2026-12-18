@@ -128,6 +128,15 @@ describe('shop and checkout with Razorpay', () => {
     expect(audited.rows.map((r) => r.action)).toContain('order.paid')
   })
 
+  it('tells the shop what is already running on each platform, so the screens never contradict the purchase', async () => {
+    const res = await c.admin.request('GET', api(c.brandId, '/shop'))
+    expect(res.json.running).toEqual([
+      { key: 'meta', organic: true, paid: true, adCapInr: 20000 },
+      { key: 'linkedin', organic: true, paid: false, adCapInr: 0 },
+    ])
+    expect(res.json).toHaveProperty('siteUrl')
+  })
+
   it('does not take a second payment for what is already running', async () => {
     const again = await place(c.admin, c.brandId)
     expect(again.status).toBe(409)

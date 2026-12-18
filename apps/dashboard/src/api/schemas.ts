@@ -1185,6 +1185,11 @@ const orderLine = z.strictObject({ serviceKey: z.string(), label: z.string(), am
 
 export const shopReply = z.strictObject({
   brandName: z.string(),
+  siteUrl: z.string().nullable(),
+  // The platforms already paid for, with what was chosen on each.
+  running: z.array(
+    z.strictObject({ key: z.string(), organic: z.boolean(), paid: z.boolean(), adCapInr: z.number().int() }),
+  ),
   selfServe: z.boolean(),
   gstPercent: z.number().int(),
   payments: z.enum(['razorpay', 'stand_in', 'off']),
@@ -1269,6 +1274,7 @@ export const customerQuestionnaireReply = z.strictObject({
   finished: z.boolean(),
   savedAt: z.string().nullable(),
   siteUrl: z.string().nullable(),
+  paid: z.strictObject({ totalInrMicros: z.string(), labels: z.array(z.string()) }).nullable(),
 })
 export const customerAnswerSaved = z.strictObject({ answered: z.boolean() })
 export const customerQuestionnaireFinished = z.strictObject({ answered: z.number(), blank: z.number() })

@@ -72,8 +72,13 @@ export function Shop({ brandId }: { brandId: string }) {
               <label htmlFor="w2">Business name</label>
               <input className="input" id="w2" value={shop.brandName} readOnly />
             </div>
+            <div className="field">
+              <label htmlFor="w3">Website or product</label>
+              <input className="input" id="w3" value={shop.siteUrl ?? ''} placeholder="Not given" readOnly />
+            </div>
             <p className="small sub">
-              Not sure how findable you are? <Link href={`/b/${brandId}/search`}>See your website reports</Link>.
+              Not sure how findable you are? <Link href="/free-check">Run a free check</Link> first, or{' '}
+              <Link href={`/b/${brandId}/search`}>see your website reports</Link>.
             </p>
           </section>
 

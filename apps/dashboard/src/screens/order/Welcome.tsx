@@ -7,7 +7,7 @@ import { useLoad } from '../../api/use-load'
 import { LoadError } from '../../frame/LoadError'
 import { useShell } from '../../frame/shell-context'
 import { formatRupees } from '../customer-words'
-import { dayAndTime, longDay } from './order-words'
+import { dayAndTime, longDay, platformNames } from './order-words'
 
 function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || name
@@ -96,7 +96,7 @@ export function Welcome({ brandId }: { brandId: string }) {
                   <div className="small sub">
                     {order.selection.platforms.length > 0 ? (
                       <>
-                        Your social and ad accounts, so the right posts are prepared.{' '}
+                        {platformNames(order.selection.platforms.map((p) => p.key))}, so the right posts are prepared.{' '}
                         <Link href={`/b/${brandId}/accounts`}>Connect your accounts</Link>
                       </>
                     ) : (
@@ -127,6 +127,7 @@ export function Welcome({ brandId }: { brandId: string }) {
                 Go to Home
               </Link>
             </div>
+            <p className="small sub top-gap">You can leave and come back. Nothing is lost.</p>
           </section>
         </div>
         <aside className="panel pad">

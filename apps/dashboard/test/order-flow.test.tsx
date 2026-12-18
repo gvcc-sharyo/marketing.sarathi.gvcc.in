@@ -36,6 +36,8 @@ afterEach(() => dom.stop())
 const inr = (n: number) => String(n * 1_000_000)
 const shopReply = (over: Record<string, unknown> = {}) => ({
   brandName: 'Greenleaf Organics',
+  siteUrl: 'https://greenleaf.example',
+  running: [],
   selfServe: true,
   gstPercent: 18,
   payments: 'stand_in',
@@ -150,6 +152,27 @@ describe('platforms and content', () => {
     expect(dom.text()).toContain('Coming later')
     await dom.click('Save and back to your order')
     expect(pushed).toEqual([`/b/${brandId}/order`])
+  })
+
+  it('says what was already bought on a platform, and never says posts only for a customer who bought ads', async () => {
+    dom.replies.push({
+      status: 200,
+      body: shopReply({
+        running: [{ key: 'meta', organic: true, paid: true, adCapInr: 20000 }],
+        services: shopReply().services.map((s) => (s.key === 'meta' ? { ...s, bought: true } : s)),
+      }),
+    })
+    await dom.mount(<Platforms brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('You chose: posts and paid ads, up to ₹20,000 a month')
+    expect(dom.text()).toContain('is already running with paid ads, up to ₹20,000 a month')
+    expect(dom.text()).not.toContain('You chose posts only')
+    expect(dom.text()).toContain('Already running')
+  })
+
+  it('points to Photos for the customer’s own files and says they must have the right to use them', async () => {
+    await dom.mount(<ContentSource brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('you confirm it is yours, or you have the right to')
+    expect(dom.host.querySelector(`a[href="/b/${brandId}/photos"]`)).not.toBeNull()
   })
 
   it('keeps the AI limits and tools, and hides them when the customer uploads everything', async () => {
@@ -325,6 +348,28 @@ describe('the receipt and what comes after', () => {
     expect(dom.text()).toContain('Your services are being set up')
     expect(dom.text()).toContain('Waiting for your questionnaire before its agents start.')
     expect(dom.text()).toContain('Its agents are working now.')
+  })
+
+  it('names the platforms bought on the connect step, and says nothing is lost on leaving', async () => {
+    window.history.pushState({}, '', '/b/x/order/welcome?order=o1')
+    dom.replies.push({
+      status: 200,
+      body: {
+        ...order('paid'),
+        selection: {
+          services: ['seo'],
+          platforms: [
+            { key: 'meta', organic: true, paid: true, adCapInr: 20000 },
+            { key: 'linkedin', organic: true, paid: false },
+          ],
+          content: 'own',
+          aiTools: [],
+        },
+      },
+    })
+    await dom.mount(<Welcome brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('Instagram, Facebook and LinkedIn, so the right posts are prepared.')
+    expect(dom.text()).toContain('You can leave and come back. Nothing is lost.')
   })
 
   it('puts the time of payment (India time) beside the date, and prints the receipt on request', async () => {

@@ -12,6 +12,7 @@ import {
 import { LoadError } from '../../frame/LoadError'
 import { AccountsPart } from '../ConnectAccounts'
 import { useLoad } from '../../api/use-load'
+import { formatRupees } from '../customer-words'
 import { OrderSteps } from './OrderParts'
 
 type Reply = z.infer<typeof customerQuestionnaireReply>
@@ -212,7 +213,10 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
       </div>
       <OrderSteps
         current={3}
-        notes={{ 3: `${doneParts} of ${neededParts} parts` }}
+        notes={{
+          ...(data.paid ? { 2: `Paid ${formatRupees(data.paid.totalInrMicros)}` } : {}),
+          3: `${doneParts} of ${neededParts} parts`,
+        }}
       />
       {data.finished ? (
         <div className="proposal top-gap-l" role="status">
@@ -240,6 +244,7 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
             <p className="small sub top-gap-l">
               {neededNote(data.parts.filter((p) => p.needed).map((p) => p.id))} are needed before the agents start.
               The others make the work better, and you can answer them later.
+              {data.paid && data.paid.labels.length > 0 ? ` Parts shown because of what you bought: ${data.paid.labels.join(', ')}.` : ''}
             </p>
           </nav>
           <section className="panel pad" aria-labelledby="part-h">

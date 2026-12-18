@@ -14,7 +14,7 @@ export function SignInForm(props: {
     <>
       <div>
         <h1>Sign in</h1>
-        <p className="muted">Use the email address your invite was sent to.</p>
+        <p className="muted">Use the email address you signed up with, or the one your invite was sent to.</p>
       </div>
       <form
         className="stack"
@@ -56,7 +56,7 @@ export function SignInForm(props: {
         </Link>
       </form>
       <p className="muted small">
-        Viewers sign in with email and password only. Everyone else enters a 6-digit code next.
+        Next you enter the 6-digit code from your authenticator app, if your account uses one.
       </p>
     </>
   )

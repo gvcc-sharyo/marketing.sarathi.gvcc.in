@@ -11,7 +11,7 @@ import { formatRupees } from '../customer-words'
 import { failureWords } from '../onboarding-words'
 import { clearDraft, estimate, platformsWithoutChoice, selectionOf } from './order-draft'
 import { Crumbs, OrderSteps } from './OrderParts'
-import { CHECKOUT_INCLUDES } from './order-words'
+import { CHECKOUT_INCLUDES, renewalDay } from './order-words'
 import { payWithRazorpay } from './razorpay'
 import { useDraft } from './use-draft'
 
@@ -130,7 +130,18 @@ export function Checkout({ brandId }: { brandId: string }) {
                         <td>
                           <b>{l.label}</b>
                         </td>
-                        <td>{CHECKOUT_INCLUDES[l.key] ?? ''}</td>
+                        <td>
+                          {CHECKOUT_INCLUDES[l.key] ?? ''}
+                          {draft.platforms.find((p) => p.key === l.key && p.paid && p.adCapInr > 0) ? (
+                            <>
+                              <br />
+                              <span className="small sub">
+                                Ad budget cap {formatRupees(String(draft.platforms.find((p) => p.key === l.key)!.adCapInr * 1_000_000))}{' '}
+                                (paid to the platform by you)
+                              </span>
+                            </>
+                          ) : null}
+                        </td>
                         <td className="num">{formatRupees(l.micros.toString())}</td>
                       </tr>
                     ))
@@ -209,7 +220,7 @@ export function Checkout({ brandId }: { brandId: string }) {
             <span>{total}</span>
           </div>
           <p className="small sub gap-text">
-            Your services renew at {renewal} a month including GST, until you stop. AI credit is topped up only when
+            From {renewalDay()} your services renew at {renewal} a month including GST, until you stop. AI credit is topped up only when
             you choose. Ad spend is not included.
           </p>
           {error ? (

@@ -51,6 +51,8 @@ describe('the customer questionnaire', () => {
     expect(name).toMatchObject({ key: 'business_name', suggestedAnswer: 'Greenleaf Organics', answer: null })
     expect(res.json).toMatchObject({ finished: false, canStart: false, answered: 0 })
     expect(res.json.parts[0]).toMatchObject({ done: false, needed: true })
+    // What was paid, for the progress bar; the seeded order has no lines.
+    expect(res.json.paid).toEqual({ totalInrMicros: '1180000', labels: [] })
     expect(res.json.parts[3]).toMatchObject({ done: true, needed: false })
     // Asking again gives the same questions, not a second set.
     const again = await c.admin.request('GET', url(c.brandId))
@@ -186,6 +188,17 @@ describe('the customer questionnaire', () => {
         questions: [],
       })
       expect(res.json.parts[0].kind).toBe('questions')
+    })
+
+    it('names what was bought, from the order lines, for the "parts shown because of what you bought" line', async () => {
+      const cc = await withPlatforms()
+      await q(
+        `insert into app.checkout_order_line (brand_id, order_id, service_key, label, amount_inr_micros)
+         select brand_id, id, 'meta', 'Instagram and Facebook (Meta)', 3500000000 from app.checkout_order where brand_id = $1`,
+        [cc.brandId],
+      )
+      const res = await cc.admin.request('GET', url(cc.brandId))
+      expect(res.json.paid.labels).toEqual(['Instagram and Facebook (Meta)'])
     })
 
     it('counts the platforms the customer has chosen, and holds Start my agents back until all are chosen', async () => {

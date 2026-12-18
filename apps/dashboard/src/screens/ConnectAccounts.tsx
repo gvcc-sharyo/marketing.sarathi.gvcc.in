@@ -384,7 +384,11 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
                         {' '}
                         {p.link?.mode === 'gvcc'
                           ? 'Ads run from GVCC’s ad account'
-                          : (p.link?.adAccount ?? 'No ad account added yet')}
+                          : p.link?.adAccount
+                            ? `Ads run from your ad account, ${p.link.adAccount}`
+                            : p.link
+                              ? 'No ad account added yet. Choose Change above and add it, or use GVCC’s account.'
+                              : 'Choose GVCC’s account or your own above, and the ads follow it.'}
                       </span>
                     </span>
                     <span>
@@ -436,6 +440,9 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
               publish only after you approve that exact version.
             </li>
             <li>
+              <span className="tag ok plain">Can</span> Read how your posts and ads performed, to report on them.
+            </li>
+            <li>
               <span className="tag danger plain">Cannot</span> Change your account settings, followers or passwords.
             </li>
             <li>
@@ -443,7 +450,7 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
             </li>
             <li>
               <span className="tag info plain">You</span> Switch between GVCC’s account and your own, or remove a
-              choice, at any time.
+              choice, at any time. Publishing to that account stops at once.
             </li>
           </ul>
           <p className="small sub gap-text">

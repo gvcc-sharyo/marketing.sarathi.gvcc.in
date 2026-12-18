@@ -62,12 +62,13 @@ export function ContentSource({ brandId }: { brandId: string }) {
               <p>Pictures (JPEG, PNG, WebP) and videos (MP4, MOV, WebM, up to 100 MB each)</p>
             </div>
             <div className="drop">
-              <b>You add your files on Content</b>
+              <b>Add your pictures once you have paid</b>
               <p className="small sub top-gap">
-                Each file is stored as you give it. We never edit your file without showing you.
+                You add them on Photos, one by one. By adding a file you confirm it is yours, or you have the right to
+                use it. Each file is stored as you give it, and we never change it without showing you.
               </p>
-              <Link className="btn sm top-gap-l" href={`/b/${brandId}/content`}>
-                Open Content
+              <Link className="btn sm top-gap-l" href={`/b/${brandId}/photos`}>
+                Open Photos
               </Link>
             </div>
           </section>

@@ -35,6 +35,13 @@ export function Platforms({ brandId }: { brandId: string }) {
   }
   const fee = estimate({ ...draft, services: [], content: 'own', campaigns: true }, shop.services, shop.gstPercent)
   const paidOnes = draft.platforms.filter((p) => p.paid)
+  const running = (key: string) => shop.running.find((r) => r.key === key)
+  const runningWords = (r: { organic: boolean; paid: boolean; adCapInr: number }): string => {
+    const parts: string[] = []
+    if (r.organic) parts.push('posts')
+    if (r.paid) parts.push(r.adCapInr > 0 ? `paid ads, up to ${formatRupees(String(r.adCapInr * 1_000_000))} a month` : 'paid ads')
+    return parts.join(' and ')
+  }
 
   return (
     <main id="content" className="page">
@@ -77,6 +84,11 @@ export function Platforms({ brandId }: { brandId: string }) {
                       {s?.bought ? 'Already running' : s?.priceInrMicros ? `${formatRupees(s.priceInrMicros)} / month` : 'Price to follow'}
                     </span>
                   </label>
+                  {s?.bought && running(p.key) ? (
+                    <p className="small sub indent">
+                      You chose: {runningWords(running(p.key)!)}. Change this from your account when you want to.
+                    </p>
+                  ) : null}
                   {c ? (
                     <>
                       <div className="row wrap indent">
@@ -161,9 +173,16 @@ export function Platforms({ brandId }: { brandId: string }) {
                   </div>
                 ))}
               </div>
-            ) : (
+            ) : null}
+            {shop.running.filter((r) => r.paid).map((r) => (
+              <p key={r.key} className="small sub">
+                {PLATFORMS.find((x) => x.key === r.key)?.name.split(':')[0]} is already running with paid ads, up to{' '}
+                {formatRupees(String(r.adCapInr * 1_000_000))} a month. Ad spend is paid by you to the platform.
+              </p>
+            ))}
+            {paidOnes.length === 0 && draft.platforms.length > 0 && !shop.running.some((r) => r.paid) ? (
               <p className="small sub">You chose posts only, so there is no ad budget to set.</p>
-            )}
+            ) : null}
             <div className="field">
               <label htmlFor="g4">First day</label>
               <input className="input" id="g4" value="After the questionnaire is done" readOnly />
@@ -179,7 +198,9 @@ export function Platforms({ brandId }: { brandId: string }) {
           <h2 className="head-17">Campaign fee</h2>
           <div className="top-gap">
             {fee.lines.length === 0 ? (
-              <p className="small sub">No platform chosen yet.</p>
+              <p className="small sub">
+                {shop.running.length > 0 ? 'Nothing new chosen.' : 'No platform chosen yet.'}
+              </p>
             ) : (
               fee.lines.map((l) => (
                 <div key={l.key} className="tot">
@@ -193,6 +214,19 @@ export function Platforms({ brandId }: { brandId: string }) {
             <span>Per month</span>
             <span>{formatRupees(fee.subtotal.toString())}</span>
           </div>
+          {shop.running.length > 0 ? (
+            <div className="top-gap">
+              <p className="small sub">Already running</p>
+              {shop.running.map((r) => (
+                <div key={r.key} className="tot">
+                  <span>{PLATFORMS.find((x) => x.key === r.key)?.name.split(':')[0]}</span>
+                  <span>
+                    {priceOf(r.key)?.priceInrMicros ? `${formatRupees(priceOf(r.key)!.priceInrMicros!)} / month` : 'Paid'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : null}
           <p className="small sub gap-text">Management fee only. Ad spend is separate.</p>
           <button
             className="btn primary full"

@@ -124,6 +124,8 @@ export interface CustomerQuestionnaireView {
   finished: boolean
   savedAt: string | null
   siteUrl: string | null
+  // What the customer paid for (the latest paid order), so the screen can say "Paid" and why these parts are shown.
+  paid: { totalInrMicros: string; labels: string[] } | null
 }
 
 export async function readCustomerQuestionnaire(pool: Pool, brandId: string): Promise<CustomerQuestionnaireView> {
@@ -189,8 +191,22 @@ export async function readCustomerQuestionnaire(pool: Pool, brandId: string): Pr
         questions: [],
       })
     }
+    const order = await client.query<{ id: string; total_inr_micros: string }>(
+      `select id, total_inr_micros::text from app.checkout_order where brand_id = $1 and state = 'paid'
+        order by paid_at desc, id desc limit 1`,
+      [brandId],
+    )
+    let paid: CustomerQuestionnaireView['paid'] = null
+    if (order.rows[0]) {
+      const lines = await client.query<{ label: string }>(
+        `select label from app.checkout_order_line where brand_id = $1 and order_id = $2 order by label`,
+        [brandId, order.rows[0].id],
+      )
+      paid = { totalInrMicros: order.rows[0].total_inr_micros, labels: lines.rows.map((l) => l.label) }
+    }
     return {
       parts,
+      paid,
       answered: parts.reduce((n, p) => n + p.answered, 0),
       total: rows.rows.length,
       canStart: parts.every((p) => p.done),

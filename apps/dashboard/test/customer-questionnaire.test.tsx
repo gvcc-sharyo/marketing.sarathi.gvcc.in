@@ -58,6 +58,7 @@ const reply = (over: Record<string, unknown> = {}) => ({
   finished: false,
   savedAt: null,
   siteUrl: 'https://greenleaf.example',
+  paid: { totalInrMicros: '15340000000', labels: ['Instagram and Facebook (Meta)', 'SEO'] },
   ...over,
 })
 const dom = new Dom()
@@ -89,6 +90,9 @@ describe('the customer questionnaire screen', () => {
     expect(dom.text()).toContain('0 of 2 needed parts done')
     // The progress bar says how far the questionnaire is.
     expect(dom.host.querySelector('ol.steps')?.textContent).toContain('0 of 2 parts')
+    // It also says what was paid, and which services the parts are shown for.
+    expect(dom.host.querySelector('ol.steps')?.textContent).toContain('Paid ₹15,340')
+    expect(dom.text()).toContain('Parts shown because of what you bought: Instagram and Facebook (Meta), SEO.')
   })
 
   it('uses a suggestion only when the person asks, and saves an answer once after they stop typing', async () => {
