@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { z } from 'zod'
@@ -164,6 +165,14 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
         }}
         footExtra={
           role === 'owner' && brand.selfServe ? (
+            <>
+              {asCustomer ? (
+                <div className="top-gap">
+                  <Link href={`/b/${brandId}/settings`}>Settings</Link>
+                  {' · '}
+                  <Link href="/brands">All brands</Link>
+                </div>
+              ) : null}
             <button
               type="button"
               className="btn sm top-gap"
@@ -171,6 +180,7 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
             >
               {asCustomer ? 'Switch to staff view' : 'Look as the customer'}
             </button>
+            </>
           ) : null
         }
       />
