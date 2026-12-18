@@ -2,9 +2,10 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { z } from 'zod'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { api } from '../api/client'
 import {
+  brandChangedReply,
   brandsReply,
   homeReply,
   noContent,
@@ -46,7 +47,16 @@ function figures(home: Home, now: number): string {
 
 // Every brand the person can open, one row each as in the design: its state, the items waiting, the overdue ones,
 // shadow mode, the open alerts, and Open (the platform owner sees them all).
-export function AllBrandsList({ rows, now }: { rows: BrandRow[]; now: number }) {
+export function AllBrandsList({
+  rows,
+  now,
+  actions,
+}: {
+  rows: BrandRow[]
+  now: number
+  // Under a row: what the platform owner may do with that business (close, reopen, hand over).
+  actions?: (brand: BrandRow['brand']) => ReactNode
+}) {
   return (
     <div className="panel">
       {rows.map(({ brand, home, shadowMode, overdue }) => (
@@ -79,8 +89,131 @@ export function AllBrandsList({ rows, now }: { rows: BrandRow[]; now: number }) 
           <Link className={`btn ${brand.status === 'active' ? 'primary' : ''}`} href={`/b/${brand.id}`}>
             Open
           </Link>
+          {actions ? actions(brand) : null}
         </div>
       ))}
+    </div>
+  )
+}
+
+// What the platform owner may do with one business: close it when it is not active, open a closed one again, or hand
+// it to another person. Each asks once, in the row, before it changes anything.
+export function BrandActions({ brand, onChanged }: { brand: BrandRow['brand']; onChanged: () => Promise<void> }) {
+  const [mode, setMode] = useState<'closing' | 'handing' | null>(null)
+  const [email, setEmail] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const run = async (path: string, body: object | undefined, done: string) => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      await api(brandChangedReply, 'POST', `/brands/${brand.id}/${path}`, body)
+      setMode(null)
+      setEmail('')
+      await onChanged()
+      setMessage(done)
+    } catch (error) {
+      setMessage(failureWords(error, 'That did not work. Try again.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const closed = brand.status === 'closed'
+  return (
+    <div className="brandrow-actions">
+      {mode === null ? (
+        <div className="row wrap gap10">
+          {closed ? (
+            <button
+              className="btn sm"
+              type="button"
+              disabled={busy}
+              aria-label={`Open ${brand.name} again`}
+              onClick={() => void run('reopen', undefined, 'Opened again, paused.')}
+            >
+              Open again
+            </button>
+          ) : (
+            <>
+              {brand.status !== 'active' ? (
+                <button
+                  className="btn sm"
+                  type="button"
+                  aria-label={`Close ${brand.name}`}
+                  onClick={() => setMode('closing')}
+                >
+                  Close
+                </button>
+              ) : null}
+              <button
+                className="btn sm"
+                type="button"
+                aria-label={`Hand ${brand.name} to another person`}
+                onClick={() => setMode('handing')}
+              >
+                Hand over
+              </button>
+            </>
+          )}
+        </div>
+      ) : null}
+      {mode === 'closing' ? (
+        <div className="callout" role="group" aria-label={`Close ${brand.name}`}>
+          <p>
+            Close <b>{brand.name}</b>? It leaves this list. Its orders, invoices and history are kept, and you can open
+            it again.
+          </p>
+          <div className="row wrap gap10">
+            <button
+              className="btn sm primary"
+              type="button"
+              disabled={busy}
+              onClick={() => void run('close', undefined, 'Closed.')}
+            >
+              Yes, close it
+            </button>
+            <button className="btn sm" type="button" onClick={() => setMode(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {mode === 'handing' ? (
+        <div className="callout" role="group" aria-label={`Hand over ${brand.name}`}>
+          <label htmlFor={`hand-${brand.id}`}>
+            Email of the person who should have <b>{brand.name}</b>
+          </label>
+          <p className="small sub">
+            They must already have an account. They become the business admin and everyone else loses access. Orders
+            and content stay with the business.
+          </p>
+          <div className="row wrap gap10">
+            <input
+              className="input"
+              id={`hand-${brand.id}`}
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <button
+              className="btn sm primary"
+              type="button"
+              disabled={busy || email.trim() === ''}
+              onClick={() => void run('hand-over', { email: email.trim() }, 'Handed over.')}
+            >
+              Hand over
+            </button>
+            <button className="btn sm" type="button" onClick={() => setMode(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {message ? (
+        <p className="small sub" role="status">
+          {message}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -191,6 +324,7 @@ export function AllBrandsScreen({ single }: { single: boolean }) {
   const { session } = useShell()
   const loaded = useLoad(loadRows, 'brands')
   const prospects = useLoad(() => loadProspects(session.platformOwner), `prospects-${session.platformOwner}`)
+  const [showClosed, setShowClosed] = useState(false)
   const [closing, setClosing] = useState(false)
   const [closeError, setCloseError] = useState<string | null>(null)
   const close = async (id: string) => {
@@ -244,7 +378,23 @@ export function AllBrandsScreen({ single }: { single: boolean }) {
           {session.platformOwner ? 'No brand has been created yet.' : 'You are not a member of any brand.'}
         </Empty>
       ) : (
-        <AllBrandsList rows={loaded.data} now={Date.now()} />
+        <>
+          <AllBrandsList
+            rows={loaded.data.filter((r) => showClosed || r.brand.status !== 'closed')}
+            now={Date.now()}
+            actions={
+              session.platformOwner
+                ? (brand) => <BrandActions brand={brand} onChanged={async () => void (await loaded.refresh())} />
+                : undefined
+            }
+          />
+          {session.platformOwner && loaded.data.some((r) => r.brand.status === 'closed') ? (
+            <label className="row gap10 top-gap">
+              <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
+              <span>Show closed businesses ({loaded.data.filter((r) => r.brand.status === 'closed').length})</span>
+            </label>
+          ) : null}
+        </>
       )}
       {session.platformOwner && prospects.state === 'ready' ? (
         <>

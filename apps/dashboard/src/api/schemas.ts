@@ -497,6 +497,9 @@ export const alertsReply = z.strictObject({ alerts: z.array(alert) })
 // A write the core answers with 204 and no body.
 export const noContent = z.null()
 
+// Closing, reopening and handing over a business: the id, and a little about what changed.
+export const brandChangedReply = z.looseObject({ id: z.string() })
+
 export const runStartedReply = z.strictObject({ runId: z.uuid(), jobId: z.uuid() })
 
 // GET /brands/:brandId/jobs/dead: a bare list, newest death first.

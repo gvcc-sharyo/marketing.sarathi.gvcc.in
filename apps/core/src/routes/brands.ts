@@ -97,6 +97,9 @@ const addBrandBody = z.strictObject({
   slug: z.string().regex(/^[a-z0-9-]{3,60}$/),
 })
 
+const brandParams = z.strictObject({ brandId: z.uuid() })
+const handOverBody = z.strictObject({ email: z.string().trim().toLowerCase().email().max(254) })
+
 export function registerBrandRoutes(table: RouteTable, deps: { pool: Pool; audit: AuditSink }): void {
   table.add({
     method: 'post',
@@ -164,6 +167,117 @@ export function registerBrandRoutes(table: RouteTable, deps: { pool: Pool; audit
         const row = await readBrand(deps.pool, context.brandId)
         if (!row) throw new AppError(404, 'not_found', 'There is nothing at this address.')
         res.json({ ...row, role: context.actor })
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/close',
+    access: { kind: 'permission', permission: 'onboard_brand' },
+    summary: 'Close a business that is not active: it leaves the list, and its data is kept',
+    handlers: [
+      validate({ params: brandParams }),
+      async (_req, res) => {
+        const { params } = inputOf<{ params: z.infer<typeof brandParams> }>(res)
+        const actor = principalOf(res).userId
+        const made = await deps.pool.query<{ r: string }>('select app.close_brand($1) as r', [params.brandId])
+        const result = made.rows[0]!.r
+        if (result === 'not_found') throw new AppError(404, 'not_found', 'There is nothing at this address.')
+        if (result === 'active')
+          throw new AppError(
+            409,
+            'brand_active',
+            'This business is active. Pause it first; only a business that is not active can be closed.',
+          )
+        if (result === 'already_closed') throw new AppError(409, 'already_closed', 'This business is already closed.')
+        await withBrand(deps.pool, params.brandId, (client) =>
+          deps.audit.record(
+            {
+              action: 'brand.closed',
+              actor,
+              brandId: params.brandId,
+              subject: params.brandId,
+              outcome: 'success',
+              detail: {},
+            },
+            client,
+          ),
+        )
+        res.json({ id: params.brandId, status: 'closed' })
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/reopen',
+    access: { kind: 'permission', permission: 'onboard_brand' },
+    summary: 'Open a closed business again, paused until the owner moves it on',
+    handlers: [
+      validate({ params: brandParams }),
+      async (_req, res) => {
+        const { params } = inputOf<{ params: z.infer<typeof brandParams> }>(res)
+        const actor = principalOf(res).userId
+        const made = await deps.pool.query<{ r: string }>('select app.reopen_brand($1) as r', [params.brandId])
+        if (made.rows[0]!.r !== 'reopened')
+          throw new AppError(409, 'not_closed', 'This business is not closed.')
+        await withBrand(deps.pool, params.brandId, (client) =>
+          deps.audit.record(
+            {
+              action: 'brand.reopened',
+              actor,
+              brandId: params.brandId,
+              subject: params.brandId,
+              outcome: 'success',
+              detail: {},
+            },
+            client,
+          ),
+        )
+        res.json({ id: params.brandId, status: 'paused' })
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/hand-over',
+    access: { kind: 'permission', permission: 'onboard_brand' },
+    summary: 'Give a business to another person: they become its admin and everyone else loses access',
+    handlers: [
+      validate({ params: brandParams, body: handOverBody }),
+      async (_req, res) => {
+        const { params, body } = inputOf<{
+          params: z.infer<typeof brandParams>
+          body: z.infer<typeof handOverBody>
+        }>(res)
+        const actor = principalOf(res).userId
+        const made = await deps.pool.query<{ new_user: string; removed: number }>(
+          'select new_user, removed from app.hand_over_brand($1, $2, $3)',
+          [params.brandId, body.email, actor],
+        )
+        const row = made.rows[0]
+        if (!row)
+          throw new AppError(
+            404,
+            'no_such_person',
+            'There is no account with that email address, or no such business. The person must sign up first.',
+          )
+        await withBrand(deps.pool, params.brandId, (client) =>
+          deps.audit.record(
+            {
+              action: 'brand.handed_over',
+              actor,
+              brandId: params.brandId,
+              subject: params.brandId,
+              outcome: 'success',
+              detail: { to: row.new_user, peopleRemoved: row.removed },
+            },
+            client,
+          ),
+        )
+        res.json({ id: params.brandId, newAdmin: row.new_user, peopleRemoved: row.removed })
       },
     ],
   })

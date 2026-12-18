@@ -3450,6 +3450,9 @@ table.t tfoot td {
 .brandrow:last-child {
   border-bottom: 0;
 }
+.brandrow-actions {
+  grid-column: 1 / -1;
+}
 .brandrow .k {
   font-size: 13px;
   color: var(--ink-3);
