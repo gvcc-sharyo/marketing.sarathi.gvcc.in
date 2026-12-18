@@ -140,6 +140,7 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
             actions={
               session.platformOwner
                 ? [
+                    { label: 'All brands: pause, close, hand over', onChoose: () => router.push('/brands') },
                     { label: 'Add a customer business', onChoose: () => router.push('/brands/new') },
                     { label: 'Check a website', onChoose: () => router.push('/check-website') },
                   ]

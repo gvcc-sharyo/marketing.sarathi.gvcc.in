@@ -24,6 +24,23 @@ describe('what the platform owner may do with a business', () => {
     expect(dom.text()).toContain('Closed.')
   })
 
+  it('pauses an active business and makes a paused one active, in one tap each', async () => {
+    await dom.mount(<BrandActions brand={brand('active')} onChanged={async () => {}} />, sessionAs('owner'))
+    expect(dom.buttons('Make active')).toHaveLength(0)
+    dom.replies.push({ status: 200, body: { id, status: 'paused' } })
+    await dom.click('Pause')
+    expect(dom.writes()[0]).toMatchObject({ url: `/api/v1/brands/${id}/pause`, method: 'POST' })
+    expect(dom.text()).toContain('Paused.')
+  })
+
+  it('offers Make active for a paused business', async () => {
+    await dom.mount(<BrandActions brand={brand('paused')} onChanged={async () => {}} />, sessionAs('owner'))
+    expect(dom.buttons('Pause')).toHaveLength(0)
+    dom.replies.push({ status: 200, body: { id, status: 'active' } })
+    await dom.click('Make active')
+    expect(dom.writes()[0]).toMatchObject({ url: `/api/v1/brands/${id}/activate`, method: 'POST' })
+  })
+
   it('does not offer Close for an active business', async () => {
     await dom.mount(<BrandActions brand={brand('active')} onChanged={async () => {}} />, sessionAs('owner'))
     expect(dom.buttons('Close')).toHaveLength(0)

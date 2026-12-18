@@ -209,6 +209,49 @@ export function registerBrandRoutes(table: RouteTable, deps: { pool: Pool; audit
     ],
   })
 
+  for (const [verb, state, action, summary] of [
+    ['pause', 'paused', 'brand.paused', 'Pause a business: planning and new work stop until it is made active again'],
+    ['activate', 'active', 'brand.activated', 'Make a business active'],
+  ] as const) {
+    table.add({
+      method: 'post',
+      path: `/brands/:brandId/${verb}`,
+      access: { kind: 'permission', permission: 'onboard_brand' },
+      summary,
+      handlers: [
+        validate({ params: brandParams }),
+        async (_req, res) => {
+          const { params } = inputOf<{ params: z.infer<typeof brandParams> }>(res)
+          const actor = principalOf(res).userId
+          const made = await deps.pool.query<{ r: string }>('select app.set_brand_running($1, $2) as r', [
+            params.brandId,
+            state,
+          ])
+          const result = made.rows[0]!.r
+          if (result === 'not_found') throw new AppError(404, 'not_found', 'There is nothing at this address.')
+          if (result === 'closed')
+            throw new AppError(409, 'brand_closed', 'This business is closed. Open it again first.')
+          if (result === 'unchanged')
+            throw new AppError(409, 'unchanged', `This business is already ${state === 'paused' ? 'paused' : 'active'}.`)
+          await withBrand(deps.pool, params.brandId, (client) =>
+            deps.audit.record(
+              {
+                action,
+                actor,
+                brandId: params.brandId,
+                subject: params.brandId,
+                outcome: 'success',
+                detail: {},
+              },
+              client,
+            ),
+          )
+          res.json({ id: params.brandId, status: state })
+        },
+      ],
+    })
+  }
+
   table.add({
     method: 'post',
     path: '/brands/:brandId/reopen',

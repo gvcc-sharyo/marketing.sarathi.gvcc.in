@@ -33,6 +33,8 @@ export const ACTIONS: Record<string, string> = {
   'content.post_version_reused': 'Used an older version of a post again',
   'account.linked': 'Gave the details of a social or ad account',
   'account.removed': 'Removed the details of an account',
+  'brand.paused': 'Paused a business',
+  'brand.activated': 'Made a business active',
   'brand.closed': 'Closed a business',
   'brand.reopened': 'Opened a closed business again',
   'brand.handed_over': 'Handed a business to another person',

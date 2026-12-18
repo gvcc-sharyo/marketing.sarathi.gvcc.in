@@ -63,7 +63,23 @@ describe('closing, reopening and handing over a business', () => {
       expect((await owner.request('POST', at(target, 'close'))).json.error.code).toBe('already_closed')
     })
 
-    it('refuses to close an active business, and a business that does not exist', async () => {
+    it('pauses a business and makes it active again, and says so in the audit log', async () => {
+    // Closed by the test before; here it is a running business, and it goes back to closed afterwards.
+    await stack.db.admin.query("update app.brand set status = 'onboarding' where id = $1", [target])
+    expect((await owner.request('POST', at(target, 'pause'))).status).toBe(200)
+    expect(await statusOf(target)).toBe('paused')
+    expect((await owner.request('POST', at(target, 'pause'))).json.error.code).toBe('unchanged')
+    expect((await owner.request('POST', at(target, 'activate'))).status).toBe(200)
+    expect(await statusOf(target)).toBe('active')
+    const log = await stack.db.admin.query(
+      "select action from audit.log where chain_key = $1 and action in ('brand.paused', 'brand.activated') order by seq",
+      [target],
+    )
+    expect(log.rows.map((r) => r.action)).toEqual(['brand.paused', 'brand.activated'])
+    await stack.db.admin.query("update app.brand set status = 'closed' where id = $1", [target])
+  })
+
+  it('refuses to close an active business, and a business that does not exist', async () => {
       await stack.db.admin.query("update app.brand set status = 'active' where id = $1", [brandB])
       expect((await owner.request('POST', at(brandB, 'close'))).json.error.code).toBe('brand_active')
       expect(await statusOf(brandB)).toBe('active')
@@ -109,7 +125,7 @@ describe('closing, reopening and handing over a business', () => {
     })
 
     it('is for the platform owner only', async () => {
-      for (const rest of ['close', 'reopen', 'hand-over']) {
+      for (const rest of ['close', 'reopen', 'hand-over', 'pause', 'activate']) {
         const res = await adminA.request('POST', at(brandA, rest), { body: { email: 'x@example.test' } })
         expect(res.status, rest).toBe(403)
       }

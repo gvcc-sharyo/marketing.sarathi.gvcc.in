@@ -135,6 +135,28 @@ export function BrandActions({ brand, onChanged }: { brand: BrandRow['brand']; o
             </button>
           ) : (
             <>
+              {brand.status === 'active' || brand.status === 'onboarding' ? (
+                <button
+                  className="btn sm"
+                  type="button"
+                  disabled={busy}
+                  aria-label={`Pause ${brand.name}`}
+                  onClick={() => void run('pause', undefined, 'Paused. Planning and new work stop.')}
+                >
+                  Pause
+                </button>
+              ) : null}
+              {brand.status === 'paused' || brand.status === 'onboarding' ? (
+                <button
+                  className="btn sm"
+                  type="button"
+                  disabled={busy}
+                  aria-label={`Make ${brand.name} active`}
+                  onClick={() => void run('activate', undefined, 'Active.')}
+                >
+                  Make active
+                </button>
+              ) : null}
               {brand.status !== 'active' ? (
                 <button
                   className="btn sm"
