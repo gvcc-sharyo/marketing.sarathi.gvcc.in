@@ -72,9 +72,13 @@ export function stopTarget(who: WhoAmI): string | null {
 // of "all brands" to click through first.
 export const LAST_BRAND_KEY = 'mkt.lastBrand'
 
-export function landingBrand(brands: Array<{ id: string }>, remembered: string | null): string | null {
-  if (remembered && brands.some((b) => b.id === remembered)) return remembered
-  return brands[0]?.id ?? null
+export function landingBrand(
+  brands: Array<{ id: string; status?: string }>,
+  remembered: string | null,
+): string | null {
+  const open = brands.filter((b) => b.status !== 'closed')
+  if (remembered && open.some((b) => b.id === remembered)) return remembered
+  return open[0]?.id ?? null
 }
 
 export function rememberedBrand(): string | null {

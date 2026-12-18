@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { TopBar } from '../src/frame/TopBar'
 import { AppBar } from '../src/frame/AppBar'
+import { landingBrand } from '../src/frame/gating'
 import { pageTitleFor } from '../src/frame/page-title'
 import { Dom, sessionAs } from './dom-support'
 
@@ -93,5 +94,17 @@ describe('the bar outside a business', () => {
   it('says Stop all for a customer and Stop for staff', () => {
     expect(html('Stop all')).toContain('Stop all')
     expect(html()).toMatch(/>Stop</)
+  })
+})
+
+describe('closed businesses', () => {
+  it('are not where the owner lands', () => {
+    const brands = [
+      { id: 'a', status: 'closed' },
+      { id: 'b', status: 'onboarding' },
+    ]
+    expect(landingBrand(brands, null)).toBe('b')
+    expect(landingBrand(brands, 'a')).toBe('b')
+    expect(landingBrand([{ id: 'a', status: 'closed' }], null)).toBeNull()
   })
 })

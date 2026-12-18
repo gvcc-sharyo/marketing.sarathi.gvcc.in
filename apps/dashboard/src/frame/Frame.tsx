@@ -30,6 +30,11 @@ const ROLE_WORDS: Record<string, string> = {
 // design) or the staff menu with onboarding and settings. The choice is remembered in this browser.
 const VIEW_KEY = 'mkt.viewAs'
 
+// A closed business is out of the way: the switcher does not list it (unless it is the one being looked at).
+function openBrands<T extends { id: string; status: string }>(list: T[] | null, current: string): T[] | null {
+  return list ? list.filter((b) => b.status !== 'closed' || b.id === current) : list
+}
+
 const frameData = async (brandId: string, needsBrands: boolean) => {
   const [brand, status, brands] = await Promise.all([
     api(brandReply, 'GET', `/brands/${brandId}`),
@@ -136,7 +141,7 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
           <BusinessPicker
             currentId={brandId}
             currentName={brand.name}
-            brands={customerFrame ? brands : switcherBrands(session, brands)}
+            brands={openBrands(customerFrame ? brands : switcherBrands(session, brands), brandId)}
             label={session.platformOwner ? 'Brand' : 'Your business'}
             allLabel={session.platformOwner ? null : customerFrame ? 'See all your businesses' : 'All businesses'}
             actions={
