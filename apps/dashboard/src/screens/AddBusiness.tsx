@@ -1,6 +1,5 @@
 'use client'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { ApiError, api } from '../api/client'
 import { signUpReply } from '../api/schemas'
@@ -19,7 +18,6 @@ function words(error: unknown): string {
 // A customer adds another business to their own account (docs/mockups/c-businesses.html "Add a business"): a name
 // and a website, then the same shop as the first one.
 export function AddBusiness() {
-  const router = useRouter()
   const [businessName, setBusinessName] = useState('')
   const [siteUrl, setSiteUrl] = useState('')
   const [busy, setBusy] = useState(false)
@@ -31,7 +29,8 @@ export function AddBusiness() {
     setError(null)
     try {
       const made = await api(signUpReply, 'POST', '/account/businesses', { businessName, siteUrl })
-      router.push(`/b/${made.brandId}/order`)
+      // A whole new page load, so the session is read again and already includes the new business.
+      window.location.assign(`/b/${made.brandId}/order`)
     } catch (e) {
       setError(words(e))
       setBusy(false)

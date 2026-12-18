@@ -3,15 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AddBusiness } from '../src/screens/AddBusiness'
 import { Dom, sessionAs } from './dom-support'
 
-const push = vi.fn()
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push, replace: () => {} }),
-}))
+const assign = vi.fn()
 
 const dom = new Dom()
 beforeEach(() => {
-  push.mockClear()
+  assign.mockClear()
   dom.start()
+  Object.defineProperty(window.location, 'assign', { value: assign, configurable: true })
 })
 afterEach(() => dom.stop())
 
@@ -29,7 +27,7 @@ describe('adding another business', () => {
         body: { businessName: 'Greenleaf Cafe', siteUrl: 'greenleaf-cafe.example' },
       },
     ])
-    expect(push).toHaveBeenCalledWith('/b/new-brand/order')
+    expect(assign).toHaveBeenCalledWith('/b/new-brand/order')
   })
 
   it('says why in plain words when it is refused, and keeps what was typed', async () => {
