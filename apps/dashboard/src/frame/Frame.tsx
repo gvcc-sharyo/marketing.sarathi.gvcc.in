@@ -24,6 +24,10 @@ const ROLE_WORDS: Record<string, string> = {
   viewer: 'Viewer',
 }
 
+// The platform owner looking at a self-serve business: its customer's menu (the default, so staging reads like the
+// design) or the staff menu with onboarding and settings. The choice is remembered in this browser.
+const VIEW_KEY = 'mkt.viewAs'
+
 const frameData = async (brandId: string, needsBrands: boolean) => {
   const [brand, status, brands] = await Promise.all([
     api(brandReply, 'GET', `/brands/${brandId}`),
@@ -41,6 +45,22 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
   const { session, overdue } = useShell()
   const loaded = useLoad(() => frameData(brandId, hasSwitcher(session)), brandId)
   const [status, setStatus] = useState<z.infer<typeof statusReply> | null>(null)
+  const [view, setView] = useState<'customer' | 'staff'>('customer')
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(VIEW_KEY) === 'staff') setView('staff')
+    } catch {
+      // Storage refused: the default stays.
+    }
+  }, [])
+  const chooseView = (next: 'customer' | 'staff') => {
+    setView(next)
+    try {
+      window.localStorage.setItem(VIEW_KEY, next)
+    } catch {
+      // Not remembered, still applied for now.
+    }
+  }
   useEffect(() => {
     if (session.platformOwner) rememberBrand(brandId)
   }, [brandId, session.platformOwner])
@@ -97,6 +117,8 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
       </div>
     )
   }
+  const asCustomer = role === 'owner' && brand.selfServe && view === 'customer'
+  const customerFrame = brand.selfServe && (role !== 'owner' || asCustomer)
   const overdueCount = overdue?.brands.find((b) => b.brandId === brandId)?.count ?? 0
   return (
     <div className="app">
@@ -105,6 +127,8 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
         role={role}
         kind={brand.kind}
         selfServe={brand.selfServe}
+        asCustomer={asCustomer}
+        counts={{ inbox: live.awaitingApproval ?? 0 }}
         current={pathname}
         picker={
           <BusinessPicker
@@ -130,11 +154,24 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
           name: session.user.name,
           role:
             role === 'owner'
-              ? 'Platform owner'
+              ? asCustomer
+                ? 'Platform owner, looking as the customer'
+                : 'Platform owner'
               : brand.selfServe
-                ? 'Customer'
+                ? 'Customer (self-serve) · your businesses only'
                 : (ROLE_WORDS[role] ?? 'Member'),
         }}
+        footExtra={
+          role === 'owner' && brand.selfServe ? (
+            <button
+              type="button"
+              className="btn sm top-gap"
+              onClick={() => chooseView(asCustomer ? 'staff' : 'customer')}
+            >
+              {asCustomer ? 'Switch to staff view' : 'Look as the customer'}
+            </button>
+          ) : null
+        }
       />
       <div className="col">
         <TopBar
@@ -142,7 +179,7 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
           brandName={brand.name}
           userName={session.user.name}
           canStop={live.canStop}
-          selfServe={brand.selfServe && role !== 'owner'}
+          selfServe={customerFrame}
           onSignOut={() =>
             void signOut().then(
               () => router.push('/sign-in'),
@@ -155,7 +192,7 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
           brandName={brand.name}
           status={live}
           overdueCount={overdueCount}
-          selfServe={brand.selfServe && role !== 'owner'}
+          selfServe={customerFrame}
         />
         <FrameContext value={frameValue}>{children}</FrameContext>
       </div>

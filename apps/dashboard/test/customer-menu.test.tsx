@@ -8,12 +8,15 @@ const entries = (role: Parameters<typeof menuFor>[0], selfServe: boolean) =>
   menuFor(role, 'customer', selfServe).map((e) => [e.label, e.path('b1')])
 
 describe('the customer menu', () => {
-  it('gives a customer (brand admin of a self-serve business) the nine customer screens', () => {
+  it('gives a customer (brand admin of a self-serve business) the twelve customer screens, as in the design', () => {
     expect(entries('brand_admin', true)).toEqual([
       ['Home', '/b/b1'],
+      ['Order a service', '/b/b1/order'],
       ['Approvals', '/b/b1/inbox'],
       ['Calendar', '/b/b1/calendar'],
+      ['Campaigns', '/b/b1/campaigns'],
       ['Content', '/b/b1/content'],
+      ['Ideas and scripts', '/b/b1/ideas'],
       ['Connected accounts', '/b/b1/accounts'],
       ['Agents', '/b/b1/agents'],
       ['Spending', '/b/b1/spending'],
@@ -27,16 +30,32 @@ describe('the customer menu', () => {
       'Home',
       'Approvals',
       'Calendar',
+      'Campaigns',
       'Content',
+      'Ideas and scripts',
       'Reports',
     ])
-    expect(entries('viewer', true).map(([l]) => l)).toEqual(['Home', 'Calendar', 'Content', 'Reports'])
+    expect(entries('viewer', true).map(([l]) => l)).toEqual(['Home', 'Calendar', 'Campaigns', 'Content', 'Reports'])
   })
 
   it('leaves staff-run brands and the platform owner with today’s menu', () => {
     expect(menuFor('brand_admin').map((e) => e.label)).toContain('Approval inbox')
     expect(menuFor('brand_admin', 'customer', false).map((e) => e.label)).toContain('Settings')
     expect(menuFor('owner', 'customer', true).map((e) => e.label)).toContain('Onboarding')
+  })
+
+  it('lets the platform owner look at a self-serve business with the customer’s own menu', () => {
+    const labels = menuFor('owner', 'customer', true, true).map((e) => e.label)
+    expect(labels).toContain('Order a service')
+    expect(labels).not.toContain('Onboarding')
+  })
+
+  it('shows the number of posts waiting beside Approvals', () => {
+    const html = renderToStaticMarkup(
+      <SideMenu brandId="b1" role="brand_admin" selfServe counts={{ inbox: 3 }} current="/b/b1" />,
+    )
+    expect(html).toContain('3</span>')
+    expect(html).toContain('aria-label="3 waiting"')
   })
 
   it('renders the customer menu with the current screen marked', () => {

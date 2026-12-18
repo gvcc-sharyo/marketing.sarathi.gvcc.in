@@ -17,6 +17,7 @@ const ICONS = {
   image:
     '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>',
   check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
+  megaphone: '<path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1z"/><path d="M15 8.5a4.5 4.5 0 010 7"/><path d="M18 6a8 8 0 010 12"/>',
 } as const
 type IconName = keyof typeof ICONS
 
@@ -122,6 +123,7 @@ const CUSTOMER_MENU: Entry[] = [
     path: (b) => `/b/${b}`,
     roles: ['brand_admin', 'approver', 'viewer', 'sales_contact'],
   },
+  { id: 'order', icon: 'megaphone', label: 'Order a service', path: (b) => `/b/${b}/order`, roles: ['brand_admin'] },
   {
     id: 'inbox',
     icon: 'inbox',
@@ -131,7 +133,15 @@ const CUSTOMER_MENU: Entry[] = [
     roles: ['brand_admin', 'approver'],
   },
   { id: 'calendar', icon: 'cal', label: 'Calendar', path: (b) => `/b/${b}/calendar`, roles: BRAND_ROLES },
+  { id: 'campaigns', icon: 'megaphone', label: 'Campaigns', path: (b) => `/b/${b}/campaigns`, roles: BRAND_ROLES },
   { id: 'content', icon: 'film', label: 'Content', path: (b) => `/b/${b}/content`, roles: BRAND_ROLES },
+  {
+    id: 'ideas',
+    icon: 'search',
+    label: 'Ideas and scripts',
+    path: (b) => `/b/${b}/ideas`,
+    roles: ['brand_admin', 'approver'],
+  },
   {
     id: 'connect',
     icon: 'people',
@@ -169,10 +179,14 @@ export function menuFor(
   role: MenuRole,
   kind: 'customer' | 'prospect' = 'customer',
   selfServe = false,
+  // The platform owner looking at a self-serve business as its customer sees: the customer's own menu.
+  asCustomer = false,
 ): Entry[] {
-  // The platform owner always keeps the staff menu: onboarding and settings are theirs.
-  if (selfServe && kind === 'customer' && role !== 'owner')
-    return CUSTOMER_MENU.filter((entry) => entry.roles.includes(role))
+  // The platform owner keeps the staff menu (onboarding and settings are theirs) unless they choose to look as the customer.
+  if (selfServe && kind === 'customer' && (role !== 'owner' || asCustomer)) {
+    const as: MenuRole = role === 'owner' ? 'brand_admin' : role
+    return CUSTOMER_MENU.filter((entry) => entry.roles.includes(as))
+  }
   return MENU.filter(
     (entry) => entry.roles.includes(role) && (kind === 'customer' || PROSPECT_ENTRIES.includes(entry.id)),
   )
@@ -183,11 +197,16 @@ export function SideMenu(props: {
   role: MenuRole
   kind?: 'customer' | 'prospect'
   selfServe?: boolean
+  asCustomer?: boolean
+  // A number beside an entry (the posts waiting on Approvals), by entry id.
+  counts?: Record<string, number>
   current?: string
   // The business the person is in, shown under the logo (a client component, so it comes in as a slot).
   picker?: ReactNode
   // Who is signed in, at the foot of the menu.
   foot?: { name: string; role: string }
+  // Something under the name at the foot (the owner's switch between the customer's view and the staff view).
+  footExtra?: ReactNode
 }) {
   return (
     <nav className="rail" aria-label="Main">
@@ -209,7 +228,7 @@ export function SideMenu(props: {
       </div>
       {props.picker}
       <div className="railnav">
-        {menuFor(props.role, props.kind, props.selfServe).map((entry) => {
+        {menuFor(props.role, props.kind, props.selfServe, props.asCustomer).map((entry) => {
           const href = entry.path(props.brandId)
           const active = props.current === href
           return (
@@ -218,6 +237,11 @@ export function SideMenu(props: {
               <Link href={href} aria-current={active ? 'page' : undefined}>
                 <Icon name={entry.icon} />
                 <span>{entry.label}</span>
+                {props.counts?.[entry.id] ? (
+                  <span className="count" aria-label={`${props.counts[entry.id]} waiting`}>
+                    {props.counts[entry.id]}
+                  </span>
+                ) : null}
               </Link>
             </Fragment>
           )
@@ -227,6 +251,7 @@ export function SideMenu(props: {
         <div className="foot">
           <b>{props.foot.name}</b>
           {props.foot.role}
+          {props.footExtra}
         </div>
       ) : null}
     </nav>

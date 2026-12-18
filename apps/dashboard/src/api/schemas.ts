@@ -23,6 +23,8 @@ export const statusReply = z.strictObject({
   shadowMode: z.boolean(),
   canApprove: z.boolean(),
   canStop: z.boolean(),
+  // How many posts wait for this person's yes (0 for someone who cannot approve): the count on Approvals.
+  awaitingApproval: z.number().int().nonnegative().optional(),
 })
 
 // --- runs -----------------------------------------------------------------------------------------------
