@@ -41,6 +41,68 @@ function words(error: unknown): string {
   return 'The details were not saved. Try again in a moment.'
 }
 
+// The monthly ad cap for one platform: shown as it stands, changed with one field and a Save.
+function CapEditor({
+  brandId,
+  platform,
+  cap,
+  canEdit,
+  onChanged,
+}: {
+  brandId: string
+  platform: Platform['platform']
+  cap: number | null
+  canEdit: boolean
+  onChanged: () => Promise<void>
+}) {
+  const [value, setValue] = useState(cap === null ? '' : String(cap))
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const next = Number(value.replace(/[^\d]/g, ''))
+  const changed = value.trim() !== '' && Number.isFinite(next) && next !== cap
+  async function save() {
+    setBusy(true)
+    setMessage(null)
+    try {
+      await api(accountSavedReply, 'PUT', `/brands/${brandId}/accounts/${platform}/cap`, { adCapInr: next })
+      await onChanged()
+      setMessage('Saved.')
+    } catch (e) {
+      setMessage(words(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (!canEdit) {
+    return (
+      <span>
+        Monthly cap <b>{cap !== null ? formatRupees(String(cap * 1_000_000)) : 'not set'}</b>
+      </span>
+    )
+  }
+  return (
+    <span className="row wrap gap10">
+      <label htmlFor={`cap-${platform}`}>Monthly cap (₹)</label>
+      <input
+        className="input"
+        id={`cap-${platform}`}
+        inputMode="numeric"
+        style={{ width: '9rem' }}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <button className="btn sm" type="button" disabled={busy || !changed} onClick={() => void save()}>
+        {busy ? 'Saving…' : 'Save cap'}
+      </button>
+      {message ? (
+        <span className="small sub" role="status">
+          {message}
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
 const putBody = (platform: Platform['platform']) => `/accounts/${platform}`
 
 function Row({
@@ -391,13 +453,20 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
                               : 'Choose GVCC’s account or your own above, and the ads follow it.'}
                       </span>
                     </span>
-                    <span>
-                      Monthly cap <b>{p.adCapInr !== null ? formatRupees(String(p.adCapInr * 1_000_000)) : 'not set'}</b>
-                    </span>
+                    <CapEditor
+                      key={`${p.platform}-${p.adCapInr}`}
+                      brandId={brandId}
+                      platform={p.platform}
+                      cap={p.adCapInr}
+                      canEdit={canEdit}
+                      onChanged={async () => {
+                        await loaded.refresh()
+                      }}
+                    />
                   </div>
                 ))}
                 <p className="small sub">
-                  The cap is the one you set when you ordered. An agent cannot start an ad until you approve it, and it
+                  You set the cap when you ordered, and you can change it here. An agent cannot start an ad until you approve it, and it
                   cannot go past the cap. Reaching the cap stops the ads and asks you.
                 </p>
               </div>

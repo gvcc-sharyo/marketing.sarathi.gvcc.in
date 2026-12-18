@@ -33,6 +33,7 @@ export const ACTIONS: Record<string, string> = {
   'content.post_version_reused': 'Used an older version of a post again',
   'account.linked': 'Gave the details of a social or ad account',
   'account.removed': 'Removed the details of an account',
+  'ad_cap.set': 'Changed the monthly cap on ad spending',
   'auth.signed_up': 'Signed up and made their business',
   'order.created': 'Started an order and went to pay',
   'order.paid': 'Payment received for an order',

@@ -36,7 +36,7 @@ describe('the connect accounts screen', () => {
     expect(dom.text()).toContain('Instagram and Facebook (Meta)')
     expect(dom.text()).toContain('LinkedIn')
     expect(dom.text()).toContain('Not chosen')
-    expect(dom.text()).toContain('₹20,000')
+    expect((dom.host.querySelector('#cap-meta') as HTMLInputElement).value).toBe('20000')
     expect(dom.text()).toContain('Google Search Console')
     expect(dom.text()).toContain('Coming later')
     expect(dom.text()).toContain('We never ask for your password')
@@ -109,6 +109,28 @@ describe('the connect accounts screen', () => {
     expect(dom.text()).toContain('GVCC account')
     expect(dom.text()).toContain('nothing to set up')
     expect(dom.text()).toContain('Ads run from GVCC’s ad account')
+  })
+
+  it('changes the monthly ad cap, and shows the new one', async () => {
+    dom.replies.push({ status: 200, body: reply() })
+    await dom.mount(<ConnectAccounts brandId={brandId} />, sessionAs('brand_admin'))
+    dom.type('cap-meta', '12,000')
+    await dom.settle()
+    dom.replies.push({ status: 200, body: { platform: 'meta' } })
+    dom.replies.push({
+      status: 200,
+      body: { platforms: reply().platforms.map((p) => (p.platform === 'meta' ? { ...p, adCapInr: 12000 } : p)) },
+    })
+    await dom.click('Save cap')
+    expect(dom.writes()).toEqual([{ url: `${base}/meta/cap`, method: 'PUT', body: { adCapInr: 12000 } }])
+    expect((dom.host.querySelector('#cap-meta') as HTMLInputElement).value).toBe('12000')
+  })
+
+  it('shows the cap without a field to a viewer', async () => {
+    dom.replies.push({ status: 200, body: reply() })
+    await dom.mount(<ConnectAccounts brandId={brandId} />, sessionAs('viewer'))
+    expect(dom.host.querySelector('#cap-meta')).toBeNull()
+    expect(dom.text()).toContain('Monthly cap ₹20,000')
   })
 
   it('picks GVCC’s accounts for every platform not yet chosen with one button', async () => {

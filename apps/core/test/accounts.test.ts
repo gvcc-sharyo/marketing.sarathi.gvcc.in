@@ -93,6 +93,23 @@ describe('connected accounts', () => {
     expect((await c.admin.request('DELETE', url(c.brandId, '/meta'))).status).toBe(404)
   })
 
+  it('lets the customer change the monthly ad cap of a platform with ads, and says so in the audit log', async () => {
+    const cap = (platform: string, body: object, who = c.admin) =>
+      who.request('PUT', url(c.brandId, `/${platform}/cap`), { body })
+    expect((await cap('meta', { adCapInr: 12000 })).status).toBe(200)
+    const res = await c.admin.request('GET', url(c.brandId))
+    expect(res.json.platforms[0]).toMatchObject({ platform: 'meta', adCapInr: 12000 })
+    const log = await q(`select detail from audit.log where chain_key = $1 and action = 'ad_cap.set'`, [c.brandId])
+    expect(log[0].detail).toMatchObject({ platform: 'meta', from: 20000, to: 12000 })
+    // Only where ads were bought, only a whole number, and only the admin.
+    expect((await cap('linkedin', { adCapInr: 5000 })).json.error.code).toBe('no_ads')
+    expect((await cap('google', { adCapInr: 5000 })).json.error.code).toBe('not_bought')
+    expect((await cap('meta', { adCapInr: -1 })).status).toBe(400)
+    expect((await cap('meta', { adCapInr: 1.5 })).status).toBe(400)
+    expect((await cap('meta', { adCapInr: 100 }, c.viewer)).status).toBe(403)
+    expect((await cap('meta', { adCapInr: 100 }, c.stranger)).status).toBe(404)
+  })
+
   it('shows a business with no paid order an empty list, not an error', async () => {
     const bare = await cast(stack, 'acb')
     const res = await bare.admin.request('GET', url(bare.brandId))

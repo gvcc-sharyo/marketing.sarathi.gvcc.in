@@ -126,6 +126,14 @@ describe('shop and checkout with Razorpay', () => {
       [c.brandId],
     )
     expect(audited.rows.map((r) => r.action)).toContain('order.paid')
+    // The receipt email is queued with the payment, for the person who ordered, and only once.
+    const mail = await stack.db.admin.query(
+      `select user_id, kind, subject_kind, subject_id from app.notification where brand_id = $1 and kind = 'order_paid'`,
+      [c.brandId],
+    )
+    expect(mail.rows).toEqual([
+      { user_id: c.adminId, kind: 'order_paid', subject_kind: 'order', subject_id: made.orderId },
+    ])
   })
 
   it('tells the shop what is already running on each platform, so the screens never contradict the purchase', async () => {

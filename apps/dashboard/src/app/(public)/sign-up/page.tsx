@@ -7,7 +7,7 @@ export default function SignUp() {
       <div className="signup-wrap">
         <div>
           <div className="row wrap gap10">
-            <b>Sarathi</b>
+            <b>Sarathi Marketing</b>
             <span className="phase">Self-serve</span>
           </div>
           <h1>Get your business found, and your marketing done</h1>

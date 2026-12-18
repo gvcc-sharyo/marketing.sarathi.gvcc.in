@@ -1,4 +1,5 @@
 import { withBrand, type Pool, type PoolClient } from '@mkt/db'
+import { enqueueNotification } from '../notify/notifications.ts'
 import type { AuditSink } from '../ports.ts'
 import type { PaymentProvider } from './provider.ts'
 import {
@@ -254,6 +255,13 @@ export async function settleOrder(
       },
       client,
     )
+    // The receipt email: queued in the same transaction, so it exists if and only if the payment does.
+    await enqueueNotification(client, {
+      brandId,
+      userId: order.created_by,
+      kind: 'order_paid',
+      subject: { kind: 'order', id: order.id },
+    })
     return { status: 'paid', orderId: order.id, invoiceNo }
   })
 }

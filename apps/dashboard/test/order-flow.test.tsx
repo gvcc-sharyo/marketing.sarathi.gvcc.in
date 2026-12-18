@@ -320,6 +320,7 @@ describe('the receipt and what comes after', () => {
     await dom.mount(<Welcome brandId={brandId} />, sessionAs('brand_admin'))
     const text = dom.text()
     expect(text).toContain('Payment received. Thank you, Me.')
+    expect(text).toContain('we are emailing a confirmation to')
     expect(text).toContain('INV/2026-27/0001')
     expect(text).toContain('16 Dec 2026 to 15 Jan 2027')
     expect(text).toContain('₹12,980')

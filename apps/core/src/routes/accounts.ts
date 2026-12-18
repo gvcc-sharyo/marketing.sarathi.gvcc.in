@@ -30,6 +30,8 @@ const linkBody = z.discriminatedUnion('mode', [
   }),
 ])
 
+const capBody = z.strictObject({ adCapInr: z.number().int().min(0).max(100_000_000) })
+
 interface LinkRow {
   platform: string
   mode: 'gvcc' | 'own'
@@ -72,6 +74,12 @@ export function registerAccountRoutes(table: RouteTable, deps: { pool: Pool; aud
               [brandId],
             )
             const byPlatform = new Map(links.rows.map((l) => [l.platform, l]))
+            // The cap the customer set since ordering, where there is one, wins over the one chosen when ordering.
+            const caps = await client.query<{ platform: string; monthly_cap_inr: number }>(
+              'select platform, monthly_cap_inr from app.ad_cap where brand_id = $1',
+              [brandId],
+            )
+            const capOf = new Map(caps.rows.map((c) => [c.platform, c.monthly_cap_inr]))
             return {
               platforms: platforms.map((p) => {
                 const l = byPlatform.get(p.key)
@@ -79,7 +87,7 @@ export function registerAccountRoutes(table: RouteTable, deps: { pool: Pool; aud
                   platform: p.key,
                   organic: p.organic,
                   paid: p.paid,
-                  adCapInr: p.adCapInr ?? null,
+                  adCapInr: capOf.get(p.key) ?? p.adCapInr ?? null,
                   link: l
                     ? {
                         mode: l.mode,
@@ -142,6 +150,57 @@ export function registerAccountRoutes(table: RouteTable, deps: { pool: Pool; aud
               subject: params.platform,
               outcome: 'success',
               detail: { platform: params.platform, mode: body.mode },
+            },
+            client,
+          )
+        })
+        res.json({ platform: params.platform })
+      },
+    ],
+  })
+
+  table.add({
+    method: 'put',
+    path: '/brands/:brandId/accounts/:platform/cap',
+    access: { kind: 'permission', permission: 'connect_accounts' },
+    summary: 'Set the most that may be spent on ads on a platform in a month',
+    handlers: [
+      validate({ params: platformParams, body: capBody }),
+      async (_req, res) => {
+        const brandId = brandContextOf(res).brandId
+        const { params, body } = inputOf<{
+          params: z.infer<typeof platformParams>
+          body: z.infer<typeof capBody>
+        }>(res)
+        const actor = principalOf(res).userId
+        await withBrand(deps.pool, brandId, async (client) => {
+          const bought = await boughtPlatforms(client, brandId)
+          const mine = bought.find((p) => p.key === params.platform)
+          if (!mine) throw new AppError(409, 'not_bought', 'This platform is not part of your order.')
+          if (!mine.paid) throw new AppError(409, 'no_ads', 'You did not buy paid ads on this platform.')
+          const before = await client.query<{ monthly_cap_inr: number }>(
+            'select monthly_cap_inr from app.ad_cap where brand_id = $1 and platform = $2',
+            [brandId, params.platform],
+          )
+          await client.query(
+            `insert into app.ad_cap (brand_id, platform, monthly_cap_inr, set_by)
+             values ($1, $2, $3, $4)
+             on conflict (brand_id, platform)
+             do update set monthly_cap_inr = excluded.monthly_cap_inr, set_by = excluded.set_by, updated_at = now()`,
+            [brandId, params.platform, body.adCapInr, actor],
+          )
+          await deps.audit.record(
+            {
+              action: 'ad_cap.set',
+              actor,
+              brandId,
+              subject: params.platform,
+              outcome: 'success',
+              detail: {
+                platform: params.platform,
+                from: before.rows[0]?.monthly_cap_inr ?? mine.adCapInr ?? null,
+                to: body.adCapInr,
+              },
             },
             client,
           )

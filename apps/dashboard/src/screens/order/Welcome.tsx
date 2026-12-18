@@ -69,7 +69,9 @@ export function Welcome({ brandId }: { brandId: string }) {
       <div className="page-head">
         <div>
           <h1>Payment received. Thank you, {first}.</h1>
-          <p>Your order is confirmed. Your receipt is below.</p>
+          <p>
+            Your order is confirmed. Your receipt is below, and we are emailing a confirmation to {session.user.email}.
+          </p>
         </div>
         <div className="actions">
           <span className="tag ok">Paid</span>

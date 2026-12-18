@@ -14,6 +14,7 @@ describe('content and approval tables', () => {
     const result = await db.admin.query("select tablename from pg_tables where schemaname = 'app' order by 1")
     expect(result.rows.map((r) => r.tablename)).toEqual([
       'account_link',
+      'ad_cap',
       'agent_definition_version',
       'agent_question',
       'alert',
