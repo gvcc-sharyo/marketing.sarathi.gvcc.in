@@ -12,6 +12,7 @@ import type { AuditSink, Mailer } from './ports.ts'
 import { registerBrandRoutes } from './routes/brands.ts'
 import { registerCheckoutRoutes } from './routes/checkout.ts'
 import { registerCustomerRoutes } from './routes/customer.ts'
+import { registerServicePauseRoutes } from './routes/service-pause.ts'
 import type { PaymentProvider } from './payments/provider.ts'
 import { registerAlertRoutes } from './routes/alerts.ts'
 import { registerOverdueRoutes } from './routes/overdue.ts'
@@ -171,6 +172,7 @@ export function createApi(
   registerStatusRoutes(table, { pool: deps.pool })
   registerHomeRoutes(table, { pool: deps.pool, now })
   registerCustomerRoutes(table, { pool: deps.pool, now, audit: deps.audit })
+  registerServicePauseRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerCheckoutRoutes(table, {
     pool: deps.pool,
     now,

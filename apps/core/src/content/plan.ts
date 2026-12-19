@@ -15,6 +15,7 @@ import {
 import { shareBrandRow } from '../approvals/requests.ts'
 import { AppError } from '../errors.ts'
 import { activePhotos } from '../photos/library.ts'
+import { pausedPlatforms, platformOfChannel } from './paused-services.ts'
 import { createJob, createRun, type JobsDeps } from '../jobs/service.ts'
 import { buildBriefChoicesInput } from '../onboarding/brief-choices.ts'
 import { clip } from '../onboarding/input-text.ts'
@@ -257,7 +258,19 @@ async function planWeekWithin(
   }
   const raw = planWeek(briefPlanOf(JSON.parse(brief.rows[0].payload_canonical)), weekStart)
   const kept = await keepPauseDates(client, brandId, weekStart, raw)
-  const slots = kept.slots
+  // A service the customer has paused gets no new post: its channels are left out of the week.
+  const paused = await pausedPlatforms(client, brandId)
+  const slots = kept.slots.filter((slot) => {
+    const platform = platformOfChannel(slot.channel)
+    return platform === null || !paused.has(platform)
+  })
+  if (slots.length === 0 && kept.slots.length > 0) {
+    throw new AppError(
+      409,
+      'services_paused',
+      'Every channel in this week\'s plan belongs to a service you have paused, so no post was planned.',
+    )
+  }
   if (slots.length === 0) {
     throw new AppError(
       409,

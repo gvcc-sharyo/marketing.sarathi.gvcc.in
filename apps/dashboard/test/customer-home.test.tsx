@@ -23,7 +23,19 @@ const home = (over: Record<string, unknown> = {}) => ({
   progress: { jobs: { waiting: 0, running: 2, held: 0, dead: 0, finished: 9 } },
   waiting: { awaitingApproval: 3, oldestWaitingSince: '2026-10-18T12:00:00.000Z' },
   problems: { deadJobs: 0, openAlerts: 0, reviewCalls: 0 },
-  customer: { limit: { limitInr: 30000, usedInrMicros: '0' }, notConnected: ['linkedin'] },
+  customer: {
+    limit: { limitInr: 30000, usedInrMicros: '0' },
+    notConnected: ['linkedin'],
+    waitingByChannel: [
+      { channel: 'Instagram', posts: 2 },
+      { channel: 'Facebook', posts: 1 },
+    ],
+    platforms: [
+      { key: 'meta', ads: { capInr: 20000, usedInrMicros: '0' }, posts: { writing: 1, waiting: 3, approved: 0 } },
+      { key: 'linkedin', ads: null, posts: { writing: 0, waiting: 0, approved: 0 } },
+    ],
+    report: { state: 'ready', findings: 17, at: '2026-12-17T10:00:00.000Z' },
+  },
   ...over,
 })
 const service = (key: string, name: string, state: string, over: Record<string, unknown> = {}) => ({
@@ -54,7 +66,7 @@ describe('the customer home', () => {
     expect(text).toContain('Used against your limit')
     expect(text).toContain('of ₹30,000, for AI content and ads')
     expect(text).toContain('Waiting for you')
-    expect(text).toContain('3 posts. Open Approvals')
+    expect(text).toContain('3 posts (2 Instagram, 1 Facebook). Open Approvals')
     expect(text).toContain('Agents working now')
     expect(text).not.toContain('Agent work this month')
     expect(text).toContain('Your services')
@@ -97,7 +109,7 @@ describe('the customer home', () => {
         status: 200,
         body: home({
           waiting: { awaitingApproval: 0, oldestWaitingSince: null },
-          customer: { limit: null, notConnected: [] },
+          customer: { limit: null, notConnected: [], waitingByChannel: [], platforms: [], report: null },
         }),
       },
       { status: 200, body: { items: [service('seo', 'SEO', 'working')] } },
@@ -136,6 +148,52 @@ describe('the customer home', () => {
     )
     await dom.mount(<CustomerHome brandId={brandId} />, sessionAs('brand_admin'))
     expect(dom.text()).toContain('Try again')
+  })
+})
+
+describe('a service card', () => {
+  const mount = async (items: object[], role: 'brand_admin' | 'approver' = 'brand_admin') => {
+    dom.replies.push({ status: 200, body: home() }, { status: 200, body: { items } })
+    await dom.mount(<CustomerHome brandId={brandId} />, sessionAs(role))
+  }
+  const card = (name: string) =>
+    [...dom.host.querySelectorAll('article')].find((a) => a.textContent?.includes(name))!
+
+  it('says what each service is doing now, tags a platform with posts waiting, and shows the ad limit bar', async () => {
+    await mount([
+      service('seo', 'SEO', 'working'),
+      service('meta', 'Meta campaigns', 'working'),
+      service('linkedin', 'LinkedIn campaigns', 'working'),
+    ])
+    expect(card('SEO').textContent).toContain('Website report ready: 17 findings.')
+    const meta = card('Meta campaigns').textContent!
+    expect(meta).toContain('Waiting for you')
+    expect(meta).toContain('3 posts are waiting for you, 1 post is being written.')
+    expect(meta).toContain('Ads, paid by you to Instagram and Facebook')
+    expect(meta).toContain('of ₹20,000 monthly cap')
+    expect(card('Meta campaigns').querySelector('.meter')).not.toBeNull()
+    expect(card('LinkedIn campaigns').textContent).toContain('Connect your LinkedIn account to begin.')
+  })
+
+  it('asks first, then pauses the service and reads the cards again', async () => {
+    await mount([service('seo', 'SEO', 'working')])
+    await dom.click('Pause')
+    expect(card('SEO').textContent).toContain('Pause SEO?')
+    expect(dom.writes()).toEqual([])
+    dom.replies.push(
+      { status: 200, body: { state: 'paused', changed: true } },
+      { status: 200, body: home() },
+      { status: 200, body: { items: [service('seo', 'SEO', 'working', { paused: true })] } },
+    )
+    await dom.click('Pause SEO')
+    expect(dom.writes()).toEqual([{ url: `/api/v1/brands/${brandId}/services/seo/pause`, method: 'POST', body: {} }])
+    expect(card('SEO').textContent).toContain('Paused')
+    expect([...dom.host.querySelectorAll('button')].map((b) => b.textContent)).toContain('Start again')
+  })
+
+  it('offers no Pause to someone who may not stop things, nor on a service still being set up', async () => {
+    await mount([service('seo', 'SEO', 'working')], 'approver')
+    expect([...dom.host.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('Pause')
   })
 })
 

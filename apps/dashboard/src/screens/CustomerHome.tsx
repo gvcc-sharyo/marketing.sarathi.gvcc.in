@@ -1,8 +1,9 @@
 'use client'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { api } from '../api/client'
-import { homeReply, servicesReply } from '../api/schemas'
+import { ApiError, api } from '../api/client'
+import { homeReply, servicePauseReply, servicesReply } from '../api/schemas'
+import type { z } from 'zod'
 import { useLoad } from '../api/use-load'
 import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
@@ -23,6 +24,14 @@ function greetingFor(hour: number): string {
   if (hour < 12) return 'Good morning'
   if (hour < 17) return 'Good afternoon'
   return 'Good evening'
+}
+
+// "2 Instagram, 1 Facebook": where the posts waiting for approval were planned. Posts no plan slot made are left out.
+function channelBreakdown(byChannel: Array<{ channel: string; posts: number }>): string {
+  return byChannel
+    .filter((w) => w.channel !== '')
+    .map((w) => `${w.posts} ${w.channel}`)
+    .join(', ')
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -111,7 +120,11 @@ export function CustomerHome({ brandId }: { brandId: string }) {
                 <div style={{ fontSize: 26, fontWeight: 700 }}>{loaded.data.home.waiting.awaitingApproval}</div>
                 <div className="small sub">
                   {loaded.data.home.waiting.awaitingApproval > 0
-                    ? `${plural(loaded.data.home.waiting.awaitingApproval, 'post', 'posts')}. `
+                    ? `${plural(loaded.data.home.waiting.awaitingApproval, 'post', 'posts')}${
+                        channelBreakdown(loaded.data.home.customer?.waitingByChannel ?? [])
+                          ? ` (${channelBreakdown(loaded.data.home.customer?.waitingByChannel ?? [])})`
+                          : ''
+                      }. `
                     : 'Nothing is waiting. '}
                   <Link href={`/b/${brandId}/inbox`}>Open Approvals</Link>
                 </div>
@@ -132,6 +145,7 @@ export function CustomerHome({ brandId }: { brandId: string }) {
             brandId={brandId}
             posts={loaded.data.home.waiting?.awaitingApproval ?? 0}
             notConnected={loaded.data.home.customer?.notConnected ?? []}
+            byChannel={loaded.data.home.customer?.waitingByChannel ?? []}
           />
 
           <section className="sec" aria-labelledby="h-services">
@@ -144,50 +158,16 @@ export function CustomerHome({ brandId }: { brandId: string }) {
               </Empty>
             ) : (
               <div className="grid2">
-                {loaded.data.services.map((service) => {
-                  const toConnect = (loaded.data.home.customer?.notConnected ?? []).includes(service.key)
-                  // A platform with no account given cannot work yet, whatever its stored state.
-                  const state = service.paused ? 'paused' : toConnect ? 'setting_up' : service.state
-                  return (
-                    <article key={service.key} className="panel pad stack">
-                      <div className="row wrap" style={{ gap: 10, justifyContent: 'space-between' }}>
-                        <h3 style={{ fontSize: 18 }}>{service.name}</h3>
-                        <span className={`tag ${STATE_TAG[state]}`}>{STATE_WORDS[state]}</span>
-                      </div>
-                      <p className="small sub">
-                        {toConnect
-                          ? `Connect your ${platformName(service.key)} account to begin.`
-                          : state === 'setting_up'
-                            ? `${service.plain} It starts working once your questionnaire is done.`
-                            : service.plain}
-                      </p>
-                      {service.periodStart && service.periodEnd ? (
-                        <div className="row" style={{ justifyContent: 'space-between' }}>
-                          <span className="small sub">Monthly fee</span>
-                          <span className="small">
-                            {service.monthlyFeeInrMicros ? (
-                              <>
-                                <b>{formatRupees(service.monthlyFeeInrMicros)}</b> paid for{' '}
-                              </>
-                            ) : null}
-                            {shortDay(service.periodStart)} to {shortDay(service.periodEnd)}
-                          </span>
-                        </div>
-                      ) : null}
-                      <div className="row wrap" style={{ gap: 8 }}>
-                        {toConnect ? (
-                          <Link className="btn sm" href={`/b/${brandId}/accounts`}>
-                            Connect {platformName(service.key)}
-                          </Link>
-                        ) : (
-                          <Link className="btn sm" href={`/b/${brandId}/agents`}>
-                            See what is happening
-                          </Link>
-                        )}
-                      </div>
-                    </article>
-                  )
-                })}
+                {loaded.data.services.map((service) => (
+                  <ServiceCard
+                    key={service.key}
+                    brandId={brandId}
+                    service={service}
+                    customer={loaded.data.home.customer ?? null}
+                    canPause={roleIn(session, brandId) === 'brand_admin'}
+                    onChanged={() => void loaded.refresh()}
+                  />
+                ))}
               </div>
             )}
           </section>
@@ -199,7 +179,12 @@ export function CustomerHome({ brandId }: { brandId: string }) {
 
 // What needs the customer, one row each: posts to approve, accounts to connect. Money decisions (an estimate, an ad)
 // join the list when those exist.
-function NeedsYou(props: { brandId: string; posts: number; notConnected: string[] }) {
+function NeedsYou(props: {
+  brandId: string
+  posts: number
+  notConnected: string[]
+  byChannel: Array<{ channel: string; posts: number }>
+}) {
   if (props.posts === 0 && props.notConnected.length === 0) {
     return (
       <section className="sec" aria-labelledby="h-needs">
@@ -224,7 +209,10 @@ function NeedsYou(props: { brandId: string; posts: number; notConnected: string[
                 <span className="tag warn plain">Approve</span>
                 <div>
                   <b>{plural(props.posts, 'post is', 'posts are')} waiting for your approval</b>
-                  <div className="small sub">Each one has been checked. You see it before it goes out.</div>
+                  <div className="small sub">
+                    {channelBreakdown(props.byChannel) ? `${channelBreakdown(props.byChannel)}. ` : ''}You see each one
+                    before it goes out.
+                  </div>
                 </div>
                 <Link className="btn sm primary" style={{ marginLeft: 'auto' }} href={`/b/${props.brandId}/inbox`}>
                   Review
@@ -249,5 +237,162 @@ function NeedsYou(props: { brandId: string; posts: number; notConnected: string[
         </ul>
       </div>
     </section>
+  )
+}
+
+type ServiceItem = z.infer<typeof servicesReply>['items'][number]
+type CustomerPart = NonNullable<z.infer<typeof homeReply>['customer']>
+const SEARCH = ['seo', 'geo', 'aeo']
+
+// The one line that says what a service is doing now, and whether it is waiting for the customer.
+function liveLine(service: ServiceItem, customer: CustomerPart | null, toConnect: boolean) {
+  const platform = customer?.platforms.find((p) => p.key === service.key)
+  if (service.paused) return { text: 'Paused. No new work is started until you start it again.', waiting: false }
+  if (toConnect)
+    return { text: `Connect your ${platformName(service.key)} account to begin.`, waiting: false }
+  if (service.state === 'setting_up')
+    return { text: `${service.plain} It starts working once your questionnaire is done.`, waiting: false }
+  if (platform) {
+    const parts = [
+      platform.posts.waiting > 0 ? `${plural(platform.posts.waiting, 'post is', 'posts are')} waiting for you` : null,
+      platform.posts.writing > 0 ? `${plural(platform.posts.writing, 'post is', 'posts are')} being written` : null,
+      platform.posts.approved > 0 ? `${plural(platform.posts.approved, 'post is', 'posts are')} approved` : null,
+    ].filter((x): x is string => x !== null)
+    const text = parts.length > 0 ? `${parts.join(', ')}.` : 'No posts planned yet this week.'
+    return { text: text.charAt(0).toUpperCase() + text.slice(1), waiting: platform.posts.waiting > 0 }
+  }
+  if (SEARCH.includes(service.key) && customer) {
+    const r = customer.report
+    if (!r) return { text: 'Your first website report has not run yet.', waiting: false }
+    if (r.state === 'making') return { text: 'Your website report is being made.', waiting: false }
+    if (r.state === 'failed') return { text: 'The last website report could not finish.', waiting: false }
+    return {
+      text: r.findings === null ? 'Your website report is ready.' : `Website report ready: ${plural(r.findings, 'finding', 'findings')}.`,
+      waiting: false,
+    }
+  }
+  return { text: service.plain, waiting: false }
+}
+
+function ServiceCard(props: {
+  brandId: string
+  service: ServiceItem
+  customer: CustomerPart | null
+  canPause: boolean
+  onChanged: () => void
+}) {
+  const { service, customer, brandId } = props
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const toConnect = (customer?.notConnected ?? []).includes(service.key)
+  const { text, waiting } = liveLine(service, customer, toConnect)
+  const state = service.paused ? 'paused' : toConnect ? 'setting_up' : service.state
+  const platform = customer?.platforms.find((p) => p.key === service.key)
+  const pausable = service.key !== 'content' && props.canPause
+
+  const change = async (action: 'pause' | 'resume') => {
+    setBusy(true)
+    setError(null)
+    try {
+      await api(servicePauseReply, 'POST', `/brands/${brandId}/services/${service.key}/${action}`, {})
+      setAsking(false)
+      props.onChanged()
+    } catch (e) {
+      setError(
+        e instanceof ApiError && e.code === 'wrong_state'
+          ? e.message
+          : `Could not ${action} ${service.name}. Try again.`,
+      )
+    }
+    setBusy(false)
+  }
+
+  return (
+    <article className="panel pad stack">
+      <div className="row wrap" style={{ gap: 10, justifyContent: 'space-between' }}>
+        <h3 style={{ fontSize: 18 }}>{service.name}</h3>
+        {waiting && state === 'working' ? (
+          <span className="tag warn">Waiting for you</span>
+        ) : (
+          <span className={`tag ${STATE_TAG[state]}`}>{STATE_WORDS[state]}</span>
+        )}
+      </div>
+      <p className="small sub">{text}</p>
+      <div>
+        {service.periodStart && service.periodEnd ? (
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span className="small sub">Monthly fee</span>
+            <span className="small">
+              {service.monthlyFeeInrMicros ? (
+                <>
+                  <b>{formatRupees(service.monthlyFeeInrMicros)}</b> paid for{' '}
+                </>
+              ) : null}
+              {shortDay(service.periodStart)} to {shortDay(service.periodEnd)}
+            </span>
+          </div>
+        ) : null}
+        {platform?.ads ? (
+          <>
+            <div className="row" style={{ justifyContent: 'space-between', marginTop: 8 }}>
+              <span className="small sub">Ads, paid by you to {platformName(service.key)}</span>
+              <span className="small">
+                <b>{formatRupees(platform.ads.usedInrMicros)}</b> of{' '}
+                {formatRupees(`${BigInt(platform.ads.capInr) * 1_000_000n}`)} monthly cap
+              </span>
+            </div>
+            <div
+              className="meter"
+              role="img"
+              aria-label={`${formatRupees(platform.ads.usedInrMicros)} of ${formatRupees(`${BigInt(platform.ads.capInr) * 1_000_000n}`)}`}
+            >
+              <i style={{ width: `${platform.ads.capInr > 0 ? Math.min(100, Number((BigInt(platform.ads.usedInrMicros) * 100n) / (BigInt(platform.ads.capInr) * 1_000_000n))) : 0}%` }} />
+            </div>
+          </>
+        ) : null}
+      </div>
+      {asking ? (
+        <div className="proposal">
+          <b>Pause {service.name}?</b> No new work is started for it. What you have already paid for stays as it is,
+          and you can start it again any time.
+          <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
+            <button className="btn sm primary" type="button" disabled={busy} onClick={() => void change('pause')}>
+              Pause {service.name}
+            </button>
+            <button className="btn sm" type="button" disabled={busy} onClick={() => setAsking(false)}>
+              Keep it working
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="row wrap" style={{ gap: 8 }}>
+          {toConnect ? (
+            <Link className="btn sm" href={`/b/${brandId}/accounts`}>
+              Connect {platformName(service.key)}
+            </Link>
+          ) : (
+            <Link className="btn sm" href={`/b/${brandId}/agents`}>
+              See what is happening
+            </Link>
+          )}
+          {pausable && service.paused ? (
+            <button className="btn sm primary" type="button" disabled={busy} onClick={() => void change('resume')}>
+              Start again
+            </button>
+          ) : null}
+          {pausable && !service.paused && service.state === 'working' && !toConnect ? (
+            <button className="btn sm ghost" type="button" onClick={() => setAsking(true)}>
+              Pause
+            </button>
+          ) : null}
+        </div>
+      )}
+      {error ? (
+        <p className="errtext" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </article>
   )
 }

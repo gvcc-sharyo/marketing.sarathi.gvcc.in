@@ -86,6 +86,25 @@ export const homeReply = z.strictObject({
     .strictObject({
       limit: z.strictObject({ limitInr: z.number().int().nonnegative(), usedInrMicros: z.string() }).nullable(),
       notConnected: z.array(z.string()),
+      waitingByChannel: z.array(z.strictObject({ channel: z.string(), posts: z.number().int() })),
+      platforms: z.array(
+        z.strictObject({
+          key: z.string(),
+          ads: z.strictObject({ capInr: z.number().int(), usedInrMicros: z.string() }).nullable(),
+          posts: z.strictObject({
+            writing: z.number().int(),
+            waiting: z.number().int(),
+            approved: z.number().int(),
+          }),
+        }),
+      ),
+      report: z
+        .strictObject({
+          state: z.enum(['making', 'ready', 'failed']),
+          findings: z.number().int().nullable(),
+          at: z.string(),
+        })
+        .nullable(),
     })
     .nullable()
     .optional(),
@@ -1026,6 +1045,7 @@ export const photoReply = z.looseObject({ photo: photoView })
 export const imageHostReply = z.looseObject({ imageHost: z.string().nullable() })
 export const photoImportReply = z.looseObject({ import: photoImportView })
 export const okReply = z.looseObject({ ok: z.literal(true) })
+export const servicePauseReply = z.strictObject({ state: z.enum(['working', 'paused']), changed: z.boolean() })
 
 // --- website reports ------------------------------------------------------------------------------------
 
