@@ -145,8 +145,9 @@ export function CustomerHome({ brandId }: { brandId: string }) {
             ) : (
               <div className="grid2">
                 {loaded.data.services.map((service) => {
-                  const state = service.paused ? 'paused' : service.state
                   const toConnect = (loaded.data.home.customer?.notConnected ?? []).includes(service.key)
+                  // A platform with no account given cannot work yet, whatever its stored state.
+                  const state = service.paused ? 'paused' : toConnect ? 'setting_up' : service.state
                   return (
                     <article key={service.key} className="panel pad stack">
                       <div className="row wrap" style={{ gap: 10, justifyContent: 'space-between' }}>

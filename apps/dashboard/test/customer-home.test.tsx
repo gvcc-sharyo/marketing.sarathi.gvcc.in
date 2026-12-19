@@ -73,7 +73,7 @@ describe('the customer home', () => {
       { status: 200, body: home() },
       {
         status: 200,
-        body: { items: [service('seo', 'SEO', 'working'), service('linkedin', 'LinkedIn campaigns', 'setting_up')] },
+        body: { items: [service('seo', 'SEO', 'working'), service('linkedin', 'LinkedIn campaigns', 'working')] },
       },
     )
     await dom.mount(<CustomerHome brandId={brandId} />, sessionAs('brand_admin'))
@@ -88,6 +88,7 @@ describe('the customer home', () => {
     // The LinkedIn card asks to connect instead of offering "See what is happening".
     expect(links).toContainEqual(['Connect LinkedIn', `/b/${brandId}/accounts`])
     expect(text).toContain('Connect your LinkedIn account to begin.')
+    expect(text).toContain('Setting up')
   })
 
   it('says nothing needs the customer when nothing does, and that no limit applies without AI content or ads', async () => {
