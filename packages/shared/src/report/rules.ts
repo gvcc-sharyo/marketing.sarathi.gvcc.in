@@ -1,0 +1,273 @@
+import type { Finding, PageMeasurement, SiteMeasurements } from './schema.ts'
+
+export interface Rule {
+  id: string
+  severity: Finding['severity']
+  // High 12, medium 6, low 2: the cost to the score when the rule fires over the whole site. Why: a high rule can
+  // stop the site being found or trusted at all; a medium one hurts a share of visitors or AI readers; a low one
+  // is a polish item.
+  weight: number
+  // 'site' costs the full weight; 'page' costs weight x (affected pages / pages read).
+  scope: 'site' | 'page'
+  reason: string
+  check(m: SiteMeasurements): Finding | null
+}
+
+const W = { high: 12, medium: 6, low: 2 } as const
+const ok = (m: SiteMeasurements): PageMeasurement[] => m.pages.filter((p) => p.status === 200)
+const finding = (
+  rule: Pick<Rule, 'id' | 'severity'>,
+  title: string,
+  urls: string[],
+  value: string | number | null = null,
+): Finding => ({ id: rule.id, severity: rule.severity, title, evidence: { urls: urls.slice(0, 50), value } })
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
+
+function define(
+  id: string,
+  severity: Rule['severity'],
+  scope: Rule['scope'],
+  reason: string,
+  run: (
+    m: SiteMeasurements,
+    f: (title: string, urls?: string[], value?: string | number | null) => Finding,
+  ) => Finding | null,
+): Rule {
+  return {
+    id,
+    severity,
+    weight: W[severity],
+    scope,
+    reason,
+    check: (m) => run(m, (title, urls = [], value = null) => finding({ id, severity }, title, urls, value)),
+  }
+}
+
+const pageRule = (
+  id: string,
+  severity: Rule['severity'],
+  reason: string,
+  affected: (m: SiteMeasurements) => string[],
+  title: (n: number) => string,
+  value?: (m: SiteMeasurements) => number,
+): Rule =>
+  define(id, severity, 'page', reason, (m, f) => {
+    const urls = affected(m)
+    return urls.length === 0 ? null : f(title(urls.length), urls, value ? value(m) : urls.length)
+  })
+
+export const RULES: ReadonlyArray<Rule> = [
+  define(
+    'https_missing',
+    'high',
+    'site',
+    'Visitors and browsers distrust a site that stays on plain http.',
+    (m, f) =>
+      m.https.redirects === false
+        ? f('Your site does not send visitors to the secure (https) version.', [], 'no redirect')
+        : null,
+  ),
+  define(
+    'robots_blocks_site',
+    'high',
+    'site',
+    'If robots.txt hides the whole site, search engines cannot read it.',
+    (m, f) =>
+      m.robots.blocksSite
+        ? f('Your robots.txt tells search engines to stay away from the whole site.', [
+            `https://${m.host}/robots.txt`,
+          ])
+        : null,
+  ),
+  define(
+    'home_title_missing',
+    'high',
+    'site',
+    'The home page title is the first thing a search result shows.',
+    (m, f) => {
+      const home = m.pages[0]
+      return home && home.status === 200 && !home.title?.trim()
+        ? f('Your home page has no title.', [home.url])
+        : null
+    },
+  ),
+  define(
+    'foreign_redirect',
+    'high',
+    'site',
+    'A site that sends everyone to another address cannot be measured as itself.',
+    (m, f) =>
+      m.foreignRedirect
+        ? f(`Your site sends visitors to ${m.foreignRedirect}.`, [], m.foreignRedirect)
+        : null,
+  ),
+  define(
+    'ai_crawlers_blocked',
+    'medium',
+    'site',
+    'AI assistants cannot read pages that robots.txt blocks for them.',
+    (m, f) =>
+      m.robots.blocksAiCrawlers.length > 0
+        ? f(
+            `Your robots.txt blocks AI crawlers: ${m.robots.blocksAiCrawlers.join(', ')}.`,
+            [],
+            m.robots.blocksAiCrawlers.length,
+          )
+        : null,
+  ),
+  pageRule(
+    'titles_missing_or_duplicate',
+    'medium',
+    'Each page needs its own title to be told apart in search results.',
+    // The home page's own missing title is the high rule home_title_missing; it is not counted twice.
+    (m) => [
+      ...new Set([
+        ...ok(m)
+          .filter((p, i) => i > 0 && !p.title?.trim())
+          .map((p) => p.url),
+        ...m.duplicateTitleUrls,
+      ]),
+    ],
+    (n) => `${plural(n, 'page has', 'pages have')} a missing or repeated title.`,
+  ),
+  pageRule(
+    'descriptions_missing',
+    'medium',
+    'A description is the text a search result shows under the title.',
+    (m) =>
+      ok(m)
+        .filter((p) => !p.description?.trim())
+        .map((p) => p.url),
+    (n) => `${plural(n, 'page has', 'pages have')} no description.`,
+  ),
+  pageRule(
+    'main_heading_wrong',
+    'medium',
+    'One main heading per page tells readers and search engines what the page is about.',
+    (m) =>
+      ok(m)
+        .filter((p) => p.h1Count !== 1)
+        .map((p) => p.url),
+    (n) => `${plural(n, 'page does', 'pages do')} not have exactly one main heading.`,
+  ),
+  pageRule(
+    'broken_internal_links',
+    'medium',
+    'A link that leads to a missing page loses the visitor.',
+    (m) => [...new Set(m.brokenLinks.map((l) => l.from))],
+    (n) => `${plural(n, 'page links', 'pages link')} to a page that does not exist.`,
+    (m) => m.brokenLinks.length,
+  ),
+  define(
+    'no_structured_data',
+    'medium',
+    'site',
+    'Structured data tells search engines and AI what the business is.',
+    (m, f) =>
+      ok(m).every((p) => p.jsonLdTypes.length === 0)
+        ? f(
+            'None of the pages we read describes the business in a way machines can read (structured data).',
+            m.pages.slice(0, 1).map((p) => p.url),
+            0,
+          )
+        : null,
+  ),
+  define('no_sitemap', 'medium', 'site', 'A sitemap lists the pages a search engine should find.', (m, f) =>
+    !m.sitemap.present ? f('Your site has no sitemap.', [`https://${m.host}/sitemap.xml`]) : null,
+  ),
+  pageRule(
+    'no_viewport',
+    'medium',
+    'Without a viewport tag a page does not fit a phone screen.',
+    (m) =>
+      ok(m)
+        .filter((p) => !p.viewport)
+        .map((p) => p.url),
+    (n) => `${plural(n, 'page is', 'pages are')} not set up for phone screens.`,
+  ),
+  pageRule(
+    'images_without_alt',
+    'low',
+    'A short description on each image helps blind visitors and search engines.',
+    (m) =>
+      ok(m)
+        .filter((p) => p.imagesMissingAlt > 0)
+        .map((p) => p.url),
+    (n) => `${plural(n, 'page has', 'pages have')} images with no description.`,
+    (m) => ok(m).reduce((sum, p) => sum + p.imagesMissingAlt, 0),
+  ),
+  pageRule(
+    'canonical_missing',
+    'low',
+    'A canonical link says which address is the real one when a page has several.',
+    (m) =>
+      ok(m)
+        .filter((p) => !p.canonical)
+        .map((p) => p.url),
+    (n) => `${plural(n, 'page has', 'pages have')} no canonical link.`,
+  ),
+  pageRule(
+    'title_length',
+    'low',
+    'A title that is too short says little; one that is too long is cut off.',
+    (m) =>
+      ok(m)
+        .filter((p) => p.title && (p.titleLength < 15 || p.titleLength > 65))
+        .map((p) => p.url),
+    (n) => `${plural(n, 'page has', 'pages have')} a title that is too short or too long.`,
+  ),
+  pageRule(
+    'description_length',
+    'low',
+    'A description that is too short or too long is less useful in a result.',
+    (m) =>
+      ok(m)
+        .filter((p) => p.description && (p.descriptionLength < 50 || p.descriptionLength > 170))
+        .map((p) => p.url),
+    (n) => `${plural(n, 'page has', 'pages have')} a description that is too short or too long.`,
+  ),
+  define(
+    'no_llms_txt',
+    'low',
+    'site',
+    'An llms.txt file tells AI assistants what the site is for.',
+    (m, f) =>
+      !m.llmsTxt
+        ? f('Your site has no llms.txt file for AI assistants.', [`https://${m.host}/llms.txt`])
+        : null,
+  ),
+  define('speed_slow', 'low', 'site', 'A slow mobile page loses visitors.', (m, f) =>
+    m.speed.mobile !== null && m.speed.mobile < 50
+      ? f(`Your home page scores ${m.speed.mobile} out of 100 for speed on a phone.`, [], m.speed.mobile)
+      : null,
+  ),
+]
+
+const ORDER = { high: 0, medium: 1, low: 2 } as const
+
+export function evaluateRules(m: SiteMeasurements): Finding[] {
+  const weight = new Map(RULES.map((r) => [r.id, r.weight]))
+  return RULES.map((r) => r.check(m))
+    .filter((f): f is Finding => f !== null)
+    .sort(
+      (a, b) =>
+        ORDER[a.severity] - ORDER[b.severity] ||
+        (weight.get(b.id) ?? 0) - (weight.get(a.id) ?? 0) ||
+        a.id.localeCompare(b.id),
+    )
+}
+
+// 100 minus what each finding costs: the rule's weight, in full for a site-wide rule and in proportion to the
+// pages affected for a page rule. A snapshot measure, not a promise about rankings.
+export function healthScore(findings: Finding[], pagesRead: number): number {
+  const byId = new Map(RULES.map((r) => [r.id, r]))
+  let cost = 0
+  for (const f of findings) {
+    const rule = byId.get(f.id)
+    if (!rule) continue
+    const share =
+      rule.scope === 'site' ? 1 : pagesRead > 0 ? Math.min(1, f.evidence.urls.length / pagesRead) : 1
+    cost += rule.weight * share
+  }
+  return Math.max(0, Math.min(100, Math.round(100 - cost)))
+}

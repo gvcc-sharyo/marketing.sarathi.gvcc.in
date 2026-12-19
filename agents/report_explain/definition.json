@@ -1,0 +1,9 @@
+{
+  "agent": "report_explain",
+  "version": 1,
+  "model": "claude-sonnet-5-5",
+  "effort": "low",
+  "maxTokens": 4000,
+  "jobClass": "production",
+  "resultType": "report_explain.v1"
+}

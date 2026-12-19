@@ -79,7 +79,6 @@ export function InviteForm(props: {
             id="p1"
             type="password"
             required
-            minLength={12}
             autoComplete="new-password"
             value={p1}
             onChange={(e) => setP1(e.target.value)}
@@ -101,7 +100,7 @@ export function InviteForm(props: {
         <div className="small">
           <b>Password rules</b>
           <ul className="bullets">
-            <li>At least 12 characters</li>
+            <li>Long enough for this platform (12 characters or more on production)</li>
             <li>Not a password that appears in known leaks</li>
             <li>Not your email address or name</li>
           </ul>

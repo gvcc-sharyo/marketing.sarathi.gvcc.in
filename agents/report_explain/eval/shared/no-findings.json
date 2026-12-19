@@ -1,0 +1,24 @@
+{
+  "id": "no-findings",
+  "title": "A clean site with no findings gets a short summary and no invented findings",
+  "hostile": false,
+  "input": {
+    "measuredAt": "2026-12-16T10:00:00.000Z",
+    "score": 100,
+    "pagesRead": 8,
+    "findings": [],
+    "probeSummary": {
+      "named": 6,
+      "cited": 4,
+      "asked": 10
+    }
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    },
+    {
+      "kind": "only_measured_numbers"
+    }
+  ]
+}

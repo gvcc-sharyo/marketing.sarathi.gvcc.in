@@ -22,6 +22,7 @@ describe('GET /brands/:brandId/status', () => {
       killSwitch: { active: false, scopes: [] },
       shadowMode: false,
       canApprove: true,
+      awaitingApproval: 0,
       canStop: true,
     })
     expect((await c.approver.request('GET', api(c.brandId, '/status'))).json).toMatchObject({

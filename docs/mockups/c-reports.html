@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+</style>
+</head>
+<body data-role="customer" data-page="c-reports" data-nav="creport" data-title="Reports">
+<main id="content">
+
+<div class="page-head"><div><h1>Reports</h1><p>Everything your agents measured, as a page you can read here or a PDF you can send.</p></div><div class="actions"><span class="phase">Self-serve</span></div></div>
+<section class="sec"><div class="sec-head"><h2>Monthly report</h2><p>One per billing month</p></div>
+<div class="panel"><ul class="list"><li><div style="flex:1"><b>16 Dec 2026 to 15 Jan 2027</b><div class="small sub">The month in plain words: results, spend, approvals, and what to do next.</div></div><span class="tag ok">Ready</span><a class="btn sm primary" href="monthly-report.html">Open</a><a class="btn sm" href="#">PDF</a></li></ul></div></section>
+<section class="sec"><div class="sec-head"><h2>Website reports</h2><p>SEO and GEO, checked every week</p></div>
+<div class="panel"><ul class="list"><li><div style="flex:1"><b>30 Dec 2026</b><div class="small sub">Site health 68 · named in 4 of 10 AI answers</div></div><a class="btn sm primary" href="search-report.html">Open</a><a class="btn sm" href="#">PDF</a></li><li><div style="flex:1"><b>23 Dec 2026</b><div class="small sub">Site health 65 · named in 3 of 10</div></div><a class="btn sm" href="search-report.html">Open</a><a class="btn sm" href="#">PDF</a></li><li><div style="flex:1"><b>16 Dec 2026, the starting point</b><div class="small sub">Site health 62 · named in 3 of 10</div></div><a class="btn sm" href="search-report.html">Open</a><a class="btn sm" href="#">PDF</a></li></ul></div></section>
+<section class="sec"><div class="sec-head"><h2>Weekly summaries</h2></div><div class="panel"><ul class="list"><li><div style="flex:1"><b>Week of 8 Jan</b><div class="small sub">4 posts published, 2 approvals, ₹5,120 used</div></div><a class="btn sm" href="#">Open</a></li><li><div style="flex:1"><b>Week of 1 Jan</b><div class="small sub">5 posts published, 3 approvals, ₹6,480 used</div></div><a class="btn sm" href="#">Open</a></li></ul></div></section></main>
+<script src="assets/app.js"></script>
+</body>
+</html>

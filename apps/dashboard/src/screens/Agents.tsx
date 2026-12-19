@@ -10,6 +10,7 @@ import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
 import { afterWrite } from './after-write'
+import { GROUPS, ROLES, rosterCounts, rosterRows, type RowState } from './agency-roster'
 import { formatMoney, formatTime, words } from './format'
 
 export type Agent = z.infer<typeof agentsReply>['items'][number]
@@ -70,6 +71,75 @@ export function AgentTable({ agents }: { agents: Agent[] }) {
         </tbody>
       </table>
     </div>
+  )
+}
+
+const ROW_STATE: Record<RowState, { tone: string; label: string }> = {
+  running: { tone: 'ok', label: 'Running' },
+  blocked: { tone: 'danger', label: 'Blocked' },
+  idle: { tone: 'plain', label: 'Idle' },
+  no_version: { tone: 'warn', label: 'No live version' },
+  built_in: { tone: 'info', label: 'Built into the platform' },
+  not_built: { tone: 'plain', label: 'Not built yet' },
+}
+
+// All 22 roles of the agency (PRD section 7), in the PRD's groups: which are AI agents with a live version, which
+// the platform does in code, which nobody has built. The table below it is the live versions, agent by agent.
+export function RosterTable({ agents }: { agents: Agent[] }) {
+  const rows = rosterRows(agents)
+  const counts = rosterCounts()
+  return (
+    <>
+      <p className="small sub" style={{ marginBottom: 10 }}>
+        {`${ROLES.length} roles: ${counts.ai} AI agents, ${counts.platform} built into the platform, ${counts.planned} not built yet.`}
+      </p>
+      <div className="panel scroll-x">
+        <table className="t">
+          <thead>
+            <tr>
+              <th>Role</th>
+              <th>What it does</th>
+              <th>How it is done</th>
+              <th>State</th>
+              <th className="num">Cost this month</th>
+            </tr>
+          </thead>
+          {GROUPS.map((group) => (
+            <tbody key={group}>
+              <tr className="block-head">
+                <th colSpan={5}>{group}</th>
+              </tr>
+              {rows
+                .filter((row) => row.role.group === group)
+                .map((row) => (
+                  <tr key={row.role.id} className="role">
+                    <td>
+                      <b>{row.role.name}</b>
+                    </td>
+                    <td>{row.role.does}</td>
+                    <td className="sub">
+                      {row.role.status === 'ai'
+                        ? `AI agent: ${row.versions || 'no version is live yet'}${row.role.how ? `. ${row.role.how}` : ''}`
+                        : row.role.how}
+                    </td>
+                    <td>
+                      <span className={`tag ${ROW_STATE[row.state].tone}`}>{ROW_STATE[row.state].label}</span>
+                    </td>
+                    <td className="num nowrap">
+                      {row.role.status === 'ai'
+                        ? formatMoney({
+                            usdMicros: row.costUsdMicros.toString(),
+                            inrMicros: row.costInrMicros.toString(),
+                          })
+                        : ''}
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </>
   )
 }
 
@@ -305,7 +375,10 @@ export function AgentsScreen({ brandId }: { brandId: string }) {
       <div className="page-head">
         <div>
           <h1>Agents</h1>
-          <p>Which version of each agent is live, what it is doing, and what it costs this month.</p>
+          <p>
+            The 22 roles of the agency and what is behind each one today, then which version of each agent is
+            live and what it costs this month.
+          </p>
         </div>
       </div>
       {!mayRead ? (
@@ -317,7 +390,16 @@ export function AgentsScreen({ brandId }: { brandId: string }) {
           {agents.state === 'error' ? (
             <LoadError what="the agents" error={agents.error} onRetry={agents.retry} />
           ) : agents.state === 'ready' && agents.data ? (
-            <AgentTable agents={agents.data.items} />
+            <>
+              <RosterTable agents={agents.data.items} />
+              <section className="sec" aria-labelledby="h-live">
+                <div className="sec-head">
+                  <h2 id="h-live">Live versions</h2>
+                  <p>Each AI agent, the version that is live, its model and its cost.</p>
+                </div>
+                <AgentTable agents={agents.data.items} />
+              </section>
+            </>
           ) : (
             <p className="muted">Loading…</p>
           )}

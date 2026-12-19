@@ -22,6 +22,10 @@ export interface AuthDeps {
   mailer: Mailer
   audit: AuditSink
   limiter: AttemptLimiter
+  // The shortest password accepted; PASSWORD_MIN when unset.
+  passwordMin?: number
+  // Staging only (config SECOND_FACTOR_OFF): carried on the auth object for the checks that read it.
+  secondFactorOff?: boolean
   // Production passes libraryLogger (the service logger); tests pass { disabled: true }. Unset, the library
   // writes to the console, outside the redacting logger.
   logger?: BetterAuthOptions['logger']
@@ -122,7 +126,7 @@ export function authOptions(deps: AuthDeps): BetterAuthOptions {
     emailAndPassword: {
       enabled: true,
       disableSignUp: true,
-      minPasswordLength: PASSWORD_MIN,
+      minPasswordLength: deps.passwordMin ?? PASSWORD_MIN,
       maxPasswordLength: PASSWORD_MAX,
       resetPasswordTokenExpiresIn: RESET_LINK_SECONDS,
       revokeSessionsOnPasswordReset: true,
@@ -215,7 +219,7 @@ export function authOptions(deps: AuthDeps): BetterAuthOptions {
 }
 
 export function createAuth(deps: AuthDeps) {
-  return betterAuth(authOptions(deps))
+  return Object.assign(betterAuth(authOptions(deps)), { secondFactorOff: deps.secondFactorOff === true })
 }
 
 export type Auth = ReturnType<typeof createAuth>

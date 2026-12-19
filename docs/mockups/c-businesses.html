@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your businesses — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+</style>
+</head>
+<body data-page="cbiz" data-nav="chome" data-title="Your businesses" data-role="customer">
+<main id="content">
+
+<div class="page-head"><div><h1>Your businesses</h1><p>One sign-in for all of them. Each business has its own services, approvals, limits and invoices, so nothing mixes.</p></div><div class="actions"><a class="btn primary" href="shop.html">Add a business</a></div></div>
+<div class="kpi-row"><div class="panel"><div class="small sub">Businesses</div><div class="v">3</div><div class="small sub">2 working, 1 paused</div></div><div class="panel"><div class="small sub">Waiting for you</div><div class="v">6</div><div class="small sub">5 at Greenleaf Organics, 1 at Greenleaf Café</div></div><div class="panel"><div class="small sub">AI content and ads</div><div class="v">₹5,805</div><div class="small sub">used this month across all three</div></div><div class="panel"><div class="small sub">Next renewal</div><div class="v">3 Jan</div><div class="small sub">Greenleaf Café, ₹4,130</div></div></div>
+<div class="grid3" style="margin-top:22px;align-items:start"><article class="panel pad stack bizcard"><div class="row" style="gap:12px"><span class="mark">GO</span><div style="flex:1;min-width:0"><h3 style="font-size:17px">Greenleaf Organics</h3><div class="small sub">SEO, GEO, Meta and LinkedIn campaigns, AI content</div></div><span class="tag info plain">Working</span></div>
+<div class="kv" style="grid-template-columns:150px 1fr"><dt>Approvals</dt><dd>5 waiting for you</dd><dt>AI content and ads</dt><dd>₹4,665 of ₹30,000 limit</dd><dt>Fee</dt><dd>Renews 16 Jan, ₹21,240</dd></div>
+<div class="meter" role="img" aria-label="16% of limit used"><span style="width:16%"></span></div>
+<div class="row" style="gap:8px"><a class="btn sm primary" href="customer-home.html">Open</a><a class="btn sm" href="c-approvals.html">Approvals</a></div></article><article class="panel pad stack bizcard"><div class="row" style="gap:12px"><span class="mark">GC</span><div style="flex:1;min-width:0"><h3 style="font-size:17px">Greenleaf Café</h3><div class="small sub">Meta campaigns, AI content</div></div><span class="tag info plain">Working</span></div>
+<div class="kv" style="grid-template-columns:150px 1fr"><dt>Approvals</dt><dd>1 waiting for you</dd><dt>AI content and ads</dt><dd>₹1,140 of ₹8,000 limit</dd><dt>Fee</dt><dd>Renews 3 Jan, ₹4,130</dd></div>
+<div class="meter" role="img" aria-label="14% of limit used"><span style="width:14%"></span></div>
+<div class="row" style="gap:8px"><a class="btn sm primary" href="customer-home.html">Open</a><a class="btn sm" href="c-approvals.html">Approvals</a></div></article><article class="panel pad stack bizcard"><div class="row" style="gap:12px"><span class="mark">MP</span><div style="flex:1;min-width:0"><h3 style="font-size:17px">Meera Pickles</h3><div class="small sub">SEO</div></div><span class="tag warn plain">Paused by you on 20 Dec</span></div>
+<div class="kv" style="grid-template-columns:150px 1fr"><dt>Approvals</dt><dd>Nothing waiting</dd><dt>AI content and ads</dt><dd>₹0 of ₹2,000 limit</dd><dt>Fee</dt><dd>Does not renew while paused</dd></div>
+<div class="meter" role="img" aria-label="0% of limit used"><span style="width:0%"></span></div>
+<div class="row" style="gap:8px"><a class="btn sm primary" href="customer-home.html">Open</a><a class="btn sm" href="c-approvals.html">Approvals</a></div></article></div>
+<section class="sec"><div class="sec-head"><h2>How it works with more than one business</h2></div><div class="panel pad"><ul class="list" style="margin:-6px 0"><li><span><b>Switch</b> with the business name at the top of the menu. Everything on screen is then about that business only.</span></li><li><span><b>People</b> are added per business. A manager at the café never sees Greenleaf Organics.</span></li><li><span><b>Invoices</b> are per business, with its own GSTIN. You can also download one combined statement a month.</span></li><li><span><b>Stop all</b> stops the business you are in. To stop every business, use Account.</span></li></ul></div></section>
+<p class="small sub" style="margin-top:12px">In this mockup every business opens Greenleaf Organics' sample screens.</p></main>
+<script src="assets/app.js"></script>
+</body>
+</html>

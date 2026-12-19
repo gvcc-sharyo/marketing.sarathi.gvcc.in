@@ -1,0 +1,11 @@
+{
+  "agent": "report_probe",
+  "version": 3,
+  "model": "claude-sonnet-5-5",
+  "effort": "low",
+  "maxTokens": 3000,
+  "jobClass": "production",
+  "resultType": "report_probe.v1",
+  "tools": [{ "type": "web_search_20260209", "maxUses": 2 }],
+  "caps": { "searchesPerJob": 2, "searchesPerBrandStep": 40 }
+}

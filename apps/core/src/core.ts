@@ -15,6 +15,7 @@ import { libraryLogger } from './logger.ts'
 import { requestGuard } from './guard.ts'
 import { errorName, systemClock, type AlertChannel, type Clock, type NotifyDeps } from './notify/ports.ts'
 import type { AuditSink, Mailer } from './ports.ts'
+import type { PaymentProvider } from './payments/provider.ts'
 import type { JobsDeps } from './jobs/service.ts'
 import type { ExportStore } from './audit/store.ts'
 import { runDailyDuties } from './triggers/duties.ts'
@@ -31,6 +32,8 @@ export interface CoreDeps {
   jobs?: JobsDeps
   // What "ask for changes" starts, by content kind. Unset: the comment is kept and nothing starts.
   changeHandlers?: ChangeHandlers
+  // Razorpay, or on a test site the stand-in; unset, payments are off and the shop only shows prices.
+  payments?: PaymentProvider | null
   // The second alert channel; unset, alerts go by email only (owner ruling R29, 2026-11-19).
   alertChannel?: AlertChannel
   // Unset: the system clock.
@@ -69,6 +72,8 @@ export function buildCore(deps: CoreDeps): {
     mailer: deps.mailer,
     audit: deps.audit,
     limiter,
+    passwordMin: config.passwordMinLength,
+    secondFactorOff: config.secondFactorOff === true,
     logger: deps.authLogger ?? libraryLogger(deps.logger),
     // The error only: the message and the address stay out of the log.
     onMailFailure: (error) => deps.logger.error({ err: errorName(error) }, 'mail not sent'),
@@ -108,6 +113,10 @@ export function buildCore(deps: CoreDeps): {
       origin: config.publicOrigin,
       onMailFailure: (error) => deps.logger.error({ err: errorName(error) }, 'mail not sent'),
       jobs: deps.jobs,
+      payments: deps.payments ?? null,
+      signUpOpen: config.selfServeSignUp === true,
+      passwordMin: config.passwordMinLength,
+      reportCostCeilingUsdMicros: BigInt(Math.round((config.reportCostCeilingUsd ?? 1) * 1_000_000)),
       changeHandlers: deps.changeHandlers,
       notify,
       triggers: {

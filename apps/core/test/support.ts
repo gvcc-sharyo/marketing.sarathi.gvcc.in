@@ -81,6 +81,10 @@ export async function createStack(
     libraryLog?: boolean
     // A test seam: probe routes declared in the table. Production never passes it.
     extraRoutes?: CoreDeps['extraRoutes']
+    // Open self-serve sign-up (default: closed, as in production).
+    signUp?: boolean
+    // The payment provider (default: none, payments off).
+    payments?: CoreDeps['payments']
     // Install the queue schema and give the core a queue connection.
     withQueue?: boolean
     // The class backlog at which production and bulk jobs are refused (default 2000).
@@ -122,6 +126,8 @@ export async function createStack(
     attemptTokenSecret: 'attempt-secret-'.padEnd(48, 'a'),
     triggerSecret: TRIGGER_SECRET,
     queueBacklogLimit: options.backlogLimit ?? 2000,
+    reportCostCeilingUsd: 1,
+    selfServeSignUp: options.signUp === true,
     publicOrigin: ORIGIN,
     n8nHeartbeatExpected: false,
     trustProxy: options.trustProxy ?? 0,
@@ -167,6 +173,7 @@ export async function createStack(
     limiter,
     authLogger: options.libraryLog ? undefined : { disabled: true },
     extraRoutes: options.extraRoutes,
+    payments: options.payments,
   })
   const server = await startTestServer(core.app)
   return {

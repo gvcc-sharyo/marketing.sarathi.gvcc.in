@@ -1,4 +1,4 @@
-import type { Pool } from '@mkt/db'
+import { withBrand, type Pool } from '@mkt/db'
 import { z } from 'zod'
 import { verifySecondFactorCode } from '../access/step-up.ts'
 import { brandContextOf } from '../access/brand-access.ts'
@@ -6,6 +6,7 @@ import type { RouteTable } from '../access/routes.ts'
 import { createInvite } from '../auth/invites.ts'
 import { emailHash, type Auth } from '../auth/options.ts'
 import { principalOf } from '../auth/session.ts'
+import { AppError } from '../errors.ts'
 import type { AuditSink, Mailer } from '../ports.ts'
 import { changeMemberRole, listMembers, removeMember, resetSecondFactor } from '../users/service.ts'
 import { inputOf, validate } from '../validate.ts'
@@ -55,6 +56,16 @@ export function registerUserRoutes(table: RouteTable, deps: UserRouteDeps): void
         const { body } = inputOf<{ body: z.infer<typeof inviteBody> }>(res)
         const brand = brandContextOf(res)
         const actor = principalOf(res).userId
+        const kind = await withBrand(deps.pool, brand.brandId, async (client) => {
+          const found = await client.query('select kind from app.brand where id = $1', [brand.brandId])
+          return found.rows[0]?.kind as string | undefined
+        })
+        if (kind === 'prospect')
+          throw new AppError(
+            409,
+            'prospect_takes_no_users',
+            'A prospect is only for checking a website. People can be invited once it is a customer.',
+          )
         const invite = await createInvite(deps.pool, deps.mailer, {
           brandId: brand.brandId,
           email: body.email,

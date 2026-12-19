@@ -1,7 +1,8 @@
 # AI Marketing Agency Platform — Product Requirements Document
 
 **Date:** 2026-10-03
-**Status:** Master PRD v4. v3 approved by the owner on 2026-10-04; v4 (AI presenter videos: agent 9, P1-8, AI-21, section 15.9) approved by the owner on 2026-11-19, from `docs/prd/proposals/2026-11-19-ai-avatar-video.md`. v3 was approved for technical design, estimation and phased Aztek development, subject to resolution of the remaining launch blockers. Product name, baselines, deadline and budget are open (section 20). Recommended defaults awaiting confirmation are in section 21.
+**Status:** Master PRD v5 (storefront design accepted 2026-12-16; see the v5 line below). Previously v4. v3 approved by the owner on 2026-10-04; v4 (AI presenter videos: agent 9, P1-8, AI-21, section 15.9) approved by the owner on 2026-11-19, from `docs/prd/proposals/2026-11-19-ai-avatar-video.md`. v3 was approved for technical design, estimation and phased Aztek development, subject to resolution of the remaining launch blockers. Product name, baselines, deadline and budget are open (section 20). Recommended defaults awaiting confirmation are in section 21.
+**v5 (2026-12-16, design accepted by the owner; building starts on the owner's go):** the product is sold as a **self-serve storefront**: a customer picks services (SEO, AEO, GEO, social and paid campaigns, content), pays, answers a questionnaire, and then watches the agents work with a stop control and a live view of what it costs. New or changed text for v5 is marked *(v5)*. Screens: `docs/mockups/index.html`, group "Self-serve customers" and "Platform owner". Decisions the owner made on 2026-12-16 are in section 6a and in questions 30 to 35 of section 20.
 **Owner:** Sachin Tripathi. **First brand:** Aztek (aztek.global). **Dashboard:** marketing.sarathi.gvcc.in
 
 ## 1. Summary
@@ -11,6 +12,8 @@ A SaaS product that works as a complete marketing agency with no agency staff. A
 Aztek is the first brand. If the product meets the success criteria in section 13 for Aztek, the owner will redirect the existing marketing staff to other work and offer the product to outside clients in two tiers: self-serve and managed.
 
 This document states what the product must do. How it is built (n8n workflows, data model, tool choices) belongs in the technical specs that follow it. The earlier SEO-GEO agent design (`2026-10-03-seo-geo-agent-design.md`) becomes one of those technical specs.
+
+*(v5)* **How it is sold.** To outside businesses the product is a storefront, not a sales process. A business signs up, chooses what it needs (SEO, AEO, GEO, campaigns on the platforms it names, content made from its own files or by AI tools), sees the price, pays, answers one questionnaire, and the agents start. At every moment it can see what each agent is doing and what has been spent, and it can stop one agent, one service or everything. The platform owner has a back office for managing every customer, payments and refunds, coupons, prices and platform health (section 6a, requirement S-14).
 
 ## 2. Problem statement
 
@@ -44,7 +47,7 @@ No market research or customer interviews have been done for the outside-client 
 | **Brand approver** | A named person at an outside client | Gets a notification, reviews and approves or rejects that brand's items. Sees only their own brand. |
 | **Brand sales contact** | A named salesperson at the brand | Is notified of a hot lead and takes over the conversation. Updates the deal outcome. |
 | **Partner** | A certified installer or studio | Receives routed car-owner leads and reports the outcome. |
-| **Self-serve customer** | A business on the self-serve tier | Signs up, connects accounts, answers the questionnaire and approves its own work. |
+| **Self-serve customer** *(v5)* | A business that buys services in the storefront | Signs up, chooses and pays for services, answers the questionnaire, connects its accounts, uploads its own content or has AI make it, approves its own work, watches every agent, sees what it spends, and can stop at any time. Sees only its own business. |
 | **Managed customer** | A business on the managed tier | Same product, with the platform owner overseeing the account. |
 
 ## 6. Product tiers
@@ -55,6 +58,20 @@ No market research or customer interviews have been done for the outside-client 
 | **Managed** | Supplies details and approves work | Oversees the account and its results |
 
 Pricing, plan limits and what exactly distinguishes the managed tier are open questions.
+
+*(v5)* **The storefront replaces plan-based tiers for self-serve.** Services are bought one by one, each monthly and stoppable: **SEO**, **AEO** (being the answer in answer boxes and voice answers), **GEO** (being named by AI assistants), and **campaigns** per platform (Meta, Google, LinkedIn, X and more later). AI-made content is paid from a credit the customer tops up, with an estimate before every batch. Ad spend is set as a cap by the customer and paid by the customer to the ad platform. The managed tier stays as it is. Prices, the refund rule and the credit rule are open questions 30 to 35.
+
+### 6a. Storefront decisions (owner, 2026-12-16) *(v5)*
+
+- **Money.** The monthly fee is paid up front and covers the agents' work; it is never charged again for the same work. The customer's **spending limit covers only what costs extra: AI content and ads.** AI credit is a **one-time top-up** that lasts 12 months and does not renew by itself; the customer can buy more at any time, and when a limit is reached the customer can top up or raise the limit (raising a limit is free). Renewal is the services plus GST.
+- **No self-posting.** Agents never post, publish, launch an ad or spend AI credit above the customer's ask-me-first level without the customer's approval. There is no setting that changes this.
+- **Prices** are set by the platform owner on an admin page: service prices, which services are on sale, optional bundles, AI credit packs, AI tool prices, GST and the defaults below. AEO and GEO are **separate services**; a customer may buy either or both.
+- **Payments** go through **Razorpay** (UPI, cards, net banking, wallets). The owner supplies the keys when that step is built. A renewal above INR 15,000 needs the customer's own confirmation each time (UPI PIN or bank OTP; an RBI rule), so the renewal reminder carries a pay link.
+- **Refunds** (shown before paying): stop renewing at any time with no fee; the monthly fee is refunded in full if asked within 7 days of the first payment (once per business); AI credit already spent is not refunded; after that a paid month is not refunded, except that days on which a service could not work because of the platform for 7 days or more in a row are refunded; unused AI credit is refunded when the account is closed; a double charge or a charge after stopping is always refunded.
+- **Alerts** on by default: 50, 80 and 100 percent of each limit, an early warning when the month's pace will pass a limit, AI credit below INR 1,000, and a money decision left waiting for a day; the renewal reminder 3 days before is always sent.
+- **Ideas and scripts.** The customer (or an agent) can ask the AI to research and write ideas, video scripts, picture posts and ad wording before anything costly is made. This is included in the fee (40 requests a month by default, set by the owner). A video or picture is made only after the customer approves the script and then the price of making it.
+- **Several businesses.** One sign-in can own several businesses; each has its own services, approvals, limits, people and invoices, with a switcher and an all-businesses page.
+- **Back office.** The platform owner has screens for the overview, customers, one customer (read only), payments and refunds, coupons, prices and plans, agents and health, and payments setup, with an emergency pause of all agents.
 
 ## 7. The agent team
 
@@ -142,6 +159,16 @@ One agent per role in the agency structure supplied by the owner. "Approval" nam
 
 Each campaign records its objective (brand awareness, leads or conversion), audience, channels, budget, target numbers and dates. The dashboard shows results against targets. Paid campaigns need an approved budget cap before launch.
 
+### 8.3a Buying and starting a service (self-serve) *(v5)*
+
+1. **Choose.** The customer gives the website and business name and picks services. For campaigns it picks the platforms, whether to post, run ads or both, a goal and a monthly ad cap. For content it picks: upload its own, make it with AI tools (Canva, Runway, Higgsfield and others) with a price estimate, or both. A live total is shown.
+2. **Pay.** The order is shown in full with tax and with how to stop. Payment is taken by Razorpay; the platform never sees card details. The customer ticks the terms and the refund rules itself (never pre-ticked).
+3. **Questionnaire.** It opens at once and holds only the questions for what was bought. The platform reads the customer's public site meanwhile and pre-fills suggestions. Some parts are needed before the agents start; the rest can follow.
+4. **Agents start.** Nothing runs before payment and the needed answers. Every customer-facing item still waits for the customer's approval.
+5. **Watch and control.** A live screen shows each agent's current task, state and cost. The customer can pause or stop an agent, a service or everything, and sees spend against the limits it set (AI content, each ad platform, overall). Reaching a limit stops that work and asks the customer, who can top up AI credit or raise the limit.
+6. **Ideas and scripts.** At any time the customer can ask for ideas or a script. The AI researches (the site, the customer's best posts, competitors, what people search for) and returns a script scene by scene; only after the customer approves it is the price of making the video or picture shown for a second approval.
+7. **Stop.** Stopping halts all work and publishing at once and nothing renews; data is kept. Refunds follow the rule in section 6a.
+
 ### 8.4 Leads and the sales cycle
 
 1. Leads are captured from landing pages, site forms, social lead forms, comments and messages.
@@ -187,6 +214,8 @@ For Aztek and 11oils the approver is the platform owner. For outside clients it 
 
 ## 11. Requirements
 
+*(v5)* The self-serve storefront requirements are in 11.1a. Where they overlap P2-1 and P2-2 they supersede them and are built earlier than P2.
+
 **P0** is needed to prove the product on Aztek. **P1** follows once P0 is working. **P2** is needed to sell to outside clients; the design must allow for it from the start.
 
 ### 11.1 P0 — Aztek pilot
@@ -220,6 +249,25 @@ For Aztek and 11oils the approver is the platform owner. For outside clients it 
 | P0-25 | Shadow mode | A brand can run with all content produced into the inbox and nothing published. |
 
 All requirements in section 15 (AI governance) and section 16 (security, privacy and reliability) are also P0 unless marked otherwise there.
+
+### 11.1a S — Self-serve storefront *(v5; built in phase "Self-serve storefront", section 18)*
+
+| ID | Requirement | Acceptance criteria |
+|---|---|---|
+| S-1 | Account and business | A business creates an account with its name and website, with the second sign-in step, and sees only its own data. |
+| S-2 | Service catalogue and live price | SEO, AEO, GEO, campaigns and content are selectable; the total with tax updates as choices change; prices come from settings the platform owner sets on the admin page; each service, including AEO and GEO, is bought on its own. |
+| S-3 | Campaign platform choice | For campaigns the customer chooses platforms from the supported list, per platform organic, paid or both, a goal and a monthly ad cap; platforms not yet supported are shown as coming later. |
+| S-4 | Content source | The customer can upload its own pictures and videos, have AI tools make content with a stated estimate, or both; AI content stops at the customer's cap and asks before any batch above the customer's threshold. |
+| S-5 | Payment | The order is paid through Razorpay; an order exists as paid only after the provider confirms; a receipt is sent; no card data is stored; the refund rules are shown before paying and the consent box is never pre-ticked; a renewal above INR 15,000 asks the customer to confirm. |
+| S-6 | Questionnaire after payment | The questionnaire holds only questions for the services bought, is pre-filled from public pages, saves as the customer types, and unlocks the agents when the needed parts are done. |
+| S-7 | Agents visible | A screen lists each agent working for the customer with its current task, state and cost this month, updated live. |
+| S-8 | Stop at any time | The customer can pause or stop one agent, one service or everything; stopping takes effect before the next step of any agent; data is kept; nothing renews while stopped. |
+| S-9 | Spend visible and limited | The customer sees used, expected by month end and left, by service, agent and tool, against limits it sets; the limits cover only AI content and ads; the fee shows as paid and agent work as included; reaching a limit stops that work and asks, offering a top-up of AI credit or a higher limit; default alerts as in section 6a. |
+| S-10 | Reports as PDF | An SEO, AEO and GEO report is shown on screen and can be downloaded as a PDF (design: `docs/superpowers/specs/2026-12-15-seo-aeo-report-design.md`). |
+| S-11 | Ideas and scripts | A customer can ask for ideas, a video script, a picture post or ad wording; the AI researches and returns a script with a caption that has passed the checks; no video or picture is made, and no credit is spent, until the script is approved and then its price is approved; requests are limited per month. |
+| S-12 | AI credit top-up and refunds | A customer can buy AI credit in packs or another amount of at least INR 2,000 through Razorpay; credit lasts 12 months; refunds follow section 6a and are decided by the platform owner on the payments screen. |
+| S-13 | Several businesses | One sign-in can own several businesses with a switcher and an all-businesses page; no screen, approval, limit or invoice mixes two businesses. |
+| S-14 | Platform owner back office | The platform owner sees every customer, one customer read only (every view logged), payments, failed renewals and refund requests, coupons (create, pause, limits of use), prices and plans, agents and tool health, payments setup (Razorpay keys stored encrypted, invoice details), and can pause all agents. The owner cannot approve for a customer. |
 
 ### 11.2 P1 — after the pilot is working
 
@@ -449,6 +497,7 @@ The verified-facts list stops invented facts. It does not stop the other ways an
 | AI-18 | Maker and checker are separate | No agent approves its own work. Each check is a separate step from the step that produced the item. |
 | AI-19 | Quality scoring | Each content type has a scoring guide covering accuracy, brand voice, clarity, originality, platform fit, call to action and visual quality. The Creative Director agent scores each item, and its scores are compared with the approver's decisions. |
 | AI-21 | Synthetic people | Every video with an AI presenter or cloned voice carries the platform's AI-content label, and a visible "AI presenter" note where the platform has no label. The Legal agent blocks any presenter video without a valid presenter approval, and any cloned likeness without a current consent record (section 15.9). Scripts follow the verified-facts rule like any other copy. |
+| AI-22 | AI video ad is five parts | An AI video ad (the owner's definition) is delivered as five parts, each shown to the customer before the next is made: an AI idea and script; product scenes and supporting visuals; a natural AI voiceover; music, captions and transitions; and a fully edited video ad, ready for social channels in the right sizes. The customer approves the script first, then the price of making the rest (R194). | The customer can read and approve the script before any cost; the finished file plays at the channel's size and length; AI-21 labels apply when a presenter or cloned voice is used. |
 
 ### 15.5 Prompt-injection protection
 
@@ -637,8 +686,9 @@ Response times: section 21. With no staff, the platform owner is the only respon
 
 | Stage | What happens | Ends when |
 |---|---|---|
-| **Sign-up** | The customer chooses a tier | Account created |
-| **Contract and payment** | Agreement signed, first payment taken | Both complete |
+| **Sign-up** | The customer creates an account *(v5: and then chooses services, section 8.3a)* | Account created |
+| **Choose and pay** *(v5)* | The customer chooses services, sees the price and pays; the agreement is accepted at checkout | Payment confirmed |
+| **Contract and payment** | Agreement signed, first payment taken (managed tier) | Both complete |
 | **Connect accounts** | The customer authorises its social, search and analytics accounts | All launch channels connected and healthy |
 | **Onboarding** | Research, questionnaire, profile, verified facts | Customer confirms the facts |
 | **Strategy** | Strategy brief produced | Approver signs it off |
@@ -662,7 +712,9 @@ No dates are given because the deadline is an open question.
 4. **Leads and sales.** Capture, qualification, booking, salesperson handoff, partner routing, pipeline, routine replies.
 5. **Reporting.** Attribution and weekly reports. This completes P0. Stages 2 to 5 pass through the launch gates in section 14.
 6. **P1.** Paid ads, landing pages, tests, email, influencer, budgets, 11oils.
-7. **P2.** Self-serve, billing, contracts, managed tier, CRM sync.
+7. **P2.** Contracts, managed tier, CRM sync. *(v5: self-serve and billing move earlier, see 7a.)*
+
+7a. **Self-serve storefront** *(v5)*. Account, services and live price, campaign platform choice, content source with estimates, payment, questionnaire, agent activity, stop, spend limits and the PDF report (requirements S-1 to S-10). Proposed order: after the SEO report slice of phase 3 and **before** leads (phase 4), so the first sellable service can be bought. The platform owner's back office (S-14) is designed in the mockups and built as the last slice of this phase, order to be confirmed by the owner.
 
 ## 19. Dependencies
 
@@ -706,6 +758,12 @@ No dates are given because the deadline is an open question.
 | 26 | Can Aztek warranty registrations be used to confirm partner sales? | Owner, engineering | No |
 | 27 | What does the current team cost per month? Needed to compare cost per item and per lead. | Owner | Yes, for cost targets |
 | 28 | With no staff, who responds to an incident when the owner is unavailable? | Owner | Yes, before go-live |
+| 30 | *(v5)* Prices for each service and platform, the tax shown, and the currency the customer sees **Answered 2026-12-16:** the owner sets the prices on an admin page; currency INR, GST 18 percent added at checkout. The sample prices in the mockups are placeholders. | Owner | No, before the storefront opens |
+| 31 | *(v5)* Which payment provider (for India, UPI and cards) and who issues the tax invoice **Answered 2026-12-16:** Razorpay. The owner supplies the keys when the payment step is built. Still needed: who issues the tax invoice, with GSTIN and SAC code (owner item G6). | Owner | Yes, before the storefront |
+| 32 | *(v5)* Refund rule: what is refunded when a customer stops mid-month; how long unused AI credit stays **Answered 2026-12-16:** the rule in section 6a (7-day refund of the first month, refund for days the platform could not deliver, unused AI credit refunded on closing). Lawyer review before real customers. | Owner, lawyer | Yes, before payment |
+| 33 | *(v5)* Which AI content tools are used (Canva, Runway, Higgsfield), by what route (their APIs and terms), and their real unit prices for the estimates **Partly answered 2026-12-16, from the owner's earlier statements and the tools' own pages.** *Which tools:* the owner chose on 2026-11-19 **Runway or Higgsfield** for video and image generation (paid tools accepted; PRD section 20, "Paid tools") and uses **Canva** for designs (by hand today, as finished pictures); presenter and voice tools are chosen by a side-by-side trial (avatar proposal of 2026-11-19). The phase 3 spec (P3-3) builds the seam for them (`VisualProvider`) but no provider, waiting for the tool budget B5 and the accounts D7. *Route (to confirm when built):* Runway has a developer API billed in credits per second (Gen-4 Turbo 5 credits a second; about US$0.01 a credit, to confirm); Higgsfield's API is a separate prepaid US-dollar balance, paid per generation, with an estimate before each run (its app plans and credits do not pay for API calls). Quotes read from the owner's Higgsfield account on 2026-12-16, which show the app's credit prices and not the API's: a 10-second vertical video on the default model (Seedance 2.5, 720p, with sound) is 70 credits and one poster image on the default image model is 1 credit; credits cost US$0.08 each in top-up packs (1,000 for US$80) and far less on the annual Ultra plan (3,000 credits a month listed at US$45), and a launch discount was running; Canva's automatic design from templates is available on some plans and its own pages disagree on which, so it is checked before it is relied on. *Real unit prices:* taken from the tools' own rate pages when the provider is built; the prices in the mockups are samples. *Still open:* the monthly tool budget (B5), the accounts (D7) and the trial. | Owner, engineering | Yes, before AI content is sold |
+| 34 | *(v5)* AEO and GEO: the same weekly AI-question check, or two different services (answer boxes and voice versus AI assistants), and which assistants besides Claude **Answered 2026-12-16:** separate services; a customer can buy either or both. | Owner | No, before pricing |
+| 35 | *(v5)* Does the platform ever spend the customer's ad money, or only the customer's own ad accounts? (Proposed: the customer's own ad accounts only.) | Owner, lawyer | Yes, before paid campaigns |
 | 29 | Which advertising standards and platform policies apply in each market the brand sells into? | Owner, lawyer | Yes, before content goes live |
 
 ## 21. Recommended defaults awaiting confirmation

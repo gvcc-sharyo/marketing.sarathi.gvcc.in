@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { grantFor } from '../access/permissions.ts'
 import { brandContextOf } from '../access/brand-access.ts'
 import type { RouteTable } from '../access/routes.ts'
+import { awaitingApproval } from '../agents/reads.ts'
 import { validate } from '../validate.ts'
 
 const params = z.strictObject({ brandId: z.uuid() })
@@ -17,7 +18,8 @@ export function registerStatusRoutes(table: RouteTable, deps: { pool: Pool }): v
       validate({ params }),
       async (_req, res) => {
         const { brandId, actor } = brandContextOf(res)
-        const { switches, shadow } = await withBrand(deps.pool, brandId, async (client) => {
+        const canApprove = Boolean(grantFor(actor, 'approve_content'))
+        const { switches, shadow, waiting } = await withBrand(deps.pool, brandId, async (client) => {
           const found = await client.query<{ scope: string; target: string | null }>(
             `select scope, target from app.kill_switch where brand_id = $1 and active order by set_at, id`,
             [brandId],
@@ -26,12 +28,15 @@ export function registerStatusRoutes(table: RouteTable, deps: { pool: Pool }): v
             'select shadow_mode from app.brand where id = $1',
             [brandId],
           )
-          return { switches: found.rows, shadow: brand.rows[0]?.shadow_mode ?? false }
+          // The count on the Approvals menu entry: only for someone who can approve.
+          const waiting = canApprove ? (await awaitingApproval(client, brandId)).awaitingApproval : 0
+          return { switches: found.rows, shadow: brand.rows[0]?.shadow_mode ?? false, waiting }
         })
         res.json({
           killSwitch: { active: switches.length > 0, scopes: switches },
           shadowMode: shadow,
-          canApprove: Boolean(grantFor(actor, 'approve_content')),
+          canApprove,
+          awaitingApproval: waiting,
           canStop: Boolean(grantFor(actor, 'use_kill_switch')),
         })
       },

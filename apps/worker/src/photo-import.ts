@@ -33,8 +33,8 @@ export interface SiteDeps {
   transport: Transport
 }
 
-const MAX_REDIRECTS = 3
-const TIMEOUT_MS = 10_000
+export const MAX_REDIRECTS = 3
+export const TIMEOUT_MS = 10_000
 // One fetch (all its redirects) may take 20 seconds, one import (all its fetches) 60.
 export const FETCH_DEADLINE_MS = 20_000
 export const IMPORT_DEADLINE_MS = 60_000
@@ -43,7 +43,8 @@ export const PAGE_MAX_BYTES = 2 * 1_048_576
 export const systemResolve = async (host: string): Promise<string[]> =>
   (await lookup(host, { all: true, family: 4 })).map((entry) => entry.address)
 
-export const httpsTransport: Transport = {
+// The transport names itself to the site it reads: the photo import and the website report have their own names.
+export const makeHttpsTransport = (userAgent: string): Transport => ({
   get(url, address, options) {
     return new Promise((resolve, reject) => {
       const request = https.request(
@@ -57,7 +58,7 @@ export const httpsTransport: Transport = {
             host: url.hostname,
             accept: options.accept,
             'accept-encoding': 'identity',
-            'user-agent': 'MarketingPlatformPhotoImport/1',
+            'user-agent': userAgent,
           },
           // The connection goes to the address that was checked, whatever the name says now.
           lookup: (_name, lookupOptions, callback) => {
@@ -120,7 +121,9 @@ export const httpsTransport: Transport = {
       request.end()
     })
   },
-}
+})
+
+export const httpsTransport: Transport = makeHttpsTransport('MarketingPlatformPhotoImport/1')
 
 export const defaultSite: SiteDeps = { resolve: systemResolve, transport: httpsTransport }
 
@@ -131,7 +134,7 @@ export interface Got {
 }
 
 // Rejects when the signal fires, whatever the work does with it (a transport that ignores its signal still ends).
-function raceAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+export function raceAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   if (signal.aborted) return Promise.reject(new Error('deadline'))
   return new Promise<T>((resolve, reject) => {
     const onAbort = () => reject(new Error('deadline'))

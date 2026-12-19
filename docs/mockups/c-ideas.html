@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ideas and scripts — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+</style>
+</head>
+<body data-page="cideas" data-nav="cideas" data-title="Ideas and scripts" data-role="customer">
+<main id="content">
+
+<div class="page-head"><div><h1>Ideas and scripts</h1><p>Ask the AI for ideas, research and scripts before anything costly is made. This is included in your fee and never uses your AI credit. A video or picture is made only after you like the script and say yes to its cost.</p></div></div>
+<div class="cols">
+<section class="panel pad stack" aria-labelledby="h-ask"><h2 id="h-ask" style="font-size:18px">Ask for ideas or a script</h2>
+<div class="seg" role="group" aria-label="What you want"><button type="button" aria-pressed="false">Ideas</button><button type="button" aria-pressed="true">Video script</button><button type="button" aria-pressed="false">Picture post</button><button type="button" aria-pressed="false">Ad words</button></div>
+<div class="field"><label for="ask">What do you want to promote?</label><textarea class="input" id="ask" rows="3">A Sankranti offer on our til-gud laddoo gift box, for families in Pune.</textarea></div>
+<div class="grid2"><div class="field"><label>Where it will go</label><select class="input"><option>Instagram reel</option><option>Facebook video</option><option>YouTube short</option></select></div><div class="field"><label>Length</label><select class="input"><option>30 seconds</option><option>15 seconds</option><option>60 seconds</option></select></div></div>
+<div class="row wrap" style="gap:10px"><button class="btn primary" type="button" id="askgo">Research and write</button><span class="small sub">12 of 40 requests used this month. Included in your fee.</span></div>
+<div class="chips" aria-label="Try one of these"><button class="btn sm ghost" type="button">10 post ideas for January</button><button class="btn sm ghost" type="button">Why do my competitors' reels get more likes?</button><button class="btn sm ghost" type="button">A 15-second ad for the gift box</button></div>
+</section>
+<aside class="panel pad stack"><h2 style="font-size:17px">How it works</h2><ul class="list" style="margin:-6px 0"><li><span><b>1. You ask, or an agent suggests</b><br><span class="small sub">Agents also write scripts for the content they plan.</span></span></li><li><span><b>2. The AI researches</b><br><span class="small sub">Your website, your posts that did best, competitors' recent posts and what people search for.</span></span></li><li><span><b>3. You read the script</b><br><span class="small sub">Scene by scene: what is seen and what is said. Change anything.</span></span></li><li><span><b>4. Make it, if you want</b><br><span class="small sub">You see the price first. Nothing is spent until you say yes.</span></span></li></ul></aside>
+</div>
+
+<section class="sec" id="script" aria-labelledby="h-s"><div class="sec-head"><h2 id="h-s">Script: Sankranti gift box reel</h2><p>Written 30 Dec, 14:40. 30 seconds, Instagram reel.</p></div>
+<div class="cols"><div class="stack-l">
+<div class="panel pad stack"><h3 style="font-size:16px">What the research found</h3><ul class="list" style="margin:-6px 0">
+<li><span><b>Your own posts:</b> reels showing hands and food being made got 2.4 times more likes than product photos.</span></li>
+<li><span><b>Competitors:</b> 3 of 4 Pune sweet shops are posting Sankranti offers; none shows where the jaggery comes from.</span></li>
+<li><span><b>Searches:</b> "til gud laddoo online Pune" and "organic Sankranti gift box" grow every January.</span></li>
+<li><span><b>So the angle is:</b> homemade taste with jaggery from your own farm, delivered fresh.</span></li></ul></div>
+<div class="panel"><div style="overflow-x:auto"><table class="t"><thead><tr><th class="num">Scene</th><th>Time</th><th>What you see</th><th>What is said or shown</th></tr></thead><tbody><tr><td class="num">1</td><td class="sub" style="white-space:nowrap">0 to 3 s</td><td>Hands break a til-gud laddoo in half over a steel plate. Close up.</td><td>Text: <i>Made the way Aaji made it.</i></td></tr><tr><td class="num">2</td><td class="sub" style="white-space:nowrap">3 to 9 s</td><td>Jaggery melting in an iron kadhai on the farm, steam rising.</td><td>Voice: Jaggery from our own cane, nothing added.</td></tr><tr><td class="num">3</td><td class="sub" style="white-space:nowrap">9 to 16 s</td><td>A family opens the gift box at the door. A child grabs one first.</td><td>Voice: Sankranti sweets for the whole family, delivered fresh in Pune.</td></tr><tr><td class="num">4</td><td class="sub" style="white-space:nowrap">16 to 24 s</td><td>The box, 24 laddoos, on a festive cloth. Price on screen.</td><td>Text: <i>Gift box ₹649. 10% off till 14 Jan.</i></td></tr><tr><td class="num">5</td><td class="sub" style="white-space:nowrap">24 to 30 s</td><td>Logo and how to order.</td><td>Text: <i>Order on greenleaf.example. Delivery in 24 hours.</i></td></tr></tbody></table></div></div>
+<div class="panel pad stack"><h3 style="font-size:16px">Caption</h3><p>Sankranti tastes better when the jaggery is from our own farm. Til-gud laddoo gift box, 24 pieces, ₹649. 10% off till 14 January. Delivered fresh in Pune. #MakarSankranti #PuneFood #OrganicSweets</p><p class="small sub">Checked: no promised results, no health claims, price matches your website.</p></div>
+</div>
+<aside class="panel pad stack"><h3 style="font-size:16px">How to make it</h3>
+<div class="choice">
+<label><input type="radio" name="make"><span><b>AI video with Runway</b><span class="small sub">A fully edited ad, ready for social channels: idea and script, product scenes and supporting visuals, natural AI voiceover, music, captions and transitions. 3 clips of 10 seconds joined, about ₹450 from your AI credit</span></span></label>
+<label><input type="radio" name="make" checked><span><b>From your own photos with Canva</b><span class="small sub">A moving slideshow, about ₹30</span></span></label>
+<label><input type="radio" name="make"><span><b>Film it yourself</b><span class="small sub">Free. We send you this shot list, then edit what you upload.</span></span></label></div>
+<a class="btn primary" href="c-approvals.html">Make it: see the price</a>
+<div class="row wrap" style="gap:8px"><button class="btn sm" type="button">Edit the script</button><button class="btn sm" type="button">Write another version</button><button class="btn sm" type="button" data-save>Save for later</button></div>
+<p class="small sub">"Make it" sends the price to Approvals. Nothing is spent until you approve it there.</p></aside>
+</div></section>
+
+<section class="sec" id="reels" aria-labelledby="h-a"><div class="sec-head"><h2 id="h-a">Scripts from your agents</h2><p>Written for next week's plan. You approved the scripts; the cost of making them is waiting in <a href="c-approvals.html">Approvals</a>.</p></div>
+<div class="panel"><ul class="list"><li><div class="row wrap" style="width:100%;gap:12px"><span class="thumb" style="background:linear-gradient(135deg,#1f6f43,#8fd19e);width:44px;height:56px;border-radius:6px;flex:none"></span><div style="flex:1;min-width:220px"><b>Spinach: from the farm to your door in 24 hours</b><div class="small sub">Reel, 10 seconds, from your farm footage. Runway, about ₹150.</div></div><span class="tag ok plain">Script approved 29 Dec</span><a class="btn sm" href="#script">Read script</a></div></li><li><div class="row wrap" style="width:100%;gap:12px"><span class="thumb" style="background:linear-gradient(135deg,#a8742a,#f0d78a);width:44px;height:56px;border-radius:6px;flex:none"></span><div style="flex:1;min-width:220px"><b>Three breakfasts with our millet flour</b><div class="small sub">Reel, 10 seconds. Runway, about ₹150.</div></div><span class="tag ok plain">Script approved 29 Dec</span><a class="btn sm" href="#script">Read script</a></div></li><li><div class="row wrap" style="width:100%;gap:12px"><span class="thumb" style="background:linear-gradient(135deg,#7a2f2f,#e58c6a);width:44px;height:56px;border-radius:6px;flex:none"></span><div style="flex:1;min-width:220px"><b>Meet Ramesh, who grows our tomatoes in Mulshi</b><div class="small sub">Reel, 10 seconds, from your farm footage. Runway, about ₹150.</div></div><span class="tag ok plain">Script approved 29 Dec</span><a class="btn sm" href="#script">Read script</a></div></li><li><div class="row wrap" style="width:100%;gap:12px"><span class="thumb" style="background:linear-gradient(135deg,#4b2e14,#b8864b);width:44px;height:56px;border-radius:6px;flex:none"></span><div style="flex:1;min-width:220px"><b>Why our jaggery is darker</b><div class="small sub">Reel, 10 seconds. Runway, about ₹150.</div></div><span class="tag ok plain">Script approved 29 Dec</span><a class="btn sm" href="#script">Read script</a></div></li></ul></div></section>
+
+<section class="sec" aria-labelledby="h-e"><div class="sec-head"><h2 id="h-e">Saved and earlier</h2></div>
+<div class="panel"><div style="overflow-x:auto"><table class="t"><thead><tr><th>What</th><th>Kind</th><th>When</th><th>State</th></tr></thead><tbody><tr><td>10 post ideas for January</td><td>Ideas</td><td>28 Dec</td><td>3 used in the plan</td></tr><tr><td>New year offer</td><td>Ad words</td><td>26 Dec</td><td>Used in the Meta ad waiting for you</td></tr><tr><td>Pongal recipe reel</td><td>Video script</td><td>22 Dec</td><td>Saved</td></tr></tbody></table></div></div></section>
+</main>
+<script src="assets/app.js"></script>
+<script>document.getElementById('askgo').addEventListener('click',function(){window.mockToast&&mockToast('Researching. The script appears below in about a minute.')});document.querySelector('[data-save]').addEventListener('click',function(){window.mockToast&&mockToast('Saved. Find it under Saved and earlier.')})</script></body>
+</html>

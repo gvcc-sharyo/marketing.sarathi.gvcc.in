@@ -18,7 +18,7 @@ const LAST_RUNS = 5
 // The first instant of the month `now` falls in, UTC.
 export const monthStart = (now: Date): Date => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
 
-const money = (usd: string | null, inr: string | null): Money => ({
+export const money = (usd: string | null, inr: string | null): Money => ({
   usdMicros: usd ?? '0',
   inrMicros: inr ?? '0',
 })

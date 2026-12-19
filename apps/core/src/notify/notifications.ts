@@ -38,6 +38,13 @@ interface Row {
 
 // The text of a notification names the kind of thing, never its content: the person opens the application.
 function messageFor(row: Row): { subject: string; text: string } {
+  // A receipt says what happened and where to find it; the amounts and invoice are in the application.
+  if (row.kind === 'order_paid') {
+    return {
+      subject: 'Marketing Sarathi: payment received, here is your receipt',
+      text: 'Thank you. Your payment was received and your services are being set up. Open Marketing Sarathi to see your receipt, print it, and start the questionnaire.',
+    }
+  }
   const what = row.subject_kind ? ` (${row.subject_kind})` : ''
   return {
     subject: `Marketing Sarathi: ${row.kind.replace(/_/g, ' ')}`,

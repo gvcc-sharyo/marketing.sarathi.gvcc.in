@@ -86,7 +86,8 @@ describe('every route declares the access it needs (acceptance test 13, SEC-2)',
       .filter((r) => r.access.kind === 'public')
       .map((r) => `${r.method} ${r.path}`)
       .sort()
-    expect(open).toEqual(['post /invites/accept', 'post /invites/lookup'])
+    // Sign-up is public by nature (the visitor has no session) and is refused unless SELF_SERVE_SIGN_UP is on.
+    expect(open).toEqual(['post /invites/accept', 'post /invites/lookup', 'post /sign-up'])
   })
 
   it('declares the worker routes as worker and attempt, never public', () => {
@@ -108,6 +109,7 @@ describe('every route declares the access it needs (acceptance test 13, SEC-2)',
       'post /worker/jobs/:jobId/result': 'attempt',
       'post /worker/jobs/:jobId/attempt/end': 'attempt',
       'post /worker/jobs/:jobId/question': 'attempt',
+      'post /worker/jobs/:jobId/progress': 'attempt',
       'post /worker/jobs/:jobId/dead': 'worker',
       'post /worker/reconcile': 'worker',
       'post /worker/approvals/tick': 'worker',

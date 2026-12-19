@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 import type { overdueAllReply } from '../api/schemas'
-import type { BrandSummary } from './BrandSwitcher'
+import type { BrandSummary } from './BusinessPicker'
 
 export type OverdueAll = z.infer<typeof overdueAllReply>
 export type OverdueBrand = OverdueAll['brands'][number]
@@ -16,12 +16,13 @@ export function shouldPollOverdue(who: WhoAmI): boolean {
   return who.platformOwner || who.memberships.some((m) => m.role === 'approver' || m.role === 'brand_admin')
 }
 
-// The brand switcher is for the platform owner only; everyone else is fixed to their brand.
-export function switcherBrands(
-  who: Pick<WhoAmI, 'platformOwner'>,
-  brands: BrandSummary[] | null,
-): BrandSummary[] | null {
-  return who.platformOwner ? brands : null
+// The switcher is for the platform owner and for anyone with two or more businesses; a person with one is fixed to it.
+export function hasSwitcher(who: WhoAmI): boolean {
+  return who.platformOwner || who.memberships.length >= 2
+}
+
+export function switcherBrands(who: WhoAmI, brands: BrandSummary[] | null): BrandSummary[] | null {
+  return hasSwitcher(who) ? brands : null
 }
 
 // Dead letters are the platform owner's: the core refuses everyone else (see_other_brands), so links to them
@@ -65,4 +66,33 @@ export function stopTarget(who: WhoAmI): string | null {
   if (admin.length === 0) return null
   const only = admin[0]
   return admin.length === 1 && only ? `/b/${only.brandId}/settings/safety` : '/brands'
+}
+
+// The brand the platform owner was last in, remembered by the browser; the front page opens it, so there is no page
+// of "all brands" to click through first.
+export const LAST_BRAND_KEY = 'mkt.lastBrand'
+
+export function landingBrand(
+  brands: Array<{ id: string; status?: string }>,
+  remembered: string | null,
+): string | null {
+  const open = brands.filter((b) => b.status !== 'closed')
+  if (remembered && open.some((b) => b.id === remembered)) return remembered
+  return open[0]?.id ?? null
+}
+
+export function rememberedBrand(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_BRAND_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function rememberBrand(id: string): void {
+  try {
+    window.localStorage.setItem(LAST_BRAND_KEY, id)
+  } catch {
+    // A browser that will not keep it just opens the first brand next time.
+  }
 }

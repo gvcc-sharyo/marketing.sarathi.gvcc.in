@@ -197,3 +197,20 @@ describe('briefPlanOf', () => {
     expect(() => briefPlanOf({ body: [{ type: 'paragraph', text: 'Nothing here.' }] })).toThrow()
   })
 })
+
+describe('planWeekFor with a paused service', () => {
+  it('plans nothing for a channel whose service the customer paused, and plans again once it is resumed', async () => {
+    const { brandId } = await w.approvedBrief()
+    await w.q(
+      `insert into app.brand_service (brand_id, service_key, state) values ($1, 'meta', 'paused')
+         on conflict (brand_id, service_key) do update set state = 'paused'`,
+      [brandId],
+    )
+    expect(await refusal(plan(brandId))).toEqual({ status: 409, code: 'services_paused' })
+    expect(await w.q('select 1 from app.content_plan where brand_id = $1', [brandId])).toHaveLength(0)
+    await w.q(`update app.brand_service set state = 'working' where brand_id = $1 and service_key = 'meta'`, [
+      brandId,
+    ])
+    expect(await plan(brandId)).toMatchObject({ slots: 3, alreadyPlanned: false })
+  })
+})
