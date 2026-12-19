@@ -141,6 +141,24 @@ describe('the customer home', () => {
     expect(dom.text()).toContain('Paused')
   })
 
+  it('says a paused search service starts no new website checks, and a paused platform no new posts', async () => {
+    dom.replies.push(
+      { status: 200, body: home({ waiting: null }) },
+      {
+        status: 200,
+        body: {
+          items: [
+            service('seo', 'SEO', 'working', { paused: true }),
+            service('meta', 'Instagram and Facebook', 'working', { paused: true }),
+          ],
+        },
+      },
+    )
+    await dom.mount(<CustomerHome brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('No new website checks will run until you start it again.')
+    expect(dom.text()).toContain('No new posts are planned until you start it again.')
+  })
+
   it('shows a plain error with Try again when the home figures cannot be read', async () => {
     dom.replies.push(
       { status: 500, body: { error: { code: 'internal_error', message: 'x' } } },

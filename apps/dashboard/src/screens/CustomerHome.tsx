@@ -247,7 +247,14 @@ const SEARCH = ['seo', 'geo', 'aeo']
 // The one line that says what a service is doing now, and whether it is waiting for the customer.
 function liveLine(service: ServiceItem, customer: CustomerPart | null, toConnect: boolean) {
   const platform = customer?.platforms.find((p) => p.key === service.key)
-  if (service.paused) return { text: 'Paused. No new work is started until you start it again.', waiting: false }
+  if (service.paused) {
+    const what = SEARCH.includes(service.key)
+      ? 'No new website checks will run'
+      : platform
+        ? 'No new posts are planned'
+        : 'No new work is started'
+    return { text: `Paused. ${what} until you start it again.`, waiting: false }
+  }
   if (toConnect)
     return { text: `Connect your ${platformName(service.key)} account to begin.`, waiting: false }
   if (service.state === 'setting_up')

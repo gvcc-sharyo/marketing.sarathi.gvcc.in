@@ -20,3 +20,16 @@ export async function pausedPlatforms(client: PoolClient, brandId: string): Prom
   )
   return new Set(rows.map((r) => r.service_key))
 }
+
+// True when the customer bought search services (SEO, GEO, AEO) and has paused every one of them: no website check
+// is started for them then. A business that bought none, or still has one working, is not held back.
+export async function searchServicesPaused(client: PoolClient, brandId: string): Promise<boolean> {
+  const { rows } = await client.query<{ bought: number; paused: number }>(
+    `select count(*)::int as bought, count(*) filter (where state = 'paused')::int as paused
+       from app.brand_service
+      where brand_id = $1 and service_key in ('seo', 'geo', 'aeo') and state <> 'ended'`,
+    [brandId],
+  )
+  const { bought, paused } = rows[0] ?? { bought: 0, paused: 0 }
+  return bought > 0 && paused === bought
+}

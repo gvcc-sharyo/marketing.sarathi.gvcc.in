@@ -166,6 +166,29 @@ describe('starting a report', () => {
     expect(await q('select 1 from app.job_input where brand_id = $1', [stopped])).toHaveLength(0)
   })
 
+  it('refuses while every search service the customer bought is paused, and starts once one is working', async () => {
+    await clearRunning()
+    const b = await freshBrand()
+    await q(
+      `insert into app.brand_service (brand_id, service_key, state) values
+         ($1, 'seo', 'paused'), ($1, 'geo', 'paused'), ($1, 'meta', 'working')`,
+      [b],
+    )
+    const refused = await owner.request('POST', base(b), { body: INPUT })
+    expect(refused.status).toBe(409)
+    expect(refused.json.error.code).toBe('services_paused')
+    expect(await q('select 1 from app.site_report where brand_id = $1', [b])).toHaveLength(0)
+    await q(`update app.brand_service set state = 'working' where brand_id = $1 and service_key = 'geo'`, [b])
+    expect((await owner.request('POST', base(b), { body: INPUT })).status).toBe(201)
+  })
+
+  it('a paused Meta service or no search service at all does not stop a report', async () => {
+    await clearRunning()
+    const b = await freshBrand()
+    await q(`insert into app.brand_service (brand_id, service_key, state) values ($1, 'meta', 'paused')`, [b])
+    expect((await owner.request('POST', base(b), { body: INPUT })).status).toBe(201)
+  })
+
   it('with one report agent unreleased the start is 503 agent_unavailable and leaves nothing', async () => {
     await clearRunning()
     await q(`update app.agent_definition_version set live = false where agent = 'report_explain'`)

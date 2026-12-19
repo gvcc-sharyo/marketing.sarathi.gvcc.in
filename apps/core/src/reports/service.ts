@@ -7,6 +7,7 @@ import {
   type ReportView,
 } from '@mkt/shared'
 import { refuseIfStopped } from '../content/plan.ts'
+import { searchServicesPaused } from '../content/paused-services.ts'
 import { AppError } from '../errors.ts'
 import { createJob, createRun, requireCurrentAttempt, type JobsDeps } from '../jobs/service.ts'
 import type { AttemptClaims } from '../jobs/token.ts'
@@ -226,6 +227,13 @@ export async function startReport(
       throw new AppError(409, 'brand_not_active', 'This brand is not active, so a report cannot be started.')
     }
     await refuseIfStopped(client, brandId)
+    if (await searchServicesPaused(client, brandId)) {
+      throw new AppError(
+        409,
+        'services_paused',
+        'The customer has paused their search services, so no website check is started. Ask them to start the service again.',
+      )
+    }
     const running = await client.query(
       `select 1 from app.site_report where brand_id = $1 and state in ('queued', 'running') limit 1`,
       [brandId],
