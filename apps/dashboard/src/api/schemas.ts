@@ -81,6 +81,14 @@ export const homeReply = z.strictObject({
     openAlerts: z.number().int().nonnegative(),
     reviewCalls: z.number().int().nonnegative(),
   }),
+  // Only a self-serve customer's Home has this part.
+  customer: z
+    .strictObject({
+      limit: z.strictObject({ limitInr: z.number().int().nonnegative(), usedInrMicros: z.string() }).nullable(),
+      notConnected: z.array(z.string()),
+    })
+    .nullable()
+    .optional(),
 })
 
 // --- agents ---------------------------------------------------------------------------------------------

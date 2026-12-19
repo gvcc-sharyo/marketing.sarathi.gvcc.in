@@ -1,16 +1,26 @@
-import { withBrand, type Pool } from '@mkt/db'
+import { withBrand, type Pool, type PoolClient } from '@mkt/db'
 import { z } from 'zod'
 import { grantFor } from '../access/permissions.ts'
 import { brandContextOf } from '../access/brand-access.ts'
 import type { RouteTable } from '../access/routes.ts'
 import { awaitingApproval, homeResults, jobCounts, problemCounts } from '../agents/reads.ts'
 import { validate } from '../validate.ts'
+import { customerHome } from './home-customer.ts'
 
 const params = z.strictObject({ brandId: z.uuid() })
 
 export interface HomeRouteDeps {
   pool: Pool
   now: () => Date
+}
+
+// Only a self-serve business has a customer view of Home.
+async function customerPart(client: PoolClient, brandId: string, allowed: boolean) {
+  if (!allowed) return null
+  const brand = await client.query<{ self_serve: boolean }>('select self_serve from app.brand where id = $1', [
+    brandId,
+  ])
+  return brand.rows[0]?.self_serve ? customerHome(client, brandId) : null
 }
 
 // Every member sees the home screen, with the parts their role may not see left null: results and progress
@@ -33,6 +43,7 @@ export function registerHomeRoutes(table: RouteTable, deps: HomeRouteDeps): void
           progress: seesResults ? { jobs: await jobCounts(client, brandId) } : null,
           waiting: seesWaiting ? await awaitingApproval(client, brandId) : null,
           problems: await problemCounts(client, brandId),
+          customer: await customerPart(client, brandId, Boolean(grantFor(actor, 'view_content'))),
         }))
         res.json(body)
       },

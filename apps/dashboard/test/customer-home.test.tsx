@@ -23,6 +23,7 @@ const home = (over: Record<string, unknown> = {}) => ({
   progress: { jobs: { waiting: 0, running: 2, held: 0, dead: 0, finished: 9 } },
   waiting: { awaitingApproval: 3, oldestWaitingSince: '2026-10-18T12:00:00.000Z' },
   problems: { deadJobs: 0, openAlerts: 0, reviewCalls: 0 },
+  customer: { limit: { limitInr: 30000, usedInrMicros: '0' }, notConnected: ['linkedin'] },
   ...over,
 })
 const service = (key: string, name: string, state: string, over: Record<string, unknown> = {}) => ({
@@ -36,19 +37,6 @@ const service = (key: string, name: string, state: string, over: Record<string, 
   monthlyFeeInrMicros: '6000000000',
   ...over,
 })
-const today = {
-  cards: [],
-  ready: [],
-  readyMore: 0,
-  posted: [],
-  more: 0,
-  bulk: { allowed: false, count: 0 },
-  beingWritten: 0,
-  plannedThisWeek: true,
-  autoPlan: false,
-  autoPlanNote: null,
-}
-
 describe('the customer home', () => {
   it('greets the person, shows what waits, what the agents did, and each service with its state', async () => {
     dom.replies.push(
@@ -59,16 +47,16 @@ describe('the customer home', () => {
           items: [service('seo', 'SEO', 'working'), service('linkedin', 'LinkedIn campaigns', 'setting_up')],
         },
       },
-      { status: 200, body: today },
     )
     await dom.mount(<CustomerHome brandId={brandId} />, sessionAs('brand_admin'))
     const text = dom.text()
-    expect(text).toContain('Hello, Me')
+    expect(text).toMatch(/Good (morning|afternoon|evening), Me/)
+    expect(text).toContain('Used against your limit')
+    expect(text).toContain('of ₹30,000, for AI content and ads')
     expect(text).toContain('Waiting for you')
-    expect(text).toContain('3')
+    expect(text).toContain('3 posts. Open Approvals')
     expect(text).toContain('Agents working now')
-    expect(text).toContain('₹83')
-    expect(text).toContain('Included in your fee')
+    expect(text).not.toContain('Agent work this month')
     expect(text).toContain('Your services')
     expect(text).toContain('SEO')
     expect(text).toContain('Working')
@@ -77,6 +65,48 @@ describe('the customer home', () => {
     const links = [...dom.host.querySelectorAll('a')].map((a) => a.getAttribute('href'))
     expect(links).toContain(`/b/${brandId}/inbox`)
     expect(links).toContain(`/b/${brandId}/agents`)
+    expect(links).toContain(`/b/${brandId}/spending`)
+  })
+
+  it('lists what needs the customer as rows with a button each: approve, then connect', async () => {
+    dom.replies.push(
+      { status: 200, body: home() },
+      {
+        status: 200,
+        body: { items: [service('seo', 'SEO', 'working'), service('linkedin', 'LinkedIn campaigns', 'setting_up')] },
+      },
+    )
+    await dom.mount(<CustomerHome brandId={brandId} />, sessionAs('brand_admin'))
+    const text = dom.text()
+    expect(text).toContain('Needs you')
+    expect(text).toContain('3 posts are waiting for your approval')
+    expect(text).toContain('Connect your LinkedIn account')
+    expect(text).toContain('We cannot post to LinkedIn until you do.')
+    const links = [...dom.host.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])
+    expect(links).toContainEqual(['Review', `/b/${brandId}/inbox`])
+    expect(links).toContainEqual(['Connect', `/b/${brandId}/accounts`])
+    // The LinkedIn card asks to connect instead of offering "See what is happening".
+    expect(links).toContainEqual(['Connect LinkedIn', `/b/${brandId}/accounts`])
+    expect(text).toContain('Connect your LinkedIn account to begin.')
+  })
+
+  it('says nothing needs the customer when nothing does, and that no limit applies without AI content or ads', async () => {
+    dom.replies.push(
+      {
+        status: 200,
+        body: home({
+          waiting: { awaitingApproval: 0, oldestWaitingSince: null },
+          customer: { limit: null, notConnected: [] },
+        }),
+      },
+      { status: 200, body: { items: [service('seo', 'SEO', 'working')] } },
+    )
+    await dom.mount(<CustomerHome brandId={brandId} />, sessionAs('brand_admin'))
+    const text = dom.text()
+    expect(text).toContain('Nothing needs you right now.')
+    expect(text).toContain('Nothing is waiting. Open Approvals')
+    expect(text).toContain('nothing is charged beyond your fee')
+    expect(text).toContain('Order another service')
   })
 
   it('says what to do when no service has been bought yet', async () => {

@@ -42,18 +42,26 @@ interface LinkRow {
   updated_at: Date
 }
 
-// The platforms on the customer's latest paid order, in the order they were chosen.
-export async function boughtPlatforms(
+// What the customer chose on their latest paid order, or null when they have not paid for one.
+export async function boughtSelection(
   client: PoolClient,
   brandId: string,
-): Promise<z.infer<typeof selectionSchema>['platforms']> {
+): Promise<z.infer<typeof selectionSchema> | null> {
   const order = await client.query<{ selection: unknown }>(
     `select selection from app.checkout_order where brand_id = $1 and state = 'paid'
       order by paid_at desc, id desc limit 1`,
     [brandId],
   )
   const parsed = selectionSchema.safeParse(order.rows[0]?.selection)
-  return parsed.success ? parsed.data.platforms : []
+  return parsed.success ? parsed.data : null
+}
+
+// The platforms on the customer's latest paid order, in the order they were chosen.
+export async function boughtPlatforms(
+  client: PoolClient,
+  brandId: string,
+): Promise<z.infer<typeof selectionSchema>['platforms']> {
+  return (await boughtSelection(client, brandId))?.platforms ?? []
 }
 
 export function registerAccountRoutes(table: RouteTable, deps: { pool: Pool; audit: AuditSink }): void {
