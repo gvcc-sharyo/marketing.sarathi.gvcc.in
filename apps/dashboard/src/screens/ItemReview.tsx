@@ -805,7 +805,7 @@ export function ItemReview(props: {
               ) : failedPost ? (
                 'It cannot be approved until its checks pass. Edit it to make a new version.'
               ) : (
-                `You are deciding on version ${shown.number}. If a newer version appears, this screen reloads and nothing is approved.`
+                `Approving covers this caption and picture, exactly as shown. Any change needs a new approval. You are deciding on version ${shown.number}. If a newer version appears, this screen reloads and nothing is approved.`
               )
             ) : decided !== null ? (
               decided

@@ -1015,6 +1015,9 @@ describe('after a decision the screen answers where the person is looking', () =
       expect(html, state).not.toContain('You are deciding on')
     }
     expect(render('awaiting_approval')).toContain('You are deciding on version 1')
+    expect(render('awaiting_approval')).toContain(
+      'Approving covers this caption and picture, exactly as shown. Any change needs a new approval.',
+    )
   })
 
   it('shows Approving… on the Approve button while a decision is on its way', () => {
