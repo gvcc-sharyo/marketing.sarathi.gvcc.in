@@ -54,16 +54,24 @@ export async function otherBrandFindings(
   return findings
 }
 
+// A route that names a row besides the brand (an order, a file, a photo...).
+const namesARow = (route: ProbeRoute): boolean => /:[a-zA-Z]+/.test(route.path.replace(':brandId', ''))
+
 // The control for test 1: in the person's own brand the same routes are neither 401 nor 404, and none fails.
+// `rowsMayBeMissing` is for a copy that may hold no row of some kind (the restore drill's): a route that names a row
+// is then allowed its 404 "no such row", which is the right answer there, while 401 and a server error still fail,
+// and a route that names only the brand must still answer.
 export async function ownBrandFindings(
   routes: readonly ProbeRoute[],
   request: ProbeRequest,
   fill: (path: string) => string,
+  options: { rowsMayBeMissing?: boolean } = {},
 ): Promise<string[]> {
   const findings: string[] = []
   for (const route of routes) {
     const reply = await request(route.method.toUpperCase(), `/api/v1${fill(route.path)}`, bodyFor(route))
-    if (reply.status === 401 || reply.status === 404 || reply.status >= 500) {
+    const missingRow = options.rowsMayBeMissing === true && reply.status === 404 && namesARow(route)
+    if (!missingRow && (reply.status === 401 || reply.status === 404 || reply.status >= 500)) {
       findings.push(`${route.method} ${route.path}: ${reply.status} in the person's own brand`)
     }
   }

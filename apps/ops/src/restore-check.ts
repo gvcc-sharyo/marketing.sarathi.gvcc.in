@@ -636,6 +636,7 @@ export async function restoreCheck(target: string, env: Env): Promise<CheckResul
                   routes.filter((r) => r.method === 'get'),
                   request,
                   fillFor(own, await ids(own)),
+                  { rowsMayBeMissing: true },
                 )
               ).map((f) => `test 1 control ${f}`),
             )

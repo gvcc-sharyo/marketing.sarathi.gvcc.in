@@ -37,6 +37,7 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
   const facts = new Map<string, string>()
   const slots = new Map<string, string>()
   const photos = new Map<string, string>()
+  const finished = new Map<string, string>()
   // And a real website report in each brand, for the report routes.
   const reports = new Map<string, string>()
   const versions = new Map<string, string>()
@@ -169,11 +170,12 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
       )
       reports.set(brand, report.rows[0].id as string)
       // A finished picture beside the photo: the photo routes read it too, and no brand reads another's.
-      await stack.db.admin.query(
+      const finishedRow = await stack.db.admin.query(
         `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source, kind)
-         values ($1, 'active', '\\x89504e47', 4, 'image/png', 1080, 1350, $2, 'finished', 'The words are in it', '', 'uploaded', 'finished')`,
+         values ($1, 'active', '\\x89504e47', 4, 'image/png', 1080, 1350, $2, 'finished', 'The words are in it', '', 'uploaded', 'finished') returning id`,
         [brand, brand.replaceAll('-', '').padEnd(63, '0') + '1'],
       )
+      finished.set(brand, finishedRow.rows[0].id as string)
     }
   })
   afterAll(async () => stack?.close())
@@ -192,6 +194,8 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
       .replace(':ruleId', rules.get(brand) ?? SOME_USER)
       .replace(':slotId', slots.get(brand) ?? SOME_USER)
       .replace(':photoId', photos.get(brand) ?? SOME_USER)
+      // A picture in the Content library is named by its photo id (the finished picture, which no photo route deletes).
+      .replace(':fileId', finished.get(brand) ?? SOME_USER)
       .replace(':reportId', reports.get(brand) ?? SOME_USER)
       .replace(':versionId', versions.get(brand) ?? SOME_USER)
       .replace(':index', '0')
