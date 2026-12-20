@@ -59,7 +59,7 @@ test.describe('deployed origin', () => {
 
     // A member of one brand lands on that brand; its approval inbox opens.
     await page.goto(`/b/${rows[0]?.id}/inbox`)
-    await expect(page.getByRole('heading', { name: 'Approval inbox', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Approvals', level: 1 })).toBeVisible()
 
     await page.getByRole('button', { name: 'Sign out' }).first().click()
     await page.waitForURL(/\/sign-in/)

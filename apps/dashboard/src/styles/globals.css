@@ -1975,6 +1975,56 @@ a.inherit {
 .today-done {
   background: var(--ground);
 }
+/* The Approvals page: a tick, a small picture, the post, and Open. */
+.ap-row {
+  display: grid;
+  grid-template-columns: 24px 72px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+}
+.ap-row-plain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.ap-tick {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--primary);
+}
+.ap-thumb {
+  display: block;
+  width: 72px;
+  aspect-ratio: 4 / 5;
+  object-fit: contain;
+  border-radius: var(--radius-m);
+  background: var(--line-2);
+}
+.ap-nopic {
+  display: grid;
+  place-items: center;
+}
+.ap-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+@media (max-width: 640px) {
+  .ap-row {
+    grid-template-columns: 24px 56px minmax(0, 1fr);
+  }
+  .ap-row > .btn {
+    grid-column: 1 / -1;
+    min-height: 44px;
+  }
+  .ap-row-plain {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ap-thumb {
+    width: 56px;
+  }
+}
 @media (max-width: 640px) {
   .today-card {
     grid-template-columns: minmax(0, 1fr);

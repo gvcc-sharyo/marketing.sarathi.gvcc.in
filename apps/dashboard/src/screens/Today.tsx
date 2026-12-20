@@ -66,7 +66,7 @@ function Picture({ card }: { card: Card }) {
 
 // Everything an approval of the post covers, whole: the caption as written (its line breaks kept), the hashtags and
 // the call to action. What is approved is what is on screen.
-function PostText({ card }: { card: Card }) {
+export function PostText({ card }: { card: Card }) {
   return (
     <>
       {card.caption ? <Caption className="today-caption" text={card.caption} /> : null}

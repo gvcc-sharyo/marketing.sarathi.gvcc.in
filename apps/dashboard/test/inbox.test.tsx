@@ -1,87 +1,229 @@
-import { describe, expect, it } from 'vitest'
-import { renderToStaticMarkup } from 'react-dom/server'
-import { InboxList, inboxFilter, inboxOrder, inboxQuery } from '../src/screens/Inbox'
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { ApprovalsScreen } from '../src/screens/Inbox'
+import { Dom, brandId, sessionAs } from './dom-support'
 
-const NOW = Date.parse('2026-10-20T12:00:00Z')
-const brandId = '6c77c301-7cb4-4c81-8551-1a0fbe6dce41'
+const dom = new Dom()
+beforeEach(() => dom.start())
+afterEach(() => dom.stop())
 
-const row = (id: string, title: string, requestedAt: string, overdue = false) => ({
-  id,
-  kind: 'summary',
-  currentVersionId: `${id.slice(0, 35)}f`,
-  number: 1,
-  state: 'awaiting_approval' as const,
-  title,
-  overdue,
-  requestedAt,
-  createdAt: requestedAt,
+const T = '2026-12-07T08:00:00.000Z'
+const idOf = (n: number) => `a0000000-0000-4000-8000-00000000000${n}`
+const versionOf = (n: number) => `b0000000-0000-4000-8000-00000000000${n}`
+
+const card = (n: number, over: Record<string, unknown> = {}) => ({
+  itemId: idOf(n),
+  versionId: versionOf(n),
+  hash: `sha256:${String(n).repeat(64)}`,
+  hashScheme: 'cv1',
+  kind: 'social_post',
+  title: `Instagram: Topic ${n}`,
+  caption: `Caption number ${n} for the paint.`,
+  hashtags: ['#coating'],
+  callToAction: null,
+  channel: 'instagram',
+  day: '2026-12-31',
+  picture: `/api/v1/brands/${brandId}/content/a/versions/b${n}/picture`,
+  warning: null,
+  check: { passed: true, reason: null },
+  waitingSince: T,
+  overdue: false,
+  oneTap: true,
+  ...over,
 })
 
-// The core answers newest first; the inbox shows the oldest first.
-const reply = [
-  row('a0000000-0000-4000-8000-000000000001', 'Newest', '2026-10-20T09:00:00.000Z'),
-  row('a0000000-0000-4000-8000-000000000002', 'Oldest', '2026-10-15T12:00:00.000Z', true),
-  row('a0000000-0000-4000-8000-000000000003', 'Middle', '2026-10-19T12:00:00.000Z'),
-]
+const today = (cards: unknown[], over: Record<string, unknown> = {}) => ({
+  cards,
+  more: 0,
+  bulk: { allowed: true, count: cards.length },
+  beingWritten: 0,
+  plannedThisWeek: true,
+  autoPlan: false,
+  autoPlanNote: null,
+  ...over,
+})
 
-describe('the approval inbox', () => {
-  it('lists the oldest first', () => {
-    expect(inboxOrder(reply).map((r) => r.title)).toEqual(['Oldest', 'Middle', 'Newest'])
-    const html = renderToStaticMarkup(
-      <InboxList brandId={brandId} filter="waiting" items={reply} now={NOW} />,
-    )
-    const order = ['Oldest', 'Middle', 'Newest'].map((t) => html.indexOf(t))
-    expect(order).toEqual([...order].sort((a, b) => a - b))
+const mount = async (body: unknown, role: 'owner' | 'approver' | 'viewer' = 'approver') => {
+  dom.replies.push({ status: 200, body })
+  await dom.mount(
+    <ApprovalsScreen brandId={brandId} canApprove={role !== 'viewer'} />,
+    sessionAs(role === 'owner' ? 'owner' : role),
+  )
+}
+
+const checkboxes = () => [...dom.host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+
+describe('Approvals', () => {
+  it('is titled Approvals and says nothing happens until the owner says yes', async () => {
+    await mount(today([card(1)]))
+    expect(dom.host.querySelector('h1')?.textContent).toBe('Approvals')
+    expect(dom.text()).toContain('Nothing is posted, bought or made until you say yes.')
+    expect(dom.text()).toContain('Each yes covers exactly what you see.')
   })
 
-  it('shows the kind, the wait and an overdue tag on overdue rows only', () => {
-    const html = renderToStaticMarkup(
-      <InboxList brandId={brandId} filter="waiting" items={reply} now={NOW} />,
+  it('lists posts ready to go with their channel, day, source and Checks passed, and an Open link', async () => {
+    await mount(
+      today([
+        card(1),
+        card(2, { video: true, oneTap: false, title: 'Facebook: Our own video', channel: 'facebook' }),
+      ]),
     )
-    expect(html.match(/Overdue · /g)).toHaveLength(1)
-    expect(html).toContain('Overdue · 5 days')
-    expect(html).toContain('Waiting · 3 hours')
-    expect(html).toContain('Summary')
-    expect(html).toContain(`href="/b/${brandId}/inbox/a0000000-0000-4000-8000-000000000002"`)
-    expect(html).not.toMatch(/\sstyle=/)
+    expect(dom.text()).toContain('Posts ready to go')
+    expect(dom.text()).toContain('Instagram: Topic 1')
+    expect(dom.text()).toContain('31 Dec')
+    expect(dom.text()).toContain('Checks passed')
+    expect(dom.text()).toContain('your own video')
+    const open = [...dom.host.querySelectorAll('a')].filter((a) => a.textContent === 'Open')
+    expect(open.map((a) => a.getAttribute('href'))).toEqual([
+      `/b/${brandId}/inbox/${idOf(1)}`,
+      `/b/${brandId}/inbox/${idOf(2)}`,
+    ])
   })
 
-  it('has the three filters, and asks the core for the right list for each', () => {
-    const html = renderToStaticMarkup(
-      <InboxList brandId={brandId} filter="overdue" items={reply} now={NOW} />,
-    )
-    expect(html).toMatch(/<a(?=[^>]*aria-current="page")(?=[^>]*\?filter=overdue")[^>]*>Overdue</)
-    expect(html).toMatch(/href="\/b\/[^"]*\/inbox"[^>]*>Waiting</)
-    expect(html).toMatch(/href="[^"]*\?filter=check_failed"[^>]*>Checks failed</)
-    expect(html.match(/aria-current="page"/g)).toHaveLength(1)
-    // The core is asked for the oldest first, so its 200-row cap never drops the oldest items.
-    expect(inboxQuery('waiting')).toBe('?state=awaiting_approval&order=oldest')
-    expect(inboxQuery('overdue')).toBe('?state=awaiting_approval&overdue=true&order=oldest')
-    expect(inboxQuery('check_failed')).toBe('?state=check_failed&order=oldest')
-    expect(inboxFilter('overdue')).toBe('overdue')
-    expect(inboxFilter('nonsense')).toBe('waiting')
-    expect(inboxFilter(undefined)).toBe('waiting')
+  it('has a box for each post that can be approved here, all ticked, and none for a video', async () => {
+    await mount(today([card(1), card(2), card(3, { video: true, oneTap: false })]))
+    expect(checkboxes()).toHaveLength(2)
+    expect(checkboxes().every((c) => c.checked)).toBe(true)
+    expect(dom.button('Approve 2 posts')).toBeTruthy()
+    expect(dom.text()).toContain('Open it and watch it before you approve')
   })
 
-  it('shows how long a row whose checks failed has been there', () => {
-    const failed = {
-      ...row('a0000000-0000-4000-8000-000000000004', 'Failed', '2026-10-20T07:00:00.000Z'),
-      state: 'check_failed' as const,
-      requestedAt: null,
-    }
-    const html = renderToStaticMarkup(
-      <InboxList brandId={brandId} filter="check_failed" items={[failed]} now={NOW} />,
-    )
-    expect(html).toContain('Checks failed · 5 hours')
+  it('counts only the ticked posts on the button, and disables it when none is ticked', async () => {
+    await mount(today([card(1), card(2)]))
+    const boxes = checkboxes()
+    const { act } = await import('react')
+    act(() => boxes[0]!.click())
+    expect(dom.button('Approve 1 post').disabled).toBe(false)
+    act(() => checkboxes()[1]!.click())
+    expect(dom.button('Select posts to approve').disabled).toBe(true)
   })
 
-  it('says what will appear when nothing waits', () => {
-    const html = renderToStaticMarkup(<InboxList brandId={brandId} filter="waiting" items={[]} now={NOW} />)
-    expect(html).toContain('Nothing is waiting for approval')
-    expect(html).toContain('Items appear here when an agent has produced them and their checks have passed.')
-    const overdue = renderToStaticMarkup(
-      <InboxList brandId={brandId} filter="overdue" items={[]} now={NOW} />,
+  it('approves the ticked posts at once against the hashes shown, then says where they went, with Undo', async () => {
+    await mount(today([card(1), card(2)]))
+    dom.replies.push({
+      status: 201,
+      body: {
+        approved: [
+          { itemId: idOf(1), approvalId: 'x1' },
+          { itemId: idOf(2), approvalId: 'x2' },
+        ],
+        skipped: [],
+      },
+    })
+    dom.replies.push({ status: 200, body: today([]) })
+    await dom.click('Approve 2 posts')
+    const write = dom.writes()[0]!
+    expect(write.url).toContain('/content/approve-bulk')
+    expect(write.body).toEqual({
+      items: [
+        { itemId: idOf(1), versionId: versionOf(1), hash: `sha256:${'1'.repeat(64)}`, hash_scheme: 'cv1' },
+        { itemId: idOf(2), versionId: versionOf(2), hash: `sha256:${'2'.repeat(64)}`, hash_scheme: 'cv1' },
+      ],
+    })
+    expect(dom.text()).toContain('2 posts are approved.')
+    expect(dom.text()).toContain('They appear under Ready to post on Home, on the days shown.')
+    expect(dom.button('Undo')).toBeTruthy()
+  })
+
+  it('takes the approvals back with Undo, post by post', async () => {
+    await mount(today([card(1)]))
+    dom.replies.push({
+      status: 201,
+      body: { approved: [{ itemId: idOf(1), approvalId: 'x1' }], skipped: [] },
+    })
+    dom.replies.push({ status: 200, body: today([]) })
+    await dom.click('Approve 1 post')
+    dom.replies.push({
+      status: 201,
+      body: { versionId: versionOf(9), number: 2, state: 'awaiting_approval', failed: [] },
+    })
+    dom.replies.push({ status: 200, body: today([card(1)]) })
+    await dom.click('Undo')
+    const undo = dom.writes().find((c) => c.url.endsWith('/undo'))
+    expect(undo?.url).toContain(`/content/${idOf(1)}/versions/${versionOf(1)}/undo`)
+    expect(dom.text()).not.toContain('are approved')
+    expect(dom.text()).toContain('Instagram: Topic 1')
+  })
+
+  it('names what the core left for the owner to look at', async () => {
+    await mount(today([card(1), card(2)]))
+    dom.replies.push({
+      status: 201,
+      body: {
+        approved: [{ itemId: idOf(1), approvalId: 'x1' }],
+        skipped: [{ itemId: idOf(2), code: 'stale_hash', message: 'This post changed.' }],
+      },
+    })
+    dom.replies.push({ status: 200, body: today([card(2)]) })
+    await dom.click('Approve 2 posts')
+    expect(dom.text()).toContain('1 post was left for you to look at:')
+    expect(dom.text()).toContain('Instagram: Topic 2: This post changed.')
+  })
+
+  it('puts a post whose checks failed under needs a look, with its reason and no box', async () => {
+    await mount(
+      today([
+        card(1),
+        card(2, { check: { passed: false, reason: 'It has a second call to action.' }, oneTap: false }),
+      ]),
     )
-    expect(overdue).toContain('Nothing is overdue')
+    expect(dom.text()).toContain('Needs a look')
+    expect(dom.text()).toContain('Needs your decision: It has a second call to action.')
+    expect(checkboxes()).toHaveLength(1)
+  })
+
+  it('marks an overdue post gently and keeps strategy briefs out of the post list', async () => {
+    await mount(
+      today([
+        card(1, { overdue: true }),
+        card(2, { kind: 'strategy_brief', title: 'The brief', oneTap: false }),
+      ]),
+    )
+    expect(dom.text()).toContain('Overdue')
+    expect(dom.text()).toContain('The brief')
+    expect(dom.text()).not.toContain('Select posts to approve')
+  })
+
+  it('shows Decisions about money with its own empty line', async () => {
+    await mount(today([card(1)]))
+    expect(dom.text()).toContain('Decisions about money')
+    expect(dom.text()).toContain('These spend money, so each one needs its own yes.')
+    expect(dom.text()).toContain('No money decisions are waiting.')
+  })
+
+  it('says what will appear when nothing waits', async () => {
+    await mount(today([]))
+    expect(dom.text()).toContain('Nothing is waiting for approval')
+    expect(dom.text()).toContain('No money decisions are waiting.')
+  })
+
+  it('gives a viewer no boxes and no Approve button, only Open', async () => {
+    await mount(today([card(1), card(2)]), 'viewer')
+    expect(checkboxes()).toHaveLength(0)
+    expect(dom.buttons('Approve 2 posts')).toHaveLength(0)
+    expect(dom.text()).toContain('Open')
+  })
+
+  it('links a slot with no post to the plan', async () => {
+    await mount(
+      today([
+        card(1, {
+          itemId: null,
+          versionId: null,
+          hash: null,
+          hashScheme: null,
+          picture: null,
+          oneTap: false,
+          check: { passed: false, reason: 'The writer could not finish this one.' },
+        }),
+      ]),
+    )
+    const link = [...dom.host.querySelectorAll('a')].find((a) => a.textContent === 'Open the plan')
+    expect(link?.getAttribute('href')).toBe(`/b/${brandId}/content`)
+  })
+
+  it('marks the new version after a comment', async () => {
+    await mount(today([card(1, { afterComment: true })]))
+    expect(dom.text()).toContain('New version after your comment')
   })
 })
