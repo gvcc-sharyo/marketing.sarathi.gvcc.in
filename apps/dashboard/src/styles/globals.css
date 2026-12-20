@@ -3942,3 +3942,45 @@ table.t tfoot td {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   }
 }
+
+/* Spending: limit bars, alerts, raising a limit */
+.sp-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+.sp-big {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 4px 0;
+}
+.sp-limit {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+}
+.sp-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.sp-raise {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+.sp-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  max-width: 520px;
+}
+.row-gap {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}

@@ -39,6 +39,8 @@ export const ACTIONS: Record<string, string> = {
   'brand.reopened': 'Opened a closed business again',
   'brand.handed_over': 'Handed a business to another person',
   'ad_cap.set': 'Changed the monthly cap on ad spending',
+  'spend_limit.set': 'Changed a spending limit',
+  'spend_settings.changed': 'Changed the spending alerts or what happens at a limit',
   'auth.signed_up': 'Signed up and made their business',
   'order.created': 'Started an order and went to pay',
   'order.paid': 'Payment received for an order',

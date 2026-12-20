@@ -8,6 +8,7 @@ import { principalOf } from '../auth/session.ts'
 import { AppError } from '../errors.ts'
 import type { AuditSink } from '../ports.ts'
 import { inputOf, validate } from '../validate.ts'
+import { limitsFor, settingRow, settingsOf, usedIn, type SpendSettings } from '../spending/limits.ts'
 import { visibleBrands } from './brands.ts'
 
 // What a self-serve customer sees of their businesses: the services bought, the businesses of the account
@@ -108,9 +109,16 @@ export interface SpendingView {
   to: string
   agentWork: { total: Money; byAgent: Array<{ agent: string; cost: Money }> }
   fee: { monthlyInrMicros: string | null; periodStart: string | null; periodEnd: string | null }
-  // Arrive with the AI content and ads slices; null until then.
-  aiTools: null
-  ads: null
+  // The limits in force with what has been used against each (nothing yet: no AI tool or ad is run), and what the
+  // customer chose about alerts and about what happens at a limit. Null limits: nothing bought yet.
+  limits: {
+    ai: { limitInr: number; usedInrMicros: string } | null
+    ads: Array<{ platform: string; limitInr: number; usedInrMicros: string }>
+    overall: { limitInr: number; usedInrMicros: string; chosen: boolean } | null
+  } | null
+  settings: SpendSettings
+  // The first day of the next month: when what has been used starts again from nothing.
+  resetsOn: string
 }
 
 export async function spendingFor(
@@ -153,8 +161,32 @@ export async function spendingFor(
       periodStart: fee.rows[0]?.ps ?? null,
       periodEnd: fee.rows[0]?.pe ?? null,
     },
-    aiTools: null,
-    ads: null,
+    limits: await limitsView(client, brandId),
+    settings: settingsOf(await settingRow(client, brandId)),
+    resetsOn: to.toISOString().slice(0, 10),
+  }
+}
+
+async function limitsView(client: PoolClient, brandId: string): Promise<SpendingView['limits']> {
+  const limits = await limitsFor(client, brandId)
+  if (limits === null) return null
+  const used = usedIn()
+  const adsUsed = (platform: string) => used.adsInrMicros.get(platform) ?? 0n
+  const adsTotal = limits.ads.reduce((sum, a) => sum + adsUsed(a.platform), 0n)
+  return {
+    ai: limits.ai ? { limitInr: limits.ai.limitInr, usedInrMicros: used.aiInrMicros.toString() } : null,
+    ads: limits.ads.map((a) => ({
+      platform: a.platform,
+      limitInr: a.limitInr,
+      usedInrMicros: adsUsed(a.platform).toString(),
+    })),
+    overall: limits.overall
+      ? {
+          limitInr: limits.overall.limitInr,
+          usedInrMicros: (used.aiInrMicros + adsTotal).toString(),
+          chosen: limits.overall.chosen,
+        }
+      : null,
   }
 }
 

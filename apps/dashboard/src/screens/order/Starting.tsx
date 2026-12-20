@@ -3,16 +3,48 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { signOut } from '../../api/auth'
 import { api } from '../../api/client'
-import { servicesReply } from '../../api/schemas'
+import { servicesReply, spendingReply } from '../../api/schemas'
 import { useLoad } from '../../api/use-load'
 import { LoadError } from '../../frame/LoadError'
+import { formatRupees } from '../customer-words'
+import { limitsSentence } from '../spending-words'
+import { PLATFORM_SHORT } from './order-words'
 
 const STATE = {
-  setting_up: { tag: 'info', word: 'Setting up', text: 'Waiting for your questionnaire before its agents start.' },
+  setting_up: {
+    tag: 'info',
+    word: 'Setting up',
+    text: 'Waiting for your questionnaire before its agents start.',
+  },
   working: { tag: 'ok', word: 'Working', text: 'Its agents are working now.' },
   paused: { tag: 'warn', word: 'Paused', text: 'Paused. Nothing is running or charged.' },
   ended: { tag: 'plain', word: 'Ended', text: 'This service has ended.' },
 } as const
+
+// The limits already set, in words: what was chosen when ordering. If they cannot be read (this person may not see
+// spending, or the platform did not answer) it says the general thing instead of leaving a gap.
+function YourLimits({ brandId }: { brandId: string }) {
+  const loaded = useLoad(
+    () => api(spendingReply, 'GET', `/brands/${brandId}/spending`),
+    `starting-limits-${brandId}`,
+  )
+  const named =
+    loaded.state === 'ready'
+      ? limitsSentence(
+          loaded.data.limits,
+          (key) => PLATFORM_SHORT[key] ?? key,
+          (inr) => formatRupees(String(BigInt(inr) * 1_000_000n)),
+        )
+      : null
+  return (
+    <>
+      {named
+        ? `Your spending limits are already set: ${named}. `
+        : 'Your spending limits cover AI content and ads only. '}
+      Agent work is in your fee and never counts against them.
+    </>
+  )
+}
 
 // After paying (docs/mockups/starting.html): each service you bought and where it really stands. The agents of a
 // service start once its questionnaire is done, so the list says "Setting up" until then rather than pretend.
@@ -23,7 +55,10 @@ export function Starting({ brandId }: { brandId: string }) {
       () => router.push('/sign-in'),
       () => router.push('/sign-in'),
     )
-  const loaded = useLoad(() => api(servicesReply, 'GET', `/brands/${brandId}/services`), `starting-${brandId}`)
+  const loaded = useLoad(
+    () => api(servicesReply, 'GET', `/brands/${brandId}/services`),
+    `starting-${brandId}`,
+  )
   if (loaded.state === 'loading') return <p className="page muted">Loading…</p>
   if (loaded.state === 'error') {
     return (
@@ -38,7 +73,10 @@ export function Starting({ brandId }: { brandId: string }) {
       <div className="page-head">
         <div>
           <h1>Your services are being set up</h1>
-          <p>Each one starts once its questionnaire is done. You can watch every agent, and the first work comes to you for approval.</p>
+          <p>
+            Each one starts once its questionnaire is done. You can watch every agent, and the first work
+            comes to you for approval.
+          </p>
         </div>
         <div className="actions">
           <span className="tag info">Starting</span>
@@ -92,8 +130,7 @@ export function Starting({ brandId }: { brandId: string }) {
             </li>
             <li>Stop one agent, one service or everything, any time.</li>
             <li>
-              Your spending limits cover AI content and ads only. Agent work is in your fee and never counts against
-              them. See <Link href={`/b/${brandId}/spending`}>Spending</Link>.
+              <YourLimits brandId={brandId} /> See <Link href={`/b/${brandId}/spending`}>Spending</Link>.
             </li>
           </ul>
         </aside>

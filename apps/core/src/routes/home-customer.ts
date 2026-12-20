@@ -1,5 +1,6 @@
 import type { PoolClient } from '@mkt/db'
 import { platformOfChannel } from '../content/paused-services.ts'
+import { limitsFor } from '../spending/limits.ts'
 import { boughtSelection } from './accounts.ts'
 
 // What a self-serve customer's Home adds to the common figures: the limit they set for AI content and ads, and the
@@ -36,11 +37,8 @@ export async function customerHome(client: PoolClient, brandId: string): Promise
     [brandId],
   )
   const linked = new Set(links.rows.map((l) => l.platform))
-  const ads = selection.platforms
-    .filter((p) => p.paid)
-    .reduce((sum, p) => sum + (capOf.get(p.key) ?? p.adCapInr ?? 0), 0)
-  const ai = selection.content === 'own' ? 0 : (selection.aiCapInr ?? 0)
-  const total = ads + ai
+  // The same limit the Spending screen shows: the overall one in force.
+  const total = (await limitsFor(client, brandId))?.overall?.limitInr ?? 0
   const waiting = await client.query<{ channel: string; n: number }>(
     `select coalesce(s.channel, '') as channel, count(*)::int as n
        from app.content_version_state v

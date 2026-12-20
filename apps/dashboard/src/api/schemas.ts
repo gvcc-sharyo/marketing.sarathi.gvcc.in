@@ -1210,9 +1210,28 @@ export const spendingReply = z.strictObject({
     periodStart: z.string().nullable(),
     periodEnd: z.string().nullable(),
   }),
-  aiTools: z.null(),
-  ads: z.null(),
+  limits: z
+    .strictObject({
+      ai: z.strictObject({ limitInr: z.number(), usedInrMicros: z.string() }).nullable(),
+      ads: z.array(z.strictObject({ platform: z.string(), limitInr: z.number(), usedInrMicros: z.string() })),
+      overall: z
+        .strictObject({ limitInr: z.number(), usedInrMicros: z.string(), chosen: z.boolean() })
+        .nullable(),
+    })
+    .nullable(),
+  settings: z.strictObject({
+    alertAt50: z.boolean(),
+    alertAt80: z.boolean(),
+    alertAt100: z.boolean(),
+    alertEarly: z.boolean(),
+    alertLowCredit: z.boolean(),
+    alertWaiting: z.boolean(),
+    onLimit: z.enum(['pause_and_ask', 'keep_posting']),
+  }),
+  resetsOn: z.string(),
 })
+export const spendSettingsReply = z.strictObject({ settings: spendingReply.shape.settings })
+export const spendLimitsReply = z.strictObject({ ok: z.literal(true) })
 
 export const inviteSignedInReply = z.strictObject({ brandId: z.string(), role: z.string() })
 

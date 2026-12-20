@@ -55,7 +55,9 @@ const shopReply = (over: Record<string, unknown> = {}) => ({
 })
 const saved = () => JSON.parse(window.sessionStorage.getItem(`order-draft:${brandId}`) ?? '{}')
 const box = (label: RegExp) =>
-  [...dom.host.querySelectorAll<HTMLInputElement>('label')].find((l) => label.test(l.textContent ?? ''))?.querySelector('input') as HTMLInputElement
+  [...dom.host.querySelectorAll<HTMLInputElement>('label')]
+    .find((l) => label.test(l.textContent ?? ''))
+    ?.querySelector('input') as HTMLInputElement
 const tick = async (input: HTMLInputElement) => {
   act(() => input.click())
   await dom.settle()
@@ -86,7 +88,12 @@ describe('the sums of an order', () => {
     const own = { ...draft, content: 'own' as const }
     expect(estimate(own, shop, 18).lines.some((l) => l.key === 'content')).toBe(false)
     expect(selectionOf(own)).not.toHaveProperty('aiCapInr')
-    expect(selectionOf(draft).platforms[0]).toEqual({ key: 'meta', organic: true, paid: true, adCapInr: 20000 })
+    expect(selectionOf(draft).platforms[0]).toEqual({
+      key: 'meta',
+      organic: true,
+      paid: true,
+      adCapInr: 20000,
+    })
     expect(selectionOf(draft).platforms[1]).toEqual({ key: 'linkedin', organic: true, paid: false })
   })
 })
@@ -135,7 +142,11 @@ describe('platforms and content', () => {
   it('saves each platform with posts, ads or both, and the monthly ad budget', async () => {
     window.sessionStorage.setItem(
       `order-draft:${brandId}`,
-      JSON.stringify({ ...emptyDraft(), campaigns: true, platforms: [{ key: 'meta', organic: true, paid: false, adCapInr: 0 }] }),
+      JSON.stringify({
+        ...emptyDraft(),
+        campaigns: true,
+        platforms: [{ key: 'meta', organic: true, paid: false, adCapInr: 0 }],
+      }),
     )
     dom.replies.push({ status: 200, body: shopReply() })
     await dom.mount(<Platforms brandId={brandId} />, sessionAs('brand_admin'))
@@ -146,7 +157,11 @@ describe('platforms and content', () => {
     expect(saved().platforms).toEqual([{ key: 'meta', organic: true, paid: true, adCapInr: 20000 }])
     expect(dom.text()).toContain('Campaign fee')
     await tick(box(/LinkedIn/))
-    expect(saved().platforms.map((p: { key: string }) => p.key).sort()).toEqual(['linkedin', 'meta'])
+    expect(
+      saved()
+        .platforms.map((p: { key: string }) => p.key)
+        .sort(),
+    ).toEqual(['linkedin', 'meta'])
     expect(dom.text()).toContain('₹7,000')
     // TikTok and Pinterest cannot be chosen yet
     expect(dom.text()).toContain('Coming later')
@@ -184,7 +199,9 @@ describe('platforms and content', () => {
     dom.type('batch', '300')
     await dom.settle()
     expect(saved()).toMatchObject({ content: 'both', aiCapInr: 8000, askAboveInr: 300 })
-    await tick(box(/Use Runway/) ?? (dom.host.querySelector('input[aria-label="Use Runway"]') as HTMLInputElement))
+    await tick(
+      box(/Use Runway/) ?? (dom.host.querySelector('input[aria-label="Use Runway"]') as HTMLInputElement),
+    )
   })
 })
 
@@ -267,7 +284,11 @@ describe('checkout', () => {
     await tick(box(/I accept/))
     await dom.click('Pay ₹12,980')
     expect(razorpay).toHaveBeenCalledWith(
-      expect.objectContaining({ keyId: 'rzp_test_abcdefgh12', amountPaise: 1_298_000, providerOrderId: 'order_R1' }),
+      expect.objectContaining({
+        keyId: 'rzp_test_abcdefgh12',
+        amountPaise: 1_298_000,
+        providerOrderId: 'order_R1',
+      }),
     )
     expect(dom.writes()[1]).toMatchObject({
       url: `/api/v1/brands/${brandId}/orders/o1/confirm`,
@@ -340,8 +361,26 @@ describe('the receipt and what comes after', () => {
       status: 200,
       body: {
         items: [
-          { key: 'seo', name: 'SEO', plain: 'p', state: 'setting_up', paused: false, periodStart: null, periodEnd: null, monthlyFeeInrMicros: null },
-          { key: 'geo', name: 'GEO', plain: 'p', state: 'working', paused: false, periodStart: null, periodEnd: null, monthlyFeeInrMicros: null },
+          {
+            key: 'seo',
+            name: 'SEO',
+            plain: 'p',
+            state: 'setting_up',
+            paused: false,
+            periodStart: null,
+            periodEnd: null,
+            monthlyFeeInrMicros: null,
+          },
+          {
+            key: 'geo',
+            name: 'GEO',
+            plain: 'p',
+            state: 'working',
+            paused: false,
+            periodStart: null,
+            periodEnd: null,
+            monthlyFeeInrMicros: null,
+          },
         ],
       },
     })
@@ -382,6 +421,47 @@ describe('the receipt and what comes after', () => {
     expect(dom.text()).toContain('16 Dec 2026, 20:01')
     await dom.click('Print receipt')
     expect(print).toHaveBeenCalledTimes(1)
+  })
+
+  it('names the limits already set, once they can be read', async () => {
+    dom.replies.push(
+      { status: 200, body: { items: [] } },
+      {
+        status: 200,
+        body: {
+          month: '2026-12',
+          from: '2026-12-01T00:00:00.000Z',
+          to: '2027-01-01T00:00:00.000Z',
+          agentWork: { total: { usdMicros: '0', inrMicros: '0' }, byAgent: [] },
+          fee: { monthlyInrMicros: null, periodStart: null, periodEnd: null },
+          limits: {
+            ai: { limitInr: 6000, usedInrMicros: '0' },
+            ads: [{ platform: 'meta', limitInr: 20000, usedInrMicros: '0' }],
+            overall: { limitInr: 30000, usedInrMicros: '0', chosen: true },
+          },
+          settings: {
+            alertAt50: false,
+            alertAt80: true,
+            alertAt100: true,
+            alertEarly: true,
+            alertLowCredit: true,
+            alertWaiting: true,
+            onLimit: 'pause_and_ask',
+          },
+          resetsOn: '2027-01-01',
+        },
+      },
+    )
+    await dom.mount(<Starting brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain(
+      'Your spending limits are already set: ₹6,000 for AI content, ₹20,000 for Meta ads, and ₹30,000 for both together. Agent work is in your fee and never counts against them.',
+    )
+  })
+
+  it('says the general thing about limits when they cannot be read', async () => {
+    dom.replies.push({ status: 200, body: { items: [] } })
+    await dom.mount(<Starting brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('Your spending limits cover AI content and ads only.')
   })
 
   it('lets the customer sign out for the day from the starting screen', async () => {

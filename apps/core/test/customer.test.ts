@@ -156,8 +156,10 @@ describe('spending of a business', () => {
       { agent: 'summary', cost: { usdMicros: '1000000', inrMicros: '83000000' } },
     ])
     expect(res.json.fee.monthlyInrMicros).toBe('5000000000')
-    expect(res.json.aiTools).toBeNull()
-    expect(res.json.ads).toBeNull()
+    // Nothing is bought on this business, so there is no limit to show; the alert choices are the recommended ones.
+    expect(res.json.limits).toBeNull()
+    expect(res.json.settings).toMatchObject({ alertAt80: true, alertAt100: true, onLimit: 'pause_and_ask' })
+    expect(res.json.resetsOn).toBe('2026-11-01')
     const sept = await c.admin.request('GET', api(c.brandId, '/spending?month=2026-09'))
     expect(sept.json.agentWork.total).toEqual({ usdMicros: '4000000', inrMicros: '332000000' })
     const other = await d.admin.request('GET', api(d.brandId, '/spending'))
