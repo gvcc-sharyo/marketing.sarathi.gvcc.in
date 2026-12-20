@@ -43,8 +43,29 @@ const today = (cards: unknown[], over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-const mount = async (body: unknown, role: 'owner' | 'approver' | 'viewer' = 'approver') => {
-  dom.replies.push({ status: 200, body })
+const listed = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  kind: 'summary',
+  currentVersionId: null,
+  number: 1,
+  state: 'awaiting_approval',
+  title: 'Summary of the brief',
+  overdue: false,
+  requestedAt: '2026-12-20T08:00:00.000Z',
+  createdAt: '2026-12-20T08:00:00.000Z',
+  ...over,
+})
+
+// The three answers the screen reads, in the order it asks: the post cards (not asked of a viewer), the other items
+// waiting, and the items whose checks failed.
+const mount = async (
+  body: unknown,
+  role: 'owner' | 'approver' | 'viewer' = 'approver',
+  others: { waiting?: unknown[]; failed?: unknown[] } = {},
+) => {
+  if (role !== 'viewer') dom.replies.push({ status: 200, body })
+  dom.replies.push({ status: 200, body: { items: others.waiting ?? [] } })
+  dom.replies.push({ status: 200, body: { items: others.failed ?? [] } })
   await dom.mount(
     <ApprovalsScreen brandId={brandId} canApprove={role !== 'viewer'} />,
     sessionAs(role === 'owner' ? 'owner' : role),
@@ -197,11 +218,42 @@ describe('Approvals', () => {
     expect(dom.text()).toContain('No money decisions are waiting.')
   })
 
-  it('gives a viewer no boxes and no Approve button, only Open', async () => {
-    await mount(today([card(1), card(2)]), 'viewer')
+  it('gives a viewer no boxes and no Approve button, and only reads what waits', async () => {
+    await mount(today([]), 'viewer', {
+      waiting: [
+        listed('00000000-0000-4000-8000-000000000001', { kind: 'social_post', title: 'Autumn offer' }),
+      ],
+    })
     expect(checkboxes()).toHaveLength(0)
-    expect(dom.buttons('Approve 2 posts')).toHaveLength(0)
-    expect(dom.text()).toContain('Open')
+    expect(dom.buttons('Approve 1 post')).toHaveLength(0)
+    expect(dom.text()).toContain('Autumn offer')
+    expect(dom.text()).not.toContain('Could not load')
+    // The post cards are for those who may approve: a viewer's screen does not ask for them.
+    expect(dom.calls.map((c) => c.url).some((u) => u.includes('/content/today'))).toBe(false)
+  })
+
+  it('lists what is not a post, and what failed its checks, and does not repeat a post already shown', async () => {
+    const shown = card(1)
+    await mount(today([shown]), 'approver', {
+      waiting: [
+        listed('00000000-0000-4000-8000-000000000002'),
+        listed(shown.itemId as string, { kind: 'social_post', title: 'Already a card' }),
+      ],
+      failed: [
+        listed('00000000-0000-4000-8000-000000000003', { state: 'check_failed', title: 'Weak claim' }),
+      ],
+    })
+    const text = dom.text()
+    expect(text).toContain('Other items waiting')
+    expect(text).toContain('Summary of the brief')
+    expect(text).toContain('Checks failed')
+    expect(text).toContain('Weak claim')
+    expect(text).not.toContain('Already a card')
+  })
+
+  it('says nothing waits to a viewer when nothing does', async () => {
+    await mount(today([]), 'viewer')
+    expect(dom.text()).toContain('Nothing is waiting for approval')
   })
 
   it('links a slot with no post to the plan', async () => {

@@ -40,7 +40,7 @@ export async function customerJourney(page: Page, phone: boolean) {
   // Home: a customer's own words, with each bought service and its state.
   await expect(page).toHaveURL(new RegExp(`/b/${greenId}$`))
   await expect(page.getByRole('heading', { name: 'Your services', level: 2 })).toBeVisible()
-  await expect(page.getByText('SEO', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'SEO', level: 3 })).toBeVisible()
   await expect(page.getByText('LinkedIn campaigns')).toBeVisible()
   await expect(page.getByText('Working').first()).toBeVisible()
   // The business switcher in the top bar names the other business; the page itself does not.
@@ -50,7 +50,7 @@ export async function customerJourney(page: Page, phone: boolean) {
   // Agents, in plain words, never the helper agent; Spending, with the fee and the honest not-yet rows.
   await page.goto(`/b/${greenId}/agents`)
   await expect(page.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
-  await expect(page.getByText('Market researcher')).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Market Research', exact: true })).toBeVisible()
   await expect(page.getByText('Summary agent')).toHaveCount(0)
   if (phone) await expectNoHorizontalScroll(page)
   await page.goto(`/b/${greenId}/spending`)

@@ -106,7 +106,7 @@ for (const [name, size] of [
     await expect(page.getByRole('status').filter({ hasText: 'Marked as posted' })).toBeVisible()
     const posted = page.getByTestId('posted')
     await expect(posted).toContainText('Posted on')
-    await expect(posted.getByRole('link', { name: 'Open', exact: true })).toHaveAttribute(
+    await expect(posted.getByRole('link', { name: 'Open the post' })).toHaveAttribute(
       'href',
       'https://www.instagram.com/p/e2e123/',
     )

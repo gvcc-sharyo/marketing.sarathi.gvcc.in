@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import type { z } from 'zod'
 import { api } from '../api/client'
-import { todayReply, type todayCard } from '../api/schemas'
+import { contentListReply, todayReply, type contentListItem, type todayCard } from '../api/schemas'
 import { useLoad } from '../api/use-load'
 import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
@@ -63,6 +63,17 @@ function Thumb({ card }: { card: Card }) {
   )
 }
 
+// The title opens the post, as the Open button does; a slot with no post has nothing to open.
+function titleOf(brandId: string, card: Card) {
+  return card.itemId ? (
+    <Link className="inherit" href={`/b/${brandId}/inbox/${card.itemId}`}>
+      {card.title}
+    </Link>
+  ) : (
+    card.title
+  )
+}
+
 function ReadyRow(props: {
   brandId: string
   card: Card
@@ -94,7 +105,7 @@ function ReadyRow(props: {
       )}
       <Thumb card={card} />
       <div className="today-main">
-        <b className="today-title">{card.title}</b>
+        <b className="today-title">{titleOf(brandId, card)}</b>
         <span className="muted small">{meta}</span>
         <PostText card={card} />
         <div className="row wrap">
@@ -136,7 +147,7 @@ function NeedsRow({ brandId, card, now }: { brandId: string; card: Card; now: nu
   return (
     <li className="panel pad ap-row ap-row-plain" data-item={card.itemId ?? undefined}>
       <div className="today-main">
-        <b className="today-title">{card.title}</b>
+        <b className="today-title">{titleOf(brandId, card)}</b>
         {card.kind !== 'social_post' ? <span className="muted small">{words(card.kind)}</span> : null}
         <div className="row wrap">
           {card.check.passed ? (
@@ -166,8 +177,74 @@ function NeedsRow({ brandId, card, now }: { brandId: string; card: Card; now: nu
   )
 }
 
+type Other = z.infer<typeof contentListItem>
+
+// Anything that waits for a decision and is not a post card above: a summary, a brief, a report, an item whose checks
+// failed. Everyone who may read the business's content sees these, a viewer included (read only), oldest first.
+function OtherItems({ brandId, items, now }: { brandId: string; items: Other[]; now: number }) {
+  const since = (i: Other) => i.requestedAt ?? i.createdAt ?? ''
+  const sorted = [...items].sort((a, b) => since(a).localeCompare(since(b)) || a.id.localeCompare(b.id))
+  return (
+    <section className="stack" aria-labelledby="h-ap-other">
+      <div>
+        <h2 id="h-ap-other" className="subhead">
+          Other items waiting
+        </h2>
+        <p className="muted small">
+          Items that are not posts. Nothing here goes live until it is approved. Items that wait too long are
+          marked overdue; they are never approved by silence.
+        </p>
+      </div>
+      <div className="panel">
+        <ul className="inbox plain">
+          {sorted.map((item) => {
+            const from = since(item)
+            const wait = from ? waitedFor(from, now) : 'unknown'
+            return (
+              <li key={item.id} className={item.overdue ? 'late' : undefined}>
+                <div>
+                  <b>
+                    <Link className="inherit" href={`/b/${brandId}/inbox/${item.id}`}>
+                      {item.title ?? 'Untitled item'}
+                    </Link>
+                  </b>
+                  <div className="muted small">
+                    {words(item.kind)}
+                    {item.number ? ` · version ${item.number}` : null}
+                  </div>
+                </div>
+                <div className="right">
+                  {item.state === 'check_failed' ? (
+                    <span className="tag danger">{`Checks failed · ${wait}`}</span>
+                  ) : item.overdue ? (
+                    <span className="tag danger">{`Overdue · ${wait}`}</span>
+                  ) : (
+                    <span className="tag warn">{`Waiting · ${wait}`}</span>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
 export function ApprovalsScreen({ brandId, canApprove }: { brandId: string; canApprove: boolean }) {
-  const loaded = useLoad(() => api(todayReply, 'GET', `/brands/${brandId}/content/today`), brandId)
+  // The post cards are for those who may approve; a person who may only read has none (and the platform would refuse).
+  const loaded = useLoad(
+    () => (canApprove ? api(todayReply, 'GET', `/brands/${brandId}/content/today`) : Promise.resolve(null)),
+    `${brandId}:${canApprove}`,
+  )
+  const waiting = useLoad(
+    () => api(contentListReply, 'GET', `/brands/${brandId}/content?state=awaiting_approval&order=oldest`),
+    `${brandId}:waiting`,
+  )
+  const failed = useLoad(
+    () => api(contentListReply, 'GET', `/brands/${brandId}/content?state=check_failed&order=oldest`),
+    `${brandId}:failed`,
+  )
   // The posts the person un-ticked; every post that can be approved here starts ticked.
   const [off, setOff] = useState<Set<string>>(new Set())
   // What was approved during this visit, so Undo can take it back while nothing has been posted.
@@ -185,7 +262,7 @@ export function ApprovalsScreen({ brandId, canApprove }: { brandId: string; canA
     </div>
   )
 
-  if (loaded.state === 'loading')
+  if (loaded.state === 'loading' || waiting.state === 'loading' || failed.state === 'loading')
     return (
       <main id="content" className="page">
         {header}
@@ -200,13 +277,18 @@ export function ApprovalsScreen({ brandId, canApprove }: { brandId: string; canA
       </main>
     )
 
-  const today = loaded.data
+  const today = loaded.data ?? { cards: [], more: 0 }
   const now = Date.now()
+  const shown = new Set(today.cards.map((c) => c.itemId).filter((id): id is string => id !== null))
+  const others =
+    waiting.state === 'ready' && failed.state === 'ready'
+      ? [...waiting.data.items, ...failed.data.items].filter((i) => !shown.has(i.id))
+      : []
   const ready = today.cards.filter(isReady)
   const needs = today.cards.filter((c) => !isReady(c))
   const ticks = canApprove ? ready.filter((c): c is Actionable => c.oneTap && actionable(c)) : []
   const chosen = ticks.filter((c) => !off.has(c.itemId))
-  const nothing = today.cards.length === 0 && today.more === 0
+  const nothing = today.cards.length === 0 && today.more === 0 && others.length === 0 && canApprove
 
   const approveChosen = async () => {
     setBusy(true)
@@ -349,6 +431,23 @@ export function ApprovalsScreen({ brandId, canApprove }: { brandId: string; canA
               ))}
             </ul>
           </section>
+        ) : null}
+
+        {others.length > 0 ? <OtherItems brandId={brandId} items={others} now={now} /> : null}
+        {waiting.state === 'error' || failed.state === 'error' ? (
+          <LoadError
+            what="the other items waiting"
+            error={waiting.state === 'error' ? waiting.error : failed.state === 'error' ? failed.error : null}
+            onRetry={() => {
+              waiting.retry()
+              failed.retry()
+            }}
+          />
+        ) : null}
+        {!canApprove && others.length === 0 && waiting.state === 'ready' && failed.state === 'ready' ? (
+          <Empty title={EMPTY_TITLE}>
+            <p>{EMPTY_TEXT}</p>
+          </Empty>
         ) : null}
 
         <section className="stack" aria-labelledby="h-ap-money">

@@ -328,7 +328,7 @@ function Limits({
         </div>
         <div className="panel pad">
           {data.alerts.length > 0 ? (
-            <div className="callout" role="status">
+            <div className="callout mb-4" role="status">
               <b>Told so far this month</b>
               <ul className="sp-told">
                 {data.alerts.map((a) => (
