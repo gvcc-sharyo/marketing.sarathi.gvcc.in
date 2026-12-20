@@ -1,7 +1,9 @@
-import { agentFilesHash } from '@mkt/db'
+import { agentFilesHash, withBrand } from '@mkt/db'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { registerIdeaHandlers } from '../src/ideas/results.ts'
+import { ideaUsage } from '../src/ideas/service.ts'
+import { WEEKLY_BRIEF, weeklyIdeasDue } from '../src/ideas/weekly.ts'
 import { factHash } from '../src/onboarding/suggestions.ts'
 import { postResult, startAttempt, type JobsDeps } from '../src/jobs/service.ts'
 import { verifyAttemptToken, type AttemptClaims } from '../src/jobs/token.ts'
@@ -245,5 +247,76 @@ describe('saving', () => {
     expect((await q('select saved from app.idea where id = $1', [ideaId]))[0].saved).toBe(true)
     expect((await viewer.request('PUT', url, { body: { saved: false } })).status).toBe(403)
     expect((await admin.request('PUT', url, { body: { saved: false } })).json).toEqual({ saved: false })
+  })
+})
+
+describe('the weekly ideas', () => {
+  const at = (iso: string): JobsDeps => ({ ...jobs, now: () => new Date(iso) })
+  // Rows are stamped by the database's real clock, so the days asked about are counted from the real today: the next
+  // Friday (11:30 in India), and the Tuesday before it.
+  const day = (plusDays: number) => {
+    const d = new Date()
+    d.setUTCHours(6, 0, 0, 0)
+    d.setUTCDate(d.getUTCDate() + ((5 - d.getUTCDay() + 7) % 7) + plusDays)
+    return d.toISOString()
+  }
+  const FRIDAY = day(0)
+  const TUESDAY = day(-3)
+  let weeklyBrand: string
+
+  it('asks nothing on a Tuesday', async () => {
+    weeklyBrand = await freshBrand()
+    await q('update app.brand set auto_plan = true where id = $1', [weeklyBrand])
+    const done = await weeklyIdeasDue(stack.appPool, at(TUESDAY))
+    expect(done).toEqual({ asked: 0, alreadyAsked: 0, skipped: [] })
+    expect((await q(`select 1 from app.idea where brand_id = $1`, [weeklyBrand])).length).toBe(0)
+  })
+
+  it('on a Friday asks once for a business that plans by itself: a weekly row the customer is not charged for', async () => {
+    const done = await weeklyIdeasDue(stack.appPool, at(FRIDAY))
+    expect(done.asked).toBe(1)
+    expect(done.skipped).toEqual([])
+    const rows = await q(`select source, kind, request, state, run_id from app.idea where brand_id = $1`, [
+      weeklyBrand,
+    ])
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      source: 'weekly',
+      kind: 'ideas',
+      request: WEEKLY_BRIEF,
+      state: 'working',
+    })
+    const run = await q('select started_by_kind from app.run where id = $1', [rows[0].run_id])
+    expect(run[0].started_by_kind).toBe('system')
+    const audit = await q(`select actor_kind from audit.log where action = 'idea.asked' and subject = $1`, [
+      (await q('select id from app.idea where brand_id = $1', [weeklyBrand]))[0].id,
+    ])
+    expect(audit[0].actor_kind).toBe('system')
+    const used = await withBrand(stack.appPool, weeklyBrand, (client) =>
+      ideaUsage(client, weeklyBrand, new Date(FRIDAY)),
+    )
+    expect(used.used).toBe(0)
+  })
+
+  it('does not ask again the same week, and asks again the week after', async () => {
+    expect(await weeklyIdeasDue(stack.appPool, at(day(1)))).toMatchObject({
+      asked: 0,
+      alreadyAsked: 1,
+    })
+    await q(
+      `update app.idea set state = 'failed', failure = 'test', finished_at = now() where brand_id = $1`,
+      [weeklyBrand],
+    )
+    expect(await weeklyIdeasDue(stack.appPool, at(day(7)))).toMatchObject({ asked: 1 })
+  })
+
+  it('leaves out a business with no confirmed fact, and one that did not switch planning on, with a reason', async () => {
+    const noFacts = await freshBrand(false)
+    await q('update app.brand set auto_plan = true where id = $1', [noFacts])
+    const off = await freshBrand()
+    const done = await weeklyIdeasDue(stack.appPool, at(day(14)))
+    expect(done.skipped).toContainEqual({ brandId: noFacts, code: 'facts_needed' })
+    expect(done.skipped.map((s) => s.brandId)).not.toContain(off)
+    expect((await q(`select 1 from app.idea where brand_id = $1`, [off])).length).toBe(0)
   })
 })

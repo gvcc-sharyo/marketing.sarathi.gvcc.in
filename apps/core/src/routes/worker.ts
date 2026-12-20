@@ -18,6 +18,7 @@ import {
 import { raiseAgentQuestion, remindAgentQuestions } from '../onboarding/agent-questions.ts'
 import { listJobDocuments, readJobDocument, readJobDocumentPart } from '../onboarding/documents.ts'
 import { planDue } from '../content/plan-due.ts'
+import { weeklyIdeasDue } from '../ideas/weekly.ts'
 import { tick as approvalsTick } from '../approvals/requests.ts'
 import { runNotifyTick } from '../notify/tick.ts'
 import { errorName, type NotifyDeps } from '../notify/ports.ts'
@@ -386,7 +387,10 @@ export function registerWorkerRoutes(table: RouteTable, deps: JobsDeps, notify?:
     handlers: [
       validate({ body: planDueBody }),
       async (_req, res) => {
-        res.json(await planDue(deps.pool, deps))
+        const planned = await planDue(deps.pool, deps)
+        // The trend agent's weekly ideas ride the same tick. Their failure never changes what the plan answers.
+        const ideas = await weeklyIdeasDue(deps.pool, deps).catch(() => null)
+        res.json(ideas ? { ...planned, ideas } : planned)
       },
     ],
   })

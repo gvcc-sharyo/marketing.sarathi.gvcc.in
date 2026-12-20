@@ -163,13 +163,16 @@ export async function saveIdea(
 
 // Starts one ask. The business must have at least one confirmed fact (what is written rests on facts), the month's
 // allowance must not be spent, at most two asks may be at work, and the agent must be released.
+// With no actor the weekly tick is asking (source 'weekly'): it is not counted against the customer's allowance, and
+// everything else is checked the same way.
 export async function askForIdeas(
   pool: Pool,
   deps: IdeaDeps,
   brandId: string,
-  actor: { userId: string },
+  actor: { userId: string } | null,
   ask: IdeaAsk,
 ): Promise<{ ideaId: string }> {
+  const source = actor ? 'customer' : 'weekly'
   return withBrand(pool, brandId, async (client) => {
     await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`idea:${brandId}`])
     const brand = await client.query<{ status: string }>('select status from app.brand where id = $1', [
@@ -181,7 +184,7 @@ export async function askForIdeas(
     }
     await refuseIfStopped(client, brandId)
     const now = deps.now()
-    if ((await usedThisMonth(client, brandId, now)) >= IDEAS_PER_MONTH) {
+    if (actor && (await usedThisMonth(client, brandId, now)) >= IDEAS_PER_MONTH) {
       throw new AppError(
         409,
         'idea_limit',
@@ -214,15 +217,15 @@ export async function askForIdeas(
     }
     const base = await buildBriefChoicesInput(client, brandId)
     const inserted = await client.query<{ id: string }>(
-      `insert into app.idea (brand_id, kind, request, place, seconds) values ($1, $2, $3, $4, $5) returning id`,
-      [brandId, ask.kind, ask.brief, ask.place ?? null, ask.seconds ?? null],
+      `insert into app.idea (brand_id, kind, request, place, seconds, source) values ($1, $2, $3, $4, $5, $6) returning id`,
+      [brandId, ask.kind, ask.brief, ask.place ?? null, ask.seconds ?? null, source],
     )
     const ideaId = inserted.rows[0]!.id
     const runId = await createRun(client, brandId, {
       agent: AGENT,
       definitionVersionId: pinned.id,
-      startedByKind: 'user',
-      startedById: actor.userId,
+      startedByKind: actor ? 'user' : 'system',
+      startedById: actor ? actor.userId : null,
     })
     await client.query('update app.idea set run_id = $3 where brand_id = $1 and id = $2', [
       brandId,
@@ -250,7 +253,7 @@ export async function askForIdeas(
     await deps.audit.record(
       {
         action: 'idea.asked',
-        actor: actor.userId,
+        actor: actor ? actor.userId : null,
         brandId,
         subject: ideaId,
         outcome: 'success',
