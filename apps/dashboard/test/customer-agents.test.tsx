@@ -113,7 +113,7 @@ describe('the customer agents screen', () => {
   it('shows the whole agency: AI agents, what the platform does itself, and what is not built yet', async () => {
     await mount()
     const text = dom.text()
-    expect(text).toContain('22 roles in your agency: 5 AI agents, 9 built into the platform, 8 coming soon.')
+    expect(text).toContain('23 roles in your agency: 6 AI agents, 9 built into the platform, 8 coming soon.')
     expect(text).toContain('Working for you')
     expect(text).toContain('Built into your plan')
     expect(text).toContain('Coming soon')

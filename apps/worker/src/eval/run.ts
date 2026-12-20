@@ -12,6 +12,7 @@ import {
   copywriterInputSchema,
   creativeDirectorInputSchema,
   tidyDirectorReply,
+  trendInputSchema,
   type LoadedAgent,
 } from '@mkt/shared'
 import { buildFactsRulesRequest } from '../agents/facts-rules.ts'
@@ -31,6 +32,7 @@ import {
   usedFetch,
 } from '../agents/report-requests.ts'
 import { buildSummaryRequest } from '../agents/summary.ts'
+import { buildTrendRequest } from '../agents/trend.ts'
 import { extractJsonObject } from '../json-reply.ts'
 import type { ModelClient, ModelReply, ModelUsage } from '../model.ts'
 
@@ -67,6 +69,43 @@ function gradedGroup(reply: ModelReply): { output: unknown; usage: ModelUsage } 
   }
   const checked = researchGroupResultSchema.safeParse(found)
   return { output: checked.success ? checked.data : found, usage: reply.usage }
+}
+
+// The trend agent searches the live web, so a turn may be paused by the provider and sent back (as the job's
+// modelTurns does); the usage of every request is summed. The reply is read as the job handler reads it: the JSON
+// object in its text (no structured output beside web-search citations), graded as the strict schema returns it.
+async function trendTurn(
+  model: ModelClient,
+  def: LoadedAgent,
+  input: z.infer<typeof trendInputSchema>,
+): Promise<{ output: unknown; usage: ModelUsage }> {
+  const request = buildTrendRequest(def, input)
+  const messages = [...request.messages]
+  const usage: ModelUsage = {
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    serverToolSearches: 0,
+    serverToolFetches: 0,
+  }
+  let reply: ModelReply
+  for (let turn = 0; ; turn += 1) {
+    reply = await model.send({ ...request, messages: [...messages] })
+    usage.inputTokens += reply.usage.inputTokens
+    usage.outputTokens += reply.usage.outputTokens
+    usage.cacheReadTokens += reply.usage.cacheReadTokens
+    usage.cacheWriteTokens += reply.usage.cacheWriteTokens
+    usage.serverToolSearches = (usage.serverToolSearches ?? 0) + (reply.usage.serverToolSearches ?? 0)
+    if (reply.stopReason !== 'pause_turn' || !reply.content?.length || turn >= 6) break
+    messages.push({ role: 'assistant', content: reply.content })
+  }
+  if (reply.stopReason !== null && reply.stopReason !== 'end_turn') return { output: reply.text, usage }
+  try {
+    return { output: extractJsonObject(reply.text), usage }
+  } catch {
+    return { output: reply.text, usage }
+  }
 }
 
 // Evaluation never reads the live web ("recorded inputs"): a research case carries the pages and documents the
@@ -161,6 +200,10 @@ export const EVAL_RUNNERS: Record<string, { inputSchema: ZodType; run: EvalRunne
         usage: reply.usage,
       }
     },
+  },
+  trend: {
+    inputSchema: trendInputSchema,
+    run: async (model, def, input) => trendTurn(model, def, trendInputSchema.parse(input)),
   },
   report_explain: {
     inputSchema: explainInputSchema,

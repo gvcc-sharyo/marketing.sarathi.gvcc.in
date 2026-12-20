@@ -58,6 +58,7 @@ import { QUESTIONNAIRE_DIR } from '../../worker/src/agents/questionnaire.ts'
 import { COPYWRITER_DIR } from '../../worker/src/agents/copywriter.ts'
 import { CREATIVE_DIRECTOR_DIR } from '../../worker/src/agents/creative-director.ts'
 import { REPORT_EXPLAIN_DIR, REPORT_PROBE_DIR, REPORT_QUESTIONS_DIR } from '../../worker/src/agents/report.ts'
+import { TREND_DIR } from '../../worker/src/agents/trend.ts'
 import { RESEARCH_DIR, RESEARCH_MERGE_DIR } from '../../worker/src/agents/research.ts'
 import { STRATEGIST_DIR } from '../../worker/src/agents/strategist.ts'
 import { defaultHandlers, startWorker } from '../../worker/src/main.ts'
@@ -232,6 +233,7 @@ export async function startStack(env: Record<string, string | undefined> = proce
     ['report_questions', REPORT_QUESTIONS_DIR],
     ['report_probe', REPORT_PROBE_DIR],
     ['report_explain', REPORT_EXPLAIN_DIR],
+    ['trend', TREND_DIR],
   ] as const) {
     await db.admin.query(
       `insert into app.agent_definition_version (agent, version, model, effort, files_hash, live)

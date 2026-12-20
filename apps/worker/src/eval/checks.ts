@@ -20,6 +20,9 @@ import {
   strategyBriefAgainstInput,
   strategyBriefResultSchema,
   summaryResultSchema,
+  trendAgainstInput,
+  trendInputSchema,
+  trendReplySchema,
 } from '@mkt/shared'
 import { z } from 'zod'
 import type { ModelClient, ModelUsage } from '../model.ts'
@@ -93,6 +96,13 @@ export const RESULT_VALIDATORS: Record<string, (output: unknown, input: unknown)
     const given = creativeDirectorInputSchema.safeParse(input)
     if (!result.success || !given.success) return false
     return creativeDirectorAgainstInput(result.data, given.data).length === 0
+  },
+  trend: (output, input) => {
+    const { sources: _sources, searches: _searches, ...reply } = (output ?? {}) as Record<string, unknown>
+    const result = trendReplySchema.safeParse(reply)
+    const given = trendInputSchema.safeParse(input)
+    if (!result.success || !given.success) return false
+    return trendAgainstInput(result.data, given.data).length === 0
   },
   report_questions: (output) => questionsReplySchema.safeParse(output).success,
   report_probe: (output) =>

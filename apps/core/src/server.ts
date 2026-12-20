@@ -18,6 +18,7 @@ import {
   registerSummaryHandlers,
 } from './agents/register.ts'
 import { registerReportHandlers } from './reports/results.ts'
+import { registerIdeaHandlers } from './ideas/results.ts'
 import type { ChangeHandlers } from './content/change-handlers.ts'
 import type { ResultHandlers } from './jobs/results.ts'
 import type { SettledHooks } from './jobs/service.ts'
@@ -74,6 +75,7 @@ export async function startServer(
   })
   registerQuestionnaireHandlers(results)
   registerReportHandlers(results, settled)
+  registerIdeaHandlers(results, settled)
   registerFactsRulesHandlers(results, { audit: deps.audit })
   registerBriefChoicesHandlers(results, { audit: deps.audit })
   registerStrategistHandlers(results, { audit: deps.audit })

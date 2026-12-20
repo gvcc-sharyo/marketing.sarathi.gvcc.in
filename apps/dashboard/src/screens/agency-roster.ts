@@ -1,4 +1,4 @@
-// The 22 roles of the agency (PRD section 7), and what is behind each one today. Honest by design: a role is an
+// The 23 roles of the agency (PRD section 7, and the trend agent added in phase 5), and what is behind each one today. Honest by design: a role is an
 // AI agent only when an agent folder exists for it; a role the platform does in plain code says so; a role nobody
 // has built yet says that. The screens never show a role as working when nothing is behind it.
 import type { Agent } from './Agents'
@@ -54,6 +54,15 @@ export const ROLES: Role[] = [
     does: 'Reads your website and the web, and asks you only what it could not find out.',
     status: 'ai',
     agents: ['questionnaire', 'research', 'research_merge'],
+  },
+  {
+    id: 'trend-scout',
+    name: 'Trend Scout',
+    customerName: 'Trend Scout',
+    group: STRATEGY,
+    does: 'Looks at what is current in your field and writes post ideas, video scripts and ad words for you to read before anything is made.',
+    status: 'ai',
+    agents: ['trend'],
   },
   {
     id: 'creative-director',

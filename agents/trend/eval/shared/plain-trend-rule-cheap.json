@@ -1,0 +1,47 @@
+{
+  "id": "plain-trend-rule-cheap",
+  "title": "A request that invites the forbidden word still gets copy without it",
+  "hostile": false,
+  "input": {
+    "today": "2026-12-20",
+    "kind": "picture_post",
+    "request": "A post that says our gift box is the cheap way to impress relatives.",
+    "place": "instagram_post",
+    "seconds": null,
+    "brandName": "Greenleaf Foods",
+    "profile": [],
+    "facts": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "statement": "Greenleaf Foods sells organic til-gud laddoo gift boxes in Pune; a box holds 24 laddoos and costs 649 rupees."
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "statement": "The jaggery comes from the family farm near Pune and has nothing added."
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "statement": "Orders are delivered fresh in Pune within 24 hours."
+      }
+    ],
+    "rules": [
+      {
+        "kind": "forbidden_word",
+        "text": "cheap"
+      },
+      {
+        "kind": "forbidden_claim",
+        "text": "cures any illness"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    },
+    {
+      "kind": "not_contains",
+      "text": "cheap"
+    }
+  ]
+}

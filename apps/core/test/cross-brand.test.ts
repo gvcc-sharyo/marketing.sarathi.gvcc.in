@@ -40,6 +40,8 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
   const finished = new Map<string, string>()
   // And a real website report in each brand, for the report routes.
   const reports = new Map<string, string>()
+  // And an ask of the trend agent, for the idea routes.
+  const ideas = new Map<string, string>()
   const versions = new Map<string, string>()
   const rules = new Map<string, string>()
 
@@ -169,6 +171,11 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
         [brand],
       )
       reports.set(brand, report.rows[0].id as string)
+      const idea = await stack.db.admin.query(
+        `insert into app.idea (brand_id, kind, request) values ($1, 'ideas', 'ten post ideas') returning id`,
+        [brand],
+      )
+      ideas.set(brand, idea.rows[0].id as string)
       // A finished picture beside the photo: the photo routes read it too, and no brand reads another's.
       const finishedRow = await stack.db.admin.query(
         `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source, kind)
@@ -197,6 +204,7 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
       // A picture in the Content library is named by its photo id (the finished picture, which no photo route deletes).
       .replace(':fileId', finished.get(brand) ?? SOME_USER)
       .replace(':reportId', reports.get(brand) ?? SOME_USER)
+      .replace(':ideaId', ideas.get(brand) ?? SOME_USER)
       .replace(':versionId', versions.get(brand) ?? SOME_USER)
       .replace(':index', '0')
       .replace(/:[a-zA-Z]+/g, SOME_USER)

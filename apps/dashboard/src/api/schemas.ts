@@ -1396,3 +1396,71 @@ export const accountsReply = z.strictObject({
   ),
 })
 export const accountSavedReply = z.strictObject({ platform: z.string() })
+
+// ---- Ideas and scripts (the trend agent) ----
+export const ideaKind = z.enum(['ideas', 'video_script', 'picture_post', 'ad_words'])
+const ideaItem = z.strictObject({
+  id: z.uuid(),
+  kind: ideaKind,
+  request: z.string(),
+  place: z.string().nullable(),
+  seconds: z.number().int().nullable(),
+  source: z.enum(['customer', 'weekly']),
+  state: z.enum(['working', 'ready', 'failed']),
+  saved: z.boolean(),
+  failure: z.string().nullable(),
+  createdAt: iso,
+  finishedAt: iso.nullable(),
+})
+export const ideasReply = z.strictObject({
+  available: z.boolean(),
+  usage: z.strictObject({ used: z.number().int(), limit: z.number().int(), resetsOn: z.string() }),
+  items: z.array(ideaItem),
+})
+const ideaFound = {
+  found: z.array(z.string()),
+  angle: z.string(),
+  sources: z.array(z.strictObject({ url: z.string(), title: z.string() })),
+  searches: z.number().int(),
+}
+export const ideaScene = z.strictObject({
+  from: z.number().int(),
+  to: z.number().int(),
+  see: z.string(),
+  say: z.strictObject({ mode: z.enum(['voice', 'text', 'none']), text: z.string() }),
+})
+export const ideaResult = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('ideas'),
+    ...ideaFound,
+    ideas: z.array(z.strictObject({ title: z.string(), why: z.string() })),
+  }),
+  z.strictObject({
+    kind: z.literal('video_script'),
+    ...ideaFound,
+    title: z.string(),
+    scenes: z.array(ideaScene),
+    caption: z.string(),
+    hashtags: z.array(z.string()),
+  }),
+  z.strictObject({
+    kind: z.literal('picture_post'),
+    ...ideaFound,
+    title: z.string(),
+    picture: z.string(),
+    headline: z.string(),
+    caption: z.string(),
+    hashtags: z.array(z.string()),
+  }),
+  z.strictObject({
+    kind: z.literal('ad_words'),
+    ...ideaFound,
+    headlines: z.array(z.string()),
+    texts: z.array(z.string()),
+  }),
+])
+export const ideaReply = ideaItem.extend({ result: ideaResult.nullable() })
+export const ideaStartedReply = z.strictObject({ ideaId: z.uuid() })
+export const ideaSavedReply = z.strictObject({ saved: z.boolean() })
+export type IdeaItem = z.infer<typeof ideaItem>
+export type IdeaResult = z.infer<typeof ideaResult>

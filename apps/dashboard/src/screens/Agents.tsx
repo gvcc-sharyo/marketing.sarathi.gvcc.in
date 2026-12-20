@@ -83,7 +83,7 @@ const ROW_STATE: Record<RowState, { tone: string; label: string }> = {
   not_built: { tone: 'plain', label: 'Not built yet' },
 }
 
-// All 22 roles of the agency (PRD section 7), in the PRD's groups: which are AI agents with a live version, which
+// All 23 roles of the agency (PRD section 7), in the PRD's groups: which are AI agents with a live version, which
 // the platform does in code, which nobody has built. The table below it is the live versions, agent by agent.
 export function RosterTable({ agents }: { agents: Agent[] }) {
   const rows = rosterRows(agents)
@@ -376,7 +376,7 @@ export function AgentsScreen({ brandId }: { brandId: string }) {
         <div>
           <h1>Agents</h1>
           <p>
-            The 22 roles of the agency and what is behind each one today, then which version of each agent is
+            The 23 roles of the agency and what is behind each one today, then which version of each agent is
             live and what it costs this month.
           </p>
         </div>

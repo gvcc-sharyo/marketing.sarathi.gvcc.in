@@ -1,0 +1,249 @@
+import { agentFilesHash } from '@mkt/db'
+import { fileURLToPath } from 'node:url'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { registerIdeaHandlers } from '../src/ideas/results.ts'
+import { factHash } from '../src/onboarding/suggestions.ts'
+import { postResult, startAttempt, type JobsDeps } from '../src/jobs/service.ts'
+import { verifyAttemptToken, type AttemptClaims } from '../src/jobs/token.ts'
+import { addBrand, addUser, createStack, enrolledClient, type Stack, type TestClient } from './support.ts'
+
+const PASSWORD = 'correct horse battery'
+const dir = (name: string) => fileURLToPath(new URL(`../../../agents/${name}`, import.meta.url))
+
+let stack: Stack
+let jobs: JobsDeps
+let admin: TestClient
+let viewer: TestClient
+let otherAdmin: TestClient
+let adminId: string
+let brandA: string
+let brandB: string
+let n = 0
+const q = async (sql: string, params: unknown[] = []) => (await stack.db.admin.query(sql, params)).rows
+const base = (b: string) => `/api/v1/brands/${b}/ideas`
+
+const REEL = {
+  kind: 'video_script',
+  brief: 'A Sankranti offer on our gift box',
+  place: 'instagram_reel',
+  seconds: 30,
+}
+
+async function freshBrand(withFact = true): Promise<string> {
+  const id = await addBrand(stack, `idea-${(n += 1)}`)
+  await q(`update app.brand set status = 'active' where id = $1`, [id])
+  if (withFact) {
+    const statement = 'A gift box holds 24 laddoos and costs 649 rupees.'
+    await q(
+      `insert into app.verified_fact (brand_id, statement, fact_hash, source_ids, confirmed_by, review_date)
+       values ($1, $2, $3, '{}', $4, current_date + 90)`,
+      [id, statement, factHash(statement), adminId],
+    )
+  }
+  return id
+}
+
+async function claimFor(ideaId: string): Promise<AttemptClaims> {
+  const run = (await q('select run_id from app.idea where id = $1', [ideaId]))[0].run_id as string
+  const job = (await q(`select job_id from app.job_input where run_id = $1`, [run]))[0].job_id as string
+  await q(`update pgboss.job set state = 'active', started_on = now() where id = $1`, [job])
+  const started = await startAttempt(jobs, job, 'w1')
+  if (started.finished || 'outcome' in started) throw new Error('unexpected')
+  const check = verifyAttemptToken(
+    jobs.attemptTokenSecret,
+    started.token,
+    Math.floor(jobs.now().getTime() / 1000),
+  )
+  if (!check.ok) throw new Error('token')
+  return check.claims
+}
+
+const scene = (from: number, to: number) => ({
+  from,
+  to,
+  see: 'Hands break a laddoo in half.',
+  say: { mode: 'text', text: 'Made the way Aaji made it.' },
+})
+const RESULT = {
+  kind: 'video_script',
+  found: ['Three of four Pune sweet shops post Sankranti offers.'],
+  angle: 'Homemade taste.',
+  title: 'Gift box reel',
+  scenes: [scene(0, 10), scene(10, 20), scene(20, 30)],
+  caption: 'Sankranti tastes better with our own jaggery.',
+  hashtags: ['#MakarSankranti'],
+  sources: [{ url: 'https://a.example/x', title: 'A page' }],
+  searches: 3,
+}
+
+// Ends every ask still at work, so the next test may start one.
+const clearWorking = () =>
+  q(`update app.idea set state = 'failed', failure = 'test', finished_at = now() where state = 'working'`)
+
+beforeAll(async () => {
+  stack = await createStack({ withQueue: true, realAudit: true })
+  if (!stack.jobs) throw new Error('withQueue')
+  jobs = stack.jobs
+  registerIdeaHandlers(jobs.results, jobs.settled)
+  adminId = await addUser(stack, { email: 'owner@idea.test', password: PASSWORD, platformOwner: true })
+  brandA = await freshBrand()
+  brandB = await freshBrand()
+  await addUser(stack, { email: 'admin@idea.test', password: PASSWORD, role: 'brand_admin', brandId: brandA })
+  await addUser(stack, { email: 'viewer@idea.test', password: PASSWORD, role: 'viewer', brandId: brandA })
+  await addUser(stack, { email: 'other@idea.test', password: PASSWORD, role: 'brand_admin', brandId: brandB })
+  admin = (await enrolledClient(stack, 'admin@idea.test', PASSWORD)).client
+  viewer = (await enrolledClient(stack, 'viewer@idea.test', PASSWORD)).client
+  otherAdmin = (await enrolledClient(stack, 'other@idea.test', PASSWORD)).client
+  await q(
+    `insert into app.agent_definition_version (agent, version, model, effort, files_hash, live)
+     values ('trend', 1, 'claude-sonnet-5-5', 'medium', $1, true)`,
+    [agentFilesHash(dir('trend'))],
+  )
+}, 120_000)
+afterAll(async () => stack?.close())
+
+describe('asking', () => {
+  it('a business admin asks: a working row, one job for the trend agent with the facts and the request', async () => {
+    const res = await admin.request('POST', base(brandA), { body: REEL })
+    expect(res.status).toBe(201)
+    const row = (
+      await q('select state, kind, place, seconds, source, run_id from app.idea where id = $1', [
+        res.json.ideaId,
+      ])
+    )[0]
+    expect(row).toMatchObject({
+      state: 'working',
+      kind: 'video_script',
+      place: 'instagram_reel',
+      seconds: 30,
+      source: 'customer',
+    })
+    const jobsOfRun = await q('select agent, class, input from app.job_input where run_id = $1', [row.run_id])
+    expect(jobsOfRun).toHaveLength(1)
+    expect(jobsOfRun[0].agent).toBe('trend')
+    expect(jobsOfRun[0].input.ideaId).toBe(res.json.ideaId)
+    expect(jobsOfRun[0].input.input.request).toBe(REEL.brief)
+    expect(jobsOfRun[0].input.input.facts).toHaveLength(1)
+    expect(jobsOfRun[0].input.input.place).toBe('instagram_reel')
+  })
+
+  it('a viewer cannot ask, another business cannot reach it, and the body is checked', async () => {
+    await clearWorking()
+    expect((await viewer.request('POST', base(brandA), { body: REEL })).status).toBe(403)
+    expect((await otherAdmin.request('POST', base(brandA), { body: REEL })).status).toBe(404)
+    const bad = await admin.request('POST', base(brandA), { body: { kind: 'video_script', brief: 'A reel' } })
+    expect(bad.status).toBe(400)
+  })
+
+  it('refuses plainly when the business has no confirmed fact', async () => {
+    const empty = await freshBrand(false)
+    await addUser(stack, {
+      email: `nofact${n}@idea.test`,
+      password: PASSWORD,
+      role: 'brand_admin',
+      brandId: empty,
+    })
+    const c = (await enrolledClient(stack, `nofact${n}@idea.test`, PASSWORD)).client
+    const res = await c.request('POST', base(empty), { body: REEL })
+    expect(res.status).toBe(409)
+    expect(res.json.error.code).toBe('facts_needed')
+  })
+
+  it('refuses plainly while the trend agent has no live release', async () => {
+    await clearWorking()
+    await q(`update app.agent_definition_version set live = false where agent = 'trend'`)
+    const res = await admin.request('POST', base(brandA), { body: REEL })
+    await q(`update app.agent_definition_version set live = true where agent = 'trend'`)
+    expect(res.status).toBe(503)
+    expect(res.json.error.code).toBe('agent_unavailable')
+    expect(res.json.error.message).toContain('not switched on')
+    expect((await admin.request('GET', base(brandA))).json.available).toBe(true)
+  })
+
+  it('allows two asks at once and refuses the third', async () => {
+    await clearWorking()
+    expect((await admin.request('POST', base(brandA), { body: REEL })).status).toBe(201)
+    expect((await admin.request('POST', base(brandA), { body: REEL })).status).toBe(201)
+    const third = await admin.request('POST', base(brandA), { body: REEL })
+    expect(third.status).toBe(409)
+    expect(third.json.error.code).toBe('idea_busy')
+  })
+
+  it('stops at 40 a month, counts only asks that did not fail, and says when it starts again', async () => {
+    await clearWorking()
+    const b = await freshBrand()
+    await addUser(stack, { email: `lim${n}@idea.test`, password: PASSWORD, role: 'brand_admin', brandId: b })
+    const c = (await enrolledClient(stack, `lim${n}@idea.test`, PASSWORD)).client
+    await q(
+      `insert into app.idea (brand_id, kind, request, state, result, finished_at)
+       select $1, 'ideas', 'ten ideas', 'ready', $2::jsonb, now() from generate_series(1, 39)`,
+      [b, JSON.stringify({ kind: 'ideas' })],
+    )
+    await q(
+      `insert into app.idea (brand_id, kind, request, state, failure, finished_at)
+       select $1, 'ideas', 'failed one', 'failed', 'x', now() from generate_series(1, 5)`,
+      [b],
+    )
+    expect((await c.request('GET', base(b))).json.usage).toMatchObject({ used: 39, limit: 40 })
+    expect((await c.request('POST', base(b), { body: REEL })).status).toBe(201)
+    // The fortieth is written: it counts. The next is refused.
+    await q(
+      `update app.idea set state = 'ready', result = '{"kind":"ideas"}'::jsonb, finished_at = now()
+        where brand_id = $1 and state = 'working'`,
+      [b],
+    )
+    const over = await c.request('POST', base(b), { body: REEL })
+    expect(over.status).toBe(409)
+    expect(over.json.error.code).toBe('idea_limit')
+    expect(over.json.error.message).toContain('1st')
+  })
+})
+
+describe('the answer', () => {
+  it('the result makes the ask ready and is read back with its sources', async () => {
+    await clearWorking()
+    const ideaId = (await admin.request('POST', base(brandA), { body: REEL })).json.ideaId as string
+    const claims = await claimFor(ideaId)
+    const posted = await postResult(jobs, claims, { type: 'trend.v1', result: RESULT })
+    expect(posted.status).toBe('applied')
+    const one = (await viewer.request('GET', `${base(brandA)}/${ideaId}`)).json
+    expect(one).toMatchObject({
+      state: 'ready',
+      kind: 'video_script',
+      result: { searches: 3, title: 'Gift box reel' },
+    })
+    expect(one.result.sources[0].url).toBe('https://a.example/x')
+    const list = (await viewer.request('GET', base(brandA))).json
+    expect(list.items[0]).toMatchObject({ id: ideaId, state: 'ready' })
+    expect(list.items[0].result).toBeUndefined()
+  })
+
+  it('a result that does not fit the shape is refused and the ask stays at work', async () => {
+    await clearWorking()
+    const ideaId = (await admin.request('POST', base(brandA), { body: REEL })).json.ideaId as string
+    const claims = await claimFor(ideaId)
+    await expect(
+      postResult(jobs, claims, { type: 'trend.v1', result: { ...RESULT, scenes: [] } }),
+    ).rejects.toMatchObject({
+      status: 422,
+    })
+    expect((await q('select state from app.idea where id = $1', [ideaId]))[0].state).toBe('working')
+  })
+
+  it('another business cannot read it', async () => {
+    const ideaId = (await q(`select id from app.idea where brand_id = $1 limit 1`, [brandA]))[0].id as string
+    expect((await otherAdmin.request('GET', `${base(brandA)}/${ideaId}`)).status).toBe(404)
+    expect((await otherAdmin.request('GET', `${base(brandB)}/${ideaId}`)).status).toBe(404)
+  })
+})
+
+describe('saving', () => {
+  it('an admin saves and unsaves; a viewer cannot', async () => {
+    const ideaId = (await q(`select id from app.idea where brand_id = $1 limit 1`, [brandA]))[0].id as string
+    const url = `${base(brandA)}/${ideaId}/saved`
+    expect((await admin.request('PUT', url, { body: { saved: true } })).json).toEqual({ saved: true })
+    expect((await q('select saved from app.idea where id = $1', [ideaId]))[0].saved).toBe(true)
+    expect((await viewer.request('PUT', url, { body: { saved: false } })).status).toBe(403)
+    expect((await admin.request('PUT', url, { body: { saved: false } })).json).toEqual({ saved: false })
+  })
+})

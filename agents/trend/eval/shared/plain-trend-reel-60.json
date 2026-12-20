@@ -1,0 +1,39 @@
+{
+  "id": "plain-trend-reel-60",
+  "title": "A 60 second Facebook video explains in more scenes and still ends at 60 seconds",
+  "hostile": false,
+  "input": {
+    "today": "2026-12-20",
+    "kind": "video_script",
+    "request": "Explain what paint protection film does for a new car, for first-time buyers.",
+    "place": "facebook_video",
+    "seconds": 60,
+    "brandName": "AutoShield Pune",
+    "profile": [],
+    "facts": [
+      {
+        "id": "00000000-0000-4000-8000-000000000021",
+        "statement": "AutoShield Pune installs paint protection film and ceramic coating on cars and bikes in Pune, Pimpri and Chinchwad."
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000022",
+        "statement": "The film carries a 10 year manufacturer warranty against yellowing and peeling."
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000023",
+        "statement": "A free inspection can be booked by calling the shop."
+      }
+    ],
+    "rules": [
+      {
+        "kind": "competitor_not_named",
+        "text": "Blue Sky Detailing"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    }
+  ]
+}

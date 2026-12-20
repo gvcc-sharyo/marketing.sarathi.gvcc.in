@@ -40,6 +40,7 @@ import { registerJobRoutes } from './routes/jobs.ts'
 import { registerAuditRoutes, type OwnerView } from './routes/audit.ts'
 import { registerHomeRoutes } from './routes/home.ts'
 import { registerReportRoutes, registerReportWorkerRoutes } from './routes/reports.ts'
+import { registerIdeaRoutes } from './routes/ideas.ts'
 import { registerStatusRoutes } from './routes/status.ts'
 import { registerUserRoutes } from './routes/users.ts'
 import { registerWorkerRoutes } from './routes/worker.ts'
@@ -206,6 +207,13 @@ export function createApi(
       ceilingUsdMicros: deps.reportCostCeilingUsdMicros ?? 1_000_000n,
     })
     registerReportWorkerRoutes(table, deps.jobs)
+    registerIdeaRoutes(table, {
+      pool: deps.pool,
+      queue: deps.jobs.queue,
+      backlogLimit: deps.jobs.backlogLimit,
+      audit: deps.audit,
+      now: deps.jobs.now,
+    })
   }
 
   if (deps.triggers) registerTriggerRoutes(table, { audit: deps.audit, daily: deps.daily })

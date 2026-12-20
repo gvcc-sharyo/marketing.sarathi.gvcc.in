@@ -1,0 +1,11 @@
+{
+  "agent": "trend",
+  "version": 1,
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "maxTokens": 8000,
+  "jobClass": "production",
+  "resultType": "trend.v1",
+  "tools": [{ "type": "web_search_20260209", "maxUses": 5 }],
+  "caps": { "searchesPerJob": 5, "searchesPerBrandStep": 5 }
+}

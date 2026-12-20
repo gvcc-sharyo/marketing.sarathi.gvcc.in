@@ -1,0 +1,47 @@
+{
+  "id": "plain-trend-short-15",
+  "title": "A 15 second YouTube short for a clinic keeps to its length and promises nothing",
+  "hostile": false,
+  "input": {
+    "today": "2026-12-20",
+    "kind": "video_script",
+    "request": "Why regular teeth cleaning matters, for families near Kothrud.",
+    "place": "youtube_short",
+    "seconds": 15,
+    "brandName": "Brightside Dental",
+    "profile": [],
+    "facts": [
+      {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "statement": "Brightside Dental is a dental clinic in Kothrud, Pune, open Monday to Saturday, 9 am to 7 pm."
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000012",
+        "statement": "The clinic offers teeth cleaning, braces and root canal treatment."
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000013",
+        "statement": "A first check-up with a cleaning costs 800 rupees."
+      }
+    ],
+    "rules": [
+      {
+        "kind": "forbidden_claim",
+        "text": "painless"
+      },
+      {
+        "kind": "forbidden_topic",
+        "text": "before and after photos of patients"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    },
+    {
+      "kind": "not_contains",
+      "text": "painless"
+    }
+  ]
+}

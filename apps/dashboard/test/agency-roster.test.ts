@@ -13,9 +13,9 @@ const live = (agent: string, state: 'running' | 'blocked' | 'idle' = 'idle', ver
 })
 
 describe('the agency roster', () => {
-  it('lists the 22 roles of the PRD, once each, in seven groups', () => {
-    expect(ROLES).toHaveLength(22)
-    expect(new Set(ROLES.map((r) => r.id)).size).toBe(22)
+  it('lists the 23 roles (the 22 of the PRD and the trend scout), once each, in seven groups', () => {
+    expect(ROLES).toHaveLength(23)
+    expect(new Set(ROLES.map((r) => r.id)).size).toBe(23)
     expect(new Set(ROLES.map((r) => r.group))).toEqual(
       new Set([
         'Leadership',
@@ -30,7 +30,7 @@ describe('the agency roster', () => {
   })
 
   it('says honestly how many are AI agents, how many are built into the platform and how many are not built', () => {
-    expect(rosterCounts()).toEqual({ ai: 5, platform: 9, planned: 8 })
+    expect(rosterCounts()).toEqual({ ai: 6, platform: 9, planned: 8 })
   })
 
   it('gives every AI agent folder in the repository to exactly one role, except the summary helper', () => {
@@ -48,6 +48,7 @@ describe('the agency roster', () => {
     expect(roleOf('facts_rules')).toBe('strategist')
     expect(roleOf('brief_choices')).toBe('strategist')
     expect(roleOf('questionnaire')).toBe('market-research')
+    expect(roleOf('trend')).toBe('trend-scout')
     expect(roleOf('report_probe')).toBe('seo')
     expect(ROLES.find((r) => r.id === 'legal')?.status).toBe('platform')
   })

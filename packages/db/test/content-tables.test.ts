@@ -46,6 +46,7 @@ describe('content and approval tables', () => {
       'evaluation_result',
       'evaluation_run',
       'fx_rate',
+      'idea',
       'invite',
       'invoice_counter',
       'job_attempt',

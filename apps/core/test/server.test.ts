@@ -123,12 +123,14 @@ describe('startServer', () => {
         'site_report.v1',
         'strategy_brief.v1',
         'summary.v1',
+        'trend.v1',
       ])
       expect(settled).toHaveLength(1)
-      // The research groups settle their run; the content writers settle their slot; a report settles its row.
+      // The research groups settle their run; the content writers settle their slot; a report settles its row; an ask for ideas settles its row too.
       expect([...settled[0]!.keys()]).toEqual([
         'research_group.v1',
         'site_report.v1',
+        'trend.v1',
         'copywriter.v1',
         'creative_director.v1',
       ])
