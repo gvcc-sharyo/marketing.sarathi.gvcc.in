@@ -3955,10 +3955,26 @@ table.t tfoot td {
   line-height: 1.2;
   margin: 4px 0;
 }
-.sp-limit {
+.list > li.sp-limit {
   display: grid;
-  gap: 8px;
-  padding: 14px 16px;
+  align-items: stretch;
+  gap: 10px;
+  padding: 14px 20px;
+}
+.sp-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sp-limit .meter {
+  height: 8px;
+  width: 100%;
+}
+.sp-note {
+  margin: 0;
+  padding: 12px 20px;
 }
 .sp-fieldset {
   border: 0;

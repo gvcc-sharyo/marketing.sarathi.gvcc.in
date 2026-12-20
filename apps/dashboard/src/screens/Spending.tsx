@@ -129,6 +129,13 @@ export function Spending({ brandId, now = Date.now() }: { brandId: string; now?:
             )}
           </section>
 
+          <Limits
+            brandId={brandId}
+            data={loaded.data}
+            current={month === months[0]}
+            onChanged={() => void loaded.refresh()}
+          />
+
           <section className="sec" aria-labelledby="h-work">
             <div className="sec-head">
               <h2 id="h-work">Where the agents’ work went</h2>
@@ -153,13 +160,6 @@ export function Spending({ brandId, now = Date.now() }: { brandId: string; now?:
               </div>
             )}
           </section>
-
-          <Limits
-            brandId={brandId}
-            data={loaded.data}
-            current={month === months[0]}
-            onChanged={() => void loaded.refresh()}
-          />
 
           <section className="sec" aria-labelledby="h-extra">
             <div className="sec-head">
@@ -295,7 +295,7 @@ function Limits({
               const percent = percentOf(row.usedInrMicros, row.limitInr)
               return (
                 <li key={row.key} className="sp-limit">
-                  <div className="wrap-row">
+                  <div className="sp-row">
                     <div className="grow">
                       <b>{row.name}</b>
                       <div className="muted small">{row.sub}</div>
@@ -319,7 +319,7 @@ function Limits({
               )
             })}
           </ul>
-          <p className="muted small pad">{NOTHING_SPENT}</p>
+          <p className="muted small sp-note">{NOTHING_SPENT}</p>
         </div>
         <RaiseLimits brandId={brandId} rows={rows} onChanged={onChanged} />
       </section>
@@ -389,7 +389,15 @@ function Limits({
 
 // Raising or lowering a limit: free, it only sets the cap. The AI and overall limits are kept with the spending
 // settings; an ad limit is kept where the accounts are.
-function RaiseLimits({ brandId, rows, onChanged }: { brandId: string; rows: LimitBar[]; onChanged: () => void }) {
+function RaiseLimits({
+  brandId,
+  rows,
+  onChanged,
+}: {
+  brandId: string
+  rows: LimitBar[]
+  onChanged: () => void
+}) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState<Record<string, string>>({})
   const [problem, setProblem] = useState<string | null>(null)
