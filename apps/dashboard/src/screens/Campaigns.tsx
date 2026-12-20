@@ -154,7 +154,7 @@ export function Campaigns({ brandId }: { brandId: string }) {
                         {p.paid ? (
                           (spent ?? <span title={MONEY_HIDDEN}>—</span>)
                         ) : (
-                          NO_ADS
+                          <span className="sub">—</span>
                         )}
                       </td>
                       <td className="sub">{state === 'working' ? NO_RESULTS : NOT_STARTED}</td>
