@@ -148,7 +148,9 @@ export function Campaigns({ brandId }: { brandId: string }) {
                         <span className={`tag ${STATE_TAG[state]}`}>{STATE_WORDS[state]}</span>
                       </td>
                       <td className="num">
-                        {p.paid && p.adCapInr !== null ? formatRupees(String(p.adCapInr * 1_000_000)) : NO_ADS}
+                        {p.paid && p.adCapInr !== null
+                          ? formatRupees(String(p.adCapInr * 1_000_000))
+                          : NO_ADS}
                       </td>
                       <td className="num">
                         {p.paid ? (
