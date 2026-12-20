@@ -7,7 +7,11 @@ export const INTRO = 'Your own pictures and videos, and what the AI tools have m
 
 export const DROP_TITLE = 'Drop pictures and videos here, or choose files'
 export const TYPES_LINE =
-  'Pictures: JPEG, PNG or WebP, up to 3 MB. Videos: MP4, MOV or WebM, up to 100 MB. Each file is checked when you add it.'
+  'JPEG, PNG or WebP pictures and MP4, MOV or WebM videos, up to 100 MB each. A picture over 3 MB is made smaller when you add it. Each file is checked when you add it.'
+export const WILL_SHRINK = 'Over 3 MB. It will be made smaller, as a JPEG, when you add it.'
+export const SHRINKING = 'Making it smaller…'
+export const SHRINK_FAILED =
+  'This picture could not be made smaller than 3 MB here. Save it smaller on your device and choose it again.'
 export const RIGHTS = 'I have the right to use these files.'
 export const RIGHTS_NEEDED = 'Tick the box to say you have the right to use these files, then add them.'
 export const NO_FILES_CHOSEN = 'Choose at least one file you can add.'
@@ -33,7 +37,8 @@ export const FOOTNOTE =
 export const CHECKED = 'Checked: passed'
 export const VIDEO_BADGE = 'Video'
 export const NOT_USED = 'Not used yet'
-export const usedLine = (n: number): string => (n === 0 ? NOT_USED : n === 1 ? 'Used in 1 post' : `Used in ${n} posts`)
+export const usedLine = (n: number): string =>
+  n === 0 ? NOT_USED : n === 1 ? 'Used in 1 post' : `Used in ${n} posts`
 export const shownLine = (shown: number, total: number): string =>
   shown >= total ? '' : `${shown} of ${total} shown. `
 
@@ -41,7 +46,8 @@ export const addButton = (n: number): string => (n === 1 ? 'Add 1 file' : `Add $
 export const MAX_STAGED = 20
 export const TOO_MANY = `You can add ${MAX_STAGED} files at a time. The rest were left out; add them next.`
 
-export const megabytes = (bytes: number): string => `${Math.max(0.1, Math.ceil((bytes / 1_048_576) * 10) / 10)} MB`
+export const megabytes = (bytes: number): string =>
+  `${Math.max(0.1, Math.ceil((bytes / 1_048_576) * 10) / 10)} MB`
 
 export type FileKind = 'picture' | 'video'
 const PICTURE = /\.(jpe?g|png|webp)$/i
@@ -52,6 +58,14 @@ export function kindOfFile(file: { name: string; type: string }): FileKind | nul
   return null
 }
 
+// A picture over what the platform keeps is made smaller in the browser first (up to the limit for any file).
+export function needsShrink(
+  file: { name: string; type: string; size: number },
+  limits: { pictureMaxBytes: number },
+): boolean {
+  return kindOfFile(file) === 'picture' && file.size > limits.pictureMaxBytes
+}
+
 // What is wrong with a file before it is sent, in plain words; null when it may be added. The platform checks again
 // by the file's own bytes.
 export function fileProblem(
@@ -59,9 +73,11 @@ export function fileProblem(
   limits: { pictureMaxBytes: number; videoMaxBytes: number },
 ): string | null {
   const kind = kindOfFile(file)
-  if (kind === null) return 'This type of file is not accepted. Use JPEG, PNG or WebP for pictures, MP4, MOV or WebM for videos.'
+  if (kind === null)
+    return 'This type of file is not accepted. Use JPEG, PNG or WebP for pictures, MP4, MOV or WebM for videos.'
   if (file.size === 0) return 'This file is empty.'
-  const max = kind === 'picture' ? limits.pictureMaxBytes : limits.videoMaxBytes
+  // Every file is up to the larger limit; a picture over its own is made smaller when it is added.
+  const max = limits.videoMaxBytes
   if (file.size > max)
     return `This ${kind} is ${megabytes(file.size)}. The limit is ${megabytes(max)}. Save it smaller and choose it again.`
   return null
@@ -69,14 +85,17 @@ export function fileProblem(
 
 export function addProblem(error: unknown): string {
   if (error instanceof ApiError && error.status === 0) return 'The platform could not be reached. Try again.'
-  if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.message) return error.message
+  if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.message)
+    return error.message
   return 'This file could not be added. Try again in a moment.'
 }
 
 export function removeProblem(error: unknown): string {
   if (error instanceof ApiError && error.status === 0) return 'The platform could not be reached. Try again.'
-  if (error instanceof ApiError && error.status === 403) return 'Only the owner and brand admins can remove files.'
-  if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.message) return error.message
+  if (error instanceof ApiError && error.status === 403)
+    return 'Only the owner and brand admins can remove files.'
+  if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.message)
+    return error.message
   return 'That file could not be removed. Try again in a moment.'
 }
 

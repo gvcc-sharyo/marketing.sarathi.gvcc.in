@@ -2,6 +2,7 @@
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ContentScreen } from '../src/screens/Content'
+import { fileProblem, needsShrink } from '../src/screens/content-library-words'
 import { SideMenu, menuFor } from '../src/frame/SideMenu'
 import { Dom, brandId, sessionAs } from './dom-support'
 
@@ -28,7 +29,15 @@ const file = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 const video = (over: Record<string, unknown> = {}) =>
-  file({ id: SHA, kind: 'video', title: 'farm-morning.mp4', mime: 'video/mp4', width: null, height: null, ...over })
+  file({
+    id: SHA,
+    kind: 'video',
+    title: 'farm-morning.mp4',
+    mime: 'video/mp4',
+    width: null,
+    height: null,
+    ...over,
+  })
 const library = (files: unknown[]) => ({ files, limits })
 const refusal = (status: number, code: string, message: string) => ({
   status,
@@ -52,8 +61,10 @@ describe('the Content library, driven', () => {
     })
   }
   const tick = () => act(() => dom.host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click())
-  const jpeg = (size = 1000, name = 'tomato-box.jpg') => new File([new Uint8Array(size)], name, { type: 'image/jpeg' })
-  const mp4 = (size = 1000, name = 'farm-morning.mp4') => new File([new Uint8Array(size)], name, { type: 'video/mp4' })
+  const jpeg = (size = 1000, name = 'tomato-box.jpg') =>
+    new File([new Uint8Array(size)], name, { type: 'image/jpeg' })
+  const mp4 = (size = 1000, name = 'farm-morning.mp4') =>
+    new File([new Uint8Array(size)], name, { type: 'video/mp4' })
 
   it('says what it is for, with the three tabs and the number of uploads', async () => {
     await open(library([file(), video()]))
@@ -65,7 +76,13 @@ describe('the Content library, driven', () => {
   })
 
   it('shows each file with its name, where it is used, the check, and a Video badge on videos', async () => {
-    await open(library([file({ usedIn: 2 }), video({ usedIn: 0 }), file({ id: 'b0000000-0000-4000-8000-000000000002', title: 'one.jpg', usedIn: 1 })]))
+    await open(
+      library([
+        file({ usedIn: 2 }),
+        video({ usedIn: 0 }),
+        file({ id: 'b0000000-0000-4000-8000-000000000002', title: 'one.jpg', usedIn: 1 }),
+      ]),
+    )
     const cards = [...dom.host.querySelectorAll('.cf-card')]
     expect(cards).toHaveLength(3)
     expect(cards[0]!.textContent).toContain('tomato-box.jpg')
@@ -96,8 +113,8 @@ describe('the Content library, driven', () => {
   it('has a drop area with a Choose files button you can see, and the types and limits in words', async () => {
     await open(library([]))
     expect(dom.text()).toContain('Drop pictures and videos here, or choose files')
-    expect(dom.text()).toContain('JPEG, PNG or WebP, up to 3 MB')
-    expect(dom.text()).toContain('MP4, MOV or WebM, up to 100 MB')
+    expect(dom.text()).toContain('JPEG, PNG or WebP pictures and MP4, MOV or WebM videos, up to 100 MB each.')
+    expect(dom.text()).toContain('A picture over 3 MB is made smaller when you add it.')
     expect(dom.button('Choose files')).toBeTruthy()
     expect(dom.text()).toContain('No files yet')
   })
@@ -106,14 +123,36 @@ describe('the Content library, driven', () => {
     await open(library([]))
     choose(
       new File(['x'], 'notes.pdf', { type: 'application/pdf' }),
-      jpeg(3_145_729, 'huge.jpg'),
       new File([], 'empty.png', { type: 'image/png' }),
     )
     const rows = [...dom.host.querySelectorAll('.cf-staged li')]
     expect(rows[0]!.textContent).toContain('This type of file is not accepted')
-    expect(rows[1]!.textContent).toContain('The limit is 3 MB')
-    expect(rows[2]!.textContent).toContain('This file is empty.')
+    expect(rows[0]!.textContent).toContain('File ·')
+    expect(rows[1]!.textContent).toContain('This file is empty.')
     expect(dom.button('Add files').disabled).toBe(true)
+    expect(dom.writes()).toEqual([])
+  })
+
+  it('says a picture over 3 MB will be made smaller, and a file over 100 MB is refused', () => {
+    expect(fileProblem({ name: 'a.jpg', type: 'image/jpeg', size: 5_000_000 }, limits)).toBeNull()
+    expect(needsShrink({ name: 'a.jpg', type: 'image/jpeg', size: 5_000_000 }, limits)).toBe(true)
+    expect(needsShrink({ name: 'a.jpg', type: 'image/jpeg', size: 3_145_728 }, limits)).toBe(false)
+    expect(needsShrink({ name: 'a.mp4', type: 'video/mp4', size: 50_000_000 }, limits)).toBe(false)
+    expect(fileProblem({ name: 'a.jpg', type: 'image/jpeg', size: 104_857_601 }, limits)).toContain(
+      'The limit is 100 MB',
+    )
+    expect(fileProblem({ name: 'a.mp4', type: 'video/mp4', size: 104_857_601 }, limits)).toContain(
+      'The limit is 100 MB',
+    )
+  })
+
+  it('shows that a big picture is made smaller, and says so plainly when this browser cannot', async () => {
+    await open(library([]))
+    choose(jpeg(3_145_729, 'huge.jpg'))
+    expect(dom.text()).toContain('Over 3 MB. It will be made smaller, as a JPEG, when you add it.')
+    tick()
+    await dom.click('Add 1 file')
+    expect(dom.text()).toContain('could not be made smaller than 3 MB here')
     expect(dom.writes()).toEqual([])
   })
 
@@ -150,7 +189,11 @@ describe('the Content library, driven', () => {
     choose(jpeg(1000, 'a.jpg'), jpeg(1001, 'b.jpg'))
     tick()
     dom.replies.push(
-      refusal(409, 'duplicate_photo', 'This photo is already in your library (or waiting for you to confirm).'),
+      refusal(
+        409,
+        'duplicate_photo',
+        'This photo is already in your library (or waiting for you to confirm).',
+      ),
       { status: 201, body: { file: file({ title: 'b.jpg' }) } },
       { status: 200, body: library([file({ title: 'b.jpg' })]) },
     )
@@ -179,7 +222,9 @@ describe('the Content library, driven', () => {
     dom.replies.push({ status: 200, body: { ok: true } }, { status: 200, body: library([]) })
     await dom.click('Yes, remove it')
     expect(dom.writes()).toEqual([{ url: `${path}/${file().id}/remove`, method: 'POST', body: {} }])
-    expect(dom.text()).toContain('tomato-box.jpg is removed. No new post will use it. Posts already made keep it.')
+    expect(dom.text()).toContain(
+      'tomato-box.jpg is removed. No new post will use it. Posts already made keep it.',
+    )
     expect(dom.host.querySelectorAll('.cf-card')).toHaveLength(0)
   })
 
@@ -191,13 +236,16 @@ describe('the Content library, driven', () => {
     expect(dom.host.querySelectorAll('.cf-card')).toHaveLength(1)
   })
 
-  it.each(['approver', 'viewer'] as const)('gives a %s the files to look at, with nothing to add or remove', async (role) => {
-    await open(library([file()]), role)
-    expect(dom.host.querySelectorAll('.cf-card')).toHaveLength(1)
-    expect(dom.buttons('Choose files')).toHaveLength(0)
-    expect(dom.buttons('Remove')).toHaveLength(0)
-    expect(dom.text()).toContain('Only the owner and brand admins can add or remove files.')
-  })
+  it.each(['approver', 'viewer'] as const)(
+    'gives a %s the files to look at, with nothing to add or remove',
+    async (role) => {
+      await open(library([file()]), role)
+      expect(dom.host.querySelectorAll('.cf-card')).toHaveLength(1)
+      expect(dom.buttons('Choose files')).toHaveLength(0)
+      expect(dom.buttons('Remove')).toHaveLength(0)
+      expect(dom.text()).toContain('Only the owner and brand admins can add or remove files.')
+    },
+  )
 
   it('lets a brand admin add files', async () => {
     await open(library([]), 'brand_admin')

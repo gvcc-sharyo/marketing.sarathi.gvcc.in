@@ -21,6 +21,8 @@ import {
   NO_FILES_CHOSEN,
   RIGHTS,
   RIGHTS_NEEDED,
+  SHRINKING,
+  SHRINK_FAILED,
   TAB_AI,
   TAB_ESTIMATES,
   TAB_UPLOADS,
@@ -31,23 +33,28 @@ import {
   UPLOADS_EMPTY_TITLE,
   VIDEO_BADGE,
   VIEWER_NOTE,
+  WILL_SHRINK,
   addButton,
   addProblem,
   addedLine,
   fileProblem,
   kindOfFile,
   megabytes,
+  needsShrink,
   removeProblem,
   removedLine,
   shownLine,
   usedLine,
 } from './content-library-words'
+import { shrinkPicture } from './picture-shrink'
 
 type ContentFile = z.infer<typeof contentFilesReply>['files'][number]
 type Limits = z.infer<typeof contentFilesReply>['limits']
 type Tab = 'uploads' | 'ai' | 'estimates'
 
+class ShrinkFailed extends Error {}
 const SHOWN_FIRST = 12
+const KIND_WORD = { picture: 'Picture', video: 'Video', other: 'File' } as const
 const fileAddress = (brandId: string, file: ContentFile) =>
   `/api/v1/brands/${brandId}/content-files/${file.id}/file`
 
@@ -58,6 +65,8 @@ interface Staged {
   problem: string | null
   state: 'ready' | 'adding' | 'added' | 'failed'
   message: string | null
+  // A picture over the platform's size, to be made smaller when it is added.
+  shrink: boolean
 }
 const keyOf = (file: File) => `${file.name}:${file.size}:${file.lastModified}`
 
@@ -75,11 +84,24 @@ function Card(props: {
   const address = fileAddress(props.brandId, file)
   return (
     <li className="cf-card">
-      <a className="cf-media" href={address} target="_blank" rel="noreferrer" aria-label={`Open ${file.title}`}>
+      <a
+        className="cf-media"
+        href={address}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`Open ${file.title}`}
+      >
         {file.kind === 'video' ? (
           <>
             {/* The first frame is the picture of a video; the file is not played until it is opened. */}
-            <video src={`${address}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" />
+            <video
+              src={`${address}#t=0.1`}
+              preload="metadata"
+              muted
+              playsInline
+              tabIndex={-1}
+              aria-hidden="true"
+            />
             <span className="cf-badge">{VIDEO_BADGE}</span>
           </>
         ) : (
@@ -95,7 +117,12 @@ function Card(props: {
             <div className="callout warn" role="group" aria-label={`Remove ${file.title}?`}>
               <p className="small">Remove this file? Posts already made keep it.</p>
               <div className="cal-actions">
-                <button className="btn danger sm" type="button" disabled={props.busy} onClick={props.onRemove}>
+                <button
+                  className="btn danger sm"
+                  type="button"
+                  disabled={props.busy}
+                  onClick={props.onRemove}
+                >
                   Yes, remove it
                 </button>
                 <button className="btn sm" type="button" disabled={props.busy} onClick={props.onKeep}>
@@ -146,6 +173,7 @@ function AddFiles(props: { brandId: string; limits: Limits; onAdded: () => Promi
           problem: fileProblem(file, props.limits),
           state: 'ready',
           message: null,
+          shrink: needsShrink(file, props.limits),
         }))
       const room = Math.max(0, MAX_STAGED - held.length)
       if (fresh.length > room) setNote(TOO_MANY)
@@ -162,17 +190,34 @@ function AddFiles(props: { brandId: string; limits: Limits; onAdded: () => Promi
     setBusy(true)
     let added = 0
     for (const item of ready) {
-      setStaged((held) => held.map((s) => (s.key === item.key ? { ...s, state: 'adding', message: null } : s)))
+      setStaged((held) =>
+        held.map((s) => (s.key === item.key ? { ...s, state: 'adding', message: null } : s)),
+      )
       try {
-        await apiBytes(contentFileReply, `/brands/${props.brandId}/content-files`, item.file, {
-          'x-file-name': encodeURIComponent(item.file.name.slice(0, 100)),
+        let sending = item.file
+        if (item.shrink) {
+          setStaged((held) => held.map((s) => (s.key === item.key ? { ...s, message: SHRINKING } : s)))
+          const smaller = await shrinkPicture(item.file, props.limits.pictureMaxBytes)
+          if (smaller === null) throw new ShrinkFailed()
+          sending = smaller
+        }
+        await apiBytes(contentFileReply, `/brands/${props.brandId}/content-files`, sending, {
+          'x-file-name': encodeURIComponent(sending.name.slice(0, 100)),
           'x-rights-confirmed': 'yes',
         })
         added += 1
         setStaged((held) => held.map((s) => (s.key === item.key ? { ...s, state: 'added' } : s)))
       } catch (error) {
         setStaged((held) =>
-          held.map((s) => (s.key === item.key ? { ...s, state: 'failed', message: addProblem(error) } : s)),
+          held.map((s) =>
+            s.key === item.key
+              ? {
+                  ...s,
+                  state: 'failed',
+                  message: error instanceof ShrinkFailed ? SHRINK_FAILED : addProblem(error),
+                }
+              : s,
+          ),
         )
       }
     }
@@ -227,11 +272,13 @@ function AddFiles(props: { brandId: string; limits: Limits; onAdded: () => Promi
               <span className="cf-staged-name">
                 <b>{item.file.name}</b>
                 <span className="muted small">
-                  {` · ${kindOfFile(item.file) === 'video' ? 'Video' : 'Picture'} · ${megabytes(item.file.size)}`}
+                  {` · ${KIND_WORD[kindOfFile(item.file) ?? 'other']} · ${megabytes(item.file.size)}`}
                 </span>
               </span>
               <span className="small" role={item.problem || item.state === 'failed' ? 'alert' : undefined}>
-                {item.problem ?? item.message ?? (item.state === 'adding' ? 'Adding…' : 'Ready to add')}
+                {item.problem ??
+                  item.message ??
+                  (item.state === 'adding' ? 'Adding…' : item.shrink ? WILL_SHRINK : 'Ready to add')}
               </span>
               {item.state !== 'adding' ? (
                 <button
@@ -262,7 +309,12 @@ function AddFiles(props: { brandId: string; limits: Limits; onAdded: () => Promi
             />
             <span>{RIGHTS}</span>
           </label>
-          <button className="btn primary" type="button" disabled={busy || ready.length === 0} onClick={() => void add()}>
+          <button
+            className="btn primary"
+            type="button"
+            disabled={busy || ready.length === 0}
+            onClick={() => void add()}
+          >
             {ready.length === 0 ? 'Add files' : addButton(ready.length)}
           </button>
         </div>
@@ -386,7 +438,10 @@ export function ContentScreen({ brandId }: { brandId: string }) {
                       ))}
                     </ul>
                     <p className="muted small mt-4">
-                      {shownLine(showAll ? loaded.data.files.length : Math.min(SHOWN_FIRST, loaded.data.files.length), loaded.data.files.length)}
+                      {shownLine(
+                        showAll ? loaded.data.files.length : Math.min(SHOWN_FIRST, loaded.data.files.length),
+                        loaded.data.files.length,
+                      )}
                       {FOOTNOTE}
                     </p>
                     {!showAll && loaded.data.files.length > SHOWN_FIRST ? (
