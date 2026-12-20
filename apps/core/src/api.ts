@@ -22,6 +22,7 @@ import { registerContentSlotsRoutes } from './routes/content-slots.ts'
 import { registerContentTodayRoutes } from './routes/content-today.ts'
 import { registerPostColoursRoutes } from './routes/post-colours.ts'
 import { registerPhotoRoutes, registerPhotoWorkerRoutes } from './routes/photos.ts'
+import { registerContentFileRoutes } from './routes/content-files.ts'
 import { registerApprovalSettingsRoutes } from './routes/approval-settings.ts'
 import { registerOnboardingRoutes } from './routes/onboarding.ts'
 import { registerContentPlanRoutes } from './routes/content-plan.ts'
@@ -156,6 +157,7 @@ export function createApi(
   registerApprovalSettingsRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerPostColoursRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerPhotoRoutes(table, { pool: deps.pool, audit: deps.audit })
+  registerContentFileRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerCustomerQuestionnaireRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerAccountRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerOnboardingRoutes(table, { pool: deps.pool, audit: deps.audit, jobs: deps.jobs, now: deps.now })

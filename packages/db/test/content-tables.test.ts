@@ -33,6 +33,7 @@ describe('content and approval tables', () => {
       'check_result',
       'checkout_order',
       'checkout_order_line',
+      'content_file',
       'content_item',
       'content_plan',
       'content_plan_slot',
