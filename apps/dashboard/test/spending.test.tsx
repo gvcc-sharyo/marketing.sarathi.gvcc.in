@@ -29,6 +29,8 @@ const reply = (over: Record<string, unknown> = {}) => ({
   },
   fee: { monthlyInrMicros: '28320000000', periodStart: '2026-12-16', periodEnd: '2027-01-15' },
   limits: null,
+  spent: [],
+  alerts: [],
   settings: {
     alertAt50: false,
     alertAt80: true,
@@ -116,9 +118,9 @@ describe('the spending screen', () => {
 
 describe('the limits on the spending screen', () => {
   const limits = {
-    ai: { limitInr: 6000, usedInrMicros: '0' },
-    ads: [{ platform: 'meta', limitInr: 20000, usedInrMicros: '0' }],
-    overall: { limitInr: 26000, usedInrMicros: '0', chosen: false },
+    ai: { limitInr: 6000, usedInrMicros: '0', expectedInrMicros: '0' },
+    ads: [{ platform: 'meta', limitInr: 20000, usedInrMicros: '0', expectedInrMicros: '0' }],
+    overall: { limitInr: 26000, usedInrMicros: '0', expectedInrMicros: '0', chosen: false },
   }
   const base = `/api/v1/brands/${brandId}`
   const open = async (over: Record<string, unknown> = {}) => {
@@ -209,9 +211,9 @@ describe('the limits on the spending screen', () => {
         status: 200,
         body: reply({
           limits: {
-            ai: { limitInr: 8000, usedInrMicros: '0' },
-            ads: [{ platform: 'meta', limitInr: 25000, usedInrMicros: '0' }],
-            overall: { limitInr: 33000, usedInrMicros: '0', chosen: false },
+            ai: { limitInr: 8000, usedInrMicros: '0', expectedInrMicros: '0' },
+            ads: [{ platform: 'meta', limitInr: 25000, usedInrMicros: '0', expectedInrMicros: '0' }],
+            overall: { limitInr: 33000, usedInrMicros: '0', expectedInrMicros: '0', chosen: false },
           },
         }),
       },
@@ -233,6 +235,83 @@ describe('the limits on the spending screen', () => {
     await dom.submit('Save limits')
     expect(dom.writes()).toEqual([])
     expect(dom.text()).toContain('AI content: Use whole rupees, like 6000.')
+  })
+})
+
+describe('what has been spent', () => {
+  const M = (n: number) => String(BigInt(n) * 1_000_000n)
+  const spentLimits = {
+    ai: { limitInr: 1000, usedInrMicros: M(850), expectedInrMicros: M(1500) },
+    ads: [{ platform: 'meta', limitInr: 20000, usedInrMicros: M(4000), expectedInrMicros: M(9000) }],
+    overall: { limitInr: 21000, usedInrMicros: M(4850), expectedInrMicros: M(10500), chosen: false },
+  }
+  const open = async (over: Record<string, unknown> = {}) => {
+    dom.replies.push({
+      status: 200,
+      body: reply({
+        limits: spentLimits,
+        spent: [
+          { kind: 'ads', source: 'meta', usedInrMicros: M(4000) },
+          { kind: 'ai', source: 'canva', usedInrMicros: M(480) },
+          { kind: 'ai', source: 'runway', usedInrMicros: M(370) },
+        ],
+        alerts: [
+          { kind: 'at50', limit: 'ai', at: '2026-12-10T10:00:00.000Z' },
+          { kind: 'at80', limit: 'ai', at: '2026-12-15T10:00:00.000Z' },
+          { kind: 'early', limit: 'ads-meta', at: '2026-12-16T10:00:00.000Z' },
+        ],
+        ...over,
+      }),
+    })
+    await dom.mount(
+      <Spending brandId={brandId} now={Date.parse('2026-12-20T10:00:00Z')} />,
+      sessionAs('brand_admin'),
+    )
+  }
+
+  it('shows the used amount on each bar, a dashed pace mark and the pace in words, and 85% as a warning', async () => {
+    await open()
+    const text = dom.text()
+    expect(text).toContain('₹850 of ₹1,000')
+    expect(text).toContain('₹4,000 of ₹20,000')
+    expect(text).toContain('At today’s pace the month ends at ₹1,500, which is over this limit.')
+    expect(text).toContain('At today’s pace the month ends at ₹9,000.')
+    expect(text).not.toContain('Nothing has been spent against your limits yet.')
+    expect(dom.host.querySelectorAll('.meter .pace')).toHaveLength(3)
+    expect(dom.host.querySelector('[role="progressbar"]')!.className).toContain('warn')
+  })
+
+  it('lists the alerts already told this month in words', async () => {
+    await open()
+    const text = dom.text()
+    expect(text).toContain('Told so far this month')
+    expect(text).toContain('AI content reached 50%.')
+    expect(text).toContain('AI content reached 80%.')
+    expect(text).toContain('On pace to reach the limit for Meta ads before the month ends.')
+  })
+
+  it('shows what each tool and platform cost, and the total counted against the limit', async () => {
+    await open()
+    const text = dom.text()
+    expect(text).toContain('Canva')
+    expect(text).toContain('₹480')
+    expect(text).toContain('Runway')
+    expect(text).toContain('₹370')
+    expect(text).toContain('Meta ads')
+    expect(text).toContain('Counted against your limit so far: ₹4,850')
+  })
+
+  it('shows no pace for a month that is over', async () => {
+    dom.replies.push({ status: 200, body: reply({ limits: spentLimits }) })
+    dom.replies.push({ status: 200, body: reply({ month: '2026-11', limits: spentLimits }) })
+    await dom.mount(
+      <Spending brandId={brandId} now={Date.parse('2026-12-20T10:00:00Z')} />,
+      sessionAs('brand_admin'),
+    )
+    dom.type('spending-month', '2026-11')
+    await dom.settle()
+    expect(dom.host.querySelectorAll('.meter .pace')).toHaveLength(0)
+    expect(dom.text()).not.toContain('At today’s pace')
   })
 })
 

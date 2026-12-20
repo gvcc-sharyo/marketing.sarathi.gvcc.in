@@ -116,3 +116,41 @@ export function limitsSentence(
   const together = parts.length === 2 ? 'both together' : 'all together'
   return `${parts.join(', ')}, and ${rupees(limits.overall.limitInr)} for ${together}`
 }
+
+// Where the month ends up at today's pace, said only when there is something to say.
+export function paceLine(
+  usedInrMicros: string,
+  expectedInrMicros: string,
+  limitInr: number,
+  rupees: (micros: string) => string,
+): string | null {
+  if (BigInt(usedInrMicros) === 0n) return null
+  const over = BigInt(expectedInrMicros) > BigInt(limitInr) * 1_000_000n
+  return `At today’s pace the month ends at ${rupees(expectedInrMicros)}${over ? ', which is over this limit' : ''}.`
+}
+
+const TOOL_NAMES: Record<string, string> = {
+  canva: 'Canva',
+  runway: 'Runway',
+  higgsfield: 'Higgsfield',
+}
+export const sourceName = (source: string, platformName: (key: string) => string): string =>
+  TOOL_NAMES[source] ?? platformName(source)
+
+const LIMIT_WORDS = (limit: string, platformName: (key: string) => string): string =>
+  limit === 'ai'
+    ? 'AI content'
+    : limit === 'overall'
+      ? 'your overall limit'
+      : `${platformName(limit.slice(4))} ads`
+
+// One alert already told this month, in a sentence.
+export function alertLine(kind: string, limit: string, platformName: (key: string) => string): string {
+  const what = LIMIT_WORDS(limit, platformName)
+  if (kind === 'early') return `On pace to reach the limit for ${what} before the month ends.`
+  const percent = kind === 'at50' ? 50 : kind === 'at80' ? 80 : 100
+  return `${what === 'your overall limit' ? 'Your overall limit' : what} reached ${percent}%.`
+}
+
+export const LIMITS_PACE_HELP =
+  'The bar is what is used. The dashed line is where you will be at the end of the month at today’s pace.'

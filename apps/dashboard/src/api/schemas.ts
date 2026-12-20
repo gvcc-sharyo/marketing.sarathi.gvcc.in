@@ -84,7 +84,9 @@ export const homeReply = z.strictObject({
   // Only a self-serve customer's Home has this part.
   customer: z
     .strictObject({
-      limit: z.strictObject({ limitInr: z.number().int().nonnegative(), usedInrMicros: z.string() }).nullable(),
+      limit: z
+        .strictObject({ limitInr: z.number().int().nonnegative(), usedInrMicros: z.string() })
+        .nullable(),
       notConnected: z.array(z.string()),
       waitingByChannel: z.array(z.strictObject({ channel: z.string(), posts: z.number().int() })),
       platforms: z.array(
@@ -1066,7 +1068,10 @@ export const contentFilesReply = z.looseObject({
   limits: z.looseObject({ pictureMaxBytes: z.number(), videoMaxBytes: z.number(), videosMax: z.number() }),
 })
 export const contentFileReply = z.looseObject({ file: contentFileView })
-export const servicePauseReply = z.strictObject({ state: z.enum(['working', 'paused']), changed: z.boolean() })
+export const servicePauseReply = z.strictObject({
+  state: z.enum(['working', 'paused']),
+  changed: z.boolean(),
+})
 
 // --- website reports ------------------------------------------------------------------------------------
 
@@ -1212,13 +1217,31 @@ export const spendingReply = z.strictObject({
   }),
   limits: z
     .strictObject({
-      ai: z.strictObject({ limitInr: z.number(), usedInrMicros: z.string() }).nullable(),
-      ads: z.array(z.strictObject({ platform: z.string(), limitInr: z.number(), usedInrMicros: z.string() })),
+      ai: z
+        .strictObject({ limitInr: z.number(), usedInrMicros: z.string(), expectedInrMicros: z.string() })
+        .nullable(),
+      ads: z.array(
+        z.strictObject({
+          platform: z.string(),
+          limitInr: z.number(),
+          usedInrMicros: z.string(),
+          expectedInrMicros: z.string(),
+        }),
+      ),
       overall: z
-        .strictObject({ limitInr: z.number(), usedInrMicros: z.string(), chosen: z.boolean() })
+        .strictObject({
+          limitInr: z.number(),
+          usedInrMicros: z.string(),
+          expectedInrMicros: z.string(),
+          chosen: z.boolean(),
+        })
         .nullable(),
     })
     .nullable(),
+  spent: z.array(
+    z.strictObject({ kind: z.enum(['ai', 'ads']), source: z.string(), usedInrMicros: z.string() }),
+  ),
+  alerts: z.array(z.strictObject({ kind: z.string(), limit: z.string(), at: z.string() })),
   settings: z.strictObject({
     alertAt50: z.boolean(),
     alertAt80: z.boolean(),

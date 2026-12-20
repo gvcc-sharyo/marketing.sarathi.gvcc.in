@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { alertsDue, DEFAULT_SETTINGS, type AlertKind } from '../src/spending/limits.ts'
+import { withBrand } from '@mkt/db'
+import { recordSpend, spendGate } from '../src/spending/ledger.ts'
+import { alertsDue, DEFAULT_SETTINGS, expectedByEnd, type AlertKind } from '../src/spending/limits.ts'
 import { api, cast, type Cast } from './reads-support.ts'
 import { createStack, type Stack } from './support.ts'
 
@@ -44,10 +46,12 @@ describe('spending limits', () => {
     )
     const view = await spending()
     expect(view.limits).toEqual({
-      ai: { limitInr: 6000, usedInrMicros: '0' },
-      ads: [{ platform: 'meta', limitInr: 20000, usedInrMicros: '0' }],
-      overall: { limitInr: 26000, usedInrMicros: '0', chosen: false },
+      ai: { limitInr: 6000, usedInrMicros: '0', expectedInrMicros: '0' },
+      ads: [{ platform: 'meta', limitInr: 20000, usedInrMicros: '0', expectedInrMicros: '0' }],
+      overall: { limitInr: 26000, usedInrMicros: '0', expectedInrMicros: '0', chosen: false },
     })
+    expect(view.spent).toEqual([])
+    expect(view.alerts).toEqual([])
     expect(view.settings).toEqual(DEFAULT_SETTINGS)
     expect(view.resetsOn).toMatch(/^\d{4}-\d{2}-01$/)
   })
@@ -163,5 +167,146 @@ describe('which alerts are due', () => {
   })
   it('says nothing about a limit of nothing', () => {
     expect(due({ limitInrMicros: 0n, usedInrMicros: 1n })).toEqual([])
+  })
+})
+
+describe('the spending ledger', () => {
+  let l: Stack
+  let k: Cast
+  const lq = async (sql: string, params: unknown[] = []) => (await l.db.admin.query(sql, params)).rows
+  const sel = {
+    services: ['seo'],
+    platforms: [{ key: 'meta', organic: true, paid: true, adCapInr: 20000 }],
+    content: 'ai',
+    aiCapInr: 1000,
+    aiTools: ['canva'],
+  }
+  const INR = 1_000_000n
+  const at = (day: number) => new Date(Date.UTC(2026, 9, day, 10))
+  const record = (input: { kind: 'ai' | 'ads'; source: string; inr: number }, when: Date) =>
+    withBrand(l.appPool, k.brandId, (c) =>
+      recordSpend(c, k.brandId, { kind: input.kind, source: input.source, amountInrMicros: BigInt(input.inr) * INR }, when),
+    )
+  const gate = (input: { kind: 'ai' | 'ads'; source: string; inr: number }, when: Date) =>
+    withBrand(l.appPool, k.brandId, (c) =>
+      spendGate(c, k.brandId, { kind: input.kind, source: input.source, amountInrMicros: BigInt(input.inr) * INR }, when),
+    )
+  const view = async (when = '') => (await k.admin.request('GET', api(k.brandId, `/spending${when}`))).json
+
+  beforeAll(async () => {
+    l = await createStack({ realAudit: true })
+    k = await cast(l, 'sg')
+    await lq('update app.brand set self_serve = true where id = $1', [k.brandId])
+    await lq(
+      `insert into app.checkout_order (brand_id, state, selection, subtotal_inr_micros, gst_percent, gst_inr_micros,
+         total_inr_micros, provider, provider_order_id, created_by, paid_at)
+       values ($1, 'paid', $2::jsonb, 1000000, 18, 180000, 1180000, 'stand_in', $3, $4, now())`,
+      [k.brandId, JSON.stringify(sel), `order_sg_${k.brandId}`, k.adminId],
+    )
+    // The early warning has its own test; the others count thresholds only.
+    await k.admin.request('PUT', api(k.brandId, '/spending/settings'), { body: { alertEarly: false } })
+  })
+  afterAll(async () => l?.close())
+
+  it('adds what was spent to the bars, by tool, with the pace for the month', async () => {
+    await record({ kind: 'ai', source: 'canva', inr: 200 }, at(10))
+    await record({ kind: 'ai', source: 'runway', inr: 150 }, at(11))
+    await record({ kind: 'ads', source: 'meta', inr: 4000 }, at(12))
+    // The clock of the test app is October 2026 (see the spending test above); entries are inside it.
+    const v = await view('?month=2026-10')
+    expect(v.limits.ai.usedInrMicros).toBe(String(350n * INR))
+    expect(v.limits.ads[0]).toMatchObject({ platform: 'meta', usedInrMicros: String(4000n * INR) })
+    expect(v.limits.overall.usedInrMicros).toBe(String(4350n * INR))
+    expect(v.spent).toEqual([
+      { kind: 'ads', source: 'meta', usedInrMicros: String(4000n * INR) },
+      { kind: 'ai', source: 'canva', usedInrMicros: String(200n * INR) },
+      { kind: 'ai', source: 'runway', usedInrMicros: String(150n * INR) },
+    ])
+  })
+
+  it('tells each limit alert once a month to those who manage the business, and lists it', async () => {
+    // 350 of 1000 is 35%: nothing yet. 200 more is 55%: the 50% alert (asked for: off by default, so switched on).
+    await k.admin.request('PUT', api(k.brandId, '/spending/settings'), { body: { alertAt50: true } })
+    const before = await lq("select count(*)::int as n from app.notification where brand_id = $1 and kind = 'spend_alert'", [k.brandId])
+    const r = await record({ kind: 'ai', source: 'canva', inr: 200 }, at(13))
+    expect(r.alerts).toEqual([{ kind: 'at50', limit: 'ai' }])
+    // Another small spend does not tell it again.
+    expect((await record({ kind: 'ai', source: 'canva', inr: 10 }, at(14))).alerts).toEqual([])
+    // Crossing 80% and 100% tell once each.
+    expect((await record({ kind: 'ai', source: 'runway', inr: 250 }, at(15))).alerts).toEqual([{ kind: 'at80', limit: 'ai' }])
+    expect((await record({ kind: 'ai', source: 'runway', inr: 200 }, at(16))).alerts).toEqual([{ kind: 'at100', limit: 'ai' }])
+    const after = await lq("select count(*)::int as n from app.notification where brand_id = $1 and kind = 'spend_alert'", [k.brandId])
+    const admins = await lq("select count(*)::int as n from app.membership where brand_id = $1 and role = 'brand_admin'", [k.brandId])
+    expect(after[0].n - before[0].n).toBe(3 * admins[0].n)
+    const v = await view('?month=2026-10')
+    expect(v.alerts.map((a: { kind: string; limit: string }) => `${a.limit}:${a.kind}`)).toEqual(['ai:at50', 'ai:at80', 'ai:at100'])
+    // A new month tells them again.
+    const nov = await record({ kind: 'ai', source: 'canva', inr: 900 }, new Date(Date.UTC(2026, 10, 3)))
+    expect(nov.alerts.map((a) => a.kind)).toEqual(['at50', 'at80'])
+  })
+
+  it('does not tell an alert the customer switched off', async () => {
+    await k.admin.request('PUT', api(k.brandId, '/spending/settings'), { body: { alertAt80: false, alertAt100: false } })
+    const r = await record({ kind: 'ai', source: 'canva', inr: 1000 }, new Date(Date.UTC(2026, 11, 3)))
+    expect(r.alerts.map((a) => a.kind)).not.toContain('at80')
+    expect(r.alerts.map((a) => a.kind)).not.toContain('at100')
+  })
+
+  it('refuses new spending that would go over a limit, and says what the customer chose for that moment', async () => {
+    const dec = new Date(Date.UTC(2026, 11, 5))
+    // December so far: 1000 of 1000 on AI.
+    expect(await gate({ kind: 'ai', source: 'canva', inr: 1 }, dec)).toEqual({
+      ok: false,
+      reason: 'over_limit',
+      limit: 'ai',
+      behaviour: 'pause_and_ask',
+    })
+    await k.admin.request('PUT', api(k.brandId, '/spending/settings'), { body: { onLimit: 'keep_posting' } })
+    expect(await gate({ kind: 'ai', source: 'canva', inr: 1 }, dec)).toMatchObject({ ok: false, behaviour: 'keep_posting' })
+    // Ads have their own room; the overall limit counts too once the customer lowers it.
+    expect(await gate({ kind: 'ads', source: 'meta', inr: 5000 }, dec)).toEqual({ ok: true })
+    expect(await gate({ kind: 'ads', source: 'meta', inr: 20001 }, dec)).toMatchObject({ ok: false, limit: 'ads-meta' })
+    await k.admin.request('PUT', api(k.brandId, '/spending/limits'), { body: { overallCapInr: 10000 } })
+    expect(await gate({ kind: 'ads', source: 'meta', inr: 9500 }, dec)).toMatchObject({ ok: false, limit: 'overall' })
+    // What is on a platform that was not bought, or AI that was not bought, is not for sale to this customer.
+    expect(await gate({ kind: 'ads', source: 'google', inr: 1 }, dec)).toMatchObject({ ok: false, reason: 'not_bought' })
+  })
+
+  it('keeps entries as they were: the application cannot change or remove them, and sees only its own business’s', async () => {
+    await withBrand(l.appPool, k.brandId, async (c) => {
+      await expect(c.query('update app.spend_entry set amount_inr_micros = 0')).rejects.toThrow()
+    })
+    await withBrand(l.appPool, k.brandId, async (c) => {
+      await expect(c.query('delete from app.spend_entry')).rejects.toThrow()
+    })
+    const others = await withBrand(l.appPool, k.brandId, async (c) => (await c.query('select 1 from app.spend_entry where brand_id <> $1', [k.brandId])).rowCount)
+    expect(others).toBe(0)
+  })
+
+  it('warns early when the month’s pace would cross a limit, once, when the customer wants it', async () => {
+    await k.admin.request('PUT', api(k.brandId, '/spending/settings'), { body: { alertEarly: true, alertAt50: false } })
+    // August 11th: 400 used of 1000 is 40%, but 400 over a third of the month is far more than 1000.
+    const r = await record({ kind: 'ai', source: 'canva', inr: 400 }, new Date(Date.UTC(2026, 7, 11)))
+    expect(r.alerts).toEqual([{ kind: 'early', limit: 'ai' }])
+    expect((await record({ kind: 'ai', source: 'canva', inr: 10 }, new Date(Date.UTC(2026, 7, 12)))).alerts).toEqual([])
+  })
+
+  it('reads this month’s spending into Home’s limit card', async () => {
+    const home = (await k.admin.request('GET', api(k.brandId, '/home'))).json.customer
+    expect(BigInt(home.limit.usedInrMicros)).toBeGreaterThanOrEqual(0n)
+    expect(home.platforms[0].ads.usedInrMicros).toMatch(/^\d+$/)
+  })
+})
+
+describe('where the month ends up', () => {
+  const from = new Date(Date.UTC(2026, 9, 1))
+  const to = new Date(Date.UTC(2026, 10, 1))
+  const day = (n: number) => new Date(Date.UTC(2026, 9, n))
+  it('spreads what is used over the whole month', () => {
+    expect(expectedByEnd(1000n, from, to, day(11))).toBe(3100n)
+  })
+  it('says nothing about a pace in the first fifth of the month, and counts a finished month as it was', () => {
+    expect(expectedByEnd(1000n, from, to, day(3))).toBe(1000n)
+    expect(expectedByEnd(1000n, from, to, new Date(Date.UTC(2026, 10, 2)))).toBe(1000n)
   })
 })

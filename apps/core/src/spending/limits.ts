@@ -95,14 +95,40 @@ export async function limitsFor(client: PoolClient, brandId: string): Promise<Li
   }
 }
 
-// What has been used this month, in rupee micros. Nothing is spent on AI tools or ads yet, so it is nothing; the
-// slices that run them record what they spend and this reads it.
+// What has been spent in a month (UTC calendar month, from <= at < to), in rupee micros, from the ledger.
 export interface Used {
   aiInrMicros: bigint
   adsInrMicros: Map<string, bigint>
+  // Each source (canva, runway, higgsfield, meta, ...) with what it cost, for "Where it went".
+  bySource: Array<{ kind: 'ai' | 'ads'; source: string; inrMicros: bigint }>
 }
-export function usedIn(): Used {
-  return { aiInrMicros: 0n, adsInrMicros: new Map() }
+export async function usedIn(client: PoolClient, brandId: string, from: Date, to: Date): Promise<Used> {
+  const { rows } = await client.query<{ kind: 'ai' | 'ads'; source: string; micros: string }>(
+    `select kind, source, sum(amount_inr_micros)::text as micros from app.spend_entry
+      where brand_id = $1 and at >= $2 and at < $3 group by kind, source order by kind, source`,
+    [brandId, from, to],
+  )
+  const used: Used = { aiInrMicros: 0n, adsInrMicros: new Map(), bySource: [] }
+  for (const r of rows) {
+    const micros = BigInt(r.micros)
+    used.bySource.push({ kind: r.kind, source: r.source, inrMicros: micros })
+    if (r.kind === 'ai') used.aiInrMicros += micros
+    else used.adsInrMicros.set(r.source, (used.adsInrMicros.get(r.source) ?? 0n) + micros)
+  }
+  return used
+}
+
+export const adsTotal = (used: Used): bigint => [...used.adsInrMicros.values()].reduce((a, b) => a + b, 0n)
+
+// Where the month will end up at today's pace: what is used, spread over the whole month. Before a fifth of the month
+// has passed a pace means nothing (one purchase on day one is not a trend), and for a month that is over, it is what
+// was used.
+export function expectedByEnd(usedInrMicros: bigint, from: Date, to: Date, now: Date): bigint {
+  const total = to.getTime() - from.getTime()
+  const elapsed = now.getTime() - from.getTime()
+  if (elapsed >= total) return usedInrMicros
+  if (elapsed * 5 < total) return usedInrMicros
+  return (usedInrMicros * BigInt(total)) / BigInt(elapsed)
 }
 
 export type AlertKind = 'at50' | 'at80' | 'at100' | 'early' | 'lowCredit' | 'waiting'

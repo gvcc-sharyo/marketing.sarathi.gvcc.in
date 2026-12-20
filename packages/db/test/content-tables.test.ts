@@ -74,6 +74,8 @@ describe('content and approval tables', () => {
       'safety_rule',
       'service',
       'site_report',
+      'spend_alert',
+      'spend_entry',
       'spend_setting',
       'suggestion',
       'trigger_nonce',

@@ -26,6 +26,10 @@ import {
   SPENDING_INTRO,
   adName,
   adSub,
+  alertLine,
+  paceLine,
+  sourceName,
+  LIMITS_PACE_HELP,
   parseLimit,
   percentOf,
   resetsLine,
@@ -161,33 +165,7 @@ export function Spending({ brandId, now = Date.now() }: { brandId: string; now?:
             )}
           </section>
 
-          <section className="sec" aria-labelledby="h-extra">
-            <div className="sec-head">
-              <h2 id="h-extra">Where it went</h2>
-              <p>What costs extra, and what has been spent on it this month.</p>
-            </div>
-            <div className="panel">
-              <ul className="list">
-                <li className="wrap-row">
-                  <div className="grow">
-                    <b>AI tools</b>
-                    <div className="muted small">
-                      Designs and videos made with Canva, Runway or Higgsfield, from your AI credit.
-                    </div>
-                  </div>
-                  <span className="muted">{NOT_USED_YET}</span>
-                </li>
-                <li className="wrap-row">
-                  <div className="grow">
-                    <b>Ads</b>
-                    <div className="muted small">Paid by you to the ad platform.</div>
-                  </div>
-                  <span className="muted">{NOT_USED_YET}</span>
-                </li>
-              </ul>
-            </div>
-            <p className="muted small">{AD_FOOTNOTE}</p>
-          </section>
+          <WhereItWent data={loaded.data} />
         </>
       ) : null}
     </main>
@@ -202,6 +180,7 @@ interface LimitBar {
   sub: string
   limitInr: number
   usedInrMicros: string
+  expectedInrMicros: string
 }
 
 function bars(limits: NonNullable<Reply['limits']>): LimitBar[] {
@@ -293,6 +272,8 @@ function Limits({
           <ul className="list">
             {rows.map((row) => {
               const percent = percentOf(row.usedInrMicros, row.limitInr)
+              const pace = (r: LimitBar) =>
+                BigInt(r.usedInrMicros) === 0n ? null : percentOf(r.expectedInrMicros, r.limitInr)
               return (
                 <li key={row.key} className="sp-limit">
                   <div className="sp-row">
@@ -314,12 +295,28 @@ function Limits({
                     aria-valuenow={percent}
                   >
                     <i style={{ width: `${percent}%` }} />
+                    {current && pace(row) !== null ? (
+                      <b
+                        className="pace"
+                        style={{ left: `${pace(row)}%` }}
+                        title="Where you will be at month end at today’s pace"
+                      />
+                    ) : null}
                   </div>
+                  {current ? (
+                    <div className="muted small">
+                      {paceLine(row.usedInrMicros, row.expectedInrMicros, row.limitInr, formatRupees)}
+                    </div>
+                  ) : null}
                 </li>
               )
             })}
           </ul>
-          <p className="muted small sp-note">{NOTHING_SPENT}</p>
+          {BigInt(overall?.usedInrMicros ?? '0') === 0n ? (
+            <p className="muted small sp-note">{NOTHING_SPENT}</p>
+          ) : (
+            <p className="muted small sp-note">{LIMITS_PACE_HELP}</p>
+          )}
         </div>
         <RaiseLimits brandId={brandId} rows={rows} onChanged={onChanged} />
       </section>
@@ -330,6 +327,18 @@ function Limits({
           <p>{ALERTS_HELP}</p>
         </div>
         <div className="panel pad">
+          {data.alerts.length > 0 ? (
+            <div className="callout" role="status">
+              <b>Told so far this month</b>
+              <ul className="sp-told">
+                {data.alerts.map((a) => (
+                  <li key={`${a.limit}-${a.kind}`}>
+                    {alertLine(a.kind, a.limit, (key) => PLATFORM_SHORT[key] ?? key)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <fieldset className="sp-fieldset">
             <legend className="sr-only">Which alerts you want</legend>
             {ALERT_ROWS.map((row) => (
@@ -496,5 +505,60 @@ function RaiseLimits({
         </button>
       </div>
     </form>
+  )
+}
+
+function WhereItWent({ data }: { data: Reply }) {
+  const platformName = (key: string) => PLATFORM_SHORT[key] ?? key
+  const ai = data.spent.filter((r) => r.kind === 'ai')
+  const ads = data.spent.filter((r) => r.kind === 'ads')
+  const sum = (rows: typeof ai) => rows.reduce((total, r) => total + BigInt(r.usedInrMicros), 0n)
+  const counted = sum(ai) + sum(ads)
+  const group = (title: string, note: string, rows: typeof ai, label: (r: (typeof ai)[number]) => string) => (
+    <>
+      <li className="wrap-row sp-group">
+        <div className="grow">
+          <b>{title}</b>
+          <div className="muted small">{note}</div>
+        </div>
+        <b>{rows.length > 0 ? formatRupees(sum(rows).toString()) : NOT_USED_YET}</b>
+      </li>
+      {rows.map((r) => (
+        <li key={r.source} className="wrap-row sp-sub">
+          <div className="grow">{label(r)}</div>
+          <span>{formatRupees(r.usedInrMicros)}</span>
+        </li>
+      ))}
+    </>
+  )
+  return (
+    <section className="sec" aria-labelledby="h-extra">
+      <div className="sec-head">
+        <h2 id="h-extra">Where it went</h2>
+        <p>What costs extra, and what has been spent on it this month.</p>
+      </div>
+      <div className="panel">
+        <ul className="list">
+          {group(
+            'AI tools',
+            'Designs and videos made with Canva, Runway or Higgsfield, from your AI credit.',
+            ai,
+            (r) => sourceName(r.source, platformName),
+          )}
+          {group(
+            'Ads',
+            'Paid by you to the ad platform.',
+            ads,
+            (r) => `${sourceName(r.source, platformName)} ads`,
+          )}
+        </ul>
+        {counted > 0n ? (
+          <p className="sp-note">
+            <b>Counted against your limit so far: {formatRupees(counted.toString())}</b>
+          </p>
+        ) : null}
+      </div>
+      <p className="muted small">{AD_FOOTNOTE}</p>
+    </section>
   )
 }

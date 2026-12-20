@@ -8,7 +8,17 @@ import { principalOf } from '../auth/session.ts'
 import { AppError } from '../errors.ts'
 import type { AuditSink } from '../ports.ts'
 import { inputOf, validate } from '../validate.ts'
-import { limitsFor, settingRow, settingsOf, usedIn, type SpendSettings } from '../spending/limits.ts'
+import { alertsOfMonth, monthKey } from '../spending/ledger.ts'
+import {
+  adsTotal,
+  expectedByEnd,
+  limitsFor,
+  settingRow,
+  settingsOf,
+  usedIn,
+  type SpendSettings,
+  type Used,
+} from '../spending/limits.ts'
 import { visibleBrands } from './brands.ts'
 
 // What a self-serve customer sees of their businesses: the services bought, the businesses of the account
@@ -111,11 +121,15 @@ export interface SpendingView {
   fee: { monthlyInrMicros: string | null; periodStart: string | null; periodEnd: string | null }
   // The limits in force with what has been used against each (nothing yet: no AI tool or ad is run), and what the
   // customer chose about alerts and about what happens at a limit. Null limits: nothing bought yet.
+  // `expectedInrMicros` is where the month ends up at today's pace.
   limits: {
-    ai: { limitInr: number; usedInrMicros: string } | null
-    ads: Array<{ platform: string; limitInr: number; usedInrMicros: string }>
-    overall: { limitInr: number; usedInrMicros: string; chosen: boolean } | null
+    ai: { limitInr: number; usedInrMicros: string; expectedInrMicros: string } | null
+    ads: Array<{ platform: string; limitInr: number; usedInrMicros: string; expectedInrMicros: string }>
+    overall: { limitInr: number; usedInrMicros: string; expectedInrMicros: string; chosen: boolean } | null
   } | null
+  // What was spent in the month, by tool or platform, and the limit alerts already told this month.
+  spent: Array<{ kind: 'ai' | 'ads'; source: string; usedInrMicros: string }>
+  alerts: Array<{ kind: string; limit: string; at: string }>
   settings: SpendSettings
   // The first day of the next month: when what has been used starts again from nothing.
   resetsOn: string
@@ -148,6 +162,7 @@ export async function spendingFor(
        from app.brand_service where brand_id = $1 and state <> 'ended'`,
     [brandId],
   )
+  const used = await usedIn(client, brandId, from, to)
   return {
     month: `${from.getUTCFullYear()}-${String(from.getUTCMonth() + 1).padStart(2, '0')}`,
     from: from.toISOString(),
@@ -161,29 +176,42 @@ export async function spendingFor(
       periodStart: fee.rows[0]?.ps ?? null,
       periodEnd: fee.rows[0]?.pe ?? null,
     },
-    limits: await limitsView(client, brandId),
+    limits: await limitsView(client, brandId, used, from, to, now),
+    spent: used.bySource.map((r) => ({ kind: r.kind, source: r.source, usedInrMicros: r.inrMicros.toString() })),
+    alerts: await alertsOfMonth(client, brandId, monthKey(from)),
     settings: settingsOf(await settingRow(client, brandId)),
     resetsOn: to.toISOString().slice(0, 10),
   }
 }
 
-async function limitsView(client: PoolClient, brandId: string): Promise<SpendingView['limits']> {
+async function limitsView(
+  client: PoolClient,
+  brandId: string,
+  used: Used,
+  from: Date,
+  to: Date,
+  now: Date,
+): Promise<SpendingView['limits']> {
   const limits = await limitsFor(client, brandId)
   if (limits === null) return null
-  const used = usedIn()
   const adsUsed = (platform: string) => used.adsInrMicros.get(platform) ?? 0n
-  const adsTotal = limits.ads.reduce((sum, a) => sum + adsUsed(a.platform), 0n)
+  const both = used.aiInrMicros + adsTotal(used)
+  const pace = (u: bigint) => expectedByEnd(u, from, to, now).toString()
   return {
-    ai: limits.ai ? { limitInr: limits.ai.limitInr, usedInrMicros: used.aiInrMicros.toString() } : null,
+    ai: limits.ai
+      ? { limitInr: limits.ai.limitInr, usedInrMicros: used.aiInrMicros.toString(), expectedInrMicros: pace(used.aiInrMicros) }
+      : null,
     ads: limits.ads.map((a) => ({
       platform: a.platform,
       limitInr: a.limitInr,
       usedInrMicros: adsUsed(a.platform).toString(),
+      expectedInrMicros: pace(adsUsed(a.platform)),
     })),
     overall: limits.overall
       ? {
           limitInr: limits.overall.limitInr,
-          usedInrMicros: (used.aiInrMicros + adsTotal).toString(),
+          usedInrMicros: both.toString(),
+          expectedInrMicros: pace(both),
           chosen: limits.overall.chosen,
         }
       : null,

@@ -434,10 +434,12 @@ describe('the receipt and what comes after', () => {
           to: '2027-01-01T00:00:00.000Z',
           agentWork: { total: { usdMicros: '0', inrMicros: '0' }, byAgent: [] },
           fee: { monthlyInrMicros: null, periodStart: null, periodEnd: null },
+          spent: [],
+          alerts: [],
           limits: {
-            ai: { limitInr: 6000, usedInrMicros: '0' },
-            ads: [{ platform: 'meta', limitInr: 20000, usedInrMicros: '0' }],
-            overall: { limitInr: 30000, usedInrMicros: '0', chosen: true },
+            ai: { limitInr: 6000, usedInrMicros: '0', expectedInrMicros: '0' },
+            ads: [{ platform: 'meta', limitInr: 20000, usedInrMicros: '0', expectedInrMicros: '0' }],
+            overall: { limitInr: 30000, usedInrMicros: '0', expectedInrMicros: '0', chosen: true },
           },
           settings: {
             alertAt50: false,

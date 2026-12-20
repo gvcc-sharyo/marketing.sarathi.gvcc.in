@@ -4000,3 +4000,27 @@ table.t tfoot td {
   gap: 10px;
   flex-wrap: wrap;
 }
+.meter {
+  position: relative;
+}
+.meter > .pace {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 2px dashed var(--ink);
+}
+.sp-told {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.list > li.sp-sub {
+  padding-left: 40px;
+  border-bottom: 0;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.list > li.sp-group {
+  border-bottom: 0;
+  padding-bottom: 6px;
+}

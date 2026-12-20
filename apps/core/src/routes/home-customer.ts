@@ -1,6 +1,7 @@
 import type { PoolClient } from '@mkt/db'
 import { platformOfChannel } from '../content/paused-services.ts'
-import { limitsFor } from '../spending/limits.ts'
+import { monthBounds } from '../spending/ledger.ts'
+import { adsTotal, limitsFor, usedIn } from '../spending/limits.ts'
 import { boughtSelection } from './accounts.ts'
 
 // What a self-serve customer's Home adds to the common figures: the limit they set for AI content and ads, and the
@@ -23,7 +24,7 @@ export interface CustomerHome {
   report: { state: 'making' | 'ready' | 'failed'; findings: number | null; at: string } | null
 }
 
-export async function customerHome(client: PoolClient, brandId: string): Promise<CustomerHome> {
+export async function customerHome(client: PoolClient, brandId: string, now: Date): Promise<CustomerHome> {
   const selection = await boughtSelection(client, brandId)
   const noPlatforms = { waitingByChannel: [], platforms: [], report: null }
   if (!selection) return { limit: null, notConnected: [], ...noPlatforms }
@@ -37,8 +38,11 @@ export async function customerHome(client: PoolClient, brandId: string): Promise
     [brandId],
   )
   const linked = new Set(links.rows.map((l) => l.platform))
-  // The same limit the Spending screen shows: the overall one in force.
+  // The same limit the Spending screen shows: the overall one in force, and what this month has used of it.
   const total = (await limitsFor(client, brandId))?.overall?.limitInr ?? 0
+  const { from, to } = monthBounds(now)
+  const used = await usedIn(client, brandId, from, to)
+  const usedAds = (platform: string) => (used.adsInrMicros.get(platform) ?? 0n).toString()
   const waiting = await client.query<{ channel: string; n: number }>(
     `select coalesce(s.channel, '') as channel, count(*)::int as n
        from app.content_version_state v
@@ -77,7 +81,7 @@ export async function customerHome(client: PoolClient, brandId: string): Promise
     waitingByChannel: waiting.rows.map((w) => ({ channel: w.channel, posts: w.n })),
     platforms: selection.platforms.map((p) => ({
       key: p.key,
-      ads: p.paid ? { capInr: capOf.get(p.key) ?? p.adCapInr ?? 0, usedInrMicros: '0' } : null,
+      ads: p.paid ? { capInr: capOf.get(p.key) ?? p.adCapInr ?? 0, usedInrMicros: usedAds(p.key) } : null,
       posts: posts.get(p.key) ?? { writing: 0, waiting: 0, approved: 0 },
     })),
     report: latest
@@ -87,8 +91,7 @@ export async function customerHome(client: PoolClient, brandId: string): Promise
           at: latest.at.toISOString(),
         }
       : null,
-    // Nothing on the platform spends against it yet (no AI tool or ad is run), so nothing has been used.
-    limit: total > 0 ? { limitInr: total, usedInrMicros: '0' } : null,
+    limit: total > 0 ? { limitInr: total, usedInrMicros: (used.aiInrMicros + adsTotal(used)).toString() } : null,
     notConnected: selection.platforms.filter((p) => !linked.has(p.key)).map((p) => p.key),
   }
 }
