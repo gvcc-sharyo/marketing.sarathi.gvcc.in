@@ -15,12 +15,19 @@ export interface HomeRouteDeps {
 }
 
 // Only a self-serve business has a customer view of Home.
-async function customerPart(client: PoolClient, brandId: string, allowed: boolean, now: Date) {
+async function customerPart(
+  client: PoolClient,
+  brandId: string,
+  allowed: boolean,
+  seesMoney: boolean,
+  now: Date,
+) {
   if (!allowed) return null
-  const brand = await client.query<{ self_serve: boolean }>('select self_serve from app.brand where id = $1', [
-    brandId,
-  ])
-  return brand.rows[0]?.self_serve ? customerHome(client, brandId, now) : null
+  const brand = await client.query<{ self_serve: boolean }>(
+    'select self_serve from app.brand where id = $1',
+    [brandId],
+  )
+  return brand.rows[0]?.self_serve ? customerHome(client, brandId, now, seesMoney) : null
 }
 
 // Every member sees the home screen, with the parts their role may not see left null: results and progress
@@ -43,7 +50,13 @@ export function registerHomeRoutes(table: RouteTable, deps: HomeRouteDeps): void
           progress: seesResults ? { jobs: await jobCounts(client, brandId) } : null,
           waiting: seesWaiting ? await awaitingApproval(client, brandId) : null,
           problems: await problemCounts(client, brandId),
-          customer: await customerPart(client, brandId, Boolean(grantFor(actor, 'view_content')), now),
+          customer: await customerPart(
+            client,
+            brandId,
+            Boolean(grantFor(actor, 'view_content')),
+            Boolean(grantFor(actor, 'approve_budgets')),
+            now,
+          ),
         }))
         res.json(body)
       },

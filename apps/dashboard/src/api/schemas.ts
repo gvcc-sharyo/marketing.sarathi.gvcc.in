@@ -107,6 +107,20 @@ export const homeReply = z.strictObject({
           at: z.string(),
         })
         .nullable(),
+      // Money decisions waiting for a yes (empty unless this person may approve budgets), and ideas the agents
+      // wrote that nobody has opened yet.
+      decisions: z
+        .array(
+          z.strictObject({
+            kind: z.enum(['estimate', 'cap']),
+            id: z.uuid(),
+            title: z.string(),
+            detail: z.string(),
+            amountInrMicros: z.string(),
+          }),
+        )
+        .default([]),
+      newIdeas: z.number().int().nonnegative().default(0),
     })
     .nullable()
     .optional(),
@@ -1459,8 +1473,57 @@ export const ideaResult = z.discriminatedUnion('kind', [
     texts: z.array(z.string()),
   }),
 ])
-export const ideaReply = ideaItem.extend({ result: ideaResult.nullable() })
+export const makeOption = z.strictObject({
+  method: z.enum(['ai_video', 'canva', 'film']),
+  priceInr: z.number().int().nullable(),
+  title: z.string(),
+  text: z.string(),
+})
+export const estimateRow = z.strictObject({
+  id: z.uuid(),
+  ideaId: z.uuid().nullable(),
+  method: z.enum(['ai_video', 'canva']),
+  tool: z.enum(['runway', 'canva']),
+  title: z.string(),
+  detail: z.string(),
+  amountInrMicros: z.string(),
+  state: z.enum(['waiting', 'approved', 'declined']),
+  createdAt: z.string(),
+  decidedAt: z.string().nullable(),
+})
+export const ideaReply = ideaItem.extend({
+  result: ideaResult.nullable(),
+  make: z.array(makeOption),
+  estimate: estimateRow.nullable(),
+})
+export const estimatesReply = z.strictObject({
+  credit: z.strictObject({ limitInr: z.number().int(), leftInrMicros: z.string() }).nullable(),
+  items: z.array(estimateRow),
+})
+export const estimateMadeReply = z.strictObject({ estimateId: z.uuid() })
+export const capSuggestion = z.strictObject({
+  id: z.uuid(),
+  fromPlatform: z.string(),
+  toPlatform: z.string(),
+  amountInr: z.number().int(),
+  reason: z.string(),
+  state: z.enum(['waiting', 'approved', 'declined']),
+  createdAt: z.string(),
+  decidedAt: z.string().nullable(),
+})
+export const capSuggestionsReply = z.strictObject({ items: z.array(capSuggestion) })
+export type MakeOption = z.infer<typeof makeOption>
+export type EstimateRow = z.infer<typeof estimateRow>
+export type CapSuggestion = z.infer<typeof capSuggestion>
 export const ideaStartedReply = z.strictObject({ ideaId: z.uuid() })
 export const ideaSavedReply = z.strictObject({ saved: z.boolean() })
 export type IdeaItem = z.infer<typeof ideaItem>
 export type IdeaResult = z.infer<typeof ideaResult>
+
+export const campaignDetailReply = z.strictObject({
+  platform: z.string(),
+  capInr: z.number().int(),
+  spentInrMicros: z.string(),
+  perDay: z.array(z.strictObject({ day: z.string(), inrMicros: z.string() })),
+  monthEnds: z.string(),
+})

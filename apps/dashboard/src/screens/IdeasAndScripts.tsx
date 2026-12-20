@@ -1,7 +1,10 @@
 'use client'
 import { useEffect, useState } from 'react'
+import type { z } from 'zod'
+import Link from 'next/link'
 import { api } from '../api/client'
 import {
+  estimateMadeReply,
   ideaReply,
   ideaSavedReply,
   ideaStartedReply,
@@ -14,7 +17,15 @@ import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
 import {
   BRIEF_LABEL,
+  CHANGE_MARK,
   CHECKED_LINE,
+  EDIT_BUTTON,
+  MAKE_BUTTON,
+  MAKE_SUB,
+  MAKE_TITLE,
+  estimateLine,
+  makeProblem,
+  priceWord,
   EXAMPLES,
   FROM_AGENTS_EMPTY,
   HOW_STEPS,
@@ -302,18 +313,98 @@ function titleOf(result: IdeaResult | null, item: IdeaItem): string {
   return `${KIND_WORD[item.kind]}: ${item.request}`
 }
 
+type IdeaFull = z.infer<typeof ideaReply>
+
+// "How to make it": each way a ready script can be made, with its price. "Make it" puts the price in Approvals; the
+// money is charged only when something is made.
+function HowToMake({
+  brandId,
+  item,
+  canAsk,
+  onMade,
+}: {
+  brandId: string
+  item: IdeaFull
+  canAsk: boolean
+  onMade: () => Promise<void>
+}) {
+  const [busy, setBusy] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const waiting = item.estimate?.state === 'waiting'
+  const make = async (method: 'ai_video' | 'canva') => {
+    setBusy(method)
+    setProblem(null)
+    try {
+      await api(estimateMadeReply, 'POST', `/brands/${brandId}/ideas/${item.id}/make`, { method })
+      await onMade()
+    } catch (error) {
+      setProblem(makeProblem(error))
+    } finally {
+      setBusy(null)
+    }
+  }
+  return (
+    <section className="stack" aria-labelledby="h-make">
+      <div>
+        <h3 id="h-make" className="head-17">
+          {MAKE_TITLE}
+        </h3>
+        <p className="muted small">{MAKE_SUB}</p>
+      </div>
+      {problem ? (
+        <div className="callout warn" role="alert">
+          {problem}
+        </div>
+      ) : null}
+      {item.estimate ? (
+        <div className="callout" role="status">
+          {estimateLine(item.estimate.state, Number(BigInt(item.estimate.amountInrMicros) / 1_000_000n))}{' '}
+          {item.estimate.state === 'waiting' ? (
+            <Link href={`/b/${brandId}/inbox`}>Open Approvals</Link>
+          ) : null}
+        </div>
+      ) : null}
+      <ul className="stack">
+        {item.make.map((option) => (
+          <li key={option.method} className="panel pad">
+            <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
+              <div style={{ flex: '1 1 260px' }}>
+                <b>{option.title}</b>
+                <div className="small sub">{option.text}</div>
+              </div>
+              <div className="small sub">{priceWord(option.priceInr)}</div>
+              {option.method !== 'film' && canAsk ? (
+                <button
+                  className="btn"
+                  type="button"
+                  disabled={busy !== null || waiting}
+                  onClick={() => void make(option.method as 'ai_video' | 'canva')}
+                >
+                  {busy === option.method ? 'Sending…' : MAKE_BUTTON}
+                </button>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function Result({
   brandId,
   ideaId,
   canAsk,
   onChanged,
   onAnother,
+  onEdit,
 }: {
   brandId: string
   ideaId: string
   canAsk: boolean
   onChanged: () => void
   onAnother: (item: IdeaItem) => void
+  onEdit: (item: IdeaItem) => void
 }) {
   const loaded = useLoad(() => api(ideaReply, 'GET', `/brands/${brandId}/ideas/${ideaId}`), `idea-${ideaId}`)
   const working = loaded.state === 'ready' && loaded.data.state === 'working'
@@ -367,10 +458,25 @@ function Result({
             <Written result={item.result} />
           </div>
           <p className="muted small">{CHECKED_LINE}</p>
+          {item.make.length > 0 ? (
+            <HowToMake
+              brandId={brandId}
+              item={item}
+              canAsk={canAsk}
+              onMade={async () => {
+                await refresh()
+              }}
+            />
+          ) : null}
         </>
       ) : null}
       {canAsk ? (
         <div className="row-gap">
+          {item.state === 'ready' && item.make.length > 0 ? (
+            <button className="btn" type="button" onClick={() => onEdit(item)}>
+              {EDIT_BUTTON}
+            </button>
+          ) : null}
           <button className="btn" type="button" onClick={() => onAnother(item)}>
             Write another version
           </button>
@@ -494,6 +600,18 @@ export function IdeasAndScripts({
     })
     document.getElementById('h-ask')?.scrollIntoView?.({ block: 'center' })
   }
+  // "Edit the script": ask again with the same words and a place to say what should change. The new version goes
+  // through the same checks as any other.
+  const edit = (item: IdeaItem) => {
+    setPrefill({
+      n: prefill.n + 1,
+      kind: item.kind,
+      brief: `${item.request.slice(0, 480 - CHANGE_MARK.length)} ${CHANGE_MARK}`,
+      place: item.place ?? PLACES[item.kind][0]?.value ?? '',
+      seconds: item.seconds ?? 30,
+    })
+    document.getElementById('h-ask')?.scrollIntoView?.({ block: 'center' })
+  }
   return (
     <main id="content" className="page">
       <div className="page-head">
@@ -525,6 +643,7 @@ export function IdeasAndScripts({
             canAsk={canAsk && data.available}
             onChanged={() => void refresh().catch(() => undefined)}
             onAnother={another}
+            onEdit={edit}
           />
         ) : null}
         <section className="panel pad" aria-labelledby="how">

@@ -31,7 +31,11 @@ const home = (over: Record<string, unknown> = {}) => ({
       { channel: 'Facebook', posts: 1 },
     ],
     platforms: [
-      { key: 'meta', ads: { capInr: 20000, usedInrMicros: '0' }, posts: { writing: 1, waiting: 3, approved: 0 } },
+      {
+        key: 'meta',
+        ads: { capInr: 20000, usedInrMicros: '0' },
+        posts: { writing: 1, waiting: 3, approved: 0 },
+      },
       { key: 'linkedin', ads: null, posts: { writing: 0, waiting: 0, approved: 0 } },
     ],
     report: { state: 'ready', findings: 17, at: '2026-12-17T10:00:00.000Z' },
@@ -85,7 +89,9 @@ describe('the customer home', () => {
       { status: 200, body: home() },
       {
         status: 200,
-        body: { items: [service('seo', 'SEO', 'working'), service('linkedin', 'LinkedIn campaigns', 'working')] },
+        body: {
+          items: [service('seo', 'SEO', 'working'), service('linkedin', 'LinkedIn campaigns', 'working')],
+        },
       },
     )
     await dom.mount(<CustomerHome brandId={brandId} />, sessionAs('brand_admin'))
@@ -101,6 +107,49 @@ describe('the customer home', () => {
     expect(links).toContainEqual(['Connect LinkedIn', `/b/${brandId}/accounts`])
     expect(text).toContain('Connect your LinkedIn account to begin.')
     expect(text).toContain('Setting up')
+  })
+
+  it('lists a money decision and ideas from the agents among what needs the customer, and counts them as waiting', async () => {
+    const base = home()
+    dom.replies.push(
+      {
+        status: 200,
+        body: {
+          ...base,
+          customer: {
+            ...base.customer,
+            decisions: [
+              {
+                kind: 'estimate',
+                id: '00000000-0000-4000-8000-0000000000e1',
+                title: 'AI video with Runway: Gift box reel',
+                detail: 'Three clips of 10 seconds joined.',
+                amountInrMicros: '450000000',
+              },
+              {
+                kind: 'cap',
+                id: '00000000-0000-4000-8000-0000000000f1',
+                title: 'Move ₹1,000 of ad cap from Meta to LinkedIn',
+                detail: 'LinkedIn brought more visits.',
+                amountInrMicros: '1000000000',
+              },
+            ],
+            newIdeas: 1,
+          },
+        },
+      },
+      { status: 200, body: { items: [service('seo', 'SEO', 'working')] } },
+    )
+    await dom.mount(<CustomerHome brandId={brandId} />, sessionAs('brand_admin'))
+    const text = dom.text()
+    expect(text).toContain('AI video with Runway: Gift box reel')
+    expect(text).toContain('₹450. Three clips of 10 seconds joined.')
+    expect(text).toContain('Move ₹1,000 of ad cap from Meta to LinkedIn')
+    expect(text).toContain('1 set of ideas from your agents to read')
+    expect(text).toContain('3 posts (2 Instagram, 1 Facebook) and 2 money decisions. Open Approvals')
+    const links = [...dom.host.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])
+    expect(links.filter(([t]) => t === 'Decide')).toHaveLength(2)
+    expect(links).toContainEqual(['Read', `/b/${brandId}/ideas`])
   })
 
   it('says nothing needs the customer when nothing does, and that no limit applies without AI content or ads', async () => {
@@ -204,7 +253,9 @@ describe('a service card', () => {
       { status: 200, body: { items: [service('seo', 'SEO', 'working', { paused: true })] } },
     )
     await dom.click('Pause SEO')
-    expect(dom.writes()).toEqual([{ url: `/api/v1/brands/${brandId}/services/seo/pause`, method: 'POST', body: {} }])
+    expect(dom.writes()).toEqual([
+      { url: `/api/v1/brands/${brandId}/services/seo/pause`, method: 'POST', body: {} },
+    ])
     expect(card('SEO').textContent).toContain('Paused')
     expect([...dom.host.querySelectorAll('button')].map((b) => b.textContent)).toContain('Start again')
   })

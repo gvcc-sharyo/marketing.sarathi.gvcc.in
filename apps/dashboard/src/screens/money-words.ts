@@ -1,0 +1,29 @@
+import { ApiError } from '../api/client'
+import { formatRupees } from './customer-words'
+
+// The words of a money decision (docs/mockups/c-approvals.html): the price, where it comes from, and what a yes does.
+export const NOT_ALLOWED = 'Only a business admin decides about money. Ask one to open this page.'
+export const NOT_NOW = 'Not now'
+export const approvePrice = (amountInrMicros: string): string => `Approve ${formatRupees(amountInrMicros)}`
+export const APPROVE_CHANGE = 'Approve the change'
+export const SCRIPT_LINK = 'Script'
+export const creditLine = (leftInrMicros: string | null): string =>
+  leftInrMicros === null
+    ? 'Your order has no AI credit.'
+    : `From your AI credit (${formatRupees(leftInrMicros)} left this month). It is charged when it is made, not before.`
+
+const PLATFORM: Record<string, string> = { meta: 'Meta', google: 'Google', linkedin: 'LinkedIn', x: 'X' }
+export const platformWord = (key: string): string => PLATFORM[key] ?? key
+export const moveTitle = (from: string, to: string, amountInr: number): string =>
+  `Move ₹${amountInr.toLocaleString('en-IN')} of ad cap from ${platformWord(from)} to ${platformWord(to)}`
+export const moveSub =
+  'Both monthly caps change, and the two together stay the same. You can change them again on Spending.'
+
+export const decidedLine = (state: 'approved' | 'declined', what: 'price' | 'move'): string =>
+  state === 'approved'
+    ? what === 'price'
+      ? 'Approved. Nothing is charged until it is made.'
+      : 'Done. The two ad caps are changed.'
+    : 'Not now. Nothing changed.'
+export const decideProblem = (error: unknown): string =>
+  error instanceof ApiError ? error.message : 'That did not go through. Try again.'

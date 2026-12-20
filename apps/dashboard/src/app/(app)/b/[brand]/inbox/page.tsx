@@ -8,5 +8,12 @@ import { canDecideOn } from '../../../../../screens/item-actions'
 export default function InboxPage() {
   const { brand } = useParams<{ brand: string }>()
   const { session } = useShell()
-  return <ApprovalsScreen brandId={brand} canApprove={canDecideOn('social_post', roleIn(session, brand))} />
+  const role = roleIn(session, brand)
+  return (
+    <ApprovalsScreen
+      brandId={brand}
+      canApprove={canDecideOn('social_post', role)}
+      mayDecideMoney={role === 'brand_admin' || role === 'owner'}
+    />
+  )
 }

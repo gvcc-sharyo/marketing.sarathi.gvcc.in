@@ -118,3 +118,22 @@ export function sayWord(say: { mode: 'voice' | 'text' | 'none'; text: string }):
   if (say.mode === 'none') return 'Nothing is said'
   return say.mode === 'voice' ? `Voice: ${say.text}` : `On screen: ${say.text}`
 }
+
+// "How to make it" (docs/mockups/c-ideas.html): the ways a ready script can be made, with the price put first.
+export const MAKE_TITLE = 'How to make it'
+export const MAKE_SUB =
+  'Make it sends the price to Approvals. Nothing is spent until a person approves it there.'
+export const MAKE_BUTTON = 'Make it: see the price'
+export const EDIT_BUTTON = 'Edit the script'
+export const CHANGE_MARK = 'Change: '
+export const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`
+export const priceWord = (priceInr: number | null) =>
+  priceInr === null ? 'Free' : `About ${rupees(priceInr)}`
+export const estimateLine = (state: 'waiting' | 'approved' | 'declined', amountInr: number): string =>
+  state === 'waiting'
+    ? `The price, ${rupees(amountInr)}, is waiting for a yes in Approvals.`
+    : state === 'approved'
+      ? `Approved at ${rupees(amountInr)}. It is charged to your AI credit when it is made, not before.`
+      : `You said not now to ${rupees(amountInr)}. Ask again to put a new price in Approvals.`
+export const makeProblem = (error: unknown): string =>
+  error instanceof ApiError ? error.message : 'The price could not be put in Approvals. Try again.'

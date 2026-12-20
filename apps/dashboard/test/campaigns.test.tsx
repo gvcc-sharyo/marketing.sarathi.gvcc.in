@@ -51,9 +51,62 @@ const spending = {
   resetsOn: '2027-01-01',
 }
 
+const move = (state = 'waiting') => ({
+  id: '00000000-0000-4000-8000-0000000000f1',
+  fromPlatform: 'meta',
+  toPlatform: 'linkedin',
+  amountInr: 1000,
+  reason: 'LinkedIn brought more visits for each rupee.',
+  state,
+  createdAt: '2026-12-20T09:00:00.000Z',
+  decidedAt: null,
+})
+
 describe('Campaigns', () => {
+  it('shows a suggestion to move ad cap with the reason, and changes nothing until a yes', async () => {
+    dom.replies.push(
+      { status: 200, body: accounts },
+      { status: 200, body: services() },
+      { status: 200, body: spending },
+    )
+    dom.replies.push({ status: 200, body: { items: [move()] } })
+    await dom.mount(<Campaigns brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('Move ₹1,000 of ad cap from Meta to LinkedIn')
+    expect(dom.text()).toContain('LinkedIn brought more visits for each rupee.')
+    expect(dom.writes()).toHaveLength(0)
+    dom.replies.push({ status: 200, body: move('approved') })
+    dom.replies.push({ status: 200, body: { items: [move('approved')] } })
+    dom.replies.push(
+      { status: 200, body: accounts },
+      { status: 200, body: services() },
+      { status: 200, body: spending },
+    )
+    await dom.click('Approve the change')
+    expect(dom.writes().at(-1)?.url).toContain(
+      '/cap-suggestions/00000000-0000-4000-8000-0000000000f1/approve',
+    )
+    expect(dom.text()).toContain('Done. The two ad caps are changed.')
+  })
+
+  it('links a paid platform to its ad details, and no one else sees the link', async () => {
+    dom.replies.push(
+      { status: 200, body: accounts },
+      { status: 200, body: services() },
+      { status: 200, body: spending },
+    )
+    dom.replies.push({ status: 200, body: { items: [] } })
+    await dom.mount(<Campaigns brandId={brandId} />, sessionAs('brand_admin'))
+    const links = [...dom.host.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])
+    expect(links).toContainEqual(['Ad details', `/b/${brandId}/campaigns/meta`])
+    expect(links.filter(([t]) => t === 'Ad details')).toHaveLength(1)
+  })
+
   it('shows each platform with its state, ad cap, what was spent and the control', async () => {
-    dom.replies.push({ status: 200, body: accounts }, { status: 200, body: services() }, { status: 200, body: spending })
+    dom.replies.push(
+      { status: 200, body: accounts },
+      { status: 200, body: services() },
+      { status: 200, body: spending },
+    )
     await dom.mount(<Campaigns brandId={brandId} />, sessionAs('brand_admin'))
     const text = dom.text()
     expect(text).toContain('Meta')
@@ -71,7 +124,11 @@ describe('Campaigns', () => {
   })
 
   it('asks before pausing, then pauses the one service and reads the screen again', async () => {
-    dom.replies.push({ status: 200, body: accounts }, { status: 200, body: services() }, { status: 200, body: spending })
+    dom.replies.push(
+      { status: 200, body: accounts },
+      { status: 200, body: services() },
+      { status: 200, body: spending },
+    )
     await dom.mount(<Campaigns brandId={brandId} />, sessionAs('brand_admin'))
     await dom.click('Pause')
     expect(dom.text()).toContain('Pause Meta? No new posts are planned for it until you start it again.')
@@ -83,13 +140,19 @@ describe('Campaigns', () => {
       { status: 200, body: spending },
     )
     await dom.click('Pause Meta')
-    expect(dom.writes()).toEqual([expect.objectContaining({ method: 'POST', url: expect.stringContaining('/services/meta/pause') })])
+    expect(dom.writes()).toEqual([
+      expect.objectContaining({ method: 'POST', url: expect.stringContaining('/services/meta/pause') }),
+    ])
     expect(dom.text()).toContain('Paused')
     expect(dom.buttons('Start again')).toHaveLength(1)
   })
 
   it('keeps it working when the person changes their mind', async () => {
-    dom.replies.push({ status: 200, body: accounts }, { status: 200, body: services() }, { status: 200, body: spending })
+    dom.replies.push(
+      { status: 200, body: accounts },
+      { status: 200, body: services() },
+      { status: 200, body: spending },
+    )
     await dom.mount(<Campaigns brandId={brandId} />, sessionAs('brand_admin'))
     await dom.click('Pause')
     await dom.click('Keep it working')
@@ -107,7 +170,11 @@ describe('Campaigns', () => {
   })
 
   it('says plainly when a platform could not be paused', async () => {
-    dom.replies.push({ status: 200, body: accounts }, { status: 200, body: services() }, { status: 200, body: spending })
+    dom.replies.push(
+      { status: 200, body: accounts },
+      { status: 200, body: services() },
+      { status: 200, body: spending },
+    )
     await dom.mount(<Campaigns brandId={brandId} />, sessionAs('brand_admin'))
     await dom.click('Pause')
     dom.replies.push({ status: 500, body: { error: { code: 'internal', message: 'x' } } })
@@ -116,7 +183,11 @@ describe('Campaigns', () => {
   })
 
   it('says there are no campaigns before anything is ordered', async () => {
-    dom.replies.push({ status: 200, body: { platforms: [] } }, { status: 200, body: { items: [] } }, { status: 200, body: spending })
+    dom.replies.push(
+      { status: 200, body: { platforms: [] } },
+      { status: 200, body: { items: [] } },
+      { status: 200, body: spending },
+    )
     await dom.mount(<Campaigns brandId={brandId} />, sessionAs('brand_admin'))
     expect(dom.text()).toContain('You have no campaigns yet.')
   })

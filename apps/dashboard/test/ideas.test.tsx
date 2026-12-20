@@ -68,6 +68,30 @@ const mount = (canAsk = true, initialId: string | null = null) =>
     sessionAs(canAsk ? 'brand_admin' : 'viewer'),
   )
 
+const options = [
+  { method: 'ai_video', priceInr: 450, title: 'AI video with Runway', text: '3 clips of 10 seconds joined.' },
+  { method: 'canva', priceInr: 30, title: 'From your own photos with Canva', text: 'A moving slideshow.' },
+  {
+    method: 'film',
+    priceInr: null,
+    title: 'Film it yourself',
+    text: 'Free. This scene table is your shot list.',
+  },
+]
+const estimate = (over: Record<string, unknown> = {}) => ({
+  id: '00000000-0000-4000-8000-000000000e01',
+  ideaId: ID1,
+  method: 'ai_video',
+  tool: 'runway',
+  title: 'AI video with Runway: Gift box reel',
+  detail: 'x',
+  amountInrMicros: '450000000',
+  state: 'waiting',
+  createdAt: WHEN,
+  decidedAt: null,
+  ...over,
+})
+
 describe('Ideas and scripts', () => {
   it('shows the ask form with this month’s allowance and the four kinds', async () => {
     dom.replies.push({ status: 200, body: list() })
@@ -91,7 +115,12 @@ describe('Ideas and scripts', () => {
     dom.replies.push({ status: 200, body: list([item(ID1, { state: 'working' })]) })
     dom.replies.push({
       status: 200,
-      body: { ...item(ID1, { state: 'working', place: 'facebook_video', seconds: 15 }), result: null },
+      body: {
+        ...item(ID1, { state: 'working', place: 'facebook_video', seconds: 15 }),
+        result: null,
+        make: [],
+        estimate: null,
+      },
     })
     await dom.submit('Research and write')
     expect(dom.writes()).toEqual([
@@ -119,7 +148,12 @@ describe('Ideas and scripts', () => {
     dom.replies.push({ status: 200, body: list() })
     dom.replies.push({
       status: 200,
-      body: { ...item(ID1, { kind: 'ideas', place: null, seconds: null, state: 'working' }), result: null },
+      body: {
+        ...item(ID1, { kind: 'ideas', place: null, seconds: null, state: 'working' }),
+        result: null,
+        make: [],
+        estimate: null,
+      },
     })
     await dom.submit('Research and write')
     expect(dom.writes()[0]?.body).toEqual({
@@ -157,7 +191,7 @@ describe('Ideas and scripts', () => {
 
   it('reads a script: research, the scene table, the caption and the check line', async () => {
     dom.replies.push({ status: 200, body: list([item(ID1)]) })
-    dom.replies.push({ status: 200, body: { ...item(ID1), result: script } })
+    dom.replies.push({ status: 200, body: { ...item(ID1), result: script, make: [], estimate: null } })
     await mount(true, ID1)
     const text = dom.text()
     expect(text).toContain('Gift box reel')
@@ -187,7 +221,12 @@ describe('Ideas and scripts', () => {
     dom.replies.push({ status: 200, body: list([item(ID1, { kind: 'ideas', place: null, seconds: null })]) })
     dom.replies.push({
       status: 200,
-      body: { ...item(ID1, { kind: 'ideas', place: null, seconds: null }), result: ideas },
+      body: {
+        ...item(ID1, { kind: 'ideas', place: null, seconds: null }),
+        result: ideas,
+        make: [],
+        estimate: null,
+      },
     })
     await mount(true, ID1)
     expect(dom.text()).toContain('Gift box unboxing')
@@ -207,6 +246,8 @@ describe('Ideas and scripts', () => {
       body: {
         ...item(ID2, { state: 'failed', failure: 'Something went wrong while writing this. Ask again.' }),
         result: null,
+        make: [],
+        estimate: null,
       },
     })
     await mount(true, ID2)
@@ -219,10 +260,13 @@ describe('Ideas and scripts', () => {
 
   it('saves a ready script, then takes it off the list', async () => {
     dom.replies.push({ status: 200, body: list([item(ID1)]) })
-    dom.replies.push({ status: 200, body: { ...item(ID1), result: script } })
+    dom.replies.push({ status: 200, body: { ...item(ID1), result: script, make: [], estimate: null } })
     await mount(true, ID1)
     dom.replies.push({ status: 200, body: { saved: true } })
-    dom.replies.push({ status: 200, body: { ...item(ID1, { saved: true }), result: script } })
+    dom.replies.push({
+      status: 200,
+      body: { ...item(ID1, { saved: true }), result: script, make: [], estimate: null },
+    })
     dom.replies.push({ status: 200, body: list([item(ID1, { saved: true })]) })
     await dom.click('Save for later')
     expect(dom.writes()).toEqual([expect.objectContaining({ method: 'PUT', body: { saved: true } })])
@@ -231,7 +275,7 @@ describe('Ideas and scripts', () => {
 
   it('"Write another version" puts the same ask back in the form', async () => {
     dom.replies.push({ status: 200, body: list([item(ID1)]) })
-    dom.replies.push({ status: 200, body: { ...item(ID1), result: script } })
+    dom.replies.push({ status: 200, body: { ...item(ID1), result: script, make: [], estimate: null } })
     await mount(true, ID1)
     await dom.click('Write another version')
     expect((dom.field('idea-brief') as HTMLTextAreaElement).value).toBe('A Sankranti offer on our gift box')
@@ -248,7 +292,7 @@ describe('Ideas and scripts', () => {
 
   it('lets a viewer read, with no form and no buttons that write', async () => {
     dom.replies.push({ status: 200, body: list([item(ID1)]) })
-    dom.replies.push({ status: 200, body: { ...item(ID1), result: script } })
+    dom.replies.push({ status: 200, body: { ...item(ID1), result: script, make: [], estimate: null } })
     await mount(false, ID1)
     expect(dom.text()).toContain('Only the owner and brand admins can ask.')
     expect(dom.field('idea-brief')).toBeNull()
@@ -279,5 +323,52 @@ describe('Ideas and scripts', () => {
     expect(text).toContain('Working')
     expect(text).toContain('Scripts from your agents')
     expect(text).toContain('they will appear here')
+  })
+
+  it('shows how to make a script with each price, and sends the price to Approvals', async () => {
+    dom.replies.push({ status: 200, body: list([item(ID1)]) })
+    dom.replies.push({ status: 200, body: { ...item(ID1), result: script, make: options, estimate: null } })
+    await mount(true, ID1)
+    const text = dom.text()
+    expect(text).toContain('How to make it')
+    expect(text).toContain('About ₹450')
+    expect(text).toContain('About ₹30')
+    expect(text).toContain('Free')
+    expect(text).toContain(
+      'Make it sends the price to Approvals. Nothing is spent until a person approves it there.',
+    )
+    expect(dom.buttons('Make it: see the price')).toHaveLength(2)
+    dom.replies.push({ status: 201, body: { estimateId: '00000000-0000-4000-8000-000000000e01' } })
+    dom.replies.push({
+      status: 200,
+      body: { ...item(ID1), result: script, make: options, estimate: estimate() },
+    })
+    await dom.click('Make it: see the price')
+    expect(dom.writes().at(-1)).toMatchObject({ method: 'POST', body: { method: 'ai_video' } })
+    expect(dom.writes().at(-1)?.url).toContain(`/ideas/${ID1}/make`)
+    expect(dom.text()).toContain('The price, ₹450, is waiting for a yes in Approvals.')
+    expect(dom.buttons('Make it: see the price').every((b) => (b as HTMLButtonElement).disabled)).toBe(true)
+  })
+
+  it('says where an approved price stands and that nothing is charged before it is made', async () => {
+    dom.replies.push({ status: 200, body: list([item(ID1)]) })
+    dom.replies.push({
+      status: 200,
+      body: { ...item(ID1), result: script, make: options, estimate: estimate({ state: 'approved' }) },
+    })
+    await mount(true, ID1)
+    expect(dom.text()).toContain(
+      'Approved at ₹450. It is charged to your AI credit when it is made, not before.',
+    )
+  })
+
+  it('"Edit the script" puts the words back in the form with a place to say what changes', async () => {
+    dom.replies.push({ status: 200, body: list([item(ID1)]) })
+    dom.replies.push({ status: 200, body: { ...item(ID1), result: script, make: options, estimate: null } })
+    await mount(true, ID1)
+    await dom.click('Edit the script')
+    expect((dom.field('idea-brief') as HTMLTextAreaElement).value).toBe(
+      'A Sankranti offer on our gift box Change: ',
+    )
   })
 })

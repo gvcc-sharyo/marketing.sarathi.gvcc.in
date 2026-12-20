@@ -72,6 +72,43 @@ const mount = async (
   )
 }
 
+const EST_ID = 'c0000000-0000-4000-8000-0000000000e1'
+const MOVE_ID = 'c0000000-0000-4000-8000-0000000000f1'
+const estimateOf = (state: string) => ({
+  id: EST_ID,
+  ideaId: null,
+  method: 'ai_video',
+  tool: 'runway',
+  title: 'AI video with Runway: Gift box reel',
+  detail: 'Three clips of 10 seconds joined.',
+  amountInrMicros: '450000000',
+  state,
+  createdAt: T,
+  decidedAt: state === 'waiting' ? null : T,
+})
+const moveOf = (state: string) => ({
+  id: MOVE_ID,
+  fromPlatform: 'meta',
+  toPlatform: 'linkedin',
+  amountInr: 1000,
+  reason: 'LinkedIn brought more visits for each rupee.',
+  state,
+  createdAt: T,
+  decidedAt: state === 'waiting' ? null : T,
+})
+// A business admin: the post lists are asked first, then the money section's two.
+const mountAdmin = async (body: unknown, estimates: unknown[], moves: unknown[]) => {
+  dom.replies.push({ status: 200, body })
+  dom.replies.push({ status: 200, body: { items: [] } })
+  dom.replies.push({ status: 200, body: { items: [] } })
+  dom.replies.push({
+    status: 200,
+    body: { credit: { limitInr: 10000, leftInrMicros: '9000000000' }, items: estimates },
+  })
+  dom.replies.push({ status: 200, body: { items: moves } })
+  await dom.mount(<ApprovalsScreen brandId={brandId} canApprove mayDecideMoney />, sessionAs('brand_admin'))
+}
+
 const checkboxes = () => [...dom.host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
 
 describe('Approvals', () => {
@@ -205,17 +242,51 @@ describe('Approvals', () => {
     expect(dom.text()).not.toContain('Select posts to approve')
   })
 
-  it('shows Decisions about money with its own empty line', async () => {
+  it('shows Decisions about money, and tells a person who may not decide it who can', async () => {
     await mount(today([card(1)]))
     expect(dom.text()).toContain('Decisions about money')
     expect(dom.text()).toContain('These spend money, so each one needs its own yes.')
-    expect(dom.text()).toContain('No money decisions are waiting.')
+    expect(dom.text()).toContain('Only a business admin decides about money.')
   })
 
   it('says what will appear when nothing waits', async () => {
-    await mount(today([]))
+    await mountAdmin(today([]), [], [])
     expect(dom.text()).toContain('Nothing is waiting for approval')
     expect(dom.text()).toContain('No money decisions are waiting.')
+  })
+
+  it('lists a price and a move of ad cap, and sends each yes or not now on its own', async () => {
+    await mountAdmin(today([]), [estimateOf('waiting')], [moveOf('waiting')])
+    const text = dom.text()
+    expect(text).toContain('AI video with Runway: Gift box reel')
+    expect(text).toContain(
+      'From your AI credit (₹9,000 left this month). It is charged when it is made, not before.',
+    )
+    expect(text).toContain('Move ₹1,000 of ad cap from Meta to LinkedIn')
+    expect(dom.buttons('Approve ₹450')).toHaveLength(1)
+    expect(dom.buttons('Approve the change')).toHaveLength(1)
+    dom.replies.push({ status: 200, body: estimateOf('approved') })
+    dom.replies.push({ status: 200, body: { credit: null, items: [estimateOf('approved')] } })
+    dom.replies.push({ status: 200, body: { items: [moveOf('waiting')] } })
+    await dom.click('Approve ₹450')
+    expect(dom.writes().at(-1)?.url).toContain(`/estimates/${EST_ID}/approve`)
+    expect(dom.text()).toContain('Approved. Nothing is charged until it is made.')
+    dom.replies.push({ status: 200, body: moveOf('declined') })
+    dom.replies.push({ status: 200, body: { credit: null, items: [estimateOf('approved')] } })
+    dom.replies.push({ status: 200, body: { items: [moveOf('declined')] } })
+    await dom.click('Not now')
+    expect(dom.writes().at(-1)?.url).toContain(`/cap-suggestions/${MOVE_ID}/decline`)
+    expect(dom.text()).toContain('Not now. Nothing changed.')
+  })
+
+  it('shows the plain words when a yes is refused', async () => {
+    await mountAdmin(today([]), [estimateOf('waiting')], [])
+    dom.replies.push({
+      status: 409,
+      body: { error: { code: 'over_limit', message: 'This ₹450 is above what is left of your AI limit.' } },
+    })
+    await dom.click('Approve ₹450')
+    expect(dom.text()).toContain('This ₹450 is above what is left of your AI limit.')
   })
 
   it('gives a viewer no boxes and no Approve button, and only reads what waits', async () => {

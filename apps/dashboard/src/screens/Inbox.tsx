@@ -7,15 +7,13 @@ import { contentListReply, todayReply, type contentListItem, type todayCard } fr
 import { useLoad } from '../api/use-load'
 import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
+import { MoneyDecisions } from './MoneyDecisions'
 import {
   AFTER_COMMENT,
   EMPTY_TEXT,
   EMPTY_TITLE,
   FINISHED_NOTE,
   INTRO,
-  MONEY_EMPTY,
-  MONEY_SUB,
-  MONEY_TITLE,
   NEEDS_SUB,
   NEEDS_TITLE,
   PASSED,
@@ -231,7 +229,15 @@ function OtherItems({ brandId, items, now }: { brandId: string; items: Other[]; 
   )
 }
 
-export function ApprovalsScreen({ brandId, canApprove }: { brandId: string; canApprove: boolean }) {
+export function ApprovalsScreen({
+  brandId,
+  canApprove,
+  mayDecideMoney = false,
+}: {
+  brandId: string
+  canApprove: boolean
+  mayDecideMoney?: boolean
+}) {
   // The post cards are for those who may approve; a person who may only read has none (and the platform would refuse).
   const loaded = useLoad(
     () => (canApprove ? api(todayReply, 'GET', `/brands/${brandId}/content/today`) : Promise.resolve(null)),
@@ -450,15 +456,7 @@ export function ApprovalsScreen({ brandId, canApprove }: { brandId: string; canA
           </Empty>
         ) : null}
 
-        <section className="stack" aria-labelledby="h-ap-money">
-          <div>
-            <h2 id="h-ap-money" className="subhead">
-              {MONEY_TITLE}
-            </h2>
-            <p className="muted small">{MONEY_SUB}</p>
-          </div>
-          <p className="sub">{MONEY_EMPTY}</p>
-        </section>
+        <MoneyDecisions brandId={brandId} mayDecide={mayDecideMoney} />
       </div>
     </main>
   )

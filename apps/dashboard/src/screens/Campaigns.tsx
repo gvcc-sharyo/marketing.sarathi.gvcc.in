@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { accountsReply, servicePauseReply, servicesReply, spendingReply } from '../api/schemas'
 import { roleIn } from '../api/session'
 import { useLoad } from '../api/use-load'
+import { MoveSuggestions } from './MoveSuggestions'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
 import {
@@ -104,6 +105,7 @@ export function Campaigns({ brandId }: { brandId: string }) {
           </Link>
         </div>
       </div>
+      {mayControl ? <MoveSuggestions brandId={brandId} onChanged={() => void loaded.refresh()} /> : null}
       {accounts.platforms.length === 0 ? (
         <div className="callout top-gap-l">
           You have no campaigns yet. <Link href={`/b/${brandId}/order`}>Order a service</Link> to add one.
@@ -137,6 +139,11 @@ export function Campaigns({ brandId }: { brandId: string }) {
                       <td>
                         <b>{shortOf(p.platform)}</b>
                         <div className="small sub">{SUBS[p.platform] ?? nameOf(p.platform)}</div>
+                        {p.paid && mayControl ? (
+                          <div className="small">
+                            <Link href={`/b/${brandId}/campaigns/${p.platform}`}>Ad details</Link>
+                          </div>
+                        ) : null}
                       </td>
                       <td>
                         {[p.organic ? 'Posts' : null, p.paid ? 'ads' : null]

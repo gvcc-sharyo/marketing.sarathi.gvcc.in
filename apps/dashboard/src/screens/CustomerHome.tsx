@@ -80,8 +80,8 @@ export function CustomerHome({ brandId }: { brandId: string }) {
         <div>
           <h1>Home</h1>
           <p>
-            {greeting}, {firstName(session.user.name)}. Here is what needs you, what the agents are doing, and what AI
-            content and ads have cost so far.
+            {greeting}, {firstName(session.user.name)}. Here is what needs you, what the agents are doing, and
+            what AI content and ads have cost so far.
           </p>
         </div>
         {roleIn(session, brandId) === 'brand_admin' ? (
@@ -117,14 +117,31 @@ export function CustomerHome({ brandId }: { brandId: string }) {
             {loaded.data.home.waiting ? (
               <div className="panel pad">
                 <div className="small sub">Waiting for you</div>
-                <div style={{ fontSize: 26, fontWeight: 700 }}>{loaded.data.home.waiting.awaitingApproval}</div>
+                <div style={{ fontSize: 26, fontWeight: 700 }}>
+                  {loaded.data.home.waiting.awaitingApproval +
+                    (loaded.data.home.customer?.decisions.length ?? 0)}
+                </div>
                 <div className="small sub">
-                  {loaded.data.home.waiting.awaitingApproval > 0
-                    ? `${plural(loaded.data.home.waiting.awaitingApproval, 'post', 'posts')}${
-                        channelBreakdown(loaded.data.home.customer?.waitingByChannel ?? [])
-                          ? ` (${channelBreakdown(loaded.data.home.customer?.waitingByChannel ?? [])})`
-                          : ''
-                      }. `
+                  {loaded.data.home.waiting.awaitingApproval > 0 ||
+                  (loaded.data.home.customer?.decisions.length ?? 0) > 0
+                    ? `${[
+                        loaded.data.home.waiting.awaitingApproval > 0
+                          ? `${plural(loaded.data.home.waiting.awaitingApproval, 'post', 'posts')}${
+                              channelBreakdown(loaded.data.home.customer?.waitingByChannel ?? [])
+                                ? ` (${channelBreakdown(loaded.data.home.customer?.waitingByChannel ?? [])})`
+                                : ''
+                            }`
+                          : null,
+                        (loaded.data.home.customer?.decisions.length ?? 0) > 0
+                          ? plural(
+                              loaded.data.home.customer?.decisions.length ?? 0,
+                              'money decision',
+                              'money decisions',
+                            )
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' and ')}. `
                     : 'Nothing is waiting. '}
                   <Link href={`/b/${brandId}/inbox`}>Open Approvals</Link>
                 </div>
@@ -146,6 +163,8 @@ export function CustomerHome({ brandId }: { brandId: string }) {
             posts={loaded.data.home.waiting?.awaitingApproval ?? 0}
             notConnected={loaded.data.home.customer?.notConnected ?? []}
             byChannel={loaded.data.home.customer?.waitingByChannel ?? []}
+            decisions={loaded.data.home.customer?.decisions ?? []}
+            newIdeas={loaded.data.home.customer?.newIdeas ?? 0}
           />
 
           <section className="sec" aria-labelledby="h-services">
@@ -177,21 +196,30 @@ export function CustomerHome({ brandId }: { brandId: string }) {
   )
 }
 
-// What needs the customer, one row each: posts to approve, accounts to connect. Money decisions (an estimate, an ad)
-// join the list when those exist.
+// What needs the customer, one row each: posts to approve, money decisions (the price of making something, a move of
+// ad cap), ideas the agents wrote, accounts to connect.
 function NeedsYou(props: {
   brandId: string
   posts: number
   notConnected: string[]
   byChannel: Array<{ channel: string; posts: number }>
+  decisions: CustomerPart['decisions']
+  newIdeas: number
 }) {
-  if (props.posts === 0 && props.notConnected.length === 0) {
+  if (
+    props.posts === 0 &&
+    props.notConnected.length === 0 &&
+    props.decisions.length === 0 &&
+    props.newIdeas === 0
+  ) {
     return (
       <section className="sec" aria-labelledby="h-needs">
         <div className="sec-head">
           <h2 id="h-needs">Needs you</h2>
         </div>
-        <Empty title="Nothing needs you right now.">New posts and decisions appear here as soon as they are ready.</Empty>
+        <Empty title="Nothing needs you right now.">
+          New posts and decisions appear here as soon as they are ready.
+        </Empty>
       </section>
     )
   }
@@ -210,12 +238,52 @@ function NeedsYou(props: {
                 <div>
                   <b>{plural(props.posts, 'post is', 'posts are')} waiting for your approval</b>
                   <div className="small sub">
-                    {channelBreakdown(props.byChannel) ? `${channelBreakdown(props.byChannel)}. ` : ''}You see each one
-                    before it goes out.
+                    {channelBreakdown(props.byChannel) ? `${channelBreakdown(props.byChannel)}. ` : ''}You see
+                    each one before it goes out.
                   </div>
                 </div>
-                <Link className="btn sm primary" style={{ marginLeft: 'auto' }} href={`/b/${props.brandId}/inbox`}>
+                <Link
+                  className="btn sm primary"
+                  style={{ marginLeft: 'auto' }}
+                  href={`/b/${props.brandId}/inbox`}
+                >
                   Review
+                </Link>
+              </div>
+            </li>
+          ) : null}
+          {props.decisions.map((d) => (
+            <li key={d.id}>
+              <div className="row" style={{ width: '100%', gap: 12 }}>
+                <span className="tag warn plain">Decide</span>
+                <div>
+                  <b>{d.title}</b>
+                  <div className="small sub">
+                    {formatRupees(d.amountInrMicros)}. {d.detail}
+                  </div>
+                </div>
+                <Link
+                  className="btn sm primary"
+                  style={{ marginLeft: 'auto' }}
+                  href={`/b/${props.brandId}/inbox`}
+                >
+                  Decide
+                </Link>
+              </div>
+            </li>
+          ))}
+          {props.newIdeas > 0 ? (
+            <li>
+              <div className="row" style={{ width: '100%', gap: 12 }}>
+                <span className="tag info plain">Read</span>
+                <div>
+                  <b>{plural(props.newIdeas, 'set of ideas', 'sets of ideas')} from your agents to read</b>
+                  <div className="small sub">
+                    Written for you this week. Nothing is made until you say so.
+                  </div>
+                </div>
+                <Link className="btn sm" style={{ marginLeft: 'auto' }} href={`/b/${props.brandId}/ideas`}>
+                  Read
                 </Link>
               </div>
             </li>
@@ -261,9 +329,15 @@ function liveLine(service: ServiceItem, customer: CustomerPart | null, toConnect
     return { text: `${service.plain} It starts working once your questionnaire is done.`, waiting: false }
   if (platform) {
     const parts = [
-      platform.posts.waiting > 0 ? `${plural(platform.posts.waiting, 'post is', 'posts are')} waiting for you` : null,
-      platform.posts.writing > 0 ? `${plural(platform.posts.writing, 'post is', 'posts are')} being written` : null,
-      platform.posts.approved > 0 ? `${plural(platform.posts.approved, 'post is', 'posts are')} approved` : null,
+      platform.posts.waiting > 0
+        ? `${plural(platform.posts.waiting, 'post is', 'posts are')} waiting for you`
+        : null,
+      platform.posts.writing > 0
+        ? `${plural(platform.posts.writing, 'post is', 'posts are')} being written`
+        : null,
+      platform.posts.approved > 0
+        ? `${plural(platform.posts.approved, 'post is', 'posts are')} approved`
+        : null,
     ].filter((x): x is string => x !== null)
     const text = parts.length > 0 ? `${parts.join(', ')}.` : 'No posts planned yet this week.'
     return { text: text.charAt(0).toUpperCase() + text.slice(1), waiting: platform.posts.waiting > 0 }
@@ -274,7 +348,10 @@ function liveLine(service: ServiceItem, customer: CustomerPart | null, toConnect
     if (r.state === 'making') return { text: 'Your website report is being made.', waiting: false }
     if (r.state === 'failed') return { text: 'The last website report could not finish.', waiting: false }
     return {
-      text: r.findings === null ? 'Your website report is ready.' : `Website report ready: ${plural(r.findings, 'finding', 'findings')}.`,
+      text:
+        r.findings === null
+          ? 'Your website report is ready.'
+          : `Website report ready: ${plural(r.findings, 'finding', 'findings')}.`,
       waiting: false,
     }
   }
@@ -354,17 +431,26 @@ function ServiceCard(props: {
               role="img"
               aria-label={`${formatRupees(platform.ads.usedInrMicros)} of ${formatRupees(`${BigInt(platform.ads.capInr) * 1_000_000n}`)}`}
             >
-              <i style={{ width: `${platform.ads.capInr > 0 ? Math.min(100, Number((BigInt(platform.ads.usedInrMicros) * 100n) / (BigInt(platform.ads.capInr) * 1_000_000n))) : 0}%` }} />
+              <i
+                style={{
+                  width: `${platform.ads.capInr > 0 ? Math.min(100, Number((BigInt(platform.ads.usedInrMicros) * 100n) / (BigInt(platform.ads.capInr) * 1_000_000n))) : 0}%`,
+                }}
+              />
             </div>
           </>
         ) : null}
       </div>
       {asking ? (
         <div className="proposal">
-          <b>Pause {service.name}?</b> No new work is started for it. What you have already paid for stays as it is,
-          and you can start it again any time.
+          <b>Pause {service.name}?</b> No new work is started for it. What you have already paid for stays as
+          it is, and you can start it again any time.
           <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
-            <button className="btn sm primary" type="button" disabled={busy} onClick={() => void change('pause')}>
+            <button
+              className="btn sm primary"
+              type="button"
+              disabled={busy}
+              onClick={() => void change('pause')}
+            >
               Pause {service.name}
             </button>
             <button className="btn sm" type="button" disabled={busy} onClick={() => setAsking(false)}>
@@ -384,7 +470,12 @@ function ServiceCard(props: {
             </Link>
           )}
           {pausable && service.paused ? (
-            <button className="btn sm primary" type="button" disabled={busy} onClick={() => void change('resume')}>
+            <button
+              className="btn sm primary"
+              type="button"
+              disabled={busy}
+              onClick={() => void change('resume')}
+            >
               Start again
             </button>
           ) : null}

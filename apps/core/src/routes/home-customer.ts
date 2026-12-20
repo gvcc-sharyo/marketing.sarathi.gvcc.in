@@ -22,11 +22,71 @@ export interface CustomerHome {
   }>
   // The latest website report, which is what the search services (SEO, GEO, AEO) work from.
   report: { state: 'making' | 'ready' | 'failed'; findings: number | null; at: string } | null
+  // Money decisions waiting for a yes (only for a person who may approve budgets; empty for everyone else): the price
+  // of making something, or a suggestion to move ad cap.
+  decisions: Array<{
+    kind: 'estimate' | 'cap'
+    id: string
+    title: string
+    detail: string
+    amountInrMicros: string
+  }>
+  // Ideas the agents wrote on their own that nobody has opened yet.
+  newIdeas: number
 }
 
-export async function customerHome(client: PoolClient, brandId: string, now: Date): Promise<CustomerHome> {
+const PLATFORM_NAME: Record<string, string> = { meta: 'Meta', google: 'Google', linkedin: 'LinkedIn', x: 'X' }
+
+export async function customerHome(
+  client: PoolClient,
+  brandId: string,
+  now: Date,
+  seesMoney: boolean,
+): Promise<CustomerHome> {
   const selection = await boughtSelection(client, brandId)
-  const noPlatforms = { waitingByChannel: [], platforms: [], report: null }
+  const newIdeas = (
+    await client.query<{ n: number }>(
+      `select count(*)::int as n from app.idea
+        where brand_id = $1 and source = 'weekly' and state = 'ready' and seen_at is null`,
+      [brandId],
+    )
+  ).rows[0]!.n
+  const decisions: CustomerHome['decisions'] = []
+  if (seesMoney) {
+    const estimates = await client.query<{ id: string; title: string; detail: string; amount: string }>(
+      `select id, title, detail, amount_inr_micros::text as amount from app.estimate
+        where brand_id = $1 and state = 'waiting' order by created_at`,
+      [brandId],
+    )
+    for (const e of estimates.rows)
+      decisions.push({
+        kind: 'estimate',
+        id: e.id,
+        title: e.title,
+        detail: e.detail,
+        amountInrMicros: e.amount,
+      })
+    const moves = await client.query<{
+      id: string
+      from_platform: string
+      to_platform: string
+      amount_inr: number
+      reason: string
+    }>(
+      `select id, from_platform, to_platform, amount_inr, reason from app.cap_suggestion
+        where brand_id = $1 and state = 'waiting' order by created_at`,
+      [brandId],
+    )
+    for (const m of moves.rows)
+      decisions.push({
+        kind: 'cap',
+        id: m.id,
+        title: `Move ₹${m.amount_inr.toLocaleString('en-IN')} of ad cap from ${PLATFORM_NAME[m.from_platform] ?? m.from_platform} to ${PLATFORM_NAME[m.to_platform] ?? m.to_platform}`,
+        detail: m.reason,
+        amountInrMicros: String(BigInt(m.amount_inr) * 1_000_000n),
+      })
+  }
+  const noPlatforms = { waitingByChannel: [], platforms: [], report: null, decisions, newIdeas }
   if (!selection) return { limit: null, notConnected: [], ...noPlatforms }
   const caps = await client.query<{ platform: string; monthly_cap_inr: number }>(
     'select platform, monthly_cap_inr from app.ad_cap where brand_id = $1',
@@ -91,7 +151,10 @@ export async function customerHome(client: PoolClient, brandId: string, now: Dat
           at: latest.at.toISOString(),
         }
       : null,
-    limit: total > 0 ? { limitInr: total, usedInrMicros: (used.aiInrMicros + adsTotal(used)).toString() } : null,
+    limit:
+      total > 0 ? { limitInr: total, usedInrMicros: (used.aiInrMicros + adsTotal(used)).toString() } : null,
     notConnected: selection.platforms.filter((p) => !linked.has(p.key)).map((p) => p.key),
+    decisions,
+    newIdeas,
   }
 }

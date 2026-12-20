@@ -247,6 +247,40 @@ describe('the Content library, driven', () => {
     },
   )
 
+  it('lists what was approved under Made with AI and what waits under Estimates, with their prices', async () => {
+    const row = (id: string, state: string, title: string) => ({
+      id,
+      ideaId: null,
+      method: 'ai_video',
+      tool: 'runway',
+      title,
+      detail: 'Three clips.',
+      amountInrMicros: '450000000',
+      state,
+      createdAt: '2026-12-20T09:00:00.000Z',
+      decidedAt: state === 'waiting' ? null : '2026-12-20T10:00:00.000Z',
+    })
+    dom.replies.push({ status: 200, body: library([file()]) })
+    dom.replies.push({
+      status: 200,
+      body: {
+        credit: { limitInr: 10000, leftInrMicros: '9000000000' },
+        items: [
+          row('00000000-0000-4000-8000-0000000000a1', 'waiting', 'Waiting reel'),
+          row('00000000-0000-4000-8000-0000000000a2', 'approved', 'Approved reel'),
+        ],
+      },
+    })
+    await dom.mount(<ContentScreen brandId={brandId} />, sessionAs('owner'))
+    await dom.click('Made with AI (1)')
+    expect(dom.text()).toContain('Approved reel')
+    expect(dom.text()).toContain('₹450')
+    expect(dom.text()).toContain('Approved, to be made')
+    await dom.click('Estimates (1)')
+    expect(dom.text()).toContain('Waiting reel')
+    expect(dom.text()).toContain('Waiting for your yes')
+  })
+
   it('lets a brand admin add files', async () => {
     await open(library([]), 'brand_admin')
     expect(dom.button('Choose files')).toBeTruthy()
@@ -262,7 +296,11 @@ describe('the Content library, driven', () => {
   })
 
   it('says it could not load, and loads again on retry', async () => {
-    dom.replies.push(refusal(500, 'internal_error', 'x'), { status: 200, body: library([]) })
+    dom.replies.push(
+      refusal(500, 'internal_error', 'x'),
+      { status: 200, body: { credit: null, items: [] } },
+      { status: 200, body: library([]) },
+    )
     await dom.mount(<ContentScreen brandId={brandId} />, sessionAs('owner'))
     expect(dom.text()).toContain('Could not load your files.')
     await dom.click('Try again')

@@ -1,9 +1,17 @@
 'use client'
+import Link from 'next/link'
 import { useRef, useState } from 'react'
 import type { z } from 'zod'
 import { api, apiBytes } from '../api/client'
 import { roleIn } from '../api/session'
-import { contentFileReply, contentFilesReply, okReply } from '../api/schemas'
+import {
+  contentFileReply,
+  contentFilesReply,
+  estimatesReply,
+  okReply,
+  type EstimateRow,
+} from '../api/schemas'
+import { formatRupees } from './customer-words'
 import { useLoad } from '../api/use-load'
 import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
@@ -334,11 +342,71 @@ function AddFiles(props: { brandId: string; limits: Limits; onAdded: () => Promi
 }
 
 // The brand's own files, and what the AI tools make for it. The AI tabs say honestly that nothing has been made yet.
+// The prices behind "Made with AI" and "Estimates": what each is, what it costs and where it stands. An approved one is
+// charged when it is made; nothing here has been made yet.
+function EstimateTable({ brandId, items }: { brandId: string; items: EstimateRow[] }) {
+  return (
+    <div className="panel">
+      <div className="scroll-x">
+        <table className="t">
+          <thead>
+            <tr>
+              <th>What</th>
+              <th className="num">Price</th>
+              <th>Where it stands</th>
+              <th>Asked</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((e) => (
+              <tr key={e.id}>
+                <td>
+                  <b>{e.title}</b>
+                  <div className="small sub">{e.detail}</div>
+                </td>
+                <td className="num">{formatRupees(e.amountInrMicros)}</td>
+                <td>
+                  {e.state === 'waiting' ? (
+                    <Link href={`/b/${brandId}/inbox`}>Waiting for your yes</Link>
+                  ) : e.state === 'approved' ? (
+                    'Approved, to be made'
+                  ) : (
+                    'Not now'
+                  )}
+                </td>
+                <td>
+                  {new Date(e.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 export function ContentScreen({ brandId }: { brandId: string }) {
   const { session } = useShell()
   const role = roleIn(session, brandId)
   const canAdd = role === 'owner' || role === 'brand_admin'
   const loaded = useLoad(() => api(contentFilesReply, 'GET', `/brands/${brandId}/content-files`), brandId)
+  // The prices put to the customer for making things: shown to a person who may see money.
+  const estimates = useLoad(
+    async () =>
+      role === 'owner' || role === 'brand_admin'
+        ? api(estimatesReply, 'GET', `/brands/${brandId}/estimates`).catch(() => null)
+        : null,
+    `estimates-${brandId}-${role}`,
+  )
+  const madeList =
+    estimates.state === 'ready' && estimates.data
+      ? estimates.data.items.filter((e) => e.state === 'approved')
+      : []
+  const priceList =
+    estimates.state === 'ready' && estimates.data
+      ? estimates.data.items.filter((e) => e.state !== 'approved')
+      : []
   const [tab, setTab] = useState<Tab>('uploads')
   const [showAll, setShowAll] = useState(false)
   const [confirming, setConfirming] = useState<string | null>(null)
@@ -364,8 +432,8 @@ export function ContentScreen({ brandId }: { brandId: string }) {
 
   const tabs: Array<{ id: Tab; label: string; count: number | null }> = [
     { id: 'uploads', label: TAB_UPLOADS, count: loaded.state === 'ready' ? loaded.data.files.length : null },
-    { id: 'ai', label: TAB_AI, count: 0 },
-    { id: 'estimates', label: TAB_ESTIMATES, count: 0 },
+    { id: 'ai', label: TAB_AI, count: madeList.length },
+    { id: 'estimates', label: TAB_ESTIMATES, count: priceList.filter((e) => e.state === 'waiting').length },
   ]
 
   return (
@@ -393,8 +461,20 @@ export function ContentScreen({ brandId }: { brandId: string }) {
         ))}
       </div>
       <div id="content-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === 'ai' ? <Empty title={AI_EMPTY_TITLE}>{AI_EMPTY_TEXT}</Empty> : null}
-        {tab === 'estimates' ? <Empty title={ESTIMATES_EMPTY_TITLE}>{ESTIMATES_EMPTY_TEXT}</Empty> : null}
+        {tab === 'ai' ? (
+          madeList.length === 0 ? (
+            <Empty title={AI_EMPTY_TITLE}>{AI_EMPTY_TEXT}</Empty>
+          ) : (
+            <EstimateTable brandId={brandId} items={madeList} />
+          )
+        ) : null}
+        {tab === 'estimates' ? (
+          priceList.length === 0 ? (
+            <Empty title={ESTIMATES_EMPTY_TITLE}>{ESTIMATES_EMPTY_TEXT}</Empty>
+          ) : (
+            <EstimateTable brandId={brandId} items={priceList} />
+          )
+        ) : null}
         {tab === 'uploads' ? (
           <>
             {done ? (
