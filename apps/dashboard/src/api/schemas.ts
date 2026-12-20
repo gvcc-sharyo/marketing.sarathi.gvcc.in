@@ -1045,6 +1045,27 @@ export const photoReply = z.looseObject({ photo: photoView })
 export const imageHostReply = z.looseObject({ imageHost: z.string().nullable() })
 export const photoImportReply = z.looseObject({ import: photoImportView })
 export const okReply = z.looseObject({ ok: z.literal(true) })
+
+// --- the Content library -------------------------------------------------------------------------------
+
+export const contentFileView = z.looseObject({
+  // A picture is named by its photo id, a video by its hash.
+  id: z.string(),
+  kind: z.enum(['picture', 'video']),
+  title: z.string(),
+  mime: z.string(),
+  sizeBytes: z.number(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+  usedIn: z.number().int().min(0),
+  rightsConfirmed: z.boolean(),
+  addedAt: iso,
+})
+export const contentFilesReply = z.looseObject({
+  files: z.array(contentFileView),
+  limits: z.looseObject({ pictureMaxBytes: z.number(), videoMaxBytes: z.number(), videosMax: z.number() }),
+})
+export const contentFileReply = z.looseObject({ file: contentFileView })
 export const servicePauseReply = z.strictObject({ state: z.enum(['working', 'paused']), changed: z.boolean() })
 
 // --- website reports ------------------------------------------------------------------------------------

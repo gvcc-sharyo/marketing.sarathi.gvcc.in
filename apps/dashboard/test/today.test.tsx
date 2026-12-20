@@ -136,7 +136,7 @@ describe('the Today block: cards', () => {
       ]),
     )
     const link = [...dom.host.querySelectorAll('a')].find((a) => a.textContent === 'Open the plan')
-    expect(link?.getAttribute('href')).toBe(`/b/${brandId}/content`)
+    expect(link?.getAttribute('href')).toBe(`/b/${brandId}/calendar`)
     expect(dom.host.querySelector('img')).toBeNull()
   })
 
@@ -335,15 +335,15 @@ describe('the Today block: when nothing waits', () => {
   it('says nothing is planned, and gives the owner the button', async () => {
     await mountToday(today([], { plannedThisWeek: false }), 'owner')
     expect(dom.text()).toContain(
-      'Nothing is planned for the coming week. Press Plan the week, or switch on planning by itself.',
+      'Nothing is planned for the coming week. Press Plan next week, or switch on planning by itself.',
     )
-    expect(dom.button('Plan the week')).toBeTruthy()
+    expect(dom.button('Plan next week')).toBeTruthy()
   })
 
   it('gives someone who is not the owner the sentence without the button', async () => {
     await mountToday(today([], { plannedThisWeek: false }))
     expect(dom.text()).toContain('Nothing is planned for the coming week.')
-    expect(dom.buttons('Plan the week')).toHaveLength(0)
+    expect(dom.buttons('Plan next week')).toHaveLength(0)
   })
 
   it('says new posts appear after the weekly plan when all is quiet', async () => {
@@ -366,7 +366,7 @@ describe('the Today block: when nothing waits', () => {
       { status: 201, body: { planId: 'p', slots: 3, alreadyPlanned: false } },
       { status: 200, body: today([], { beingWritten: 3 }) },
     )
-    await dom.click('Plan the week')
+    await dom.click('Plan next week')
     expect(dom.writes()[0]?.url).toContain('/content/plan')
     expect(dom.text()).toContain('3 posts are being written')
   })

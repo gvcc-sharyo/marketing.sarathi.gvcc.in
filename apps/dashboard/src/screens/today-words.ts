@@ -37,7 +37,7 @@ export function emptyBeingWritten(n: number): string {
   return `Nothing is waiting for you yet. ${plural(n, 'post is', 'posts are')} being written; they appear here when the checks pass.`
 }
 export const EMPTY_NO_PLAN =
-  'Nothing is planned for the coming week. Press Plan the week, or switch on planning by itself.'
+  'Nothing is planned for the coming week. Press Plan next week, or switch on planning by itself.'
 export const EMPTY_NO_PLAN_VIEWER = 'Nothing is planned for the coming week.'
 export const EMPTY_IDLE =
   'Nothing is waiting for you. New posts appear here after the weekly plan is written and checked.'

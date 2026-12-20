@@ -31,13 +31,13 @@ test('the Content screen and a post review work on a phone', async ({ page }) =>
   expect(page.viewportSize()).toEqual({ width: 390, height: 844 })
   await signIn(page, owner)
 
-  await page.goto(`/b/${brandId}/content`)
-  await expect(page.getByRole('heading', { name: 'Content', level: 1 })).toBeVisible()
-  const plan = page.getByRole('button', { name: 'Plan the week' })
+  await page.goto(`/b/${brandId}/calendar`)
+  await expect(page.getByRole('heading', { name: 'Calendar', level: 1 })).toBeVisible()
+  const plan = page.getByRole('button', { name: 'Plan next week' })
   await expect(plan).toBeInViewport()
   await expectNoHorizontalScroll(page)
   await plan.tap()
-  const slots = page.locator('li.slot')
+  const slots = page.locator('li.cal-slot')
   await expect(slots).toHaveCount(3)
   await expect(async () => {
     await page.reload()
@@ -51,7 +51,7 @@ test('the Content screen and a post review work on a phone', async ({ page }) =>
   await expectNoHorizontalScroll(page)
   await page.screenshot({ path: 'test-results/content-phone.png', fullPage: true })
 
-  await slots.first().getByRole('link', { name: 'Open the post' }).tap()
+  await slots.first().getByRole('link', { name: 'Open', exact: true }).tap()
   const preview = page.getByRole('figure', { name: 'Preview of the post' })
   await expect(preview).toBeVisible()
   await expect(
@@ -64,7 +64,7 @@ test('the Content screen and a post review work on a phone', async ({ page }) =>
   await page.screenshot({ path: 'test-results/review-phone.png', fullPage: true })
   await page.getByRole('button', { name: 'Approve' }).tap()
   await expect(page.getByRole('status')).toContainText('Approved.')
-  await page.goto(`/b/${brandId}/content`)
+  await page.goto(`/b/${brandId}/calendar`)
   await expect(slots.filter({ hasText: 'Ready to post' })).toHaveCount(1)
   await expectNoHorizontalScroll(page)
 })

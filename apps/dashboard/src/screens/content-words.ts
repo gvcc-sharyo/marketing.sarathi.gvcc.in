@@ -58,7 +58,6 @@ export function weekName(weekStart: string): string {
   return `Week of ${d} ${MONTHS[m - 1]} ${y}`
 }
 
-export const NOTHING_PLANNED = 'Nothing is planned yet. Plan the week and the agents will write it.'
 
 export function plannedMessage(slots: number, already: boolean, restarted = 0): string {
   if (restarted > 0)
@@ -112,7 +111,7 @@ export function switchProblem(error: unknown): string {
 // ---------- the calendar ----------
 
 export const NOTHING_THIS_WEEK =
-  'Nothing is planned for this week. Plan the week from Content, or switch on planning by itself.'
+  'Nothing is planned for this week. Press Plan next week, or switch on planning by itself.'
 export const NOTHING_THIS_DAY = 'Nothing planned.'
 export const PUBLISHING_LEGEND =
   'Posts are posted by hand for now: open a post that is ready to post, then press "I posted it". It shows here as Posted.'

@@ -3829,3 +3829,116 @@ table.t tfoot td {
     display: block;
   }
 }
+
+/* The Content library: the drop area, the files chosen, and the grid of files */
+.cf-drop {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 28px 16px;
+  text-align: center;
+  border: 2px dashed var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+.cf-drop.over {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+}
+.cf-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.cf-staged {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.cf-staged li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+}
+.cf-staged li.bad {
+  border-color: var(--danger);
+}
+.cf-staged-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cf-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+.cf-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 16px;
+}
+.cf-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  overflow: hidden;
+}
+.cf-media {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  background: var(--line-2);
+}
+.cf-media img,
+.cf-media video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.cf-badge {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cf-body {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 0 12px 12px;
+}
+.cf-name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .cf-staged li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cf-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+}

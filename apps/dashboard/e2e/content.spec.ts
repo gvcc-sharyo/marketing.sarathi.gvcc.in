@@ -27,16 +27,16 @@ test('the platform owner plans the week, reads a post and approves it', async ({
   })
   await signIn(page, owner)
 
-  await page.goto(`/b/${brandId}/content`)
-  await expect(page.getByRole('heading', { name: 'Content', level: 1 })).toBeVisible()
-  await expect(page.getByText('Nothing is planned yet.')).toBeVisible()
+  await page.goto(`/b/${brandId}/calendar`)
+  await expect(page.getByRole('heading', { name: 'Calendar', level: 1 })).toBeVisible()
+  await expect(page.getByText('Nothing is planned for this week.')).toBeVisible()
 
   // Plan the week: the slots appear and are written, then wait for the owner.
-  await page.getByRole('button', { name: 'Plan the week' }).click()
+  await page.getByRole('button', { name: 'Plan next week' }).click()
   await expect(
     page.getByRole('status').filter({ hasText: `The week is planned: ${SLOTS} posts.` }),
   ).toBeVisible()
-  const slots = page.locator('li.slot')
+  const slots = page.locator('li.cal-slot')
   await expect(slots).toHaveCount(SLOTS)
   await expect(async () => {
     await page.reload()
@@ -45,7 +45,7 @@ test('the platform owner plans the week, reads a post and approves it', async ({
   await expect(slots.filter({ hasText: 'Being written' })).toHaveCount(0)
 
   // Pressing the button again says the week was planned, and adds nothing.
-  await page.getByRole('button', { name: 'Plan the week' }).click()
+  await page.getByRole('button', { name: 'Plan next week' }).click()
   await expect(
     page.getByRole('status').filter({ hasText: 'That week was already planned. Nothing new was added.' }),
   ).toBeVisible()
@@ -55,7 +55,7 @@ test('the platform owner plans the week, reads a post and approves it', async ({
   // The first post, from its slot: the preview, the other versions and the facts it relies on.
   const first = slots.first()
   const topic = await first.locator('b').first().innerText()
-  await first.getByRole('link', { name: 'Open the post' }).click()
+  await first.getByRole('link', { name: 'Open', exact: true }).click()
   const preview = page.getByRole('figure', { name: 'Preview of the post' })
   await expect(preview).toBeVisible()
   await expect(preview.getByText('Chosen', { exact: true })).toBeVisible()
@@ -77,7 +77,7 @@ test('the platform owner plans the week, reads a post and approves it', async ({
   // Approve it, and the slot reads Approved while the others still wait.
   await page.getByRole('button', { name: 'Approve' }).click()
   await expect(page.getByRole('status')).toContainText('Approved.')
-  await page.goto(`/b/${brandId}/content`)
+  await page.goto(`/b/${brandId}/calendar`)
   await expect(slots.filter({ hasText: topic }).filter({ hasText: 'Ready to post' })).toHaveCount(1)
   await expect(slots.filter({ hasText: 'Ready to post' })).toHaveCount(1)
   await expect(slots.filter({ hasText: 'Waiting for you' })).toHaveCount(SLOTS - 1)
@@ -86,7 +86,7 @@ test('the platform owner plans the week, reads a post and approves it', async ({
   // new version of the same post and comes back to wait for the owner.
   const second = slots.filter({ hasText: 'Waiting for you' }).first()
   const secondTopic = await second.locator('b').first().innerText()
-  await second.getByRole('link', { name: 'Open the post' }).click()
+  await second.getByRole('link', { name: 'Open', exact: true }).click()
   await page.locator('summary', { hasText: 'Checks' }).click()
   await expect(page.getByText('How clear it is')).toBeVisible()
   await expect(page.getByText('4 out of 5').first()).toBeVisible()
@@ -100,13 +100,13 @@ test('the platform owner plans the week, reads a post and approves it', async ({
     }),
   ).toBeVisible()
   await expect(async () => {
-    await page.goto(`/b/${brandId}/content`)
+    await page.goto(`/b/${brandId}/calendar`)
     await expect(slots.filter({ hasText: secondTopic }).filter({ hasText: 'Waiting for you' })).toHaveCount(
       1,
       { timeout: 2_000 },
     )
   }).toPass({ timeout: 120_000, intervals: [1_000, 2_000, 3_000] })
-  await slots.filter({ hasText: secondTopic }).getByRole('link', { name: 'Open the post' }).click()
+  await slots.filter({ hasText: secondTopic }).getByRole('link', { name: 'Open', exact: true }).click()
   await expect(page.getByText(/version 2 of 2/)).toBeVisible()
 })
 
@@ -119,12 +119,12 @@ test('planning is refused in plain words while the strategy brief is not approve
     enrolled: true,
   })
   await signIn(page, owner)
-  await page.goto(`/b/${brandId}/content`)
-  await page.getByRole('button', { name: 'Plan the week' }).click()
+  await page.goto(`/b/${brandId}/calendar`)
+  await page.getByRole('button', { name: 'Plan next week' }).click()
   await expect(page.locator('.callout.danger[role="alert"]')).toHaveText(
     'The strategy brief is not approved yet.',
   )
-  await expect(page.getByText('Nothing is planned yet.')).toBeVisible()
+  await expect(page.getByText('Nothing is planned for this week.')).toBeVisible()
 })
 
 // Planning a week again (R95 to R101): the button is there only when every slot of the week is stopped; pressing it
@@ -140,8 +140,8 @@ test('stops every slot of the week, then plans the week again and sees new slots
     enrolled: true,
   })
   await signIn(page, owner)
-  await page.goto(`/b/${brandId}/content`)
-  await page.getByRole('button', { name: 'Plan the week' }).click()
+  await page.goto(`/b/${brandId}/calendar`)
+  await page.getByRole('button', { name: 'Plan next week' }).click()
   await expect(
     page.getByRole('status').filter({ hasText: `The week is planned: ${SLOTS} posts.` }),
   ).toBeVisible()
@@ -153,8 +153,8 @@ test('stops every slot of the week, then plans the week again and sees new slots
   const stoppedTags = page.locator('li.cal-slot .tag', { hasText: /^Stopped$/ })
   // Slots still live: no button, on the Calendar or on Content.
   await expect(again).toHaveCount(0)
-  await page.goto(`/b/${brandId}/content`)
-  await expect(page.locator('li.slot')).toHaveCount(SLOTS)
+  await page.goto(`/b/${brandId}/calendar`)
+  await expect(page.locator('li.cal-slot')).toHaveCount(SLOTS)
   await expect(again).toHaveCount(0)
   await page.goto(`/b/${brandId}/calendar`)
 
@@ -188,7 +188,7 @@ test('stops every slot of the week, then plans the week again and sees new slots
   await expect(again).toHaveCount(0)
 
   // Content shows all six, and no button while the new slots are live.
-  await page.goto(`/b/${brandId}/content`)
-  await expect(page.locator('li.slot')).toHaveCount(SLOTS * 2)
+  await page.goto(`/b/${brandId}/calendar`)
+  await expect(page.locator('li.cal-slot')).toHaveCount(SLOTS * 2)
   await expect(again).toHaveCount(0)
 })

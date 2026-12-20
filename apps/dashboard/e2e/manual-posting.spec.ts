@@ -19,10 +19,10 @@ test.afterEach(async () => {
 })
 
 async function waitingPosts(page: Page, brandId: string): Promise<void> {
-  await page.goto(`/b/${brandId}/content`)
-  await page.getByRole('button', { name: 'Plan the week' }).click()
+  await page.goto(`/b/${brandId}/calendar`)
+  await page.getByRole('button', { name: 'Plan next week' }).click()
   await expect(page.getByRole('status').filter({ hasText: /The week is planned/ })).toBeVisible()
-  const slots = page.locator('li.slot')
+  const slots = page.locator('li.cal-slot')
   await expect(async () => {
     await page.reload()
     await expect(slots.filter({ hasText: 'Waiting for you' }).first()).toBeVisible({ timeout: 2_000 })
@@ -106,7 +106,7 @@ for (const [name, size] of [
     await expect(page.getByRole('status').filter({ hasText: 'Marked as posted' })).toBeVisible()
     const posted = page.getByTestId('posted')
     await expect(posted).toContainText('Posted on')
-    await expect(posted.getByRole('link', { name: 'Open the post' })).toHaveAttribute(
+    await expect(posted.getByRole('link', { name: 'Open', exact: true })).toHaveAttribute(
       'href',
       'https://www.instagram.com/p/e2e123/',
     )

@@ -147,7 +147,7 @@ function CardRow(props: {
               Look closer
             </Link>
           ) : (
-            <Link className="btn sm" href={`/b/${brandId}/content`}>
+            <Link className="btn sm" href={`/b/${brandId}/calendar`}>
               Open the plan
             </Link>
           )}
@@ -268,7 +268,7 @@ function Empty({
         {isOwner ? (
           <div>
             <button className="btn primary" type="button" disabled={busy} onClick={onPlan}>
-              Plan the week
+              Plan next week
             </button>
           </div>
         ) : null}

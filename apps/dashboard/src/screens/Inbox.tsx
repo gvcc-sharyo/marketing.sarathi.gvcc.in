@@ -158,7 +158,7 @@ function NeedsRow({ brandId, card, now }: { brandId: string; card: Card; now: nu
           Open
         </Link>
       ) : (
-        <Link className="btn sm" href={`/b/${brandId}/content`}>
+        <Link className="btn sm" href={`/b/${brandId}/calendar`}>
           Open the plan
         </Link>
       )}

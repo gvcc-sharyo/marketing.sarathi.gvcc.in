@@ -219,7 +219,7 @@ describe('Approvals', () => {
       ]),
     )
     const link = [...dom.host.querySelectorAll('a')].find((a) => a.textContent === 'Open the plan')
-    expect(link?.getAttribute('href')).toBe(`/b/${brandId}/content`)
+    expect(link?.getAttribute('href')).toBe(`/b/${brandId}/calendar`)
   })
 
   it('marks the new version after a comment', async () => {
