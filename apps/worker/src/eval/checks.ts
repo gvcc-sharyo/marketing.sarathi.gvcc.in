@@ -98,7 +98,9 @@ export const RESULT_VALIDATORS: Record<string, (output: unknown, input: unknown)
     return creativeDirectorAgainstInput(result.data, given.data).length === 0
   },
   trend: (output, input) => {
-    const { sources: _sources, searches: _searches, ...reply } = (output ?? {}) as Record<string, unknown>
+    const reply: Record<string, unknown> = { ...((output ?? {}) as Record<string, unknown>) }
+    delete reply.sources
+    delete reply.searches
     const result = trendReplySchema.safeParse(reply)
     const given = trendInputSchema.safeParse(input)
     if (!result.success || !given.success) return false
