@@ -101,7 +101,7 @@ beforeAll(async () => {
 afterAll(async () => stack?.close())
 
 describe('the ways a script can be made, with their prices', () => {
-  it('a 30 second script costs three clips with Runway, 30 rupees with Canva, and nothing if filmed', async () => {
+  it('a 30 second script costs three clips with Runway, 30 rupees as a slideshow, and nothing if filmed', async () => {
     const id = await readyIdea(brandA)
     const read = await viewer.request('GET', url(brandA, `/ideas/${id}`))
     expect(read.status).toBe(200)
@@ -115,10 +115,16 @@ describe('the ways a script can be made, with their prices', () => {
     expect(read.json.estimate).toBeNull()
   })
 
-  it('a picture post can be made with Canva or from the customer’s own photo; ideas cannot be made', async () => {
+  it('a picture post can be designed for 10 rupees or made from the customer’s own photo; ideas cannot be made', async () => {
     const pic = await readyIdea(brandA, PICTURE)
     const read = await admin.request('GET', url(brandA, `/ideas/${pic}`))
-    expect(read.json.make.map((o: { method: string }) => o.method)).toEqual(['canva', 'film'])
+    expect(
+      read.json.make.map((o: { method: string; priceInr: number | null }) => [o.method, o.priceInr]),
+    ).toEqual([
+      ['canva', 10],
+      ['film', null],
+    ])
+    expect(JSON.stringify(read.json.make)).not.toContain('Canva')
     const ideas = await readyIdea(brandA, {
       kind: 'ideas',
       found: ['f'],
@@ -250,6 +256,147 @@ describe('making a price, and deciding it', () => {
     })
     expect(refused.status).toBe(409)
     expect(JSON.stringify(refused.json)).toContain('own pictures and videos')
+  })
+})
+
+describe('the picture maker', () => {
+  let brandC: string
+  let maker: TestClient
+  const charges = async (estimateId: string) =>
+    await q('select source, amount_inr_micros::text as m from app.spend_entry where estimate_id = $1', [
+      estimateId,
+    ])
+  const ask = async (result: object = PICTURE) => {
+    const id = await readyIdea(brandC, result)
+    const made = await maker.request('POST', url(brandC, `/ideas/${id}/make`), { body: { method: 'canva' } })
+    expect(made.status).toBe(201)
+    return { ideaId: id, estimateId: made.json.estimateId as string }
+  }
+
+  beforeAll(async () => {
+    brandC = await paidBrand()
+    await addUser(stack, {
+      email: 'maker@est.test',
+      password: PASSWORD,
+      role: 'brand_admin',
+      brandId: brandC,
+    })
+    maker = (await enrolledClient(stack, 'maker@est.test', PASSWORD)).client
+  })
+
+  it('approving a picture price makes the post at once, charges it once, and the post waits for a yes', async () => {
+    const { ideaId, estimateId } = await ask()
+    expect((await q('select tool from app.estimate where id = $1', [estimateId]))[0].tool).toBe('platform')
+    const done = await maker.request('POST', url(brandC, `/estimates/${estimateId}/approve`))
+    expect(done.status, JSON.stringify(done.json)).toBe(200)
+    expect(done.json).toMatchObject({ state: 'made', makeError: null, tool: 'platform' })
+    const { contentItemId, contentVersionId } = done.json
+    expect(contentItemId).toEqual(expect.any(String))
+    expect(await charges(estimateId)).toEqual([{ source: 'platform', m: '10000000' }])
+
+    const version = (
+      await q(
+        `select s.state, v.payload_canonical, v.provenance from app.content_version v
+           join app.content_version_state s on s.content_version_id = v.id where v.id = $1`,
+        [contentVersionId],
+      )
+    )[0]
+    expect(version.state).toBe('awaiting_approval')
+    const payload = JSON.parse(version.payload_canonical)
+    expect(payload).toMatchObject({
+      kind: 'social_post',
+      title: 'Instagram post: Sankranti, made at home',
+      caption: PICTURE.caption,
+      hashtags: PICTURE.hashtags,
+      call_to_action: 'Message us to know more',
+    })
+    expect(payload.fact_refs).toBeUndefined()
+    expect(version.provenance).toMatchObject({
+      source: 'copywriter',
+      made: { estimateId, ideaId, by: 'picture_maker' },
+      visual: { headline: PICTURE.headline, photo: false },
+    })
+    expect(
+      (
+        await q(
+          'select count(*)::int as n from app.approval_request where content_version_id = $1 and closed_at is null',
+          [contentVersionId],
+        )
+      )[0].n,
+    ).toBe(1)
+    const picture = await maker.request(
+      'GET',
+      url(brandC, `/content/${contentItemId}/versions/${contentVersionId}/picture`),
+    )
+    expect(picture.status).toBe(200)
+    expect(picture.headers.get('content-type')).toContain('image/svg+xml')
+    expect(picture.text).toContain('<svg')
+    const today = await maker.request('GET', url(brandC, '/content/today'))
+    expect(today.json.cards.map((c: { itemId: string }) => c.itemId)).toContain(contentItemId)
+    expect((await maker.request('GET', url(brandC, `/ideas/${ideaId}`))).json.estimate).toMatchObject({
+      state: 'made',
+      contentItemId,
+    })
+    expect(
+      await q(`select 1 from audit.log where action = 'estimate.made' and subject = $1`, [estimateId]),
+    ).toHaveLength(1)
+
+    // Making it again changes nothing and charges nothing more; deciding it again is refused.
+    const again = await maker.request('POST', url(brandC, `/estimates/${estimateId}/make`))
+    expect(again.status).toBe(200)
+    expect(again.json).toMatchObject({ state: 'made', contentItemId, contentVersionId })
+    expect((await maker.request('POST', url(brandC, `/estimates/${estimateId}/approve`))).status).toBe(409)
+    expect(await charges(estimateId)).toHaveLength(1)
+  })
+
+  it('when making fails the yes stays with the reason, nothing is charged, and Try again makes it', async () => {
+    const { estimateId } = await ask()
+    await q(`insert into app.kill_switch (brand_id, scope, active, set_by) values ($1, 'brand', true, $2)`, [
+      brandC,
+      adminId,
+    ])
+    const items = async () =>
+      (await q('select count(*)::int as n from app.content_item where brand_id = $1', [brandC]))[0].n
+    const before = await items()
+    const done = await maker.request('POST', url(brandC, `/estimates/${estimateId}/approve`))
+    expect(done.status).toBe(200)
+    expect(done.json).toMatchObject({ state: 'approved', contentItemId: null })
+    expect(done.json.makeError).toContain('stopped')
+    expect(await charges(estimateId)).toEqual([])
+    expect(await items()).toBe(before)
+    expect(
+      await q(`select 1 from audit.log where action = 'estimate.make_failed' and subject = $1`, [estimateId]),
+    ).toHaveLength(1)
+
+    await q(
+      `update app.kill_switch set active = false, released_by = $2, released_at = now() where brand_id = $1`,
+      [brandC, adminId],
+    )
+    const retried = await maker.request('POST', url(brandC, `/estimates/${estimateId}/make`))
+    expect(retried.status, JSON.stringify(retried.json)).toBe(200)
+    expect(retried.json).toMatchObject({ state: 'made', makeError: null })
+    expect(await charges(estimateId)).toHaveLength(1)
+  })
+
+  it('a slideshow of a script stays approved, waiting to be made; a price still waiting cannot be made', async () => {
+    const { estimateId } = await ask(SCRIPT)
+    const waiting = await maker.request('POST', url(brandC, `/estimates/${estimateId}/make`))
+    expect(waiting.status).toBe(409)
+    expect(waiting.json.error.code).toBe('not_approved')
+    const done = await maker.request('POST', url(brandC, `/estimates/${estimateId}/approve`))
+    expect(done.json).toMatchObject({ state: 'approved', makeError: null, contentItemId: null })
+    const make = await maker.request('POST', url(brandC, `/estimates/${estimateId}/make`))
+    expect(make.status).toBe(409)
+    expect(make.json.error.code).toBe('not_made_here')
+    expect(await charges(estimateId)).toEqual([])
+  })
+
+  it('only someone who may approve budgets makes it, and only in their own business', async () => {
+    const { estimateId } = await ask()
+    expect((await approver.request('POST', url(brandA, `/estimates/${estimateId}/make`))).status).toBe(403)
+    expect((await admin.request('POST', url(brandA, `/estimates/${estimateId}/make`))).status).toBe(404)
+    expect((await otherAdmin.request('POST', url(brandB, `/estimates/${estimateId}/make`))).status).toBe(404)
+    expect(await charges(estimateId)).toEqual([])
   })
 })
 

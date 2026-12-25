@@ -491,6 +491,44 @@ export async function startStack(env: Record<string, string | undefined> = proce
         await new Promise((resolve) => setTimeout(resolve, 500))
       }
     },
+    // A ready picture post from the trend agent, and a paid order with AI content so it can be given a price: what
+    // asking on Ideas and paying at checkout leave behind (the model is never called in a browser spec).
+    'POST /picture-idea': async (body) => {
+      const brandId = String(body.brandId)
+      const selection = {
+        services: ['seo'],
+        platforms: [{ key: 'meta', organic: true, paid: false }],
+        content: 'ai',
+        aiCapInr: 2000,
+        aiTools: ['canva'],
+      }
+      await db.admin.query(
+        `insert into app.checkout_order (brand_id, state, selection, subtotal_inr_micros, gst_percent, gst_inr_micros,
+           total_inr_micros, provider, provider_order_id, created_by, paid_at)
+         select $1, 'paid', $2::jsonb, 1000000, 18, 180000, 1180000, 'stand_in', $3, id, now()
+           from auth."user" where email = $4`,
+        [brandId, JSON.stringify(selection), `seed_${brandId}`, String(body.adminEmail).toLowerCase()],
+      )
+      const result = {
+        kind: 'picture_post',
+        found: ['Gift boxes sell well before Sankranti.'],
+        angle: 'Homemade taste.',
+        title: 'Gift box picture',
+        picture: 'A gift box open on a table with laddoos.',
+        headline: 'Sankranti, made at home',
+        caption: 'Our gift box is packed by hand with laddoos made the way Aaji made them.',
+        hashtags: ['#MakarSankranti'],
+        sources: [],
+        searches: 1,
+      }
+      const { rows } = await db.admin.query(
+        `insert into app.idea (brand_id, kind, request, place, source, state, result, finished_at)
+         values ($1, 'picture_post', 'A Sankranti gift box post', 'instagram_post', 'customer', 'ready', $2::jsonb, now())
+         returning id`,
+        [brandId, JSON.stringify(result)],
+      )
+      return { ideaId: rows[0].id as string }
+    },
     'POST /clock': async (body) => {
       const client = await ownerClient()
       const reply = await client.request('POST', '/api/v1/test/clock', { body: { hours: body.hours } })

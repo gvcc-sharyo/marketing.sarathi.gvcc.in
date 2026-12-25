@@ -89,6 +89,10 @@ const estimate = (over: Record<string, unknown> = {}) => ({
   state: 'waiting',
   createdAt: WHEN,
   decidedAt: null,
+  madeAt: null,
+  contentItemId: null,
+  contentVersionId: null,
+  makeError: null,
   ...over,
 })
 
@@ -360,6 +364,51 @@ describe('Ideas and scripts', () => {
     expect(dom.text()).toContain(
       'Approved at ₹450. It is charged to your AI credit when it is made, not before.',
     )
+  })
+
+  it('says a made picture post waits for a yes and links to it, and a failed one says why and where to try again', async () => {
+    const post = '00000000-0000-4000-8000-0000000000c1'
+    dom.replies.push({ status: 200, body: list([item(ID1)]) })
+    dom.replies.push({
+      status: 200,
+      body: {
+        ...item(ID1),
+        result: script,
+        make: options,
+        estimate: estimate({
+          state: 'made',
+          amountInrMicros: '10000000',
+          madeAt: WHEN,
+          contentItemId: post,
+          contentVersionId: '00000000-0000-4000-8000-0000000000c2',
+        }),
+      },
+    })
+    await mount(true, ID1)
+    expect(dom.text()).toContain('Made for ₹10. The post is waiting for your yes in Approvals.')
+    expect(dom.host.querySelector(`a[href$="/inbox/${post}"]`)?.textContent).toBe('Open the post')
+  })
+
+  it('says why an approved picture was not made', async () => {
+    dom.replies.push({ status: 200, body: list([item(ID1)]) })
+    dom.replies.push({
+      status: 200,
+      body: {
+        ...item(ID1),
+        result: script,
+        make: options,
+        estimate: estimate({
+          state: 'approved',
+          amountInrMicros: '10000000',
+          makeError: 'Everything is stopped for this brand.',
+        }),
+      },
+    })
+    await mount(true, ID1)
+    expect(dom.text()).toContain(
+      'Approved at ₹10, but it was not made: Everything is stopped for this brand. Nothing is charged until it is made.',
+    )
+    expect(dom.text()).toContain('Try again in Approvals')
   })
 
   it('"Edit the script" puts the words back in the form with a place to say what changes', async () => {

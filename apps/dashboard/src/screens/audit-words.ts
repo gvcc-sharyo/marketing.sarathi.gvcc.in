@@ -96,6 +96,8 @@ export const ACTIONS: Record<string, string> = {
   'estimate.asked': 'Asked for the price of making something',
   'estimate.approved': 'Approved the price of making something',
   'estimate.declined': 'Said not now to the price of making something',
+  'estimate.made': 'Made a picture post at the approved price',
+  'estimate.make_failed': 'Could not make a picture post at the approved price; nothing was charged',
   'cap_suggestion.made': 'Suggested moving ad cap between platforms',
   'cap_suggestion.approved': 'Approved moving ad cap between platforms',
   'cap_suggestion.declined': 'Said not now to moving ad cap',

@@ -25,5 +25,12 @@ export const decidedLine = (state: 'approved' | 'declined', what: 'price' | 'mov
       ? 'Approved. Nothing is charged until it is made.'
       : 'Done. The two ad caps are changed.'
     : 'Not now. Nothing changed.'
+// A yes on a picture post makes it at once (the platform's own picture maker); making it can fail and be tried again.
+export const MADE_LINE = 'Made. The post is waiting for your yes in Approvals.'
+export const OPEN_POST = 'Open the post'
+export const NOT_MADE_LINE = 'Approved, but it was not made yet. Nothing is charged.'
+export const TRY_AGAIN = 'Try again'
+export const NOT_MADE_TITLE = 'Approved, not made yet'
+export const notMadeLine = (makeError: string): string => `${makeError} Nothing is charged until it is made.`
 export const decideProblem = (error: unknown): string =>
   error instanceof ApiError ? error.message : 'That did not go through. Try again.'

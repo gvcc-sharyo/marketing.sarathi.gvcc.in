@@ -358,9 +358,17 @@ function HowToMake({
       ) : null}
       {item.estimate ? (
         <div className="callout" role="status">
-          {estimateLine(item.estimate.state, Number(BigInt(item.estimate.amountInrMicros) / 1_000_000n))}{' '}
+          {estimateLine(
+            item.estimate.state,
+            Number(BigInt(item.estimate.amountInrMicros) / 1_000_000n),
+            item.estimate.makeError,
+          )}{' '}
           {item.estimate.state === 'waiting' ? (
             <Link href={`/b/${brandId}/inbox`}>Open Approvals</Link>
+          ) : item.estimate.state === 'made' && item.estimate.contentItemId ? (
+            <Link href={`/b/${brandId}/inbox/${item.estimate.contentItemId}`}>Open the post</Link>
+          ) : item.estimate.state === 'approved' && item.estimate.makeError !== null ? (
+            <Link href={`/b/${brandId}/inbox`}>Try again in Approvals</Link>
           ) : null}
         </div>
       ) : null}

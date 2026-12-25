@@ -4,56 +4,17 @@ import { AppError } from '../errors.ts'
 import type { JobsDeps } from '../jobs/service.ts'
 import { monthBounds, spendGate } from '../spending/ledger.ts'
 import { limitsFor, usedIn } from '../spending/limits.ts'
+import { makePicture } from './make-picture.ts'
 import { TOOL_OF, makeOptionsOf, type MakeMethod } from './prices.ts'
+import { COLUMNS, NOT_FOUND, estimateRowOf, gateWords, inr, type EstimateRow, type Row } from './rows.ts'
+
+export type { EstimateRow } from './rows.ts'
 
 // Estimates: what making a script costs, put to the customer before anything is made, and suggestions to move ad
-// money between platforms. A person who may approve budgets decides each one. Nothing here spends money: an approved
-// estimate is charged to the ledger (recordSpend) by whatever makes the work, and until a maker is switched on the
-// estimate stays "approved, waiting to be made".
+// money between platforms. A person who may approve budgets decides each one. Nothing is charged on a yes: an
+// approved estimate is charged to the ledger (recordSpend) by whatever makes the work. A picture post is made at once
+// by the picture maker (make-picture.ts); anything else stays "approved, waiting to be made" until its maker exists.
 type Deps = Pick<JobsDeps, 'audit' | 'now'>
-
-export interface EstimateRow {
-  id: string
-  ideaId: string | null
-  method: MakeMethod
-  tool: 'runway' | 'canva'
-  title: string
-  detail: string
-  amountInrMicros: string
-  state: 'waiting' | 'approved' | 'declined'
-  createdAt: string
-  decidedAt: string | null
-}
-
-type Row = {
-  id: string
-  idea_id: string | null
-  method: MakeMethod
-  tool: 'runway' | 'canva'
-  title: string
-  detail: string
-  amount_inr_micros: string
-  state: 'waiting' | 'approved' | 'declined'
-  created_at: Date
-  decided_at: Date | null
-}
-const COLUMNS = 'id, idea_id, method, tool, title, detail, amount_inr_micros, state, created_at, decided_at'
-export const estimateRowOf = (r: Row): EstimateRow => ({
-  id: r.id,
-  ideaId: r.idea_id,
-  method: r.method,
-  tool: r.tool,
-  title: r.title,
-  detail: r.detail,
-  amountInrMicros: String(r.amount_inr_micros),
-  state: r.state,
-  createdAt: r.created_at.toISOString(),
-  decidedAt: r.decided_at ? r.decided_at.toISOString() : null,
-})
-
-const inr = (n: number | bigint): bigint => BigInt(n) * 1_000_000n
-const rupees = (micros: bigint | string) => `₹${(BigInt(micros) / 1_000_000n).toLocaleString('en-IN')}`
-const NOT_FOUND = () => new AppError(404, 'not_found', 'There is nothing at this address.')
 
 // The latest estimate for one idea, if there is one (the Ideas screen shows its state under "Make it").
 export async function latestForIdea(
@@ -169,13 +130,6 @@ export async function listEstimates(pool: Pool, brandId: string, now: Date): Pro
   })
 }
 
-const gateWords = (limit: string, amount: bigint, limitInr: number | null) =>
-  limit === 'overall'
-    ? `This ${rupees(amount)} is above your overall limit for AI content and ads. Raise it on Spending, or say not now.`
-    : `This ${rupees(amount)} is above what is left of your AI limit${
-        limitInr === null ? '' : ` of ${rupees(inr(limitInr))}`
-      }. Raise it on Spending, or say not now.`
-
 export async function decideEstimate(
   pool: Pool,
   deps: Deps,
@@ -184,7 +138,7 @@ export async function decideEstimate(
   estimateId: string,
   decision: 'approve' | 'decline',
 ): Promise<EstimateRow> {
-  return withBrand(pool, brandId, async (client) => {
+  const decided = await withBrand(pool, brandId, async (client) => {
     const found = await client.query<Row>(
       `select ${COLUMNS} from app.estimate where brand_id = $1 and id = $2 for update`,
       [brandId, estimateId],
@@ -231,8 +185,21 @@ export async function decideEstimate(
       },
       client,
     )
-    return estimateRowOf(updated.rows[0]!)
+    const idea =
+      row.idea_id === null
+        ? null
+        : await client.query<{ kind: string }>('select kind from app.idea where brand_id = $1 and id = $2', [
+            brandId,
+            row.idea_id,
+          ])
+    return {
+      row: estimateRowOf(updated.rows[0]!),
+      picture: state === 'approved' && row.method === 'canva' && idea?.rows[0]?.kind === 'picture_post',
+    }
   })
+  // A picture is made at once, in its own transaction: the yes stays given whether or not making works (a failure is
+  // kept on the estimate with a Try again).
+  return decided.picture ? makePicture(pool, deps, brandId, actor, estimateId) : decided.row
 }
 
 // ---- Suggestions to move ad money between platforms. ----

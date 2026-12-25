@@ -20,7 +20,8 @@ import {
 // them yet (no AI tool or ad is run); the Spending screen, the alerts and the gate work on what is in the ledger.
 
 export type SpendKind = 'ai' | 'ads'
-export const AI_SOURCES = ['canva', 'runway', 'higgsfield'] as const
+// 'platform' is the platform's own picture maker (code, no outside tool).
+export const AI_SOURCES = ['canva', 'runway', 'higgsfield', 'platform'] as const
 export const AD_SOURCES = ['meta', 'google', 'linkedin', 'x'] as const
 
 export const monthKey = (d: Date): string =>
@@ -62,6 +63,8 @@ export interface SpendInput {
   source: string
   amountInrMicros: bigint
   note?: string
+  // The approved estimate this pays for: the ledger takes one entry per estimate, so it is never charged twice.
+  estimateId?: string
 }
 
 export type GateAnswer =
@@ -109,9 +112,17 @@ export async function recordSpend(
   now: Date,
 ): Promise<{ alerts: Array<{ kind: AlertKind; limit: LimitKey }> }> {
   await client.query(
-    `insert into app.spend_entry (brand_id, kind, source, amount_inr_micros, note, at)
-     values ($1, $2, $3, $4, $5, $6)`,
-    [brandId, input.kind, input.source, input.amountInrMicros, input.note ?? null, now],
+    `insert into app.spend_entry (brand_id, kind, source, amount_inr_micros, note, at, estimate_id)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      brandId,
+      input.kind,
+      input.source,
+      input.amountInrMicros,
+      input.note ?? null,
+      now,
+      input.estimateId ?? null,
+    ],
   )
   return { alerts: await raiseAlerts(client, brandId, now) }
 }

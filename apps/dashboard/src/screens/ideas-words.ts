@@ -129,11 +129,19 @@ export const CHANGE_MARK = 'Change: '
 export const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`
 export const priceWord = (priceInr: number | null) =>
   priceInr === null ? 'Free' : `About ${rupees(priceInr)}`
-export const estimateLine = (state: 'waiting' | 'approved' | 'declined', amountInr: number): string =>
+export const estimateLine = (
+  state: 'waiting' | 'approved' | 'declined' | 'made',
+  amountInr: number,
+  makeError: string | null = null,
+): string =>
   state === 'waiting'
     ? `The price, ${rupees(amountInr)}, is waiting for a yes in Approvals.`
-    : state === 'approved'
-      ? `Approved at ${rupees(amountInr)}. It is charged to your AI credit when it is made, not before.`
-      : `You said not now to ${rupees(amountInr)}. Ask again to put a new price in Approvals.`
+    : state === 'made'
+      ? `Made for ${rupees(amountInr)}. The post is waiting for your yes in Approvals.`
+      : state === 'approved'
+        ? makeError === null
+          ? `Approved at ${rupees(amountInr)}. It is charged to your AI credit when it is made, not before.`
+          : `Approved at ${rupees(amountInr)}, but it was not made: ${makeError} Nothing is charged until it is made.`
+        : `You said not now to ${rupees(amountInr)}. Ask again to put a new price in Approvals.`
 export const makeProblem = (error: unknown): string =>
   error instanceof ApiError ? error.message : 'The price could not be put in Approvals. Try again.'

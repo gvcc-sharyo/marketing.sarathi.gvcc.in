@@ -247,8 +247,8 @@ describe('the Content library, driven', () => {
     },
   )
 
-  it('lists what was approved under Made with AI and what waits under Estimates, with their prices', async () => {
-    const row = (id: string, state: string, title: string) => ({
+  it('lists what was made under Made with AI and every price under Estimates, with where each stands', async () => {
+    const row = (id: string, state: string, title: string, over: Record<string, unknown> = {}) => ({
       id,
       ideaId: null,
       method: 'ai_video',
@@ -259,7 +259,14 @@ describe('the Content library, driven', () => {
       state,
       createdAt: '2026-12-20T09:00:00.000Z',
       decidedAt: state === 'waiting' ? null : '2026-12-20T10:00:00.000Z',
+      madeAt: null,
+      contentItemId: null,
+      contentVersionId: null,
+      makeError: null,
+      ...over,
     })
+    const post = '00000000-0000-4000-8000-0000000000b1'
+    const version = '00000000-0000-4000-8000-0000000000b2'
     dom.replies.push({ status: 200, body: library([file()]) })
     dom.replies.push({
       status: 200,
@@ -268,17 +275,31 @@ describe('the Content library, driven', () => {
         items: [
           row('00000000-0000-4000-8000-0000000000a1', 'waiting', 'Waiting reel'),
           row('00000000-0000-4000-8000-0000000000a2', 'approved', 'Approved reel'),
+          row('00000000-0000-4000-8000-0000000000a3', 'made', 'Made picture', {
+            method: 'canva',
+            tool: 'platform',
+            amountInrMicros: '10000000',
+            madeAt: '2026-12-20T10:00:00.000Z',
+            contentItemId: post,
+            contentVersionId: version,
+          }),
         ],
       },
     })
     await dom.mount(<ContentScreen brandId={brandId} />, sessionAs('owner'))
     await dom.click('Made with AI (1)')
-    expect(dom.text()).toContain('Approved reel')
-    expect(dom.text()).toContain('₹450')
-    expect(dom.text()).toContain('Approved, to be made')
+    expect(dom.text()).toContain('Made picture')
+    expect(dom.text()).toContain('₹10')
+    expect(dom.text()).not.toContain('Approved reel')
+    expect(dom.host.querySelector('img')?.getAttribute('src')).toBe(
+      `/api/v1/brands/${brandId}/content/${post}/versions/${version}/picture`,
+    )
+    expect(dom.host.querySelector(`a[href$="/inbox/${post}"]`)?.textContent).toBe('Open the post')
     await dom.click('Estimates (1)')
     expect(dom.text()).toContain('Waiting reel')
     expect(dom.text()).toContain('Waiting for your yes')
+    expect(dom.text()).toContain('Approved reel')
+    expect(dom.text()).toContain('Approved, to be made')
   })
 
   it('lets a brand admin add files', async () => {

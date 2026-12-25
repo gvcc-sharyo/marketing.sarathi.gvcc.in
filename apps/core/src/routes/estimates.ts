@@ -11,6 +11,7 @@ import {
   requestEstimate,
   type EstimatesReply,
 } from '../estimates/service.ts'
+import { makePicture } from '../estimates/make-picture.ts'
 import type { JobsDeps } from '../jobs/service.ts'
 import { inputOf, validate } from '../validate.ts'
 
@@ -76,7 +77,7 @@ export function registerEstimateRoutes(table: RouteTable, deps: Deps): void {
       access: { kind: 'permission', permission: 'approve_budgets' },
       summary:
         decision === 'approve'
-          ? 'Say yes to a price: refused when it is above the AI limit; nothing is charged until it is made'
+          ? 'Say yes to a price: refused when it is above the AI limit; a picture post is made at once and charged then'
           : 'Say not now to a price',
       handlers: [
         validate({ params: estimateParams }),
@@ -121,6 +122,23 @@ export function registerEstimateRoutes(table: RouteTable, deps: Deps): void {
       ],
     })
   }
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/estimates/:estimateId/make',
+    access: { kind: 'permission', permission: 'approve_budgets' },
+    summary:
+      'Make an approved picture post again after making it failed; charged once, and a made one is returned as it is',
+    handlers: [
+      validate({ params: estimateParams }),
+      async (_req, res) => {
+        const { params } = inputOf<{ params: z.infer<typeof estimateParams> }>(res)
+        res.json(
+          await makePicture(deps.pool, deps, brandContextOf(res).brandId, actorOf(res), params.estimateId),
+        )
+      },
+    ],
+  })
 
   table.add({
     method: 'get',

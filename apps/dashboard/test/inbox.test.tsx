@@ -85,6 +85,10 @@ const estimateOf = (state: string) => ({
   state,
   createdAt: T,
   decidedAt: state === 'waiting' ? null : T,
+  madeAt: null,
+  contentItemId: null,
+  contentVersionId: null,
+  makeError: null,
 })
 const moveOf = (state: string) => ({
   id: MOVE_ID,
@@ -277,6 +281,32 @@ describe('Approvals', () => {
     await dom.click('Not now')
     expect(dom.writes().at(-1)?.url).toContain(`/cap-suggestions/${MOVE_ID}/decline`)
     expect(dom.text()).toContain('Not now. Nothing changed.')
+  })
+
+  it('says a picture made on a yes waits in Approvals, and gives one that was not made a Try again', async () => {
+    const POST_ID = 'c0000000-0000-4000-8000-0000000000d1'
+    const made = {
+      ...estimateOf('made'),
+      madeAt: T,
+      contentItemId: POST_ID,
+      contentVersionId: 'c0000000-0000-4000-8000-0000000000d2',
+    }
+    const failed = { ...estimateOf('approved'), makeError: 'Everything is stopped for this brand.' }
+    await mountAdmin(today([]), [estimateOf('waiting')], [])
+    dom.replies.push({ status: 200, body: failed })
+    dom.replies.push({ status: 200, body: { credit: null, items: [failed] } })
+    dom.replies.push({ status: 200, body: { items: [] } })
+    await dom.click('Approve ₹450')
+    expect(dom.text()).toContain('Approved, but it was not made yet. Nothing is charged.')
+    expect(dom.text()).toContain('Everything is stopped for this brand. Nothing is charged until it is made.')
+    dom.replies.push({ status: 200, body: made })
+    dom.replies.push({ status: 200, body: { credit: null, items: [made] } })
+    dom.replies.push({ status: 200, body: { items: [] } })
+    await dom.click('Try again')
+    expect(dom.writes().at(-1)?.url).toContain(`/estimates/${EST_ID}/make`)
+    expect(dom.text()).toContain('Made. The post is waiting for your yes in Approvals.')
+    expect(dom.host.querySelector(`a[href$="/inbox/${POST_ID}"]`)?.textContent).toBe('Open the post')
+    expect(dom.buttons('Try again')).toHaveLength(0)
   })
 
   it('shows the plain words when a yes is refused', async () => {
