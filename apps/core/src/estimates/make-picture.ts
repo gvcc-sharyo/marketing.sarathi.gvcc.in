@@ -32,6 +32,9 @@ const CHANNEL_OF: Record<string, string> = {
 
 const FAILED = 'The picture could not be made. Try again in a moment.'
 
+// The refusals whose words are written for the customer, kept as the reason it was not made.
+const TOLD = new Set(['brand_stopped', 'over_limit', 'ai_not_bought'])
+
 // Refused before anything is made: nothing is recorded on the estimate for these.
 class NotMakeable extends AppError {}
 
@@ -46,14 +49,15 @@ export async function makePicture(
     return await withBrand(pool, brandId, (client) => make(client, deps, brandId, actor, estimateId))
   } catch (error) {
     if (error instanceof NotMakeable) throw error
-    // The customer reads a short plain reason; an unexpected failure itself goes to error reporting.
-    if (!(error instanceof AppError) && !(error instanceof PayloadRejected)) captureError(error)
-    const reason =
-      error instanceof AppError && error.status === 409
-        ? error.message.slice(0, 300)
-        : error instanceof PayloadRejected
-          ? 'The picture post could not be stored: a part of its text is not allowed in a post. Ask for the idea again.'
-          : FAILED
+    // The customer reads a short plain reason: the words of a refusal written for them, else a sentence of ours (an
+    // unexpected failure itself goes to error reporting).
+    const told = error instanceof AppError && TOLD.has(error.code)
+    if (!told && !(error instanceof PayloadRejected)) captureError(error)
+    const reason = told
+      ? (error as AppError).message.slice(0, 300)
+      : error instanceof PayloadRejected
+        ? 'The picture post could not be stored: a part of its text is not allowed in a post. Ask for the idea again.'
+        : FAILED
     const code =
       error instanceof AppError ? error.code : error instanceof PayloadRejected ? 'payload' : 'error'
     return withBrand(pool, brandId, async (client) => {
