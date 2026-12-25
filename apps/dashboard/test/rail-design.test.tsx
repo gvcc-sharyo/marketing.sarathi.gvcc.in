@@ -28,8 +28,8 @@ describe('the side menu in the final design', () => {
     const headings = [...html.matchAll(/class="grp"[^>]*>([^<]+)</g)].map((m) => m[1])
     expect(headings).toEqual(['Overview', 'Your work', 'Watch and control', 'Results'])
     const links = html.match(/<a [^>]*>/g) ?? []
-    expect(links).toHaveLength(13)
-    expect((html.match(/<svg/g) ?? []).length).toBeGreaterThanOrEqual(12)
+    expect(links).toHaveLength(14)
+    expect((html.match(/<svg/g) ?? []).length).toBeGreaterThanOrEqual(13)
     expect(html).toContain('Sarathi')
     // The logo takes you back to Home.
     expect(html).toMatch(/<a class="logo" aria-label="Sarathi, back to Home" href="\/b\/b1"/)

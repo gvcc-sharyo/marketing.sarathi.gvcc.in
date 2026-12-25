@@ -370,11 +370,13 @@ export async function saveAnswer(
 // One transaction. The onboarding row and then the questionnaire are locked, so a second finish waits, then finds
 // it finished and writes nothing. Every non-empty answer becomes an owner statement (kind owner_statement, result
 // stated, stated_by the user who answered, the exact wording as the extract). An answer on a profile key also
-// becomes the key's current profile item, found, citing that statement (ruling R10 supersede).
+// becomes the key's current profile item, found, citing that statement (ruling R10 supersede). `then` runs last, in
+// the same transaction (the customer's questionnaire confirms its facts there).
 export async function finishQuestionnaire(
   pool: Pool,
   deps: { audit: AuditSink },
   input: { brandId: string; actor: { userId: string } },
+  then?: (client: PoolClient) => Promise<unknown>,
 ): Promise<{ answered: number; blank: number }> {
   return withBrand(pool, input.brandId, async (client) => {
     await client.query('select 1 from app.onboarding where brand_id = $1 for update', [input.brandId])
@@ -448,6 +450,7 @@ export async function finishQuestionnaire(
       },
       client,
     )
+    if (then) await then(client)
     return { answered, blank }
   })
 }

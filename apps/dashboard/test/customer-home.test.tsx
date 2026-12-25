@@ -152,6 +152,20 @@ describe('the customer home', () => {
     expect(links).toContainEqual(['Read', `/b/${brandId}/ideas`])
   })
 
+  it('asks the customer to finish the questionnaire first, with a link to it', async () => {
+    const base = home()
+    dom.replies.push(
+      { status: 200, body: { ...base, customer: { ...base.customer, questionnaireToFinish: true } } },
+      { status: 200, body: { items: [service('seo', 'SEO', 'setting_up')] } },
+    )
+    await dom.mount(<CustomerHome brandId={brandId} />, sessionAs('brand_admin'))
+    const text = dom.text()
+    expect(text).toContain('Finish your business questionnaire')
+    expect(text).toContain('Ideas and scripts opens once it is done.')
+    const links = [...dom.host.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])
+    expect(links).toContainEqual(['Open the questionnaire', `/b/${brandId}/order/questionnaire`])
+  })
+
   it('says nothing needs the customer when nothing does, and that no limit applies without AI content or ads', async () => {
     dom.replies.push(
       {
@@ -166,6 +180,7 @@ describe('the customer home', () => {
     await dom.mount(<CustomerHome brandId={brandId} />, sessionAs('brand_admin'))
     const text = dom.text()
     expect(text).toContain('Nothing needs you right now.')
+    expect(text).not.toContain('Finish your business questionnaire')
     expect(text).toContain('Nothing is waiting. Open Approvals')
     expect(text).toContain('nothing is charged beyond your fee')
     expect(text).toContain('Order another service')

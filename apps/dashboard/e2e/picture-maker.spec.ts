@@ -37,9 +37,10 @@ test('a picture post is priced, approved and made, and waits for a yes with its 
   await expect(page.getByText('Made. The post is waiting for your yes in Approvals.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open the post' })).toBeVisible()
 
-  // The post the yes made waits in Approvals like any other.
-  await page.reload()
+  // The post the yes made waits in Approvals like any other, listed at once without a reload, and its made picture
+  // is not taken for a missing photo.
   await expect(page.getByText('Instagram post: Sankranti, made at home').first()).toBeVisible()
+  await expect(page.getByText('No photo yet')).toHaveCount(0)
 
   await page.goto(`/b/${id}/content`)
   await page.getByRole('tab', { name: 'Made with AI (1)' }).click()

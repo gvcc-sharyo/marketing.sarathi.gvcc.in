@@ -33,6 +33,8 @@ export interface CustomerHome {
   }>
   // Ideas the agents wrote on their own that nobody has opened yet.
   newIdeas: number
+  // Paid, and the questionnaire is not finished yet (only for a person who may answer it; false for everyone else).
+  questionnaireToFinish: boolean
 }
 
 const PLATFORM_NAME: Record<string, string> = { meta: 'Meta', google: 'Google', linkedin: 'LinkedIn', x: 'X' }
@@ -42,8 +44,18 @@ export async function customerHome(
   brandId: string,
   now: Date,
   seesMoney: boolean,
+  answersQuestionnaire: boolean,
 ): Promise<CustomerHome> {
   const selection = await boughtSelection(client, brandId)
+  const questionnaireToFinish =
+    answersQuestionnaire &&
+    (
+      await client.query<{ due: boolean }>(
+        `select exists (select 1 from app.checkout_order where brand_id = $1 and state = 'paid')
+            and not exists (select 1 from app.questionnaire where brand_id = $1 and finished_at is not null) as due`,
+        [brandId],
+      )
+    ).rows[0]!.due
   const newIdeas = (
     await client.query<{ n: number }>(
       `select count(*)::int as n from app.idea
@@ -86,7 +98,14 @@ export async function customerHome(
         amountInrMicros: String(BigInt(m.amount_inr) * 1_000_000n),
       })
   }
-  const noPlatforms = { waitingByChannel: [], platforms: [], report: null, decisions, newIdeas }
+  const noPlatforms = {
+    waitingByChannel: [],
+    platforms: [],
+    report: null,
+    decisions,
+    newIdeas,
+    questionnaireToFinish,
+  }
   if (!selection) return { limit: null, notConnected: [], ...noPlatforms }
   const caps = await client.query<{ platform: string; monthly_cap_inr: number }>(
     'select platform, monthly_cap_inr from app.ad_cap where brand_id = $1',
@@ -156,5 +175,6 @@ export async function customerHome(
     notConnected: selection.platforms.filter((p) => !linked.has(p.key)).map((p) => p.key),
     decisions,
     newIdeas,
+    questionnaireToFinish,
   }
 }

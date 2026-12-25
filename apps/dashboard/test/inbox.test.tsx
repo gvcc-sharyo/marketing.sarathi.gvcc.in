@@ -309,6 +309,29 @@ describe('Approvals', () => {
     expect(dom.buttons('Try again')).toHaveLength(0)
   })
 
+  it('shows the post a yes made in the list above at once, without a reload', async () => {
+    const POST_ID = 'c0000000-0000-4000-8000-0000000000d1'
+    const made = {
+      ...estimateOf('made'),
+      madeAt: T,
+      contentItemId: POST_ID,
+      contentVersionId: 'c0000000-0000-4000-8000-0000000000d2',
+    }
+    await mountAdmin(today([]), [estimateOf('waiting')], [])
+    expect(dom.text()).not.toContain('Instagram: Topic 1')
+    dom.replies.push({ status: 200, body: made })
+    // The money section reads its two lists again, then the page reads the posts, the others and the failed.
+    dom.replies.push({ status: 200, body: { credit: null, items: [made] } })
+    dom.replies.push({ status: 200, body: { items: [] } })
+    dom.replies.push({ status: 200, body: today([card(1, { itemId: POST_ID })]) })
+    dom.replies.push({ status: 200, body: { items: [] } })
+    dom.replies.push({ status: 200, body: { items: [] } })
+    await dom.click('Approve ₹450')
+    expect(dom.text()).toContain('Made. The post is waiting for your yes in Approvals.')
+    expect(dom.text()).toContain('Instagram: Topic 1')
+    expect(dom.calls.filter((c) => c.url.includes('/content/today'))).toHaveLength(2)
+  })
+
   it('shows the plain words when a yes is refused', async () => {
     await mountAdmin(today([]), [estimateOf('waiting')], [])
     dom.replies.push({

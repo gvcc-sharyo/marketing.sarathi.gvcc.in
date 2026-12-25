@@ -3,6 +3,7 @@ import { ACCOUNTS_PART, CUSTOMER_PARTS } from '@mkt/shared'
 import { AppError } from '../errors.ts'
 import { boughtPlatforms } from '../routes/accounts.ts'
 import type { AuditSink } from '../ports.ts'
+import { confirmCustomerFacts } from './customer-facts.ts'
 import { asText } from './input-text.ts'
 import { finishQuestionnaire, saveAnswer } from './questionnaire.ts'
 
@@ -247,10 +248,11 @@ export async function saveCustomerAnswer(
   return saveAnswer(pool, input)
 }
 
-// "Start my agents": needs the needed parts answered, then finishes like the owner-run questionnaire.
+// "Start my agents": needs the needed parts answered, then finishes like the owner-run questionnaire, and in the same
+// transaction the answers about the business become its confirmed facts (customer-facts.ts).
 export async function finishCustomerQuestionnaire(
   pool: Pool,
-  deps: { audit: AuditSink },
+  deps: { audit: AuditSink; now?: () => Date },
   input: { brandId: string; actor: { userId: string } },
 ): Promise<{ answered: number; blank: number }> {
   const view = await readCustomerQuestionnaire(pool, input.brandId)
@@ -264,5 +266,8 @@ export async function finishCustomerQuestionnaire(
       'Answer the questions marked needed and choose your accounts before the agents start.',
     )
   }
-  return finishQuestionnaire(pool, deps, input)
+  const now = (deps.now ?? (() => new Date()))()
+  return finishQuestionnaire(pool, deps, input, (client) =>
+    confirmCustomerFacts(client, deps, { brandId: input.brandId, now }),
+  )
 }

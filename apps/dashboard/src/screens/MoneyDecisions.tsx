@@ -41,7 +41,16 @@ const estimateSaid = (done: EstimateRow): string =>
     : done.state === 'approved' && done.makeError !== null
       ? NOT_MADE_LINE
       : decidedLine(done.state === 'approved' ? 'approved' : 'declined', 'price')
-export function MoneyDecisions({ brandId, mayDecide }: { brandId: string; mayDecide: boolean }) {
+// `onChanged` runs after every decision and every Try again, so the page around it can read what was made.
+export function MoneyDecisions({
+  brandId,
+  mayDecide,
+  onChanged,
+}: {
+  brandId: string
+  mayDecide: boolean
+  onChanged?: () => Promise<void>
+}) {
   const loaded = useLoad(async () => {
     if (!mayDecide) return null
     const [estimates, moves] = await Promise.all([
@@ -74,6 +83,7 @@ export function MoneyDecisions({ brandId, mayDecide }: { brandId: string; mayDec
         }))
       }
       await loaded.refresh()
+      await onChanged?.()
     } catch (error) {
       setProblems((p) => ({ ...p, [id]: decideProblem(error) }))
     } finally {
@@ -92,6 +102,7 @@ export function MoneyDecisions({ brandId, mayDecide }: { brandId: string; mayDec
         if (done.contentItemId !== null) setMadePost((m) => ({ ...m, [id]: done.contentItemId! }))
       } else if (done.makeError !== null) setProblems((p) => ({ ...p, [id]: done.makeError! }))
       await loaded.refresh()
+      await onChanged?.()
     } catch (error) {
       setProblems((p) => ({ ...p, [id]: decideProblem(error) }))
     } finally {

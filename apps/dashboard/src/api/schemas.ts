@@ -121,6 +121,8 @@ export const homeReply = z.strictObject({
         )
         .default([]),
       newIdeas: z.number().int().nonnegative().default(0),
+      // Paid, and the questionnaire not finished yet (false unless this person may answer it).
+      questionnaireToFinish: z.boolean().default(false),
     })
     .nullable()
     .optional(),

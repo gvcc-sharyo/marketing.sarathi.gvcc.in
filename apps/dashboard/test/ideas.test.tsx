@@ -193,6 +193,30 @@ describe('Ideas and scripts', () => {
     expect(dom.text()).toContain('They start again on the 1st.')
   })
 
+  it('links a self-serve customer with no fact yet to the questionnaire, and no one else', async () => {
+    dom.replies.push({ status: 200, body: list() })
+    await mount()
+    dom.type('idea-brief', 'A reel about the gift box')
+    const message =
+      'Finish your business questionnaire first: add at least one fact about your business there (what you sell, your main products, the places you serve).'
+    dom.replies.push({
+      status: 409,
+      body: { error: { code: 'facts_needed', message, details: { questionnaire: true } } },
+    })
+    await dom.submit('Research and write')
+    expect(dom.text()).toContain(message)
+    const links = () =>
+      [...dom.host.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])
+    expect(links()).toContainEqual(['Open the questionnaire', `/b/${brandId}/order/questionnaire`])
+    dom.replies.push({
+      status: 409,
+      body: { error: { code: 'facts_needed', message: 'Confirm a fact first.' } },
+    })
+    await dom.submit('Research and write')
+    expect(dom.text()).toContain('Confirm a fact first.')
+    expect(links().map(([t]) => t)).not.toContain('Open the questionnaire')
+  })
+
   it('reads a script: research, the scene table, the caption and the check line', async () => {
     dom.replies.push({ status: 200, body: list([item(ID1)]) })
     dom.replies.push({ status: 200, body: { ...item(ID1), result: script, make: [], estimate: null } })

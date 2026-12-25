@@ -47,6 +47,7 @@ import type { Clock } from '../../core/src/notify/ports.ts'
 import type { Mailer, MailMessage, SendReceipt } from '../../core/src/ports.ts'
 import type { JobsDeps } from '../../core/src/jobs/service.ts'
 import type { ResultHandlers } from '../../core/src/jobs/results.ts'
+import { registerIdeaHandlers } from '../../core/src/ideas/results.ts'
 import { registerReportHandlers } from '../../core/src/reports/results.ts'
 import { registerSocialPostChangeHandler } from '../../core/src/content/post-change.ts'
 import { registerBriefChangeHandler } from '../../core/src/onboarding/brief.ts'
@@ -201,6 +202,8 @@ export async function startStack(env: Record<string, string | undefined> = proce
   registerResearchHandlers(results, jobs.settled, jobs)
   // The website report: its result is stored on the report, and a dead job fails it.
   registerReportHandlers(results, jobs.settled)
+  // Ideas and scripts: the trend agent's result is stored on the idea, and a dead job fails it.
+  registerIdeaHandlers(results, jobs.settled)
   registerQuestionnaireHandlers(results)
   registerFactsRulesHandlers(results, jobs)
   registerBriefChoicesHandlers(results, jobs)
@@ -490,6 +493,20 @@ export async function startStack(env: Record<string, string | undefined> = proce
         if (waited > 90_000) throw new Error('the strategist did not write a brief in time')
         await new Promise((resolve) => setTimeout(resolve, 500))
       }
+    },
+    // A paid order for SEO alone (no platform, so the questionnaire has no accounts part), for the business whose
+    // admin is named: what paying at checkout leaves behind.
+    'POST /paid-order': async (body) => {
+      const brandId = String(body.brandId)
+      const selection = { services: ['seo'], platforms: [], content: 'own', aiTools: [] }
+      await db.admin.query(
+        `insert into app.checkout_order (brand_id, state, selection, subtotal_inr_micros, gst_percent, gst_inr_micros,
+           total_inr_micros, provider, provider_order_id, created_by, paid_at)
+         select $1, 'paid', $2::jsonb, 1000000, 18, 180000, 1180000, 'stand_in', $3, id, now()
+           from auth."user" where email = $4`,
+        [brandId, JSON.stringify(selection), `paid_${brandId}`, String(body.adminEmail).toLowerCase()],
+      )
+      return { brandId }
     },
     // A ready picture post from the trend agent, and a paid order with AI content so it can be given a price: what
     // asking on Ideas and paying at checkout leave behind (the model is never called in a browser spec).

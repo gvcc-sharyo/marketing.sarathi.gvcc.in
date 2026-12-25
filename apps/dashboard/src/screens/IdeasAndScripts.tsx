@@ -38,6 +38,7 @@ import {
   VIEWER_NOTE,
   WORKING,
   askProblem,
+  needsQuestionnaire,
   sayWord,
   shapeLine,
   stateWord,
@@ -74,6 +75,7 @@ function AskForm({
   const [seconds, setSeconds] = useState(prefill.seconds)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const [toQuestionnaire, setToQuestionnaire] = useState(false)
   const places = PLACES[kind]
   const choose = (next: Kind) => {
     setKind(next)
@@ -81,6 +83,7 @@ function AskForm({
     setProblem(null)
   }
   const submit = async () => {
+    setToQuestionnaire(false)
     if (brief.trim().length < 3) {
       setProblem('Say what it is for, in a few words.')
       return
@@ -98,6 +101,7 @@ function AskForm({
       onStarted(started.ideaId)
     } catch (error) {
       setProblem(askProblem(error))
+      setToQuestionnaire(needsQuestionnaire(error))
     } finally {
       setBusy(false)
     }
@@ -177,6 +181,13 @@ function AskForm({
       {problem ? (
         <div className="callout warn" role="alert">
           {problem}
+          {toQuestionnaire ? (
+            <div className="mt-2">
+              <Link className="btn sm" href={`/b/${brandId}/order/questionnaire`}>
+                Open the questionnaire
+              </Link>
+            </div>
+          ) : null}
         </div>
       ) : null}
       <div className="row-gap">

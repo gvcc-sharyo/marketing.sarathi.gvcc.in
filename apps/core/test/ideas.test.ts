@@ -2,7 +2,7 @@ import { agentFilesHash, withBrand } from '@mkt/db'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { registerIdeaHandlers } from '../src/ideas/results.ts'
-import { ideaUsage } from '../src/ideas/service.ts'
+import { FACTS_FROM_QUESTIONNAIRE, ideaUsage } from '../src/ideas/service.ts'
 import { WEEKLY_BRIEF, weeklyIdeasDue } from '../src/ideas/weekly.ts'
 import { factHash } from '../src/onboarding/suggestions.ts'
 import { postResult, startAttempt, type JobsDeps } from '../src/jobs/service.ts'
@@ -149,6 +149,81 @@ describe('asking', () => {
     const res = await c.request('POST', base(empty), { body: REEL })
     expect(res.status).toBe(409)
     expect(res.json.error.code).toBe('facts_needed')
+  })
+
+  // A self-serve business that finished its questionnaire before finishing made its answers facts: the questionnaire
+  // as the finish left it (each answer an owner statement), with no fact.
+  async function finishedBefore(answers: Record<string, string>): Promise<{ id: string; c: TestClient }> {
+    const id = await freshBrand(false)
+    await q('update app.brand set self_serve = true where id = $1', [id])
+    const email = `finished${n}@idea.test`
+    const userId = await addUser(stack, { email, password: PASSWORD, role: 'brand_admin', brandId: id })
+    const made = await q(
+      `insert into app.questionnaire (brand_id, run_id, finished_at, finished_by)
+       values ($1, null, now(), $2) returning id`,
+      [id, userId],
+    )
+    let position = 0
+    for (const [key, value] of Object.entries(answers)) {
+      position += 1
+      const question = await q(
+        `insert into app.question (brand_id, questionnaire_id, key, position, text, why)
+         values ($1, $2, $3, $4, 't', 'w') returning id`,
+        [id, made[0].id, key, position],
+      )
+      const source = await q(
+        `insert into app.research_source (brand_id, kind, result, extract, stated_by)
+         values ($1, 'owner_statement', 'stated', $2, $3) returning id`,
+        [id, value, userId],
+      )
+      await q(
+        `insert into app.answer (brand_id, question_id, value, answered_by, source_id) values ($1, $2, $3, $4, $5)`,
+        [id, question[0].id, value, userId, source[0].id],
+      )
+    }
+    return { id, c: (await enrolledClient(stack, email, PASSWORD)).client }
+  }
+  const factCount = async (brandId: string) =>
+    (
+      await q(`select count(*)::int as n from app.verified_fact where brand_id = $1 and status = 'active'`, [
+        brandId,
+      ])
+    )[0].n as number
+
+  it('makes the facts of a self-serve business that finished its questionnaire earlier, once, and asks', async () => {
+    await clearWorking()
+    const { id, c } = await finishedBefore({
+      what_they_sell: 'Laddoos and gift boxes, made at home.',
+      places_served: 'Pune',
+      tone_of_voice: 'Warm and simple',
+      never_say: 'Never say cheapest.',
+    })
+    const res = await c.request('POST', base(id), { body: REEL })
+    expect(res.status).toBe(201)
+    const facts = await q(
+      `select statement from app.verified_fact where brand_id = $1 and status = 'active' order by statement`,
+      [id],
+    )
+    expect(facts.map((f) => f.statement)).toEqual([
+      'Places served: Pune.',
+      'What the business sells: Laddoos and gift boxes, made at home.',
+    ])
+    await clearWorking()
+    expect((await c.request('POST', base(id), { body: REEL })).status).toBe(201)
+    expect(await factCount(id)).toBe(2)
+    await clearWorking()
+  })
+
+  it('still refuses a self-serve business with no answer that is a fact, and says where to add one', async () => {
+    const { id, c } = await finishedBefore({ tone_of_voice: 'Playful', never_say: 'Never say cheapest.' })
+    const res = await c.request('POST', base(id), { body: REEL })
+    expect(res.status).toBe(409)
+    expect(res.json.error).toEqual({
+      code: 'facts_needed',
+      message: FACTS_FROM_QUESTIONNAIRE,
+      details: { questionnaire: true },
+    })
+    expect(await factCount(id)).toBe(0)
   })
 
   it('refuses plainly while the trend agent has no live release', async () => {
