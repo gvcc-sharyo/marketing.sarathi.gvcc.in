@@ -55,6 +55,10 @@ export async function makeUser(options: {
   return { email: options.email, secret: made.secret }
 }
 
+// A ready picture post idea and a paid order with AI content, for the business whose admin is named (see stack.ts).
+export const makePictureIdea = (brandId: string, adminEmail: string) =>
+  call<{ ideaId: string }>('POST', '/picture-idea', { brandId, adminEmail })
+
 export const makeItem = (brandId: string, title: string) =>
   call<{ itemId: string; versionId: string }>('POST', '/item', { brandId, title })
 
