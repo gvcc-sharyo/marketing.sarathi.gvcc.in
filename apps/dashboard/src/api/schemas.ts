@@ -1483,13 +1483,19 @@ export const estimateRow = z.strictObject({
   id: z.uuid(),
   ideaId: z.uuid().nullable(),
   method: z.enum(['ai_video', 'canva']),
-  tool: z.enum(['runway', 'canva']),
+  tool: z.enum(['runway', 'canva', 'higgsfield', 'platform']),
   title: z.string(),
   detail: z.string(),
   amountInrMicros: z.string(),
-  state: z.enum(['waiting', 'approved', 'declined']),
+  state: z.enum(['waiting', 'approved', 'declined', 'made']),
   createdAt: z.string(),
   decidedAt: z.string().nullable(),
+  // Once made: when, and the post it made (the version made, whatever is edited later).
+  madeAt: z.string().nullable(),
+  contentItemId: z.uuid().nullable(),
+  contentVersionId: z.uuid().nullable(),
+  // Why making it last failed, in plain words; null when it did not.
+  makeError: z.string().nullable(),
 })
 export const ideaReply = ideaItem.extend({
   result: ideaResult.nullable(),

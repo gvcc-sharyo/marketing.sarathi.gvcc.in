@@ -133,6 +133,7 @@ const TOOL_NAMES: Record<string, string> = {
   canva: 'Canva',
   runway: 'Runway',
   higgsfield: 'Higgsfield',
+  platform: 'Picture maker',
 }
 export const sourceName = (source: string, platformName: (key: string) => string): string =>
   TOOL_NAMES[source] ?? platformName(source)

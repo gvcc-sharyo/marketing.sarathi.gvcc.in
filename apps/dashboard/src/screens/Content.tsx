@@ -12,6 +12,7 @@ import {
   type EstimateRow,
 } from '../api/schemas'
 import { formatRupees } from './customer-words'
+import { OPEN_POST } from './money-words'
 import { useLoad } from '../api/use-load'
 import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
@@ -341,9 +342,62 @@ function AddFiles(props: { brandId: string; limits: Limits; onAdded: () => Promi
   )
 }
 
-// The brand's own files, and what the AI tools make for it. The AI tabs say honestly that nothing has been made yet.
-// The prices behind "Made with AI" and "Estimates": what each is, what it costs and where it stands. An approved one is
-// charged when it is made; nothing here has been made yet.
+// The brand's own files, and what the AI tools made for it. "Made with AI" lists what was made, with its picture and
+// the post it is in; "Estimates" lists the prices: what each is, what it costs and where it stands. An approved one is
+// charged when it is made.
+function MadeTable({ brandId, items }: { brandId: string; items: EstimateRow[] }) {
+  return (
+    <div className="panel">
+      <div className="scroll-x">
+        <table className="t">
+          <thead>
+            <tr>
+              <th>Picture</th>
+              <th>What</th>
+              <th className="num">Price</th>
+              <th>Made</th>
+              <th>Post</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((e) => (
+              <tr key={e.id}>
+                <td>
+                  {e.contentItemId && e.contentVersionId ? (
+                    <img
+                      src={`/api/v1/brands/${brandId}/content/${e.contentItemId}/versions/${e.contentVersionId}/picture`}
+                      alt={e.title}
+                      loading="lazy"
+                      width={72}
+                      height={72}
+                      style={{ objectFit: 'cover', borderRadius: 6 }}
+                    />
+                  ) : null}
+                </td>
+                <td>
+                  <b>{e.title}</b>
+                  <div className="small sub">{e.detail}</div>
+                </td>
+                <td className="num">{formatRupees(e.amountInrMicros)}</td>
+                <td>
+                  {e.madeAt
+                    ? new Date(e.madeAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+                    : null}
+                </td>
+                <td>
+                  {e.contentItemId ? (
+                    <Link href={`/b/${brandId}/inbox/${e.contentItemId}`}>{OPEN_POST}</Link>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 function EstimateTable({ brandId, items }: { brandId: string; items: EstimateRow[] }) {
   return (
     <div className="panel">
@@ -369,7 +423,14 @@ function EstimateTable({ brandId, items }: { brandId: string; items: EstimateRow
                   {e.state === 'waiting' ? (
                     <Link href={`/b/${brandId}/inbox`}>Waiting for your yes</Link>
                   ) : e.state === 'approved' ? (
-                    'Approved, to be made'
+                    e.makeError === null ? (
+                      'Approved, to be made'
+                    ) : (
+                      <>
+                        {`Not made yet: ${e.makeError} `}
+                        <Link href={`/b/${brandId}/inbox`}>Try again in Approvals</Link>
+                      </>
+                    )
                   ) : (
                     'Not now'
                   )}
@@ -401,11 +462,11 @@ export function ContentScreen({ brandId }: { brandId: string }) {
   )
   const madeList =
     estimates.state === 'ready' && estimates.data
-      ? estimates.data.items.filter((e) => e.state === 'approved')
+      ? estimates.data.items.filter((e) => e.state === 'made')
       : []
   const priceList =
     estimates.state === 'ready' && estimates.data
-      ? estimates.data.items.filter((e) => e.state !== 'approved')
+      ? estimates.data.items.filter((e) => e.state !== 'made')
       : []
   const [tab, setTab] = useState<Tab>('uploads')
   const [showAll, setShowAll] = useState(false)
@@ -465,7 +526,7 @@ export function ContentScreen({ brandId }: { brandId: string }) {
           madeList.length === 0 ? (
             <Empty title={AI_EMPTY_TITLE}>{AI_EMPTY_TEXT}</Empty>
           ) : (
-            <EstimateTable brandId={brandId} items={madeList} />
+            <MadeTable brandId={brandId} items={madeList} />
           )
         ) : null}
         {tab === 'estimates' ? (

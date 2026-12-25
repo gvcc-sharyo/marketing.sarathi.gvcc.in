@@ -15,19 +15,32 @@ import { LoadError } from '../frame/LoadError'
 import { MONEY_EMPTY, MONEY_SUB, MONEY_TITLE } from './approvals-words'
 import {
   APPROVE_CHANGE,
+  MADE_LINE,
   NOT_ALLOWED,
+  NOT_MADE_LINE,
+  NOT_MADE_TITLE,
   NOT_NOW,
+  OPEN_POST,
   SCRIPT_LINK,
+  TRY_AGAIN,
   approvePrice,
   creditLine,
   decideProblem,
   decidedLine,
   moveSub,
   moveTitle,
+  notMadeLine,
 } from './money-words'
 
 // "Decisions about money" on Approvals: each price put to the customer for making something, and each suggestion to
-// move ad cap. Each needs its own yes; a yes on a price charges nothing until it is made.
+// move ad cap. Each needs its own yes; a yes on a price charges nothing until it is made. A picture post is made at
+// once on a yes; one whose making failed stays here with the reason and a Try again.
+const estimateSaid = (done: EstimateRow): string =>
+  done.state === 'made'
+    ? MADE_LINE
+    : done.state === 'approved' && done.makeError !== null
+      ? NOT_MADE_LINE
+      : decidedLine(done.state === 'approved' ? 'approved' : 'declined', 'price')
 export function MoneyDecisions({ brandId, mayDecide }: { brandId: string; mayDecide: boolean }) {
   const loaded = useLoad(async () => {
     if (!mayDecide) return null
@@ -40,6 +53,8 @@ export function MoneyDecisions({ brandId, mayDecide }: { brandId: string; mayDec
   const [busy, setBusy] = useState<string | null>(null)
   const [said, setSaid] = useState<Record<string, string>>({})
   const [problems, setProblems] = useState<Record<string, string>>({})
+  // The post a yes just made, by estimate, for its link.
+  const [madePost, setMadePost] = useState<Record<string, string>>({})
 
   const decide = async (kind: 'estimate' | 'cap', id: string, decision: 'approve' | 'decline') => {
     setBusy(id)
@@ -47,15 +62,35 @@ export function MoneyDecisions({ brandId, mayDecide }: { brandId: string; mayDec
     try {
       const path = kind === 'estimate' ? `estimates/${id}` : `cap-suggestions/${id}`
       const url = `/brands/${brandId}/${path}/${decision}`
-      const done =
-        kind === 'estimate' ? await api(estimateRow, 'POST', url) : await api(capSuggestion, 'POST', url)
-      setSaid((s) => ({
-        ...s,
-        [id]: decidedLine(
-          done.state === 'approved' ? 'approved' : 'declined',
-          kind === 'estimate' ? 'price' : 'move',
-        ),
-      }))
+      if (kind === 'estimate') {
+        const done = await api(estimateRow, 'POST', url)
+        setSaid((s) => ({ ...s, [id]: estimateSaid(done) }))
+        if (done.contentItemId !== null) setMadePost((m) => ({ ...m, [id]: done.contentItemId! }))
+      } else {
+        const done = await api(capSuggestion, 'POST', url)
+        setSaid((s) => ({
+          ...s,
+          [id]: decidedLine(done.state === 'approved' ? 'approved' : 'declined', 'move'),
+        }))
+      }
+      await loaded.refresh()
+    } catch (error) {
+      setProblems((p) => ({ ...p, [id]: decideProblem(error) }))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  // Making it again: the same estimate, charged once whatever happens.
+  const retry = async (id: string) => {
+    setBusy(id)
+    setProblems((p) => ({ ...p, [id]: '' }))
+    try {
+      const done = await api(estimateRow, 'POST', `/brands/${brandId}/estimates/${id}/make`)
+      if (done.state === 'made') {
+        setSaid((s) => ({ ...s, [id]: MADE_LINE }))
+        if (done.contentItemId !== null) setMadePost((m) => ({ ...m, [id]: done.contentItemId! }))
+      } else if (done.makeError !== null) setProblems((p) => ({ ...p, [id]: done.makeError! }))
       await loaded.refresh()
     } catch (error) {
       setProblems((p) => ({ ...p, [id]: decideProblem(error) }))
@@ -67,6 +102,10 @@ export function MoneyDecisions({ brandId, mayDecide }: { brandId: string; mayDec
   const waitingEstimates =
     loaded.state === 'ready' && loaded.data
       ? loaded.data.estimates.items.filter((e) => e.state === 'waiting')
+      : []
+  const notMade =
+    loaded.state === 'ready' && loaded.data
+      ? loaded.data.estimates.items.filter((e) => e.state === 'approved' && e.makeError !== null)
       : []
   const waitingMoves =
     loaded.state === 'ready' && loaded.data ? loaded.data.moves.filter((m) => m.state === 'waiting') : []
@@ -85,15 +124,40 @@ export function MoneyDecisions({ brandId, mayDecide }: { brandId: string; mayDec
       ) : null}
       {loaded.state === 'ready' && loaded.data ? (
         <>
-          {waitingEstimates.length === 0 && waitingMoves.length === 0 && justDecided.length === 0 ? (
+          {waitingEstimates.length === 0 &&
+          waitingMoves.length === 0 &&
+          notMade.length === 0 &&
+          justDecided.length === 0 ? (
             <p className="sub">{MONEY_EMPTY}</p>
           ) : null}
           {justDecided.map((id) => (
             <div key={id} className="callout" role="status">
-              {said[id]}
+              {said[id]}{' '}
+              {madePost[id] ? <Link href={`/b/${brandId}/inbox/${madePost[id]}`}>{OPEN_POST}</Link> : null}
             </div>
           ))}
           <ul className="stack">
+            {notMade.map((e: EstimateRow) => (
+              <li key={e.id} className="panel pad stack">
+                <div>
+                  <b>{e.title}</b>
+                  <div className="small sub">{NOT_MADE_TITLE}</div>
+                </div>
+                <div className="callout warn" role="alert">
+                  {problems[e.id] ? problems[e.id] : notMadeLine(e.makeError!)}
+                </div>
+                <div className="row-gap">
+                  <button
+                    className="btn primary"
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => void retry(e.id)}
+                  >
+                    {busy === e.id ? 'Making…' : TRY_AGAIN}
+                  </button>
+                </div>
+              </li>
+            ))}
             {waitingEstimates.map((e: EstimateRow) => (
               <li key={e.id} className="panel pad stack">
                 <div>
