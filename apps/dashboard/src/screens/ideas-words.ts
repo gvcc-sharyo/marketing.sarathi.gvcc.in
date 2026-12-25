@@ -113,6 +113,14 @@ export function askProblem(error: unknown): string {
   return 'That could not be started. Try again in a moment.'
 }
 
+// The refusal of a self-serve business with no fact yet: its facts come from its own questionnaire, so the screen
+// links there.
+export function needsQuestionnaire(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.code !== 'facts_needed') return false
+  const details = error.details as { questionnaire?: unknown } | null | undefined
+  return details?.questionnaire === true
+}
+
 // A scene's last column: what is said or shown on screen.
 export function sayWord(say: { mode: 'voice' | 'text' | 'none'; text: string }): string {
   if (say.mode === 'none') return 'Nothing is said'

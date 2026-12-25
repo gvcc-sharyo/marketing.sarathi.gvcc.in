@@ -20,6 +20,7 @@ async function customerPart(
   brandId: string,
   allowed: boolean,
   seesMoney: boolean,
+  answersQuestionnaire: boolean,
   now: Date,
 ) {
   if (!allowed) return null
@@ -27,7 +28,9 @@ async function customerPart(
     'select self_serve from app.brand where id = $1',
     [brandId],
   )
-  return brand.rows[0]?.self_serve ? customerHome(client, brandId, now, seesMoney) : null
+  return brand.rows[0]?.self_serve
+    ? customerHome(client, brandId, now, seesMoney, answersQuestionnaire)
+    : null
 }
 
 // Every member sees the home screen, with the parts their role may not see left null: results and progress
@@ -55,6 +58,7 @@ export function registerHomeRoutes(table: RouteTable, deps: HomeRouteDeps): void
             brandId,
             Boolean(grantFor(actor, 'view_content')),
             Boolean(grantFor(actor, 'approve_budgets')),
+            seesResults,
             now,
           ),
         }))

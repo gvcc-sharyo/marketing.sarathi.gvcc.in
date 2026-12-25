@@ -8,10 +8,11 @@ const entries = (role: Parameters<typeof menuFor>[0], selfServe: boolean) =>
   menuFor(role, 'customer', selfServe).map((e) => [e.label, e.path('b1')])
 
 describe('the customer menu', () => {
-  it('gives a customer (brand admin of a self-serve business) the twelve customer screens, as in the design', () => {
+  it('gives a customer (brand admin of a self-serve business) the thirteen customer screens, as in the design', () => {
     expect(entries('brand_admin', true)).toEqual([
       ['Home', '/b/b1'],
       ['Order a service', '/b/b1/order'],
+      ['Questionnaire', '/b/b1/order/questionnaire'],
       ['Approvals', '/b/b1/inbox'],
       ['Calendar', '/b/b1/calendar'],
       ['Campaigns', '/b/b1/campaigns'],
@@ -46,6 +47,7 @@ describe('the customer menu', () => {
 
   it('leaves staff-run brands and the platform owner with today’s menu', () => {
     expect(menuFor('brand_admin').map((e) => e.label)).toContain('Approval inbox')
+    expect(menuFor('brand_admin', 'customer', false).map((e) => e.label)).not.toContain('Questionnaire')
     expect(menuFor('brand_admin', 'customer', false).map((e) => e.label)).toContain('Settings')
     expect(menuFor('owner', 'customer', true).map((e) => e.label)).toContain('Onboarding')
   })
@@ -53,6 +55,7 @@ describe('the customer menu', () => {
   it('lets the platform owner look at a self-serve business with the customer’s own menu', () => {
     const labels = menuFor('owner', 'customer', true, true).map((e) => e.label)
     expect(labels).toContain('Order a service')
+    expect(labels).toContain('Questionnaire')
     expect(labels).not.toContain('Onboarding')
   })
 

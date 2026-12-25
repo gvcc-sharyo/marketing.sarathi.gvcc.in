@@ -131,6 +131,14 @@ const CUSTOMER_MENU: Entry[] = [
     path: (b) => `/b/${b}/order`,
     roles: ['brand_admin'],
   },
+  // The questionnaire a self-serve customer answers once they have paid: the facts the agents write from.
+  {
+    id: 'questionnaire',
+    icon: 'check',
+    label: 'Questionnaire',
+    path: (b) => `/b/${b}/order/questionnaire`,
+    roles: ['brand_admin'],
+  },
   {
     id: 'inbox',
     icon: 'inbox',

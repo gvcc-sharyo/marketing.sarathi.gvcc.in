@@ -165,6 +165,7 @@ export function CustomerHome({ brandId }: { brandId: string }) {
             byChannel={loaded.data.home.customer?.waitingByChannel ?? []}
             decisions={loaded.data.home.customer?.decisions ?? []}
             newIdeas={loaded.data.home.customer?.newIdeas ?? 0}
+            questionnaire={loaded.data.home.customer?.questionnaireToFinish ?? false}
           />
 
           <section className="sec" aria-labelledby="h-services">
@@ -196,8 +197,8 @@ export function CustomerHome({ brandId }: { brandId: string }) {
   )
 }
 
-// What needs the customer, one row each: posts to approve, money decisions (the price of making something, a move of
-// ad cap), ideas the agents wrote, accounts to connect.
+// What needs the customer, one row each: the questionnaire to finish, posts to approve, money decisions (the price of
+// making something, a move of ad cap), ideas the agents wrote, accounts to connect.
 function NeedsYou(props: {
   brandId: string
   posts: number
@@ -205,8 +206,10 @@ function NeedsYou(props: {
   byChannel: Array<{ channel: string; posts: number }>
   decisions: CustomerPart['decisions']
   newIdeas: number
+  questionnaire: boolean
 }) {
   if (
+    !props.questionnaire &&
     props.posts === 0 &&
     props.notConnected.length === 0 &&
     props.decisions.length === 0 &&
@@ -231,6 +234,26 @@ function NeedsYou(props: {
       </div>
       <div className="panel">
         <ul className="list">
+          {props.questionnaire ? (
+            <li>
+              <div className="row" style={{ width: '100%', gap: 12 }}>
+                <span className="tag warn plain">Answer</span>
+                <div>
+                  <b>Finish your business questionnaire</b>
+                  <div className="small sub">
+                    Your agents write from your answers. Ideas and scripts opens once it is done.
+                  </div>
+                </div>
+                <Link
+                  className="btn sm primary"
+                  style={{ marginLeft: 'auto' }}
+                  href={`/b/${props.brandId}/order/questionnaire`}
+                >
+                  Open the questionnaire
+                </Link>
+              </div>
+            </li>
+          ) : null}
           {props.posts > 0 ? (
             <li>
               <div className="row" style={{ width: '100%', gap: 12 }}>

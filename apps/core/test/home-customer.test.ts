@@ -35,6 +35,7 @@ describe('customer part of Home', () => {
     expect((await homeOf(c.admin)).customer).toEqual({
       decisions: [],
       newIdeas: 0,
+      questionnaireToFinish: false,
       limit: null,
       notConnected: [],
       waitingByChannel: [],
@@ -53,6 +54,7 @@ describe('customer part of Home', () => {
     expect((await homeOf(c.admin)).customer).toEqual({
       decisions: [],
       newIdeas: 0,
+      questionnaireToFinish: true,
       limit: { limitInr: 30000, usedInrMicros: '0' },
       notConnected: ['meta', 'linkedin'],
       waitingByChannel: [],
@@ -116,6 +118,16 @@ describe('customer part of Home', () => {
       ['linkedin', { writing: 0, waiting: 0, approved: 1 }],
     ])
     expect(customer.report).toMatchObject({ state: 'ready', findings: 3 })
+  })
+
+  it('asks the admin, and only the admin, to finish the questionnaire until it is finished', async () => {
+    expect((await homeOf(c.admin)).customer.questionnaireToFinish).toBe(true)
+    expect((await homeOf(c.viewer)).customer.questionnaireToFinish).toBe(false)
+    await q(
+      `insert into app.questionnaire (brand_id, run_id, finished_at, finished_by) values ($1, null, now(), $2)`,
+      [c.brandId, c.adminId],
+    )
+    expect((await homeOf(c.admin)).customer.questionnaireToFinish).toBe(false)
   })
 
   it('answers a stranger with not found', async () => {
