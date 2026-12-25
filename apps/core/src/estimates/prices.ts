@@ -1,10 +1,17 @@
 import type { TrendResult } from '@mkt/shared'
 
-// What making a script costs, as the customer is told it before anything is made. Whole rupees. These are the working
-// prices until the price list is settled with the owner (open decision: prices); one place to change them.
+// What making a script costs, as the customer is told it before anything is made. Whole rupees. The picture price is
+// the owner's (2026-12-25: the picture maker is the platform's own code, so it costs little); the video prices are
+// working prices until step 2 (video) settles them. One place to change them.
 export const RUNWAY_CLIP_SECONDS = 10
 export const RUNWAY_CLIP_INR = 150
-export const CANVA_POST_INR = 30
+export const CANVA_POST_INR = 10
+// The slideshow of a script's own photos keeps its working price until it is made (step 2).
+export const SLIDESHOW_INR = 30
+
+// The call to action of a post the picture maker makes: a trend picture post has none of its own, and a post needs
+// exactly one.
+export const MADE_POST_CTA = 'Message us to know more'
 
 export type MakeMethod = 'ai_video' | 'canva'
 
@@ -35,9 +42,9 @@ export function makeOptionsOf(result: TrendResult | null): MakeOption[] {
       },
       {
         method: 'canva',
-        priceInr: CANVA_POST_INR,
-        title: 'From your own photos with Canva',
-        text: `A moving slideshow of your photos with the words of this script, about ${rupees(CANVA_POST_INR)}.`,
+        priceInr: SLIDESHOW_INR,
+        title: 'From your own photos',
+        text: `A moving slideshow of your photos with the words of this script, about ${rupees(SLIDESHOW_INR)}.`,
       },
       {
         method: 'film',
@@ -52,7 +59,7 @@ export function makeOptionsOf(result: TrendResult | null): MakeOption[] {
       {
         method: 'canva',
         priceInr: CANVA_POST_INR,
-        title: 'A designed picture with Canva',
+        title: 'A designed picture in your colours',
         text: `A picture post in your colours with this headline, about ${rupees(CANVA_POST_INR)}.`,
       },
       {
@@ -66,4 +73,6 @@ export function makeOptionsOf(result: TrendResult | null): MakeOption[] {
   return []
 }
 
-export const TOOL_OF: Record<MakeMethod, 'runway' | 'canva'> = { ai_video: 'runway', canva: 'canva' }
+// What each way is charged as on the ledger. A picture (and for now the slideshow) is made by the platform's own code.
+export type MakeTool = 'runway' | 'canva' | 'higgsfield' | 'platform'
+export const TOOL_OF: Record<MakeMethod, MakeTool> = { ai_video: 'runway', canva: 'platform' }
