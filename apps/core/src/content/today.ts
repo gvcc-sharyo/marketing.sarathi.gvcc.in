@@ -166,7 +166,8 @@ export async function readToday(
             v.payload_canonical::jsonb -> 'hashtags' as hashtags,
             v.payload_canonical::jsonb ->> 'call_to_action' as call_to_action,
             (v.provenance ? 'pictureSha256' or v.provenance ? 'visual_svg') as has_picture,
-            v.provenance -> 'visual' ->> 'photoWarning' as warning,
+            -- A picture the picture maker made is the picture of the post: no photo is missing from it.
+            case when v.provenance ? 'made' then null else v.provenance -> 'visual' ->> 'photoWarning' end as warning,
             coalesce((v.provenance -> 'visual' ->> 'finished') = 'true', false) as finished,
             coalesce((v.provenance -> 'visual' ->> 'video') = 'true', false) as video,
             s.state = 'awaiting_approval' and v.provenance ->> 'source' = 'copywriter' and exists (

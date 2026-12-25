@@ -333,6 +333,8 @@ describe('the picture maker', () => {
     expect(picture.text).toContain('<svg')
     const today = await maker.request('GET', url(brandC, '/content/today'))
     expect(today.json.cards.map((c: { itemId: string }) => c.itemId)).toContain(contentItemId)
+    // Its picture was made for it, so its card does not say "No photo yet" although no library photo was used.
+    expect(today.json.cards.find((c: { itemId: string }) => c.itemId === contentItemId).warning).toBeNull()
     expect((await maker.request('GET', url(brandC, `/ideas/${ideaId}`))).json.estimate).toMatchObject({
       state: 'made',
       contentItemId,

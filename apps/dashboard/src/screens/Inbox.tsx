@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import { contentListReply, todayReply, type contentListItem, type todayCard } from '../api/schemas'
 import { useLoad } from '../api/use-load'
 import { Empty } from '../frame/Empty'
+import { useFrame } from '../frame/frame-context'
 import { LoadError } from '../frame/LoadError'
 import { MoneyDecisions } from './MoneyDecisions'
 import {
@@ -251,6 +252,7 @@ export function ApprovalsScreen({
     () => api(contentListReply, 'GET', `/brands/${brandId}/content?state=check_failed&order=oldest`),
     `${brandId}:failed`,
   )
+  const { refreshStatus } = useFrame()
   // The posts the person un-ticked; every post that can be approved here starts ticked.
   const [off, setOff] = useState<Set<string>>(new Set())
   // What was approved during this visit, so Undo can take it back while nothing has been posted.
@@ -456,7 +458,17 @@ export function ApprovalsScreen({
           </Empty>
         ) : null}
 
-        <MoneyDecisions brandId={brandId} mayDecide={mayDecideMoney} />
+        <MoneyDecisions
+          brandId={brandId}
+          mayDecide={mayDecideMoney}
+          onChanged={async () => {
+            // A yes on a picture price makes a post at once: the lists above and the menu's count show it now.
+            await loaded.refresh()
+            await waiting.refresh()
+            await failed.refresh()
+            await refreshStatus()
+          }}
+        />
       </div>
     </main>
   )
