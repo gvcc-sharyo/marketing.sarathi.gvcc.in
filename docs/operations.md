@@ -867,3 +867,31 @@ The owner puts their own file on a post from the post's own screen ("Use my own 
 - [ ] **Smoke and firewall checks** as in "First deployment" (`node infra/prod/smoke.mjs <origin>`; `/opt/mkt/firewall/mkt-egress.sh check`).
 - [ ] **Try it with the owner:** a waiting post, "Use my own picture or video", a short MP4 and a sentence; version 2 waits; approve it; Ready to post shows the player; Download the video opens on the phone.
 - [ ] **Rollback:** the routes are additive. The down migration of 0038 drops `app.post_video`; versions that named a video would then have no file, so roll the core back first and use "Use this version again" on an older version for any such post.
+
+## Making a picture post from an idea (the picture maker)
+
+Step 1 of making "Make it" real (branch `picture-maker`). A ready picture post on Ideas and scripts offers "A designed picture in your colours" for ₹10 (`CANVA_POST_INR` in `apps/core/src/estimates/prices.ts`, the owner's price of 2026-12-25). Make it puts the price in Approvals; nothing is made or charged before a yes.
+
+- **What a yes does:** the platform's own code draws the picture (the headline in the brand's colours, on the library photo of the product when one is named; no outside tool, no model, nothing fetched), saves it as a new social post waiting for approval (the four code checks run as for any post; one that fails waits in "check failed" where the owner edits it), charges ₹10 to the ledger as "Picture maker" (source `platform`), and marks the estimate **made**. All of it is one transaction in the core (`apps/core/src/estimates/make-picture.ts`); the worker runs nothing for it.
+- **Call to action:** a trend picture post has none of its own, so a made post gets the fixed `MADE_POST_CTA`, "Message us to know more". The owner can change it by editing the post before approving.
+- **When making fails** (everything stopped for the brand, the AI limit lowered since the yes, an unexpected error): the yes stays, nothing is kept or charged, and the estimate keeps a short reason. Approvals shows it under "Approved, not made yet" with **Try again** (`POST /brands/:brandId/estimates/:estimateId/make`, approve budgets only). The ledger takes one entry per estimate (unique index `spend_entry_one_per_estimate`), so it is never charged twice; making a made one again returns it as it is.
+- **Where to see it:** Approvals says "Made. The post is waiting for your yes in Approvals." with Open the post; Content > Made with AI lists each made picture with its post; the estimate's other states stay under Estimates.
+- **Migration 0053** (`0053_made_picture.sql`): the estimate gets the state `made`, the tools `higgsfield` and `platform`, and the columns `content_item_id`, `content_version_id`, `made_at`, `make_error`; `app.spend_entry` takes the source `platform` and the column `estimate_id`. No new table. Its down migration is refused while a made estimate or a `platform` charge exists.
+- **Not made yet:** a slideshow or a video from a script. Its price can still be approved and stays "approved, waiting to be made". The slideshow keeps its working price of ₹30 (`SLIDESHOW_INR`).
+
+### What step 2 (video) must change
+
+- The price checks of migration 0052 and 0053: the estimate's `method` allows only `ai_video` and `canva`; a choice of tool needs the tool kept per estimate as it is now (`runway`, `higgsfield`).
+- `TOOL_OF` in `prices.ts` maps `ai_video` to `runway` for every video: the customer's choice of Higgsfield or Runway must come with the ask (a `tool` field in the `/ideas/:ideaId/make` body, or in the `/estimates/:estimateId/make` body) and be checked against the tools the order bought (`aiTools`).
+- `EstimateRow.tool` (core `estimates/rows.ts` and the dashboard's `estimateRow`) already lists all four tools; the dashboard words for a made video (Content > Made with AI shows a picture today) need a player.
+- The per-video cap of ₹1,000 with a pop-up that asks for extra budget when a video would cost more (the owner's word of 2026-12-25); nothing of it exists yet.
+- A video is made by an outside tool and takes minutes, so it cannot run inline in a request like the picture: it needs a job, and the estimate needs a "being made" state between approved and made.
+
+### Production steps for the picture maker
+
+- [ ] **Check nothing is open** (the deploy script counts open jobs and must print 0).
+- [ ] **Take the database backup first** (`systemctl start mkt-backup.service`).
+- [ ] **Deploy** the merged commit: `infra/prod/scripts/deploy.sh <commit> core worker dashboard`. This work changes the core and the dashboard only (the worker is deployed with them so it matches the commit); migration 0053 changes two existing tables, no new table. No agent file changed, so there is nothing to evaluate or release.
+- [ ] **Smoke and firewall checks** as in "First deployment" (`node infra/prod/smoke.mjs <origin>`; `/opt/mkt/firewall/mkt-egress.sh check`). Nothing new is fetched from the internet.
+- [ ] **Try it with the owner:** a ready picture post on Ideas and scripts, Make it, Approve ₹10 in Approvals; it says Made; the post waits in Approvals with its picture; Content > Made with AI shows it; Spending shows ₹10 under "Picture maker".
+- [ ] **Rollback:** the route is additive; roll the core and the dashboard back together. Before any picture is made, the down migration of 0053 runs cleanly. Once one is made, fix forward instead: the older dashboard cannot read an estimate in the state `made` (Approvals and Content would fail to load the prices), and the down migration is refused while a made estimate or a picture maker charge exists.
