@@ -13,6 +13,7 @@ import { createJob, createRun, type JobsDeps } from '../jobs/service.ts'
 import { makeOptionsOf, type MakeOption } from '../estimates/prices.ts'
 import { latestForIdea, type EstimateRow } from '../estimates/service.ts'
 import { buildBriefChoicesInput } from '../onboarding/brief-choices.ts'
+import { confirmCustomerFacts } from '../onboarding/customer-facts.ts'
 import { monthBounds } from '../spending/ledger.ts'
 
 // Ideas and scripts: a customer asks the trend agent, which researches the web and writes something to read. It makes
@@ -71,6 +72,10 @@ const rowOf = (r: Row): IdeaRow => ({
 
 export const INTERNAL_MESSAGE = 'Something went wrong while writing this. Ask again.'
 const NOT_ON = 'Ideas and scripts are not switched on yet. We will tell you when they are.'
+// To a self-serve customer, whose facts come from their own questionnaire; `details.questionnaire` says so to the
+// dashboard, which links to it.
+export const FACTS_FROM_QUESTIONNAIRE =
+  'Finish your business questionnaire first: add at least one fact about your business there (what you sell, your main products, the places you serve).'
 
 // The asks counted against this month's allowance: every one that did not fail (a failed one cost the customer nothing
 // and is given back).
@@ -190,9 +195,10 @@ export async function askForIdeas(
   const source = actor ? 'customer' : 'weekly'
   return withBrand(pool, brandId, async (client) => {
     await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`idea:${brandId}`])
-    const brand = await client.query<{ status: string }>('select status from app.brand where id = $1', [
-      brandId,
-    ])
+    const brand = await client.query<{ status: string; self_serve: boolean }>(
+      'select status, self_serve from app.brand where id = $1',
+      [brandId],
+    )
     const status = brand.rows[0]?.status
     if (!status || status === 'closed' || status === 'offboarding') {
       throw new AppError(409, 'brand_not_active', 'This business is not active, so nothing can be asked for.')
@@ -223,7 +229,17 @@ export async function askForIdeas(
       `select 1 from app.verified_fact where brand_id = $1 and status = 'active' limit 1`,
       [brandId],
     )
-    if (facts.rows.length === 0) {
+    let hasFact = facts.rows.length > 0
+    // A self-serve business that finished its questionnaire before its answers became facts on finishing gets them
+    // now (the same step, safe to repeat), so it is not refused for want of a step nobody runs for it.
+    const selfServe = brand.rows[0]?.self_serve === true
+    if (!hasFact && selfServe) {
+      hasFact = (await confirmCustomerFacts(client, deps, { brandId, now })).confirmed > 0
+    }
+    if (!hasFact && selfServe) {
+      throw new AppError(409, 'facts_needed', FACTS_FROM_QUESTIONNAIRE, { questionnaire: true })
+    }
+    if (!hasFact) {
       throw new AppError(
         409,
         'facts_needed',

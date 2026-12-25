@@ -20,7 +20,7 @@ const answerBody = z.strictObject({ value: z.string().max(ANSWER_MAX) })
 // the service itself refuses a business the platform team runs and one that has not paid.
 export function registerCustomerQuestionnaireRoutes(
   table: RouteTable,
-  deps: { pool: Pool; audit: AuditSink },
+  deps: { pool: Pool; audit: AuditSink; now?: () => Date },
 ): void {
   table.add({
     method: 'get',

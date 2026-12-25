@@ -163,7 +163,7 @@ export function createApi(
   registerPhotoRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerContentFileRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerSpendingSettingsRoutes(table, { pool: deps.pool, audit: deps.audit })
-  registerCustomerQuestionnaireRoutes(table, { pool: deps.pool, audit: deps.audit })
+  registerCustomerQuestionnaireRoutes(table, { pool: deps.pool, audit: deps.audit, now: deps.now })
   registerAccountRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerOnboardingRoutes(table, { pool: deps.pool, audit: deps.audit, jobs: deps.jobs, now: deps.now })
   registerDocumentRoutes(table, { pool: deps.pool, audit: deps.audit, logger: deps.logger })

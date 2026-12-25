@@ -1,5 +1,12 @@
+import { withBrand } from '@mkt/db'
 import { CUSTOMER_QUESTIONS } from '@mkt/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  confirmCustomerFacts,
+  customerFactStatement,
+  CUSTOMER_WHY,
+} from '../src/onboarding/customer-facts.ts'
+import { factHash } from '../src/onboarding/suggestions.ts'
 import { api, cast, type Cast } from './reads-support.ts'
 import { createStack, type Stack } from './support.ts'
 
@@ -129,6 +136,23 @@ describe('the customer questionnaire', () => {
     expect(await q(`select step from app.onboarding where brand_id = $1`, [c.brandId])).toEqual([
       { step: 'facts_rules' },
     ])
+    // The answers about the business are its confirmed facts; whom to reach is not one.
+    expect(
+      (
+        await q(`select statement from app.verified_fact where brand_id = $1 and status = 'active'`, [
+          c.brandId,
+        ])
+      )
+        .map((r) => r.statement)
+        .sort(),
+    ).toEqual(
+      [
+        'Business name: Greenleaf Organics.',
+        'Main products and services: Vegetables, fruit and staples.',
+        'Places served: Pune, Mumbai.',
+        'What the business sells: Certified organic produce, delivered weekly.',
+      ].sort(),
+    )
     const log = await q(
       `select action from audit.log where chain_key = $1 and action = 'onboarding.questionnaire_finished'`,
       [c.brandId],
@@ -164,6 +188,148 @@ describe('the customer questionnaire', () => {
       body: { value: 'x' },
     })
     expect([404, 409]).toContain(res.status)
+  })
+
+  describe('the answers as facts', () => {
+    const ALL = {
+      business_name: 'Greenleaf Organics',
+      what_they_sell: 'Certified organic produce, delivered weekly.',
+      main_products: 'Vegetables\n\n  Fruit  \nStaples',
+      certifications: 'None',
+      audiences: 'Health-conscious families in Pune.',
+      places_served: 'Pune, Mumbai',
+      goals: 'Call us',
+      differentiators: 'Same-day harvest to door.',
+      competitors: 'FreshCo',
+      competitors_not_named: 'BigBasket',
+      tone_of_voice: 'Warm and simple',
+      never_say: 'Never promise free delivery.',
+      pause_dates: '15 August',
+    }
+    async function answerAndFinish(cc: Cast, answers: Record<string, string>) {
+      const read = await cc.admin.request('GET', url(cc.brandId))
+      for (const [key, value] of Object.entries(answers)) {
+        const put = await cc.admin.request('PUT', url(cc.brandId, `/answers/${idOf(read, key)}`), {
+          body: { value },
+        })
+        expect(put.status).toBe(200)
+      }
+      expect((await cc.admin.request('POST', url(cc.brandId, '/finish'), { body: {} })).status).toBe(200)
+    }
+    const factsOf = (brandId: string) =>
+      q(
+        `select f.statement, f.confirmed_by, f.source_ids::text[] as source_ids,
+                f.review_date - current_date as days, s.why, s.decided_by
+           from app.verified_fact f join app.suggestion s on s.brand_id = f.brand_id and s.id = f.from_suggestion
+          where f.brand_id = $1 and f.status = 'active' order by f.statement`,
+        [brandId],
+      )
+
+    it('turns only the answers about the business into confirmed facts, each the customer’s, citing their answer', async () => {
+      const cc = await selfServe(true)
+      await answerAndFinish(cc, ALL)
+      const facts = await factsOf(cc.brandId)
+      expect(facts.map((f) => f.statement).sort()).toEqual(
+        [
+          'Business name: Greenleaf Organics.',
+          'Main products and services: Vegetables; Fruit; Staples.',
+          'Places served: Pune, Mumbai.',
+          'What only this business sells: Same-day harvest to door.',
+          'What the business sells: Certified organic produce, delivered weekly.',
+        ].sort(),
+      )
+      const statedBy = await q(
+        `select q.key, a.source_id::text as source_id from app.question q
+           join app.answer a on a.brand_id = q.brand_id and a.question_id = q.id where q.brand_id = $1`,
+        [cc.brandId],
+      )
+      const sourceOf = new Map(statedBy.map((r) => [r.source_id, r.key]))
+      for (const fact of facts) {
+        expect(fact).toMatchObject({ confirmed_by: cc.adminId, decided_by: cc.adminId, why: CUSTOMER_WHY })
+        expect(fact.days).toBeGreaterThanOrEqual(89)
+        expect(fact.days).toBeLessThanOrEqual(91)
+        expect(fact.source_ids).toHaveLength(1)
+        expect(sourceOf.has(fact.source_ids[0])).toBe(true)
+      }
+      // The keys left out: preferences, the competitors and the rules stay answers, and no rule is made of them.
+      const factKeys = facts.map((f) => sourceOf.get(f.source_ids[0])).sort()
+      expect(factKeys).toEqual(
+        ['business_name', 'differentiators', 'main_products', 'places_served', 'what_they_sell'].sort(),
+      )
+      expect(await q('select 1 from app.safety_rule where brand_id = $1', [cc.brandId])).toEqual([])
+      const decided = await q(
+        `select count(*)::int as n from audit.log where chain_key = $1 and action = 'onboarding.suggestion_decided'`,
+        [cc.brandId],
+      )
+      expect(decided).toEqual([{ n: 5 }])
+    })
+
+    it('skips a fact already in force in other spacing or case, and finishes', async () => {
+      const cc = await selfServe(true)
+      const twin = 'places served:  PUNE, mumbai.'
+      await q(
+        `insert into app.verified_fact (brand_id, statement, fact_hash, source_ids, confirmed_by, review_date)
+         values ($1, $2, $3, '{}', $4, current_date + 30)`,
+        [cc.brandId, twin, factHash(twin), cc.adminId],
+      )
+      const needed = {
+        business_name: ALL.business_name,
+        what_they_sell: ALL.what_they_sell,
+        main_products: 'Vegetables',
+        audiences: ALL.audiences,
+        places_served: ALL.places_served,
+      }
+      await answerAndFinish(cc, needed)
+      const facts = await factsOf(cc.brandId)
+      expect(facts.map((f) => f.statement).sort()).toEqual(
+        [
+          'Business name: Greenleaf Organics.',
+          'Main products and services: Vegetables.',
+          'What the business sells: Certified organic produce, delivered weekly.',
+        ].sort(),
+      )
+      expect(
+        await q(`select statement from app.verified_fact where brand_id = $1 and fact_hash = $2`, [
+          cc.brandId,
+          factHash(twin),
+        ]),
+      ).toEqual([{ statement: twin }])
+    })
+
+    it('makes nothing twice when run again, and nothing for a business the platform team runs', async () => {
+      const cc = await selfServe(true)
+      await answerAndFinish(cc, ALL)
+      const before = await factsOf(cc.brandId)
+      const again = await withBrand(stack.appPool, cc.brandId, (client) =>
+        confirmCustomerFacts(client, { audit: stack.audit }, { brandId: cc.brandId, now: new Date() }),
+      )
+      expect(again).toEqual({ confirmed: 0 })
+      expect(await factsOf(cc.brandId)).toEqual(before)
+      expect(
+        await q(`select count(*)::int as n from app.suggestion where brand_id = $1 and step = 'fact'`, [
+          cc.brandId,
+        ]),
+      ).toEqual([{ n: 5 }])
+      const owned = await cast(stack, 'cqf')
+      const none = await withBrand(stack.appPool, owned.brandId, (client) =>
+        confirmCustomerFacts(client, { audit: stack.audit }, { brandId: owned.brandId, now: new Date() }),
+      )
+      expect(none).toEqual({ confirmed: 0 })
+    })
+
+    it('words each fact as one short plain sentence', () => {
+      expect(customerFactStatement('places_served', '  Pune,\n Mumbai ')).toBe('Places served: Pune; Mumbai.')
+      expect(customerFactStatement('business_name', 'Greenleaf!')).toBe('Business name: Greenleaf!')
+      expect(customerFactStatement('certifications', 'n/a')).toBeNull()
+      expect(customerFactStatement('certifications', '  ')).toBeNull()
+      expect(customerFactStatement('tone_of_voice', 'Playful')).toBeNull()
+      expect(customerFactStatement('never_say', 'Never say cheapest.')).toBeNull()
+      const long = customerFactStatement('main_products', 'Organic vegetables and fruit '.repeat(20))!
+      expect(long.length).toBeLessThanOrEqual(300)
+      expect(long.startsWith('Main products and services: Organic vegetables')).toBe(true)
+      expect(long.endsWith('…')).toBe(true)
+      expect(long).not.toMatch(/\s…$/)
+    })
   })
 
   describe('part 6, connect accounts', () => {
