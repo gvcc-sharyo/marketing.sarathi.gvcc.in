@@ -33,6 +33,8 @@ describe('customer part of Home', () => {
   it('shows no limit and nothing to connect before an order is paid', async () => {
     await q('update app.brand set self_serve = true where id = $1', [c.brandId])
     expect((await homeOf(c.admin)).customer).toEqual({
+      decisions: [],
+      newIdeas: 0,
       limit: null,
       notConnected: [],
       waitingByChannel: [],
@@ -49,6 +51,8 @@ describe('customer part of Home', () => {
       [c.brandId, JSON.stringify(selection), `order_hc_${c.brandId}`, c.adminId],
     )
     expect((await homeOf(c.admin)).customer).toEqual({
+      decisions: [],
+      newIdeas: 0,
       limit: { limitInr: 30000, usedInrMicros: '0' },
       notConnected: ['meta', 'linkedin'],
       waitingByChannel: [],

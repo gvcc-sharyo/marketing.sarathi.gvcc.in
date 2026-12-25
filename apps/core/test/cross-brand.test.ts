@@ -42,6 +42,8 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
   const reports = new Map<string, string>()
   // And an ask of the trend agent, for the idea routes.
   const ideas = new Map<string, string>()
+  const estimates = new Map<string, string>()
+  const capSuggestions = new Map<string, string>()
   const versions = new Map<string, string>()
   const rules = new Map<string, string>()
 
@@ -176,6 +178,18 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
         [brand],
       )
       ideas.set(brand, idea.rows[0].id as string)
+      const estimate = await stack.db.admin.query(
+        `insert into app.estimate (brand_id, idea_id, method, tool, title, detail, amount_inr_micros)
+         values ($1, $2, 'canva', 'canva', 'A picture post', 'One finished picture', 1000000) returning id`,
+        [brand, idea.rows[0].id],
+      )
+      estimates.set(brand, estimate.rows[0].id as string)
+      const capSuggestion = await stack.db.admin.query(
+        `insert into app.cap_suggestion (brand_id, from_platform, to_platform, amount_inr, reason)
+         values ($1, 'meta', 'linkedin', 1000, 'LinkedIn is doing better') returning id`,
+        [brand],
+      )
+      capSuggestions.set(brand, capSuggestion.rows[0].id as string)
       // A finished picture beside the photo: the photo routes read it too, and no brand reads another's.
       const finishedRow = await stack.db.admin.query(
         `insert into app.brand_photo (brand_id, status, bytes, size_bytes, mime, width, height, sha256, title, alt, subject, source, kind)
@@ -194,6 +208,9 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
       .replace(':alertId', alerts.get(brand) ?? SOME_USER)
       .replace(':orderId', orders.get(brand) ?? SOME_USER)
       .replace(':runId', runs.get(brand) ?? SOME_USER)
+      // The ad-cap suggestions share the parameter name with the onboarding ones: name them first.
+      .replace('cap-suggestions/:suggestionId', `cap-suggestions/${capSuggestions.get(brand) ?? SOME_USER}`)
+      .replace(':estimateId', estimates.get(brand) ?? SOME_USER)
       .replace(':suggestionId', suggestions.get(brand) ?? SOME_USER)
       .replace(':documentId', documents.get(brand) ?? SOME_USER)
       .replace(':questionId', questions.get(brand) ?? SOME_USER)
