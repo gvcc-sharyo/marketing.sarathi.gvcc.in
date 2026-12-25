@@ -86,7 +86,11 @@ describe('invoice numbers', () => {
 })
 
 describe('the payment providers', () => {
-  const keys = { keyId: 'rzp_test_abcdefgh12', keySecret: 'key-secret-value', webhookSecret: 'hook-secret-value' }
+  const keys = {
+    keyId: 'rzp_test_abcdefgh12',
+    keySecret: 'key-secret-value',
+    webhookSecret: 'hook-secret-value',
+  }
   const razor = new RazorpayProvider(keys, async () => new Response('{}', { status: 200 }))
 
   it('accepts a payment signature made with the key secret over order id and payment id, and nothing else', () => {
@@ -105,7 +109,9 @@ describe('the payment providers', () => {
     expect(razor.verifyWebhook(body, sig)).toBe(true)
     expect(razor.verifyWebhook(Buffer.from('{"event":"payment.captured" }'), sig)).toBe(false)
     // the key secret is not the webhook secret
-    expect(razor.verifyWebhook(body, createHmac('sha256', keys.keySecret).update(body).digest('hex'))).toBe(false)
+    expect(razor.verifyWebhook(body, createHmac('sha256', keys.keySecret).update(body).digest('hex'))).toBe(
+      false,
+    )
   })
 
   it('opens an order with the key and amount in paise, and reads its id', async () => {
@@ -116,7 +122,11 @@ describe('the payment providers', () => {
     })
     expect(await p.createOrder({ amountPaise: 2_832_000, receipt: 'r1' })).toEqual({ id: 'order_abc' })
     expect(calls[0]?.url).toBe('https://api.razorpay.com/v1/orders')
-    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ amount: 2_832_000, currency: 'INR', receipt: 'r1' })
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      amount: 2_832_000,
+      currency: 'INR',
+      receipt: 'r1',
+    })
     expect((calls[0]?.init.headers as Record<string, string>).authorization).toBe(
       `Basic ${Buffer.from(`${keys.keyId}:${keys.keySecret}`).toString('base64')}`,
     )

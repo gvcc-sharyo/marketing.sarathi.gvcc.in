@@ -128,7 +128,10 @@ export interface CustomerQuestionnaireView {
   paid: { totalInrMicros: string; labels: string[] } | null
 }
 
-export async function readCustomerQuestionnaire(pool: Pool, brandId: string): Promise<CustomerQuestionnaireView> {
+export async function readCustomerQuestionnaire(
+  pool: Pool,
+  brandId: string,
+): Promise<CustomerQuestionnaireView> {
   return withBrand(pool, brandId, async (client) => {
     const g = await gate(client, brandId)
     const z = await ensureQuestionnaire(client, brandId, g)
@@ -146,7 +149,8 @@ export async function readCustomerQuestionnaire(pool: Pool, brandId: string): Pr
     )
     const byKey = new Map(rows.rows.map((r) => [r.key, r]))
     let savedAt: Date | null = null
-    for (const r of rows.rows) if (r.answered_at && (!savedAt || r.answered_at > savedAt)) savedAt = r.answered_at
+    for (const r of rows.rows)
+      if (r.answered_at && (!savedAt || r.answered_at > savedAt)) savedAt = r.answered_at
     const parts: CustomerPartView[] = CUSTOMER_PARTS.map((part) => {
       const questions = part.questions.flatMap((def) => {
         const row = byKey.get(def.key)
@@ -169,7 +173,16 @@ export async function readCustomerQuestionnaire(pool: Pool, brandId: string): Pr
       const needed = questions.some((x) => x.needed)
       const answered = questions.filter((x) => x.answer !== null && x.answer.trim() !== '').length
       const done = questions.filter((x) => x.needed).every((x) => x.answer !== null && x.answer.trim() !== '')
-      return { id: part.id, kind: 'questions', title: part.title, blurb: part.blurb, needed, done, answered, questions }
+      return {
+        id: part.id,
+        kind: 'questions',
+        title: part.title,
+        blurb: part.blurb,
+        needed,
+        done,
+        answered,
+        questions,
+      }
     })
     // Part 6: every platform bought needs a choice, GVCC's account or the customer's own.
     const platforms = await boughtPlatforms(client, brandId)
@@ -245,7 +258,11 @@ export async function finishCustomerQuestionnaire(
     throw new AppError(409, 'questionnaire_finished', 'You have already finished the questionnaire.')
   }
   if (!view.canStart) {
-    throw new AppError(409, 'needed_parts', 'Answer the questions marked needed and choose your accounts before the agents start.')
+    throw new AppError(
+      409,
+      'needed_parts',
+      'Answer the questions marked needed and choose your accounts before the agents start.',
+    )
   }
   return finishQuestionnaire(pool, deps, input)
 }

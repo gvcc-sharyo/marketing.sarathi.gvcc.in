@@ -34,7 +34,10 @@ const reply = (over: Record<string, unknown> = {}) => ({
       done: false,
       answered: 0,
       questions: [
-        q('q1', 'business_name', 'What is your business called?', { needed: true, suggestedAnswer: 'Greenleaf Organics' }),
+        q('q1', 'business_name', 'What is your business called?', {
+          needed: true,
+          suggestedAnswer: 'Greenleaf Organics',
+        }),
         q('q2', 'what_they_sell', 'What do you sell, in a sentence or two?', { needed: true, long: true }),
       ],
     },
@@ -92,7 +95,9 @@ describe('the customer questionnaire screen', () => {
     expect(dom.host.querySelector('ol.steps')?.textContent).toContain('0 of 2 parts')
     // It also says what was paid, and which services the parts are shown for.
     expect(dom.host.querySelector('ol.steps')?.textContent).toContain('Paid ₹15,340')
-    expect(dom.text()).toContain('Parts shown because of what you bought: Instagram and Facebook (Meta), SEO.')
+    expect(dom.text()).toContain(
+      'Parts shown because of what you bought: Instagram and Facebook (Meta), SEO.',
+    )
   })
 
   it('uses a suggestion only when the person asks, and saves an answer once after they stop typing', async () => {
@@ -125,9 +130,7 @@ describe('the customer questionnaire screen', () => {
     dom.replies.push({ status: 200, body: { answered: true } })
     act(() => dom.button('Call us').click())
     await tick(SAVE_MS)
-    expect(dom.writes()).toEqual([
-      { url: `${base}/answers/q3`, method: 'PUT', body: { value: 'Call us' } },
-    ])
+    expect(dom.writes()).toEqual([{ url: `${base}/answers/q3`, method: 'PUT', body: { value: 'Call us' } }])
   })
 
   it('unlocks Start my agents when every needed question is answered, saves what is waiting, then starts', async () => {
@@ -152,7 +155,9 @@ describe('the customer questionnaire screen', () => {
     await open(answered)
     dom.replies.push({ status: 409, body: { error: { code: 'needed_parts', message: 'x' } } })
     await dom.click('Start my agents')
-    expect(dom.host.querySelector('[role=alert]')?.textContent).toBe('Answer the questions marked needed and choose your accounts first.')
+    expect(dom.host.querySelector('[role=alert]')?.textContent).toBe(
+      'Answer the questions marked needed and choose your accounts first.',
+    )
     expect(pushed).toEqual([])
   })
 
@@ -193,7 +198,9 @@ describe('the customer questionnaire screen', () => {
           organic: true,
           paid: true,
           adCapInr: 20000,
-          link: mode ? { mode, handle: null, url: null, adAccount: null, addedAt: '2026-12-17T10:00:00Z' } : null,
+          link: mode
+            ? { mode, handle: null, url: null, adAccount: null, addedAt: '2026-12-17T10:00:00Z' }
+            : null,
         },
       ],
     })

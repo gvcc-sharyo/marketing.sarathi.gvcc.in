@@ -89,7 +89,10 @@ export default function EnrolPage() {
         />
       ) : null}
       {step.kind === 'codes' ? (
-        <BackupCodes codes={step.backupCodes} onContinue={() => router.push(safeNext(new URLSearchParams(window.location.search).get('next')))} />
+        <BackupCodes
+          codes={step.backupCodes}
+          onContinue={() => router.push(safeNext(new URLSearchParams(window.location.search).get('next')))}
+        />
       ) : null}
     </AuthShell>
   )

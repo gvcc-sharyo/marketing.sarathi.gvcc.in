@@ -89,7 +89,13 @@ describe('the customer’s top bar', () => {
 describe('the bar outside a business', () => {
   const html = (label?: string) =>
     renderToStaticMarkup(
-      <AppBar userName="Meera" overdue={null} stopHref="/b/b1/agents#stop" stopLabel={label} onSignOut={() => {}} />,
+      <AppBar
+        userName="Meera"
+        overdue={null}
+        stopHref="/b/b1/agents#stop"
+        stopLabel={label}
+        onSignOut={() => {}}
+      />,
     )
   it('says Stop all for a customer and Stop for staff', () => {
     expect(html('Stop all')).toContain('Stop all')

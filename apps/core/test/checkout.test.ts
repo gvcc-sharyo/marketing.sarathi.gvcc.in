@@ -4,7 +4,11 @@ import { RazorpayProvider, StandInProvider } from '../src/payments/provider.ts'
 import { NOW, api, cast, type Cast } from './reads-support.ts'
 import { createStack, type Stack } from './support.ts'
 
-const keys = { keyId: 'rzp_test_abcdefgh12', keySecret: 'key-secret-value', webhookSecret: 'hook-secret-value' }
+const keys = {
+  keyId: 'rzp_test_abcdefgh12',
+  keySecret: 'key-secret-value',
+  webhookSecret: 'hook-secret-value',
+}
 let opened = 0
 const razor = new RazorpayProvider(keys, async () => {
   opened += 1
@@ -155,15 +159,24 @@ describe('shop and checkout with Razorpay', () => {
     const order = (await c.admin.request('GET', api(c.brandId, `/orders/${paidOrderId}`))).json
     const body = JSON.stringify({
       event: 'payment.captured',
-      payload: { payment: { entity: { id: 'pay_ok1', order_id: order.providerOrderId, amount: 2_832_000, method: 'upi' } } },
+      payload: {
+        payment: {
+          entity: { id: 'pay_ok1', order_id: order.providerOrderId, amount: 2_832_000, method: 'upi' },
+        },
+      },
     })
     const sig = createHmac('sha256', keys.webhookSecret).update(body).digest('hex')
-    const res = await stack
-      .newClient()
-      .request('POST', '/api/v1/webhooks/razorpay', { raw: Buffer.from(body), origin: null, headers: { 'x-razorpay-signature': sig, 'content-type': 'application/json' } })
+    const res = await stack.newClient().request('POST', '/api/v1/webhooks/razorpay', {
+      raw: Buffer.from(body),
+      origin: null,
+      headers: { 'x-razorpay-signature': sig, 'content-type': 'application/json' },
+    })
     expect(res.status).toBe(200)
     expect(res.json.status).toBe('already_paid')
-    const count = await stack.db.admin.query(`select count(*)::int as n from app.payment where order_id = $1`, [paidOrderId])
+    const count = await stack.db.admin.query(
+      `select count(*)::int as n from app.payment where order_id = $1`,
+      [paidOrderId],
+    )
     expect(count.rows[0].n).toBe(1)
   })
 
@@ -173,12 +186,18 @@ describe('shop and checkout with Razorpay', () => {
     const made = (await place(c2.admin, c2.brandId)).json
     const body = JSON.stringify({
       event: 'payment.captured',
-      payload: { payment: { entity: { id: 'pay_wh1', order_id: made.providerOrderId, amount: 2_832_000, method: 'card' } } },
+      payload: {
+        payment: {
+          entity: { id: 'pay_wh1', order_id: made.providerOrderId, amount: 2_832_000, method: 'card' },
+        },
+      },
     })
     const sig = createHmac('sha256', keys.webhookSecret).update(body).digest('hex')
-    const res = await stack
-      .newClient()
-      .request('POST', '/api/v1/webhooks/razorpay', { raw: Buffer.from(body), origin: null, headers: { 'x-razorpay-signature': sig, 'content-type': 'application/json' } })
+    const res = await stack.newClient().request('POST', '/api/v1/webhooks/razorpay', {
+      raw: Buffer.from(body),
+      origin: null,
+      headers: { 'x-razorpay-signature': sig, 'content-type': 'application/json' },
+    })
     expect(res.json.status).toBe('paid')
     const order = (await c2.admin.request('GET', api(c2.brandId, `/orders/${made.orderId}`))).json
     expect(order.state).toBe('paid')
@@ -192,13 +211,18 @@ describe('shop and checkout with Razorpay', () => {
     const made = (await place(c3.admin, c3.brandId)).json
     const body = JSON.stringify({
       event: 'payment.captured',
-      payload: { payment: { entity: { id: 'pay_x', order_id: made.providerOrderId, amount: 100, method: 'upi' } } },
+      payload: {
+        payment: { entity: { id: 'pay_x', order_id: made.providerOrderId, amount: 100, method: 'upi' } },
+      },
     })
     const post = (signature?: string) =>
       stack.newClient().request('POST', '/api/v1/webhooks/razorpay', {
         raw: Buffer.from(body),
         origin: null,
-        headers: { ...(signature ? { 'x-razorpay-signature': signature } : {}), 'content-type': 'application/json' },
+        headers: {
+          ...(signature ? { 'x-razorpay-signature': signature } : {}),
+          'content-type': 'application/json',
+        },
       })
     expect((await post('0'.repeat(64))).status).toBe(400)
     // no signature header: the request guard asks for an Origin, so it never reaches the handler

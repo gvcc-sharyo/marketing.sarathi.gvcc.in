@@ -268,7 +268,7 @@ async function planWeekWithin(
     throw new AppError(
       409,
       'services_paused',
-      'Every channel in this week\'s plan belongs to a service you have paused, so no post was planned.',
+      "Every channel in this week's plan belongs to a service you have paused, so no post was planned.",
     )
   }
   if (slots.length === 0) {

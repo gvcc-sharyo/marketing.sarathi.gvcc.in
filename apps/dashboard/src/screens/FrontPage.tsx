@@ -17,7 +17,9 @@ export function FrontPage() {
   const { session } = useShell()
   const loaded = useLoad(() => api(brandsReply, 'GET', '/brands'), 'front-brands')
   const target =
-    session.platformOwner && loaded.state === 'ready' ? landingBrand(loaded.data.brands, rememberedBrand()) : null
+    session.platformOwner && loaded.state === 'ready'
+      ? landingBrand(loaded.data.brands, rememberedBrand())
+      : null
   useEffect(() => {
     if (target) router.replace(`/b/${target}`)
   }, [target, router])

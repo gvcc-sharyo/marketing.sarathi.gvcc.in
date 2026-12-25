@@ -24,8 +24,8 @@ export function LegalPage({
         <h1>{title}</h1>
         <p className="sub top-gap readable">{intro}</p>
         <p className="proposal small" role="note">
-          <b>Draft for review.</b> This wording is not final. It will be read and approved before the first customer
-          pays.
+          <b>Draft for review.</b> This wording is not final. It will be read and approved before the first
+          customer pays.
         </p>
         {sections.map((s) => (
           <section key={s.heading} className="panel pad stack">
@@ -34,8 +34,8 @@ export function LegalPage({
           </section>
         ))}
         <p className="small sub">
-          See also <Link href="/refunds">Refunds and stopping</Link>, <Link href="/terms">Service terms</Link> and{' '}
-          <Link href="/privacy">Privacy notice</Link>.
+          See also <Link href="/refunds">Refunds and stopping</Link>, <Link href="/terms">Service terms</Link>{' '}
+          and <Link href="/privacy">Privacy notice</Link>.
         </p>
       </div>
     </main>

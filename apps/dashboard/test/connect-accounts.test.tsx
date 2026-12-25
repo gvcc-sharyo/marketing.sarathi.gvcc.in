@@ -48,14 +48,26 @@ describe('the connect accounts screen', () => {
     await dom.click('Use my own account', 1)
     dom.type('h-linkedin', 'Greenleaf Organics')
     dom.replies.push({ status: 200, body: { platform: 'linkedin' } })
-    const added = { mode: 'own' as const, handle: 'Greenleaf Organics', url: null, adAccount: null, addedAt: '2026-12-17T10:00:00Z' }
+    const added = {
+      mode: 'own' as const,
+      handle: 'Greenleaf Organics',
+      url: null,
+      adAccount: null,
+      addedAt: '2026-12-17T10:00:00Z',
+    }
     dom.replies.push({
       status: 200,
-      body: { platforms: reply().platforms.map((p) => (p.platform === 'linkedin' ? { ...p, link: added } : p)) },
+      body: {
+        platforms: reply().platforms.map((p) => (p.platform === 'linkedin' ? { ...p, link: added } : p)),
+      },
     })
     await dom.submit('Save details')
     expect(dom.writes()).toEqual([
-      { url: `${base}/linkedin`, method: 'PUT', body: { mode: 'own', handle: 'Greenleaf Organics', url: null, adAccount: null } },
+      {
+        url: `${base}/linkedin`,
+        method: 'PUT',
+        body: { mode: 'own', handle: 'Greenleaf Organics', url: null, adAccount: null },
+      },
     ])
     expect(dom.text()).toContain('Your account')
     expect(dom.text()).toContain('Greenleaf Organics')
@@ -78,7 +90,9 @@ describe('the connect accounts screen', () => {
     dom.type('h-linkedin', 'x')
     dom.replies.push({ status: 400, body: { error: { code: 'invalid_request', message: 'x', details: [] } } })
     await dom.submit('Save details')
-    expect(dom.host.querySelector('[role=alert]')?.textContent).toContain('the address must start with https://')
+    expect(dom.host.querySelector('[role=alert]')?.textContent).toContain(
+      'the address must start with https://',
+    )
     expect(dom.field('h-linkedin')).not.toBeNull()
   })
 
@@ -98,7 +112,13 @@ describe('the connect accounts screen', () => {
   it('picks GVCC’s account for one platform with a single tap', async () => {
     dom.replies.push({ status: 200, body: reply() })
     await dom.mount(<ConnectAccounts brandId={brandId} />, sessionAs('brand_admin'))
-    const chosen = { mode: 'gvcc' as const, handle: null, url: null, adAccount: null, addedAt: '2026-12-17T10:00:00Z' }
+    const chosen = {
+      mode: 'gvcc' as const,
+      handle: null,
+      url: null,
+      adAccount: null,
+      addedAt: '2026-12-17T10:00:00Z',
+    }
     dom.replies.push({ status: 200, body: { platform: 'meta' } })
     dom.replies.push({
       status: 200,
@@ -119,7 +139,9 @@ describe('the connect accounts screen', () => {
     dom.replies.push({ status: 200, body: { platform: 'meta' } })
     dom.replies.push({
       status: 200,
-      body: { platforms: reply().platforms.map((p) => (p.platform === 'meta' ? { ...p, adCapInr: 12000 } : p)) },
+      body: {
+        platforms: reply().platforms.map((p) => (p.platform === 'meta' ? { ...p, adCapInr: 12000 } : p)),
+      },
     })
     await dom.click('Save cap')
     expect(dom.writes()).toEqual([{ url: `${base}/meta/cap`, method: 'PUT', body: { adCapInr: 12000 } }])
@@ -136,10 +158,19 @@ describe('the connect accounts screen', () => {
   it('picks GVCC’s accounts for every platform not yet chosen with one button', async () => {
     dom.replies.push({ status: 200, body: reply() })
     await dom.mount(<ConnectAccounts brandId={brandId} />, sessionAs('brand_admin'))
-    const chosen = { mode: 'gvcc' as const, handle: null, url: null, adAccount: null, addedAt: '2026-12-17T10:00:00Z' }
+    const chosen = {
+      mode: 'gvcc' as const,
+      handle: null,
+      url: null,
+      adAccount: null,
+      addedAt: '2026-12-17T10:00:00Z',
+    }
     dom.replies.push({ status: 200, body: { platform: 'meta' } })
     dom.replies.push({ status: 200, body: { platform: 'linkedin' } })
-    dom.replies.push({ status: 200, body: { platforms: reply().platforms.map((p) => ({ ...p, link: chosen })) } })
+    dom.replies.push({
+      status: 200,
+      body: { platforms: reply().platforms.map((p) => ({ ...p, link: chosen })) },
+    })
     await dom.click('Use GVCC’s accounts for all')
     expect(dom.writes().map((w) => w.url)).toEqual([`${base}/meta`, `${base}/linkedin`])
     expect(dom.buttons('Use GVCC’s accounts for all')).toHaveLength(0)

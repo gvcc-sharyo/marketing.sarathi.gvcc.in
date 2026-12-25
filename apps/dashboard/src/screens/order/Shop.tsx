@@ -48,8 +48,8 @@ export function Shop({ brandId }: { brandId: string }) {
         <div>
           <h1>Choose what you want marketed</h1>
           <p>
-            Pick one or more. You will see the price before you pay, and the agents only start after you have paid and
-            answered the questionnaire.
+            Pick one or more. You will see the price before you pay, and the agents only start after you have
+            paid and answered the questionnaire.
           </p>
         </div>
         <div className="actions">
@@ -59,7 +59,8 @@ export function Shop({ brandId }: { brandId: string }) {
       <OrderSteps current={0} />
       {shop.payments === 'off' ? (
         <div className="callout warn top-gap-l" role="status">
-          <b>Payments are not set up yet.</b> You can choose services and see the price, but you cannot pay yet.
+          <b>Payments are not set up yet.</b> You can choose services and see the price, but you cannot pay
+          yet.
         </div>
       ) : null}
       <div className="cols top-gap-l">
@@ -141,11 +142,14 @@ export function Shop({ brandId }: { brandId: string }) {
                   Run campaigns on social and ad platforms
                   <br />
                   <span className="small sub plain">
-                    Posts and ads for the platforms you choose. You approve every post, every ad and every budget.
+                    Posts and ads for the platforms you choose. You approve every post, every ad and every
+                    budget.
                   </span>
                 </span>
                 <span className="price">
-                  {campaignFrom ? `from ${formatRupees(campaignFrom)} per platform / month` : 'Price to follow'}
+                  {campaignFrom
+                    ? `from ${formatRupees(campaignFrom)} per platform / month`
+                    : 'Price to follow'}
                 </span>
               </label>
               {draft.campaigns ? (
@@ -180,12 +184,14 @@ export function Shop({ brandId }: { brandId: string }) {
                   Content for your posts and ads
                   <br />
                   <span className="small sub plain">
-                    Upload your own, or have AI make designs and videos with Canva, Runway and Higgsfield. AI content
-                    is paid from a credit you top up, with an estimate before every batch.
+                    Upload your own, or have AI make designs and videos with Canva, Runway and Higgsfield. AI
+                    content is paid from a credit you top up, with an estimate before every batch.
                   </span>
                 </span>
                 <span className="price">
-                  {price('content')?.priceInrMicros ? `${formatRupees(price('content')!.priceInrMicros!)} credit` : ''}
+                  {price('content')?.priceInrMicros
+                    ? `${formatRupees(price('content')!.priceInrMicros!)} credit`
+                    : ''}
                 </span>
               </label>
               <div className="row indent gap10">
@@ -202,8 +208,8 @@ export function Shop({ brandId }: { brandId: string }) {
           <h2 className="head-17">Your order</h2>
           <Totals est={est} gstPercent={shop.gstPercent} totalLabel="Total today" />
           <p className="small sub gap-text">
-            Services renew monthly; AI credit is a one-time top-up that lasts 12 months. Stop any time; nothing
-            renews after you stop. Ad spend is not included: you set it and pay the ad platform.
+            Services renew monthly; AI credit is a one-time top-up that lasts 12 months. Stop any time;
+            nothing renews after you stop. Ad spend is not included: you set it and pay the ad platform.
           </p>
           <button
             className="btn primary full"
@@ -213,7 +219,9 @@ export function Shop({ brandId }: { brandId: string }) {
           >
             Continue to payment
           </button>
-          {needPlatforms ? <p className="small sub top-gap">Choose a platform for your campaigns first.</p> : null}
+          {needPlatforms ? (
+            <p className="small sub top-gap">Choose a platform for your campaigns first.</p>
+          ) : null}
           <p className="small sub top-gap">Prices are set by the platform owner and can change.</p>
         </aside>
       </div>

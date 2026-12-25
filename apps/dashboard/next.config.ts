@@ -17,7 +17,8 @@ const securityHeaders = [
 ]
 // The browser's payment feature is off everywhere except the pay screen, where Razorpay's own form may use it.
 const NO_PAYMENT = 'camera=(), microphone=(), geolocation=(), payment=()'
-const RAZORPAY_PAYMENT = 'camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com")'
+const RAZORPAY_PAYMENT =
+  'camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com")'
 const PAY_SCREEN = 'b/:brand/order/pay'
 
 export default function config(phase: string): NextConfig {

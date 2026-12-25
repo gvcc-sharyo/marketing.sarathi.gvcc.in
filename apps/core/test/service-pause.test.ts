@@ -9,8 +9,9 @@ let c: Cast
 const q = async (sql: string, params: unknown[] = []) => (await stack.db.admin.query(sql, params)).rows
 const url = (key: string, action: string) => api(c.brandId, `/services/${key}/${action}`)
 const stateOf = async (key: string) =>
-  (await q('select state from app.brand_service where brand_id = $1 and service_key = $2', [c.brandId, key]))[0]
-    ?.state
+  (
+    await q('select state from app.brand_service where brand_id = $1 and service_key = $2', [c.brandId, key])
+  )[0]?.state
 
 describe('pausing a service', () => {
   beforeAll(async () => {
@@ -43,9 +44,15 @@ describe('pausing a service', () => {
   })
 
   it('does nothing, and says so, when the service is already in that state', async () => {
-    expect((await c.admin.request('POST', url('meta', 'resume'))).json).toEqual({ state: 'working', changed: false })
+    expect((await c.admin.request('POST', url('meta', 'resume'))).json).toEqual({
+      state: 'working',
+      changed: false,
+    })
     await c.admin.request('POST', url('meta', 'pause'))
-    expect((await c.admin.request('POST', url('meta', 'pause'))).json).toEqual({ state: 'paused', changed: false })
+    expect((await c.admin.request('POST', url('meta', 'pause'))).json).toEqual({
+      state: 'paused',
+      changed: false,
+    })
     await c.admin.request('POST', url('meta', 'resume'))
   })
 

@@ -27,7 +27,8 @@ const MAX_ANSWER = 2000
 function words(error: unknown, otherwise: string): string {
   if (error instanceof ApiError) {
     if (error.code === 'payment_needed') return 'The questionnaire opens once your payment is confirmed.'
-    if (error.code === 'needed_parts') return 'Answer the questions marked needed and choose your accounts first.'
+    if (error.code === 'needed_parts')
+      return 'Answer the questions marked needed and choose your accounts first.'
     if (error.code === 'questionnaire_finished') return 'You have already finished the questionnaire.'
     if (error.status === 403) return 'Only the business admin can answer the questionnaire.'
   }
@@ -113,7 +114,8 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
     const flush = () => {
       for (const [id, timer] of [...timers.current]) {
         const value = valuesRef.current[id] ?? ''
-        if (savedRef.current[id] !== value && !sendOnLeave('PUT', `${base}/answers/${id}`, { value })) continue
+        if (savedRef.current[id] !== value && !sendOnLeave('PUT', `${base}/answers/${id}`, { value }))
+          continue
         clearTimeout(timer)
         timers.current.delete(id)
         savedRef.current[id] = value
@@ -188,7 +190,8 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
   }
 
   const filled = (q: Question) => (values[q.id] ?? q.answer ?? '').trim() !== ''
-  const partDone = (p: Part) => (p.kind === 'accounts' ? p.done : p.questions.filter((q) => q.needed).every(filled))
+  const partDone = (p: Part) =>
+    p.kind === 'accounts' ? p.done : p.questions.filter((q) => q.needed).every(filled)
   const part = data.parts.find((p) => p.id === partId) ?? data.parts[0]!
   const canStart = data.parts.every(partDone) && !data.finished
   const doneParts = data.parts.filter((p) => p.needed && partDone(p)).length
@@ -202,8 +205,8 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
         <div>
           <h1>Tell us about your business</h1>
           <p>
-            Paid and confirmed. Answer these and the agents start. Your answers are saved as you type, and you can
-            leave and come back.
+            Paid and confirmed. Answer these and the agents start. Your answers are saved as you type, and you
+            can leave and come back.
           </p>
         </div>
         <div className="actions">
@@ -220,8 +223,8 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
       />
       {data.finished ? (
         <div className="proposal top-gap-l" role="status">
-          You finished the questionnaire. Your answers are with the agents, and the platform team has been asked
-          to check them before work starts.{' '}
+          You finished the questionnaire. Your answers are with the agents, and the platform team has been
+          asked to check them before work starts.{' '}
           <Link href={`/b/${brandId}/order/starting`}>See what is being set up</Link>
         </div>
       ) : null}
@@ -242,9 +245,11 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
               ))}
             </div>
             <p className="small sub top-gap-l">
-              {neededNote(data.parts.filter((p) => p.needed).map((p) => p.id))} are needed before the agents start.
-              The others make the work better, and you can answer them later.
-              {data.paid && data.paid.labels.length > 0 ? ` Parts shown because of what you bought: ${data.paid.labels.join(', ')}.` : ''}
+              {neededNote(data.parts.filter((p) => p.needed).map((p) => p.id))} are needed before the agents
+              start. The others make the work better, and you can answer them later.
+              {data.paid && data.paid.labels.length > 0
+                ? ` Parts shown because of what you bought: ${data.paid.labels.join(', ')}.`
+                : ''}
             </p>
           </nav>
           <section className="panel pad" aria-labelledby="part-h">
@@ -262,7 +267,8 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
             {part.questions.map((q) => {
               const value = values[q.id] ?? q.answer ?? ''
               const suggestion = q.suggestedAnswer
-              const showSuggestion = suggestion !== null && (value === '' || value === suggestion) && !q.answer
+              const showSuggestion =
+                suggestion !== null && (value === '' || value === suggestion) && !q.answer
               const field = `q-${q.id}`
               return (
                 <div className="q" key={q.id}>
@@ -358,7 +364,8 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
               ))}
           </ul>
           <p className="small sub gap-text">
-            {doneParts} of {neededParts} needed parts done. You can answer the other parts after the agents start.
+            {doneParts} of {neededParts} needed parts done. You can answer the other parts after the agents
+            start.
           </p>
           <button
             className="btn primary full"

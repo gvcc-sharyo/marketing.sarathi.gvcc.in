@@ -71,7 +71,12 @@ export interface CreatedOrder {
 }
 
 // Services still running or set up cannot be bought again: a second payment would buy nothing.
-async function alreadyBought(client: PoolClient, brandId: string, keys: string[], today: string): Promise<string[]> {
+async function alreadyBought(
+  client: PoolClient,
+  brandId: string,
+  keys: string[],
+  today: string,
+): Promise<string[]> {
   if (keys.length === 0) return []
   const { rows } = await client.query<{ service_key: string }>(
     `select service_key from app.brand_service
@@ -90,9 +95,10 @@ export async function createOrder(
 ): Promise<CreatedOrder> {
   const today = deps.now().toISOString().slice(0, 10)
   const priced = await withBrand(deps.pool, brandId, async (client) => {
-    const brand = await client.query<{ self_serve: boolean }>(`select self_serve from app.brand where id = $1`, [
-      brandId,
-    ])
+    const brand = await client.query<{ self_serve: boolean }>(
+      `select self_serve from app.brand where id = $1`,
+      [brandId],
+    )
     if (!brand.rows[0]?.self_serve) {
       throw new OrderError(409, 'not_self_serve', 'This business is not set up to order services itself.')
     }
@@ -105,7 +111,11 @@ export async function createOrder(
       today,
     )
     if (dup.length > 0) {
-      throw new OrderError(409, 'already_bought', `Already running: ${dup.join(', ')}. Choose something else.`)
+      throw new OrderError(
+        409,
+        'already_bought',
+        `Already running: ${dup.join(', ')}. Choose something else.`,
+      )
     }
     return q
   })
@@ -171,7 +181,12 @@ export type SettleResult =
 // equal the order's total or nothing is recorded as paid.
 export async function settleOrder(
   deps: OrderDeps,
-  input: { providerOrderId: string; providerPaymentId: string; method: string | null; paidPaise: number | null },
+  input: {
+    providerOrderId: string
+    providerPaymentId: string
+    method: string | null
+    paidPaise: number | null
+  },
 ): Promise<SettleResult> {
   const found = await deps.pool.query<{ brand_id: string | null }>(
     `select app.order_brand_for_provider_order($1) as brand_id`,
@@ -218,7 +233,9 @@ export async function settleOrder(
       [fy],
     )
     const prefix = (
-      await client.query<{ value: string }>(`select value from app.platform_setting where key = 'invoice_prefix'`)
+      await client.query<{ value: string }>(
+        `select value from app.platform_setting where key = 'invoice_prefix'`,
+      )
     ).rows[0]?.value
     const invoiceNo = invoiceNumber(prefix ?? 'INV', fy, counter.rows[0]!.last)
     await client.query(
@@ -284,7 +301,11 @@ export interface OrderView {
   method: string | null
 }
 
-export async function readOrder(client: PoolClient, brandId: string, orderId: string): Promise<OrderView | null> {
+export async function readOrder(
+  client: PoolClient,
+  brandId: string,
+  orderId: string,
+): Promise<OrderView | null> {
   const o = await client.query<{
     id: string
     state: 'created' | 'paid'

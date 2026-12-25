@@ -73,13 +73,23 @@ describe('the sign-up form', () => {
     expect(dom.host.querySelector('[role=alert]')?.textContent).toContain('already an account for this email')
     dom.replies.push({
       status: 400,
-      body: { error: { code: 'invalid_request', message: 'The request is not valid.', details: [{ part: 'body', path: 'password', message: 'x' }] } },
+      body: {
+        error: {
+          code: 'invalid_request',
+          message: 'The request is not valid.',
+          details: [{ part: 'body', path: 'password', message: 'x' }],
+        },
+      },
     })
     await dom.submit('Create account and choose services')
-    expect(dom.host.querySelector('[role=alert]')?.textContent).toBe('Your password is too short. Use a longer one.')
+    expect(dom.host.querySelector('[role=alert]')?.textContent).toBe(
+      'Your password is too short. Use a longer one.',
+    )
     dom.replies.push({ status: 403, body: { error: { code: 'sign_up_closed', message: 'x' } } })
     await dom.submit('Create account and choose services')
-    expect(dom.host.querySelector('[role=alert]')?.textContent).toBe('Sign-up is not open yet. Ask for an invitation.')
+    expect(dom.host.querySelector('[role=alert]')?.textContent).toBe(
+      'Sign-up is not open yet. Ask for an invitation.',
+    )
     expect(pushed).toEqual([])
     expect(dom.button('Create account and choose services').disabled).toBe(false)
   })

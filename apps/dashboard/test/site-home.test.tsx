@@ -141,7 +141,10 @@ describe('signing in from the homepage', () => {
   it('shows the wrong-password message in the dialog and stays on the page', async () => {
     await dom.mount(<SiteHome />, sessionAs('brand_admin'))
     await openDialog()
-    dom.replies.push(noSession, { status: 401, body: { message: 'Invalid email or password', code: 'INVALID_EMAIL_OR_PASSWORD' } })
+    dom.replies.push(noSession, {
+      status: 401,
+      body: { message: 'Invalid email or password', code: 'INVALID_EMAIL_OR_PASSWORD' },
+    })
     dom.type('email', 'me@example.test')
     dom.type('pw', 'wrong')
     await dom.submit('Sign in')
@@ -183,7 +186,11 @@ describe('signing in from the homepage', () => {
   it('sends someone who still has to set up the second factor to the enrolment page', async () => {
     await dom.mount(<SiteHome onSignedIn={vi.fn()} />, sessionAs('brand_admin'))
     await openDialog()
-    dom.replies.push(noSession, { status: 200, body: {} }, { status: 200, body: { ...sessionAs('brand_admin'), enrolmentRequired: true } })
+    dom.replies.push(
+      noSession,
+      { status: 200, body: {} },
+      { status: 200, body: { ...sessionAs('brand_admin'), enrolmentRequired: true } },
+    )
     dom.type('email', 'me@example.test')
     dom.type('pw', 'a-password')
     await dom.submit('Sign in')

@@ -4,7 +4,8 @@ import { codeMessage, signIn, signInMessage, verifyBackupCode, verifyTotp } from
 import { SignInForm } from '../../auth/SignInForm'
 import { VerifyForm } from '../../auth/VerifyForm'
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
 
 // Sign in without leaving the public site: the same two steps as the sign-in page (password, then the 6-digit code
 // for everyone but viewers), in a dialog over the homepage. When it is done the front page shows the person's own

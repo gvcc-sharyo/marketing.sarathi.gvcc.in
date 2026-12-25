@@ -190,7 +190,8 @@ export function registerBrandRoutes(table: RouteTable, deps: { pool: Pool; audit
             'brand_active',
             'This business is active. Pause it first; only a business that is not active can be closed.',
           )
-        if (result === 'already_closed') throw new AppError(409, 'already_closed', 'This business is already closed.')
+        if (result === 'already_closed')
+          throw new AppError(409, 'already_closed', 'This business is already closed.')
         await withBrand(deps.pool, params.brandId, (client) =>
           deps.audit.record(
             {
@@ -210,7 +211,12 @@ export function registerBrandRoutes(table: RouteTable, deps: { pool: Pool; audit
   })
 
   for (const [verb, state, action, summary] of [
-    ['pause', 'paused', 'brand.paused', 'Pause a business: planning and new work stop until it is made active again'],
+    [
+      'pause',
+      'paused',
+      'brand.paused',
+      'Pause a business: planning and new work stop until it is made active again',
+    ],
     ['activate', 'active', 'brand.activated', 'Make a business active'],
   ] as const) {
     table.add({
@@ -228,11 +234,16 @@ export function registerBrandRoutes(table: RouteTable, deps: { pool: Pool; audit
             state,
           ])
           const result = made.rows[0]!.r
-          if (result === 'not_found') throw new AppError(404, 'not_found', 'There is nothing at this address.')
+          if (result === 'not_found')
+            throw new AppError(404, 'not_found', 'There is nothing at this address.')
           if (result === 'closed')
             throw new AppError(409, 'brand_closed', 'This business is closed. Open it again first.')
           if (result === 'unchanged')
-            throw new AppError(409, 'unchanged', `This business is already ${state === 'paused' ? 'paused' : 'active'}.`)
+            throw new AppError(
+              409,
+              'unchanged',
+              `This business is already ${state === 'paused' ? 'paused' : 'active'}.`,
+            )
           await withBrand(deps.pool, params.brandId, (client) =>
             deps.audit.record(
               {
@@ -262,7 +273,9 @@ export function registerBrandRoutes(table: RouteTable, deps: { pool: Pool; audit
       async (_req, res) => {
         const { params } = inputOf<{ params: z.infer<typeof brandParams> }>(res)
         const actor = principalOf(res).userId
-        const made = await deps.pool.query<{ r: string }>('select app.reopen_brand($1) as r', [params.brandId])
+        const made = await deps.pool.query<{ r: string }>('select app.reopen_brand($1) as r', [
+          params.brandId,
+        ])
         if (made.rows[0]!.r !== 'reopened')
           throw new AppError(409, 'not_closed', 'This business is not closed.')
         await withBrand(deps.pool, params.brandId, (client) =>

@@ -17,7 +17,8 @@ const ICONS = {
   image:
     '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>',
   check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
-  megaphone: '<path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1z"/><path d="M15 8.5a4.5 4.5 0 010 7"/><path d="M18 6a8 8 0 010 12"/>',
+  megaphone:
+    '<path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1z"/><path d="M15 8.5a4.5 4.5 0 010 7"/><path d="M18 6a8 8 0 010 12"/>',
 } as const
 type IconName = keyof typeof ICONS
 
@@ -123,7 +124,13 @@ const CUSTOMER_MENU: Entry[] = [
     path: (b) => `/b/${b}`,
     roles: ['brand_admin', 'approver', 'viewer', 'sales_contact'],
   },
-  { id: 'order', icon: 'megaphone', label: 'Order a service', path: (b) => `/b/${b}/order`, roles: ['brand_admin'] },
+  {
+    id: 'order',
+    icon: 'megaphone',
+    label: 'Order a service',
+    path: (b) => `/b/${b}/order`,
+    roles: ['brand_admin'],
+  },
   {
     id: 'inbox',
     icon: 'inbox',
@@ -133,7 +140,13 @@ const CUSTOMER_MENU: Entry[] = [
     roles: ['brand_admin', 'approver'],
   },
   { id: 'calendar', icon: 'cal', label: 'Calendar', path: (b) => `/b/${b}/calendar`, roles: BRAND_ROLES },
-  { id: 'campaigns', icon: 'megaphone', label: 'Campaigns', path: (b) => `/b/${b}/campaigns`, roles: BRAND_ROLES },
+  {
+    id: 'campaigns',
+    icon: 'megaphone',
+    label: 'Campaigns',
+    path: (b) => `/b/${b}/campaigns`,
+    roles: BRAND_ROLES,
+  },
   { id: 'content', icon: 'film', label: 'Content', path: (b) => `/b/${b}/content`, roles: BRAND_ROLES },
   {
     id: 'ideas',

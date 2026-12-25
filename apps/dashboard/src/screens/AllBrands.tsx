@@ -98,7 +98,13 @@ export function AllBrandsList({
 
 // What the platform owner may do with one business: close it when it is not active, open a closed one again, or hand
 // it to another person. Each asks once, in the row, before it changes anything.
-export function BrandActions({ brand, onChanged }: { brand: BrandRow['brand']; onChanged: () => Promise<void> }) {
+export function BrandActions({
+  brand,
+  onChanged,
+}: {
+  brand: BrandRow['brand']
+  onChanged: () => Promise<void>
+}) {
   const [mode, setMode] = useState<'closing' | 'handing' | null>(null)
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
@@ -182,8 +188,8 @@ export function BrandActions({ brand, onChanged }: { brand: BrandRow['brand']; o
       {mode === 'closing' ? (
         <div className="callout" role="group" aria-label={`Close ${brand.name}`}>
           <p>
-            Close <b>{brand.name}</b>? It leaves this list. Its orders, invoices and history are kept, and you can open
-            it again.
+            Close <b>{brand.name}</b>? It leaves this list. Its orders, invoices and history are kept, and you
+            can open it again.
           </p>
           <div className="row wrap gap10">
             <button
@@ -206,8 +212,8 @@ export function BrandActions({ brand, onChanged }: { brand: BrandRow['brand']; o
             Email of the person who should have <b>{brand.name}</b>
           </label>
           <p className="small sub">
-            They must already have an account. They become the business admin and everyone else loses access. Orders
-            and content stay with the business.
+            They must already have an account. They become the business admin and everyone else loses access.
+            Orders and content stay with the business.
           </p>
           <div className="row wrap gap10">
             <input
@@ -406,14 +412,18 @@ export function AllBrandsScreen({ single }: { single: boolean }) {
             now={Date.now()}
             actions={
               session.platformOwner
-                ? (brand) => <BrandActions brand={brand} onChanged={async () => void (await loaded.refresh())} />
+                ? (brand) => (
+                    <BrandActions brand={brand} onChanged={async () => void (await loaded.refresh())} />
+                  )
                 : undefined
             }
           />
           {session.platformOwner && loaded.data.some((r) => r.brand.status === 'closed') ? (
             <label className="row gap10 top-gap">
               <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
-              <span>Show closed businesses ({loaded.data.filter((r) => r.brand.status === 'closed').length})</span>
+              <span>
+                Show closed businesses ({loaded.data.filter((r) => r.brand.status === 'closed').length})
+              </span>
             </label>
           ) : null}
         </>

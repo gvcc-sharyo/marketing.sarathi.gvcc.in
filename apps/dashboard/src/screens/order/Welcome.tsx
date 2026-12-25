@@ -57,7 +57,10 @@ export function Welcome({ brandId }: { brandId: string }) {
         <div className="page-head">
           <div>
             <h1>Waiting for your bank to confirm</h1>
-            <p>This usually takes a few seconds. This page updates by itself. Nothing is charged twice if you wait.</p>
+            <p>
+              This usually takes a few seconds. This page updates by itself. Nothing is charged twice if you
+              wait.
+            </p>
           </div>
         </div>
       </main>
@@ -70,7 +73,8 @@ export function Welcome({ brandId }: { brandId: string }) {
         <div>
           <h1>Payment received. Thank you, {first}.</h1>
           <p>
-            Your order is confirmed. Your receipt is below, and we are emailing a confirmation to {session.user.email}.
+            Your order is confirmed. Your receipt is below, and we are emailing a confirmation to{' '}
+            {session.user.email}.
           </p>
         </div>
         <div className="actions">
@@ -98,8 +102,8 @@ export function Welcome({ brandId }: { brandId: string }) {
                   <div className="small sub">
                     {order.selection.platforms.length > 0 ? (
                       <>
-                        {platformNames(order.selection.platforms.map((p) => p.key))}, so the right posts are prepared.{' '}
-                        <Link href={`/b/${brandId}/accounts`}>Connect your accounts</Link>
+                        {platformNames(order.selection.platforms.map((p) => p.key))}, so the right posts are
+                        prepared. <Link href={`/b/${brandId}/accounts`}>Connect your accounts</Link>
                       </>
                     ) : (
                       'Nothing to connect for the services you chose.'
@@ -112,8 +116,8 @@ export function Welcome({ brandId }: { brandId: string }) {
                 <div>
                   <b>Your agents start</b>
                   <div className="small sub">
-                    The first work reaches you for approval within a few hours of the questionnaire. Nothing is
-                    published without your yes.
+                    The first work reaches you for approval within a few hours of the questionnaire. Nothing
+                    is published without your yes.
                   </div>
                 </div>
               </li>

@@ -28,8 +28,8 @@ export function ContentSource({ brandId }: { brandId: string }) {
         <div>
           <h1>How should your content be made?</h1>
           <p>
-            Use what you already have, let AI make it, or mix both. You can change this at any time and every piece
-            waits for your approval.
+            Use what you already have, let AI make it, or mix both. You can change this at any time and every
+            piece waits for your approval.
           </p>
         </div>
         <div className="actions">
@@ -64,8 +64,9 @@ export function ContentSource({ brandId }: { brandId: string }) {
             <div className="drop">
               <b>Add your pictures once you have paid</b>
               <p className="small sub top-gap">
-                You add them on Photos, one by one. By adding a file you confirm it is yours, or you have the right to
-                use it. Each file is stored as you give it, and we never change it without showing you.
+                You add them on Photos, one by one. By adding a file you confirm it is yours, or you have the
+                right to use it. Each file is stored as you give it, and we never change it without showing
+                you.
               </p>
               <Link className="btn sm top-gap-l" href={`/b/${brandId}/photos`}>
                 Open Photos
@@ -136,9 +137,9 @@ export function ContentSource({ brandId }: { brandId: string }) {
               </div>
             </div>
             <div className="proposal">
-              <b>How AI content is paid:</b> from a credit you top up; it never renews by itself. Unused credit stays
-              for 12 months and is refunded if you close your account. Estimates are shown before each batch and the
-              real cost is shown after.
+              <b>How AI content is paid:</b> from a credit you top up; it never renews by itself. Unused
+              credit stays for 12 months and is refunded if you close your account. Estimates are shown before
+              each batch and the real cost is shown after.
             </div>
           </section>
         ) : null}

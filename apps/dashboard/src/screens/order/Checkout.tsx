@@ -41,7 +41,11 @@ export function Checkout({ brandId }: { brandId: string }) {
   const stand = shop.payments === 'stand_in'
   const total = formatRupees(est.total.toString())
   const renewal = formatRupees(
-    (est.lines.filter((l) => l.key !== 'content').reduce((s, l) => s + l.micros, 0n) * BigInt(100 + shop.gstPercent) / 100n).toString(),
+    (
+      (est.lines.filter((l) => l.key !== 'content').reduce((s, l) => s + l.micros, 0n) *
+        BigInt(100 + shop.gstPercent)) /
+      100n
+    ).toString(),
   )
 
   const pay = async () => {
@@ -92,7 +96,9 @@ export function Checkout({ brandId }: { brandId: string }) {
       <div className="page-head">
         <div>
           <h1>Check your order and pay</h1>
-          <p>This is everything you are buying. The agents start after you pay and finish the questionnaire.</p>
+          <p>
+            This is everything you are buying. The agents start after you pay and finish the questionnaire.
+          </p>
         </div>
         <div className="actions">
           <span className="phase">Self-serve</span>
@@ -136,7 +142,10 @@ export function Checkout({ brandId }: { brandId: string }) {
                             <>
                               <br />
                               <span className="small sub">
-                                Ad budget cap {formatRupees(String(draft.platforms.find((p) => p.key === l.key)!.adCapInr * 1_000_000))}{' '}
+                                Ad budget cap{' '}
+                                {formatRupees(
+                                  String(draft.platforms.find((p) => p.key === l.key)!.adCapInr * 1_000_000),
+                                )}{' '}
                                 (paid to the platform by you)
                               </span>
                             </>
@@ -172,18 +181,18 @@ export function Checkout({ brandId }: { brandId: string }) {
               </div>
             )}
             <label className="small">
-              <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /> I accept the{' '}
-              <Link href="/terms">service terms</Link>, the <Link href="/privacy">privacy notice</Link> and the refund
-              rules below.
+              <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /> I
+              accept the <Link href="/terms">service terms</Link>, the{' '}
+              <Link href="/privacy">privacy notice</Link> and the refund rules below.
             </label>
             <div className="proposal">
               <b>
                 Stopping and refunds (<Link href="/refunds">full rules</Link>):
               </b>{' '}
-              stop renewing at any time, with no fee. Changed your mind? Ask within 7 days
-              of this payment and the monthly fee is refunded in full. After that, days we could not deliver are
-              refunded, and unused AI credit is refunded when you close your account. Renewals above ₹15,000 ask for
-              your OK in your UPI app or bank each month (an RBI rule); we remind you 3 days before.
+              stop renewing at any time, with no fee. Changed your mind? Ask within 7 days of this payment and
+              the monthly fee is refunded in full. After that, days we could not deliver are refunded, and
+              unused AI credit is refunded when you close your account. Renewals above ₹15,000 ask for your OK
+              in your UPI app or bank each month (an RBI rule); we remind you 3 days before.
             </div>
           </section>
 
@@ -220,8 +229,8 @@ export function Checkout({ brandId }: { brandId: string }) {
             <span>{total}</span>
           </div>
           <p className="small sub gap-text">
-            From {renewalDay()} your services renew at {renewal} a month including GST, until you stop. AI credit is topped up only when
-            you choose. Ad spend is not included.
+            From {renewalDay()} your services renew at {renewal} a month including GST, until you stop. AI
+            credit is topped up only when you choose. Ad spend is not included.
           </p>
           {error ? (
             <p className="errtext" role="alert">
@@ -236,10 +245,11 @@ export function Checkout({ brandId }: { brandId: string }) {
           >
             {busy ? 'Working…' : stand ? `Pay ${total} (test payment)` : `Pay ${total}`}
           </button>
-          {!accepted && !empty ? <p className="small sub top-gap">Tick the box to accept the terms first.</p> : null}
+          {!accepted && !empty ? (
+            <p className="small sub top-gap">Tick the box to accept the terms first.</p>
+          ) : null}
         </aside>
       </div>
     </main>
   )
 }
-

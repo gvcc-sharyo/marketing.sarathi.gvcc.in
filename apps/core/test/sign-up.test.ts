@@ -21,7 +21,13 @@ describe('address names and websites', () => {
   it('accept a bare website, keep https, and refuse what is not a website', () => {
     expect(siteOf('greenleaf.example')).toBe('https://greenleaf.example')
     expect(siteOf(' https://www.greenleaf.example/shop ')).toBe('https://www.greenleaf.example/shop')
-    for (const bad of ['javascript:alert(1)', 'ftp://greenleaf.example', 'localhost', 'https://user:pw@greenleaf.example', 'not a site']) {
+    for (const bad of [
+      'javascript:alert(1)',
+      'ftp://greenleaf.example',
+      'localhost',
+      'https://user:pw@greenleaf.example',
+      'not a site',
+    ]) {
       expect(() => siteOf(bad), bad).toThrow()
     }
   })
@@ -69,7 +75,9 @@ describe('self-serve sign-up, open', () => {
       [brandId, good.email],
     )
     expect(member.rows.map((r) => r.role)).toEqual(['brand_admin'])
-    const settings = await stack.db.admin.query('select 1 from app.approval_setting where brand_id = $1', [brandId])
+    const settings = await stack.db.admin.query('select 1 from app.approval_setting where brand_id = $1', [
+      brandId,
+    ])
     expect(settings.rowCount).toBe(1)
     const entry = await stack.db.admin.query(
       `select action from audit.log where chain_key = $1 and action = 'auth.signed_up'`,
@@ -90,7 +98,9 @@ describe('self-serve sign-up, open', () => {
     const slug = await stack.db.admin.query('select slug from app.brand where id = $1', [res.json.brandId])
     expect(slug.rows[0].slug).toMatch(/^greenleaf-organics-[0-9a-f]{4}$/)
     const before = await stack.db.admin.query('select count(*)::int as n from app.brand')
-    const dup = await stack.newClient().request('POST', '/api/v1/sign-up', { body: { ...good, businessName: 'Another' } })
+    const dup = await stack
+      .newClient()
+      .request('POST', '/api/v1/sign-up', { body: { ...good, businessName: 'Another' } })
     expect(dup.status).toBe(409)
     expect(dup.json.error.code).toBe('account_exists')
     const after = await stack.db.admin.query('select count(*)::int as n from app.brand')
@@ -104,7 +114,9 @@ describe('self-serve sign-up, open', () => {
     expect((await post({ ...good, email: 'b@x.example', siteUrl: 'javascript:alert(1)' })).status).toBe(400)
     expect((await post({ ...good, email: 'c@x.example', role: 'owner' })).status).toBe(400)
     expect((await post({ ...good, email: 'd@x.example' }, 'https://evil.example')).status).toBe(403)
-    const users = await stack.db.admin.query(`select count(*)::int as n from auth."user" where email like '%@x.example'`)
+    const users = await stack.db.admin.query(
+      `select count(*)::int as n from auth."user" where email like '%@x.example'`,
+    )
     expect(users.rows[0].n).toBe(0)
   })
 
@@ -137,8 +149,15 @@ describe('a customer adding another business', () => {
     const res = await add(client, { businessName: 'Greenleaf Cafe', siteUrl: 'greenleaf-cafe.example' })
     expect(res.status).toBe(201)
     const brandId = res.json.brandId as string
-    const brand = await stack.db.admin.query('select name, self_serve, site_url from app.brand where id = $1', [brandId])
-    expect(brand.rows[0]).toEqual({ name: 'Greenleaf Cafe', self_serve: true, site_url: 'https://greenleaf-cafe.example' })
+    const brand = await stack.db.admin.query(
+      'select name, self_serve, site_url from app.brand where id = $1',
+      [brandId],
+    )
+    expect(brand.rows[0]).toEqual({
+      name: 'Greenleaf Cafe',
+      self_serve: true,
+      site_url: 'https://greenleaf-cafe.example',
+    })
     const member = await stack.db.admin.query(
       `select m.role from app.membership m join auth."user" u on u.id = m.user_id where m.brand_id = $1 and u.email = $2`,
       [brandId, good.email],
@@ -150,13 +169,21 @@ describe('a customer adding another business', () => {
     )
     expect(log.rows[0].detail).toMatchObject({ selfServe: true, addedByCustomer: true })
     const list = await client.request('GET', '/api/v1/account/businesses')
-    expect(list.json.items.map((b: { name: string }) => b.name).sort()).toEqual(['Greenleaf Cafe', 'Greenleaf Organics'])
+    expect(list.json.items.map((b: { name: string }) => b.name).sort()).toEqual([
+      'Greenleaf Cafe',
+      'Greenleaf Organics',
+    ])
   })
 
   it('refuses a bad website, and anyone who is not a customer', async () => {
     expect((await add(client, { businessName: 'Bad Site', siteUrl: 'javascript:alert(1)' })).status).toBe(400)
     const staffBrand = await addBrand(stack, 'staff-run')
-    await addUser(stack, { email: 'staff@example.test', password: 'a-long-enough-password', role: 'brand_admin', brandId: staffBrand })
+    await addUser(stack, {
+      email: 'staff@example.test',
+      password: 'a-long-enough-password',
+      role: 'brand_admin',
+      brandId: staffBrand,
+    })
     const staff = (await enrolledClient(stack, 'staff@example.test', 'a-long-enough-password')).client
     const res = await add(staff, { businessName: 'Staff Try', siteUrl: 'staff.example' })
     expect(res.status).toBe(403)
@@ -177,7 +204,12 @@ describe('adding a business while sign-up is closed', () => {
     const stack = await createStack({})
     try {
       const staffBrand = await addBrand(stack, 'staff-run')
-      await addUser(stack, { email: 's@example.test', password: 'a-long-enough-password', role: 'brand_admin', brandId: staffBrand })
+      await addUser(stack, {
+        email: 's@example.test',
+        password: 'a-long-enough-password',
+        role: 'brand_admin',
+        brandId: staffBrand,
+      })
       const client = (await enrolledClient(stack, 's@example.test', 'a-long-enough-password')).client
       const res = await client.request('POST', '/api/v1/account/businesses', {
         body: { businessName: 'Nope', siteUrl: 'nope.example' },

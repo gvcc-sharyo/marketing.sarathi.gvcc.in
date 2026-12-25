@@ -85,9 +85,9 @@ describe('loadConfig', () => {
     expect(() =>
       loadConfig({ ...base, PUBLIC_ORIGIN: 'https://stg.marketing.sarathi.gvcc.in', ...live }),
     ).toThrow('RAZORPAY_KEY_ID')
-    expect(loadConfig({ ...base, PUBLIC_ORIGIN: 'https://marketing.sarathi.gvcc.in', ...live }).razorpay?.keyId).toBe(
-      'rzp_live_abcdefgh12',
-    )
+    expect(
+      loadConfig({ ...base, PUBLIC_ORIGIN: 'https://marketing.sarathi.gvcc.in', ...live }).razorpay?.keyId,
+    ).toBe('rzp_live_abcdefgh12')
   })
 
   it('takes stand-in test payments only on a staging address, and not by default', () => {

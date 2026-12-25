@@ -12,7 +12,10 @@ function words(error: unknown): string {
     if (error.code === 'too_many_businesses') return error.message
     if (error.code === 'not_a_customer') return 'Only a customer can add a business here.'
   }
-  return refusalWords(error, 'The business could not be added. Check the name and the website, then try again.')
+  return refusalWords(
+    error,
+    'The business could not be added. Check the name and the website, then try again.',
+  )
 }
 
 // A customer adds another business to their own account (docs/mockups/c-businesses.html "Add a business"): a name
@@ -42,8 +45,8 @@ export function AddBusiness() {
         <div>
           <h1>Add a business</h1>
           <p>
-            Each business has its own services, accounts, approvals and spending. You choose its services next, and
-            nothing is charged until you pay.
+            Each business has its own services, accounts, approvals and spending. You choose its services
+            next, and nothing is charged until you pay.
           </p>
         </div>
       </div>

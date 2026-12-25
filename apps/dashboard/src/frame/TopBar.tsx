@@ -4,8 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { HelpDrawer } from './HelpDrawer'
 import { StopButton } from './StopButton'
 
-const BELL =
-  'M6 17V11a6 6 0 0112 0v6l2 2H4z M10 21h4'
+const BELL = 'M6 17V11a6 6 0 0112 0v6l2 2H4z M10 21h4'
 
 // The top bar of a brand screen. A customer's reads "Business / Screen" and has Help, a bell with the number of posts
 // waiting for them, and a menu on their name; staff keep the plain bar.
@@ -75,7 +74,15 @@ export function TopBar(props: {
         aria-label={waiting > 0 ? `Notifications: ${waiting} waiting for you` : 'Notifications: nothing new'}
         title={waiting > 0 ? `${waiting} waiting for your approval` : 'Nothing is waiting for you'}
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          aria-hidden="true"
+        >
           <path d={BELL} />
         </svg>
         {waiting > 0 ? <span className="pip">{waiting}</span> : null}

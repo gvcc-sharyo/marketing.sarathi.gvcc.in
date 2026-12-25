@@ -122,9 +122,7 @@ export async function readIdea(
   pool: Pool,
   brandId: string,
   ideaId: string,
-): Promise<
-  IdeaRow & { result: TrendResult | null; make: MakeOption[]; estimate: EstimateRow | null }
-> {
+): Promise<IdeaRow & { result: TrendResult | null; make: MakeOption[]; estimate: EstimateRow | null }> {
   return withBrand(pool, brandId, async (client) => {
     const found = await client.query<Row>(
       `select ${COLUMNS}, result from app.idea where brand_id = $1 and id = $2`,
@@ -134,10 +132,10 @@ export async function readIdea(
     if (!row) throw new AppError(404, 'not_found', 'There is nothing at this address.')
     // Reading what an agent wrote on its own is what takes it off "Needs you".
     if (row.source === 'weekly' && row.state === 'ready') {
-      await client.query('update app.idea set seen_at = now() where brand_id = $1 and id = $2 and seen_at is null', [
-        brandId,
-        ideaId,
-      ])
+      await client.query(
+        'update app.idea set seen_at = now() where brand_id = $1 and id = $2 and seen_at is null',
+        [brandId, ideaId],
+      )
     }
     const result = row.result === null ? null : parseTrendResult(row.result)
     return {

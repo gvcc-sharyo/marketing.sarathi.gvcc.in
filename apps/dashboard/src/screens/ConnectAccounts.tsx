@@ -154,7 +154,11 @@ function Row({
   }
 
   const link = p.link
-  const tag = !link ? ['warn', 'Not chosen'] : link.mode === 'gvcc' ? ['ok', 'GVCC account'] : ['ok', 'Your account']
+  const tag = !link
+    ? ['warn', 'Not chosen']
+    : link.mode === 'gvcc'
+      ? ['ok', 'GVCC account']
+      : ['ok', 'Your account']
   const line = !link
     ? `${info.what} Needed before work on ${info.short} starts.`
     : link.mode === 'gvcc'
@@ -172,8 +176,8 @@ function Row({
         {open ? (
           <form className="stack top-gap-l" onSubmit={saveOwn}>
             <p className="small sub">
-              Give the account you want us to work on. When automatic posting is switched on we will ask you to approve
-              access from the platform itself; we never ask for your password.
+              Give the account you want us to work on. When automatic posting is switched on we will ask you
+              to approve access from the platform itself; we never ask for your password.
             </p>
             <div className="field">
               <label htmlFor={`h-${p.platform}`}>{info.handle}</label>
@@ -284,22 +288,27 @@ export function AccountChoices({
   }
   return (
     <>
-                {canEdit && undecided.length > 0 ? (
-                  <div className="panel pad row wrap between top-gap-l">
-                    <span>
-                      <b>Not sure? Use GVCC’s accounts for everything.</b>
-                      <span className="small sub"> One tap, and you can still change any of them later.</span>
-                    </span>
-                    <button className="btn primary" type="button" disabled={all === 'busy'} onClick={() => void gvccForAll()}>
-                      {all === 'busy' ? 'Saving…' : 'Use GVCC’s accounts for all'}
-                    </button>
-                  </div>
-                ) : null}
-                {all === 'failed' ? (
-                  <p className="small" role="alert">
-                    Not everything was saved. Try again in a moment.
-                  </p>
-                ) : null}
+      {canEdit && undecided.length > 0 ? (
+        <div className="panel pad row wrap between top-gap-l">
+          <span>
+            <b>Not sure? Use GVCC’s accounts for everything.</b>
+            <span className="small sub"> One tap, and you can still change any of them later.</span>
+          </span>
+          <button
+            className="btn primary"
+            type="button"
+            disabled={all === 'busy'}
+            onClick={() => void gvccForAll()}
+          >
+            {all === 'busy' ? 'Saving…' : 'Use GVCC’s accounts for all'}
+          </button>
+        </div>
+      ) : null}
+      {all === 'failed' ? (
+        <p className="small" role="alert">
+          Not everything was saved. Try again in a moment.
+        </p>
+      ) : null}
       <div className="panel">
         <ul className="list">
           {platforms.map((p) => (
@@ -323,9 +332,14 @@ export function AccountsPart({ brandId, onChanged }: { brandId: string; onChange
   const session = useContext(ShellContext)?.session
   const canEdit =
     session !== undefined &&
-    (session.platformOwner || session.memberships.some((m) => m.brandId === brandId && m.role === 'brand_admin'))
-  const loaded = useLoad(() => api(accountsReply, 'GET', `/brands/${brandId}/accounts`), `accounts-${brandId}`)
-  if (loaded.state === 'error') return <LoadError what="your accounts" error={loaded.error} onRetry={loaded.retry} />
+    (session.platformOwner ||
+      session.memberships.some((m) => m.brandId === brandId && m.role === 'brand_admin'))
+  const loaded = useLoad(
+    () => api(accountsReply, 'GET', `/brands/${brandId}/accounts`),
+    `accounts-${brandId}`,
+  )
+  if (loaded.state === 'error')
+    return <LoadError what="your accounts" error={loaded.error} onRetry={loaded.retry} />
   if (!loaded.data) return <p className="sub">Loading…</p>
   return (
     <AccountChoices
@@ -347,8 +361,12 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
   const session = useContext(ShellContext)?.session
   const canEdit =
     session !== undefined &&
-    (session.platformOwner || session.memberships.some((m) => m.brandId === brandId && m.role === 'brand_admin'))
-  const loaded = useLoad(() => api(accountsReply, 'GET', `/brands/${brandId}/accounts`), `accounts-${brandId}`)
+    (session.platformOwner ||
+      session.memberships.some((m) => m.brandId === brandId && m.role === 'brand_admin'))
+  const loaded = useLoad(
+    () => api(accountsReply, 'GET', `/brands/${brandId}/accounts`),
+    `accounts-${brandId}`,
+  )
   if (loaded.state === 'error') {
     return (
       <main id="content" className="page">
@@ -376,8 +394,8 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
         <div>
           <h1>Connect your accounts</h1>
           <p>
-            The easy way: let us use GVCC’s own accounts, with nothing to set up. Or give us your own accounts if you
-            want posts to appear there. You can change your mind at any time.
+            The easy way: let us use GVCC’s own accounts, with nothing to set up. Or give us your own accounts
+            if you want posts to appear there. You can change your mind at any time.
           </p>
         </div>
         <div className="actions">
@@ -403,7 +421,12 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
               </div>
             ) : (
               <>
-                <AccountChoices brandId={brandId} platforms={data.platforms} canEdit={canEdit} refresh={loaded.refresh} />
+                <AccountChoices
+                  brandId={brandId}
+                  platforms={data.platforms}
+                  canEdit={canEdit}
+                  refresh={loaded.refresh}
+                />
               </>
             )}
           </section>
@@ -466,8 +489,9 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
                   </div>
                 ))}
                 <p className="small sub">
-                  You set the cap when you ordered, and you can change it here. An agent cannot start an ad until you approve it, and it
-                  cannot go past the cap. Reaching the cap stops the ads and asks you.
+                  You set the cap when you ordered, and you can change it here. An agent cannot start an ad
+                  until you approve it, and it cannot go past the cap. Reaching the cap stops the ads and asks
+                  you.
                 </p>
               </div>
             </section>
@@ -485,7 +509,9 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
                       <b>Google Search Console</b>
                       <span className="tag plain">Coming later</span>
                     </div>
-                    <div className="small sub top-gap">Shows the searches that really bring people to your site.</div>
+                    <div className="small sub top-gap">
+                      Shows the searches that really bring people to your site.
+                    </div>
                   </div>
                 </li>
                 <li className="acct">
@@ -505,27 +531,29 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
           <h2 className="head-17">What we can and cannot do</h2>
           <ul className="stack aside-list">
             <li>
-              <span className="tag ok plain">Can</span> Prepare posts and ads for the accounts you choose here, and
-              publish only after you approve that exact version.
+              <span className="tag ok plain">Can</span> Prepare posts and ads for the accounts you choose
+              here, and publish only after you approve that exact version.
             </li>
             <li>
-              <span className="tag ok plain">Can</span> Read how your posts and ads performed, to report on them.
+              <span className="tag ok plain">Can</span> Read how your posts and ads performed, to report on
+              them.
             </li>
             <li>
-              <span className="tag danger plain">Cannot</span> Change your account settings, followers or passwords.
+              <span className="tag danger plain">Cannot</span> Change your account settings, followers or
+              passwords.
             </li>
             <li>
               <span className="tag danger plain">Cannot</span> Spend beyond the cap you set.
             </li>
             <li>
-              <span className="tag info plain">You</span> Switch between GVCC’s account and your own, or remove a
-              choice, at any time. Publishing to that account stops at once.
+              <span className="tag info plain">You</span> Switch between GVCC’s account and your own, or
+              remove a choice, at any time. Publishing to that account stops at once.
             </li>
           </ul>
           <p className="small sub gap-text">
-            For now nothing is sent to Instagram, Facebook, LinkedIn or Google for you: you approve a post, then it is
-            posted by hand with one tap. Automatic posting comes when each platform approves our app. We never ask for
-            your password.
+            For now nothing is sent to Instagram, Facebook, LinkedIn or Google for you: you approve a post,
+            then it is posted by hand with one tap. Automatic posting comes when each platform approves our
+            app. We never ask for your password.
           </p>
         </aside>
       </div>

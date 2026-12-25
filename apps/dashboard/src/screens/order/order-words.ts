@@ -84,7 +84,12 @@ export const PLATFORM_SHORT: Record<string, string> = {
 }
 
 export const TOOLS = [
-  { key: 'canva', name: 'Canva', good: 'Branded designs, carousels, thumbnails', cost: 'about ₹30 per design' },
+  {
+    key: 'canva',
+    name: 'Canva',
+    good: 'Branded designs, carousels, thumbnails',
+    cost: 'about ₹30 per design',
+  },
   {
     key: 'runway',
     name: 'Runway',
@@ -100,8 +105,16 @@ export const TOOLS = [
 ] as const
 
 export const CONTENT_SOURCES = [
-  { key: 'own', name: 'I will upload my own', text: 'Your photos and videos. We write the words, check them and fit them to each platform.' },
-  { key: 'ai', name: 'Make it with AI', text: 'Designs, images and short videos made by AI tools. You see a price estimate first.' },
+  {
+    key: 'own',
+    name: 'I will upload my own',
+    text: 'Your photos and videos. We write the words, check them and fit them to each platform.',
+  },
+  {
+    key: 'ai',
+    name: 'Make it with AI',
+    text: 'Designs, images and short videos made by AI tools. You see a price estimate first.',
+  },
   { key: 'both', name: 'Both', text: 'Your own first. AI fills the gaps, so the calendar is never empty.' },
 ] as const
 
@@ -138,7 +151,15 @@ export function dayAndTime(iso: string): string {
 // "Instagram, Facebook and LinkedIn" for the platforms bought; Meta is two names.
 export function platformNames(keys: string[]): string {
   const names = keys.flatMap((k) =>
-    k === 'meta' ? ['Instagram', 'Facebook'] : k === 'google' ? ['Google'] : k === 'linkedin' ? ['LinkedIn'] : k === 'x' ? ['X'] : [],
+    k === 'meta'
+      ? ['Instagram', 'Facebook']
+      : k === 'google'
+        ? ['Google']
+        : k === 'linkedin'
+          ? ['LinkedIn']
+          : k === 'x'
+            ? ['X']
+            : [],
   )
   if (names.length === 0) return 'Your social and ad accounts'
   if (names.length === 1) return names[0]!

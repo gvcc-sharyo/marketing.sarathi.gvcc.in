@@ -13,7 +13,10 @@ const url = (brandId: string, rest = '') => api(brandId, `/questionnaire${rest}`
 
 async function selfServe(paid: boolean): Promise<Cast> {
   const cc = await cast(stack, 'cq')
-  await q('update app.brand set self_serve = true, name = $2 where id = $1', [cc.brandId, 'Greenleaf Organics'])
+  await q('update app.brand set self_serve = true, name = $2 where id = $1', [
+    cc.brandId,
+    'Greenleaf Organics',
+  ])
   if (paid) {
     await q(
       `insert into app.checkout_order (brand_id, state, selection, subtotal_inr_micros, gst_percent, gst_inr_micros,
@@ -57,9 +60,9 @@ describe('the customer questionnaire', () => {
     // Asking again gives the same questions, not a second set.
     const again = await c.admin.request('GET', url(c.brandId))
     expect(idOf(again, 'goals')).toBe(idOf(res, 'goals'))
-    expect(await q('select count(*)::int as n from app.questionnaire where brand_id = $1', [c.brandId])).toEqual([
-      { n: 1 },
-    ])
+    expect(
+      await q('select count(*)::int as n from app.questionnaire where brand_id = $1', [c.brandId]),
+    ).toEqual([{ n: 1 }])
   })
 
   it('is closed to a viewer, a stranger and the unpaid, and to a business the owner runs', async () => {
@@ -88,7 +91,13 @@ describe('the customer questionnaire', () => {
     expect(after.json.parts[0]).toMatchObject({ done: true })
     expect(after.json.parts[1]).toMatchObject({ done: false })
     expect(after.json.canStart).toBe(false)
-    expect((await c.viewer.request('PUT', url(c.brandId, `/answers/${idOf(read, 'goals')}`), { body: { value: 'x' } })).status).toBe(403)
+    expect(
+      (
+        await c.viewer.request('PUT', url(c.brandId, `/answers/${idOf(read, 'goals')}`), {
+          body: { value: 'x' },
+        })
+      ).status,
+    ).toBe(403)
   })
 
   it('refuses to start the agents until the needed parts are answered, then finishes into statements and profile items', async () => {
@@ -120,11 +129,16 @@ describe('the customer questionnaire', () => {
     expect(await q(`select step from app.onboarding where brand_id = $1`, [c.brandId])).toEqual([
       { step: 'facts_rules' },
     ])
-    const log = await q(`select action from audit.log where chain_key = $1 and action = 'onboarding.questionnaire_finished'`, [c.brandId])
+    const log = await q(
+      `select action from audit.log where chain_key = $1 and action = 'onboarding.questionnaire_finished'`,
+      [c.brandId],
+    )
     expect(log).toHaveLength(1)
     const final = await c.admin.request('GET', url(c.brandId))
     expect(final.json).toMatchObject({ finished: true })
-    const late = await c.admin.request('PUT', url(c.brandId, `/answers/${idOf(read, 'goals')}`), { body: { value: 'Call us' } })
+    const late = await c.admin.request('PUT', url(c.brandId, `/answers/${idOf(read, 'goals')}`), {
+      body: { value: 'Call us' },
+    })
     expect(late.status).toBe(409)
     expect((await c.admin.request('POST', url(c.brandId, '/finish'), { body: {} })).status).toBe(409)
   })
@@ -132,17 +146,23 @@ describe('the customer questionnaire', () => {
   it('cannot reach another business, or an owner-run questionnaire, through a question id', async () => {
     const other = await selfServe(true)
     const theirs = await other.admin.request('GET', url(other.brandId))
-    const stolen = await c.admin.request('PUT', url(c.brandId, `/answers/${idOf(theirs, 'goals')}`), { body: { value: 'x' } })
+    const stolen = await c.admin.request('PUT', url(c.brandId, `/answers/${idOf(theirs, 'goals')}`), {
+      body: { value: 'x' },
+    })
     expect(stolen.status).toBe(404)
     const owned = await cast(stack, 'cqr')
     const run = await q(`select id from app.run limit 1`)
     void run
-    const qn = await q(`insert into app.questionnaire (brand_id, run_id) values ($1, null) returning id`, [owned.brandId])
+    const qn = await q(`insert into app.questionnaire (brand_id, run_id) values ($1, null) returning id`, [
+      owned.brandId,
+    ])
     const qq = await q(
       `insert into app.question (brand_id, questionnaire_id, key, position, text, why) values ($1, $2, 'goals', 1, 't', 'w') returning id`,
       [owned.brandId, qn[0].id],
     )
-    const res = await owned.admin.request('PUT', url(owned.brandId, `/answers/${qq[0].id}`), { body: { value: 'x' } })
+    const res = await owned.admin.request('PUT', url(owned.brandId, `/answers/${qq[0].id}`), {
+      body: { value: 'x' },
+    })
     expect([404, 409]).toContain(res.status)
   })
 
@@ -168,7 +188,9 @@ describe('the customer questionnaire', () => {
     async function answerNeeded(cc: Cast) {
       const read = await cc.admin.request('GET', url(cc.brandId))
       for (const key of NEEDED) {
-        await cc.admin.request('PUT', url(cc.brandId, `/answers/${idOf(read, key)}`), { body: { value: `${key} done` } })
+        await cc.admin.request('PUT', url(cc.brandId, `/answers/${idOf(read, key)}`), {
+          body: { value: `${key} done` },
+        })
       }
     }
 

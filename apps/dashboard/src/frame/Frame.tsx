@@ -143,17 +143,22 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
             currentName={brand.name}
             brands={openBrands(customerFrame ? brands : switcherBrands(session, brands), brandId)}
             label={session.platformOwner ? 'Brand' : 'Your business'}
-            allLabel={session.platformOwner ? null : customerFrame ? 'See all your businesses' : 'All businesses'}
+            allLabel={
+              session.platformOwner ? null : customerFrame ? 'See all your businesses' : 'All businesses'
+            }
             actions={
               customerFrame && !session.platformOwner
                 ? [{ label: 'Add a business', onChoose: () => router.push('/businesses/new') }]
                 : session.platformOwner
-                ? [
-                    { label: 'All brands: pause, close, hand over', onChoose: () => router.push('/brands') },
-                    { label: 'Add a customer business', onChoose: () => router.push('/brands/new') },
-                    { label: 'Check a website', onChoose: () => router.push('/check-website') },
-                  ]
-                : undefined
+                  ? [
+                      {
+                        label: 'All brands: pause, close, hand over',
+                        onChoose: () => router.push('/brands'),
+                      },
+                      { label: 'Add a customer business', onChoose: () => router.push('/brands/new') },
+                      { label: 'Check a website', onChoose: () => router.push('/check-website') },
+                    ]
+                  : undefined
             }
             onSwitch={(target) =>
               router.push(target ? `/b/${target}` : session.platformOwner ? '/brands' : '/businesses')
@@ -181,13 +186,13 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
                   <Link href="/brands">All brands</Link>
                 </div>
               ) : null}
-            <button
-              type="button"
-              className="btn sm top-gap"
-              onClick={() => chooseView(asCustomer ? 'staff' : 'customer')}
-            >
-              {asCustomer ? 'Switch to staff view' : 'Look as the customer'}
-            </button>
+              <button
+                type="button"
+                className="btn sm top-gap"
+                onClick={() => chooseView(asCustomer ? 'staff' : 'customer')}
+              >
+                {asCustomer ? 'Switch to staff view' : 'Look as the customer'}
+              </button>
             </>
           ) : null
         }

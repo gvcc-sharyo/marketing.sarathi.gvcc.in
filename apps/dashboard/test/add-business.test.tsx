@@ -36,7 +36,12 @@ describe('adding another business', () => {
     dom.type('biz-site', 'greenleaf-cafe.example')
     dom.replies.push({
       status: 409,
-      body: { error: { code: 'too_many_businesses', message: 'This account already has the most businesses it can hold.' } },
+      body: {
+        error: {
+          code: 'too_many_businesses',
+          message: 'This account already has the most businesses it can hold.',
+        },
+      },
     })
     await dom.submit('Add and choose services')
     expect(dom.text()).toContain('already has the most businesses')

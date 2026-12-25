@@ -18,7 +18,10 @@ const answerBody = z.strictObject({ value: z.string().max(ANSWER_MAX) })
 
 // The self-serve customer's questionnaire. Everything is behind edit_profile (the business's admin and the owner);
 // the service itself refuses a business the platform team runs and one that has not paid.
-export function registerCustomerQuestionnaireRoutes(table: RouteTable, deps: { pool: Pool; audit: AuditSink }): void {
+export function registerCustomerQuestionnaireRoutes(
+  table: RouteTable,
+  deps: { pool: Pool; audit: AuditSink },
+): void {
   table.add({
     method: 'get',
     path: '/brands/:brandId/questionnaire',
@@ -35,7 +38,8 @@ export function registerCustomerQuestionnaireRoutes(table: RouteTable, deps: { p
     method: 'put',
     path: '/brands/:brandId/questionnaire/answers/:questionId',
     access: { kind: 'permission', permission: 'edit_profile' },
-    summary: 'Save one answer as typed; an empty value removes it; refused once the questionnaire is finished',
+    summary:
+      'Save one answer as typed; an empty value removes it; refused once the questionnaire is finished',
     handlers: [
       validate({ params: answerParams, body: answerBody }),
       async (_req, res) => {

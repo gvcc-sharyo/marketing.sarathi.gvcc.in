@@ -34,7 +34,14 @@ const MAX_BUSINESSES = 10
 
 export function registerSignUpRoutes(
   table: RouteTable,
-  deps: { auth: Auth; pool: Pool; limiter: AttemptLimiter; audit: AuditSink; passwordMin: number; open: boolean },
+  deps: {
+    auth: Auth
+    pool: Pool
+    limiter: AttemptLimiter
+    audit: AuditSink
+    passwordMin: number
+    open: boolean
+  },
 ): void {
   const schema = body(deps.passwordMin)
   table.add({
@@ -87,7 +94,11 @@ export function registerSignUpRoutes(
       validate({ body: addBody }),
       async (_req, res) => {
         if (!deps.open)
-          throw new AppError(403, 'sign_up_closed', 'Adding a business is not open yet. Ask for an invitation.')
+          throw new AppError(
+            403,
+            'sign_up_closed',
+            'Adding a business is not open yet. Ask for an invitation.',
+          )
         const { body: input } = inputOf<{ body: z.infer<typeof addBody> }>(res)
         const principal = principalOf(res)
         // Only a customer: someone who runs a self-serve business of their own.

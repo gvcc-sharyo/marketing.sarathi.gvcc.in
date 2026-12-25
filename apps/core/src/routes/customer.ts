@@ -177,7 +177,11 @@ export async function spendingFor(
       periodEnd: fee.rows[0]?.pe ?? null,
     },
     limits: await limitsView(client, brandId, used, from, to, now),
-    spent: used.bySource.map((r) => ({ kind: r.kind, source: r.source, usedInrMicros: r.inrMicros.toString() })),
+    spent: used.bySource.map((r) => ({
+      kind: r.kind,
+      source: r.source,
+      usedInrMicros: r.inrMicros.toString(),
+    })),
     alerts: await alertsOfMonth(client, brandId, monthKey(from)),
     settings: settingsOf(await settingRow(client, brandId)),
     resetsOn: to.toISOString().slice(0, 10),
@@ -199,7 +203,11 @@ async function limitsView(
   const pace = (u: bigint) => expectedByEnd(u, from, to, now).toString()
   return {
     ai: limits.ai
-      ? { limitInr: limits.ai.limitInr, usedInrMicros: used.aiInrMicros.toString(), expectedInrMicros: pace(used.aiInrMicros) }
+      ? {
+          limitInr: limits.ai.limitInr,
+          usedInrMicros: used.aiInrMicros.toString(),
+          expectedInrMicros: pace(used.aiInrMicros),
+        }
       : null,
     ads: limits.ads.map((a) => ({
       platform: a.platform,

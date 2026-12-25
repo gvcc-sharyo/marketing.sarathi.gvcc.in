@@ -39,7 +39,8 @@ export function loadRazorpay(): Promise<NonNullable<Window['Razorpay']>> {
     const tag = document.createElement('script')
     tag.src = SCRIPT
     tag.async = true
-    tag.onload = () => (window.Razorpay ? resolve(window.Razorpay) : reject(new Error('Razorpay did not start.')))
+    tag.onload = () =>
+      window.Razorpay ? resolve(window.Razorpay) : reject(new Error('Razorpay did not start.'))
     tag.onerror = () => reject(new Error('The payment form could not be loaded.'))
     document.head.append(tag)
   })
@@ -71,7 +72,9 @@ export async function payWithRazorpay(input: PayInput): Promise<RazorpayResponse
       handler: (response) => resolve(response),
       modal: { ondismiss: () => resolve(null) },
     })
-    form.on('payment.failed', (response) => reject(new Error(response.error?.description ?? 'The payment failed.')))
+    form.on('payment.failed', (response) =>
+      reject(new Error(response.error?.description ?? 'The payment failed.')),
+    )
     form.open()
   })
 }

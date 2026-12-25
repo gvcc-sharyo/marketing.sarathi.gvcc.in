@@ -27,7 +27,10 @@ const schema = z.object({
     .transform((v) => v === 'true'),
   PASSWORD_MIN_LENGTH: z.coerce.number().int().min(4).max(128).default(12),
   // Razorpay: all three or none. The key id starts rzp_test_ (test mode) or rzp_live_; the secrets are never logged.
-  RAZORPAY_KEY_ID: z.string().regex(/^rzp_(test|live)_[A-Za-z0-9]{8,}$/).optional(),
+  RAZORPAY_KEY_ID: z
+    .string()
+    .regex(/^rzp_(test|live)_[A-Za-z0-9]{8,}$/)
+    .optional(),
   RAZORPAY_KEY_SECRET: z.string().min(8).max(200).optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().min(8).max(200).optional(),
   // Staging only: with no Razorpay keys, take test orders with the stand-in. Refused unless the public address starts
@@ -170,7 +173,10 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     throw new Error('Invalid configuration: PAYMENTS_STAND_IN')
   }
   // A staging address takes test keys only: a live key there would charge real cards while people click through.
-  if (value.RAZORPAY_KEY_ID?.startsWith('rzp_live_') && new URL(value.PUBLIC_ORIGIN).hostname.startsWith('stg.')) {
+  if (
+    value.RAZORPAY_KEY_ID?.startsWith('rzp_live_') &&
+    new URL(value.PUBLIC_ORIGIN).hostname.startsWith('stg.')
+  ) {
     throw new Error('Invalid configuration: RAZORPAY_KEY_ID')
   }
   const rz = [value.RAZORPAY_KEY_ID, value.RAZORPAY_KEY_SECRET, value.RAZORPAY_WEBHOOK_SECRET]

@@ -4,7 +4,13 @@ import { useState } from 'react'
 import type { z } from 'zod'
 import { ApiError, api } from '../api/client'
 import { roleIn } from '../api/session'
-import { autoPlanReply, contentPlanReply, planAgainReply, planStartedReply, slotActionReply } from '../api/schemas'
+import {
+  autoPlanReply,
+  contentPlanReply,
+  planAgainReply,
+  planStartedReply,
+  slotActionReply,
+} from '../api/schemas'
 import { useLoad } from '../api/use-load'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
@@ -265,7 +271,9 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
       ) : null}
       {loaded.state === 'ready' ? (
         <>
-          {loaded.data.autoPlanNote ? <div className="callout warn mb-4">{loaded.data.autoPlanNote}</div> : null}
+          {loaded.data.autoPlanNote ? (
+            <div className="callout warn mb-4">{loaded.data.autoPlanNote}</div>
+          ) : null}
           <div className="panel pad mb-4">
             {isOwner ? (
               <label className="auto-switch" htmlFor="auto-plan">

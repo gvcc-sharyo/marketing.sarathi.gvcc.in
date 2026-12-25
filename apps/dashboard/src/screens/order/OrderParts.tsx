@@ -42,7 +42,15 @@ export function Crumbs({ brandId, here }: { brandId: string; here: string }) {
 }
 
 // The order summary column: one line per chosen item, the tax, and the total.
-export function Totals({ est, gstPercent, totalLabel }: { est: Estimate; gstPercent: number; totalLabel: string }) {
+export function Totals({
+  est,
+  gstPercent,
+  totalLabel,
+}: {
+  est: Estimate
+  gstPercent: number
+  totalLabel: string
+}) {
   return (
     <>
       <div className="top-gap">

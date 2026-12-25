@@ -33,13 +33,22 @@ export function Platforms({ brandId }: { brandId: string }) {
     const current = chosen(key) ?? { key, organic: true, paid: false, adCapInr: 0 }
     change({ platforms: [...rest, { ...current, ...next }], campaigns: true })
   }
-  const fee = estimate({ ...draft, services: [], content: 'own', campaigns: true }, shop.services, shop.gstPercent)
+  const fee = estimate(
+    { ...draft, services: [], content: 'own', campaigns: true },
+    shop.services,
+    shop.gstPercent,
+  )
   const paidOnes = draft.platforms.filter((p) => p.paid)
   const running = (key: string) => shop.running.find((r) => r.key === key)
   const runningWords = (r: { organic: boolean; paid: boolean; adCapInr: number }): string => {
     const parts: string[] = []
     if (r.organic) parts.push('posts')
-    if (r.paid) parts.push(r.adCapInr > 0 ? `paid ads, up to ${formatRupees(String(r.adCapInr * 1_000_000))} a month` : 'paid ads')
+    if (r.paid)
+      parts.push(
+        r.adCapInr > 0
+          ? `paid ads, up to ${formatRupees(String(r.adCapInr * 1_000_000))} a month`
+          : 'paid ads',
+      )
     return parts.join(' and ')
   }
 
@@ -50,8 +59,8 @@ export function Platforms({ brandId }: { brandId: string }) {
         <div>
           <h1>Where do you want to run campaigns?</h1>
           <p>
-            Choose every platform you want. For each one you decide whether to post, run paid ads, or both. You connect
-            your accounts after you have paid.
+            Choose every platform you want. For each one you decide whether to post, run paid ads, or both.
+            You connect your accounts after you have paid.
           </p>
         </div>
         <div className="actions">
@@ -81,12 +90,17 @@ export function Platforms({ brandId }: { brandId: string }) {
                       <span className="small sub plain">{p.sub}</span>
                     </span>
                     <span className="price">
-                      {s?.bought ? 'Already running' : s?.priceInrMicros ? `${formatRupees(s.priceInrMicros)} / month` : 'Price to follow'}
+                      {s?.bought
+                        ? 'Already running'
+                        : s?.priceInrMicros
+                          ? `${formatRupees(s.priceInrMicros)} / month`
+                          : 'Price to follow'}
                     </span>
                   </label>
                   {s?.bought && running(p.key) ? (
                     <p className="small sub indent">
-                      You chose: {runningWords(running(p.key)!)}. Change this from your account when you want to.
+                      You chose: {runningWords(running(p.key)!)}. Change this from your account when you want
+                      to.
                     </p>
                   ) : null}
                   {c ? (
@@ -174,12 +188,15 @@ export function Platforms({ brandId }: { brandId: string }) {
                 ))}
               </div>
             ) : null}
-            {shop.running.filter((r) => r.paid).map((r) => (
-              <p key={r.key} className="small sub">
-                {PLATFORMS.find((x) => x.key === r.key)?.name.split(':')[0]} is already running with paid ads, up to{' '}
-                {formatRupees(String(r.adCapInr * 1_000_000))} a month. Ad spend is paid by you to the platform.
-              </p>
-            ))}
+            {shop.running
+              .filter((r) => r.paid)
+              .map((r) => (
+                <p key={r.key} className="small sub">
+                  {PLATFORMS.find((x) => x.key === r.key)?.name.split(':')[0]} is already running with paid
+                  ads, up to {formatRupees(String(r.adCapInr * 1_000_000))} a month. Ad spend is paid by you
+                  to the platform.
+                </p>
+              ))}
             {paidOnes.length === 0 && draft.platforms.length > 0 && !shop.running.some((r) => r.paid) ? (
               <p className="small sub">You chose posts only, so there is no ad budget to set.</p>
             ) : null}
@@ -188,8 +205,8 @@ export function Platforms({ brandId }: { brandId: string }) {
               <input className="input" id="g4" value="After the questionnaire is done" readOnly />
             </div>
             <div className="callout">
-              You approve every post, every ad and every budget before it runs. Ad spend is paid from your own ad
-              account to the platform; we never hold your ad money.
+              You approve every post, every ad and every budget before it runs. Ad spend is paid from your own
+              ad account to the platform; we never hold your ad money.
             </div>
           </section>
         </div>
@@ -221,7 +238,9 @@ export function Platforms({ brandId }: { brandId: string }) {
                 <div key={r.key} className="tot">
                   <span>{PLATFORMS.find((x) => x.key === r.key)?.name.split(':')[0]}</span>
                   <span>
-                    {priceOf(r.key)?.priceInrMicros ? `${formatRupees(priceOf(r.key)!.priceInrMicros!)} / month` : 'Paid'}
+                    {priceOf(r.key)?.priceInrMicros
+                      ? `${formatRupees(priceOf(r.key)!.priceInrMicros!)} / month`
+                      : 'Paid'}
                   </span>
                 </div>
               ))}

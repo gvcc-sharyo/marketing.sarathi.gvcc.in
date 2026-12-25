@@ -53,7 +53,11 @@ describe('customer part of Home', () => {
       notConnected: ['meta', 'linkedin'],
       waitingByChannel: [],
       platforms: [
-        { key: 'meta', ads: { capInr: 20000, usedInrMicros: '0' }, posts: { writing: 0, waiting: 0, approved: 0 } },
+        {
+          key: 'meta',
+          ads: { capInr: 20000, usedInrMicros: '0' },
+          posts: { writing: 0, waiting: 0, approved: 0 },
+        },
         { key: 'linkedin', ads: null, posts: { writing: 0, waiting: 0, approved: 0 } },
       ],
       report: null,
@@ -61,14 +65,14 @@ describe('customer part of Home', () => {
   })
 
   it('uses the cap the customer changed since ordering, and drops a platform once its account is given', async () => {
-    await q(`insert into app.ad_cap (brand_id, platform, monthly_cap_inr, set_by) values ($1, 'meta', 5000, $2)`, [
-      c.brandId,
-      c.adminId,
-    ])
-    await q(`insert into app.account_link (brand_id, platform, mode, added_by) values ($1, 'linkedin', 'gvcc', $2)`, [
-      c.brandId,
-      c.adminId,
-    ])
+    await q(
+      `insert into app.ad_cap (brand_id, platform, monthly_cap_inr, set_by) values ($1, 'meta', 5000, $2)`,
+      [c.brandId, c.adminId],
+    )
+    await q(
+      `insert into app.account_link (brand_id, platform, mode, added_by) values ($1, 'linkedin', 'gvcc', $2)`,
+      [c.brandId, c.adminId],
+    )
     const customer = (await homeOf(c.admin)).customer
     expect(customer.limit).toEqual({ limitInr: 15000, usedInrMicros: '0' })
     expect(customer.notConnected).toEqual(['meta'])
@@ -77,7 +81,9 @@ describe('customer part of Home', () => {
 
   it('counts posts by channel and platform from the latest plan, and reads the latest website report', async () => {
     const version = await seedAwaiting(stack, c.brandId, new Date())
-    const item = (await q('select content_item_id as id from app.content_version where id = $1', [version]))[0]
+    const item = (
+      await q('select content_item_id as id from app.content_version where id = $1', [version])
+    )[0]
     const plan = (
       await q(
         `insert into app.content_plan (brand_id, week_start, created_by_kind) values ($1, '2026-12-14', 'system') returning id`,
@@ -100,9 +106,7 @@ describe('customer part of Home', () => {
       [c.brandId],
     )
     const customer = (await homeOf(c.admin)).customer
-    expect(customer.waitingByChannel).toEqual([
-      { channel: 'Instagram', posts: 1 },
-    ])
+    expect(customer.waitingByChannel).toEqual([{ channel: 'Instagram', posts: 1 }])
     expect(customer.platforms.map((p: { key: string; posts: object }) => [p.key, p.posts])).toEqual([
       ['meta', { writing: 1, waiting: 1, approved: 0 }],
       ['linkedin', { writing: 0, waiting: 0, approved: 1 }],

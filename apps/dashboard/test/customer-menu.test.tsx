@@ -35,7 +35,13 @@ describe('the customer menu', () => {
       'Ideas and scripts',
       'Reports',
     ])
-    expect(entries('viewer', true).map(([l]) => l)).toEqual(['Home', 'Calendar', 'Campaigns', 'Content', 'Reports'])
+    expect(entries('viewer', true).map(([l]) => l)).toEqual([
+      'Home',
+      'Calendar',
+      'Campaigns',
+      'Content',
+      'Reports',
+    ])
   })
 
   it('leaves staff-run brands and the platform owner with today’s menu', () => {

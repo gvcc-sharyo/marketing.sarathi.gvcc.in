@@ -4,7 +4,10 @@ import { useEffect, useRef } from 'react'
 // "How this works", in plain words, from the Help button in the top bar (docs/mockups/assets/app.js addHelp).
 const TERMS: Array<[string, string]> = [
   ['SEO', 'Search engine optimisation: getting your website found on Google and Bing when people search.'],
-  ['AEO', 'Answer engine optimisation: making your pages the answer that Google and voice assistants show directly.'],
+  [
+    'AEO',
+    'Answer engine optimisation: making your pages the answer that Google and voice assistants show directly.',
+  ],
   [
     'GEO',
     'Generative engine optimisation: getting AI assistants such as Claude, ChatGPT and Gemini to name your business. Today we check Claude; others follow.',

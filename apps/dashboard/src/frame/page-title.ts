@@ -19,10 +19,14 @@ const TITLES: Record<string, string> = {
 }
 
 export function pageTitleFor(pathname: string): string {
-  const parts = pathname.replace(/^\/b\/[^/]+/, '').split('/').filter(Boolean)
+  const parts = pathname
+    .replace(/^\/b\/[^/]+/, '')
+    .split('/')
+    .filter(Boolean)
   const first = parts[0] ?? ''
   const base = TITLES[first]
-  if (base === undefined) return first ? first.charAt(0).toUpperCase() + first.slice(1).replace(/-/g, ' ') : 'Home'
+  if (base === undefined)
+    return first ? first.charAt(0).toUpperCase() + first.slice(1).replace(/-/g, ' ') : 'Home'
   if (first === 'inbox' && parts[1]) return 'Approvals / Review'
   if (first === 'spending' && parts[1] === 'top-up') return 'Spending / Top up AI credit'
   return base

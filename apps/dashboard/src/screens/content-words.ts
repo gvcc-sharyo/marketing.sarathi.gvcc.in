@@ -58,7 +58,6 @@ export function weekName(weekStart: string): string {
   return `Week of ${d} ${MONTHS[m - 1]} ${y}`
 }
 
-
 export function plannedMessage(slots: number, already: boolean, restarted = 0): string {
   if (restarted > 0)
     return restarted === 1 ? '1 post is being written again.' : `${restarted} posts are being written again.`

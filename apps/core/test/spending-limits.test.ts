@@ -185,11 +185,21 @@ describe('the spending ledger', () => {
   const at = (day: number) => new Date(Date.UTC(2026, 9, day, 10))
   const record = (input: { kind: 'ai' | 'ads'; source: string; inr: number }, when: Date) =>
     withBrand(l.appPool, k.brandId, (c) =>
-      recordSpend(c, k.brandId, { kind: input.kind, source: input.source, amountInrMicros: BigInt(input.inr) * INR }, when),
+      recordSpend(
+        c,
+        k.brandId,
+        { kind: input.kind, source: input.source, amountInrMicros: BigInt(input.inr) * INR },
+        when,
+      ),
     )
   const gate = (input: { kind: 'ai' | 'ads'; source: string; inr: number }, when: Date) =>
     withBrand(l.appPool, k.brandId, (c) =>
-      spendGate(c, k.brandId, { kind: input.kind, source: input.source, amountInrMicros: BigInt(input.inr) * INR }, when),
+      spendGate(
+        c,
+        k.brandId,
+        { kind: input.kind, source: input.source, amountInrMicros: BigInt(input.inr) * INR },
+        when,
+      ),
     )
   const view = async (when = '') => (await k.admin.request('GET', api(k.brandId, `/spending${when}`))).json
 
@@ -227,26 +237,45 @@ describe('the spending ledger', () => {
   it('tells each limit alert once a month to those who manage the business, and lists it', async () => {
     // 350 of 1000 is 35%: nothing yet. 200 more is 55%: the 50% alert (asked for: off by default, so switched on).
     await k.admin.request('PUT', api(k.brandId, '/spending/settings'), { body: { alertAt50: true } })
-    const before = await lq("select count(*)::int as n from app.notification where brand_id = $1 and kind = 'spend_alert'", [k.brandId])
+    const before = await lq(
+      "select count(*)::int as n from app.notification where brand_id = $1 and kind = 'spend_alert'",
+      [k.brandId],
+    )
     const r = await record({ kind: 'ai', source: 'canva', inr: 200 }, at(13))
     expect(r.alerts).toEqual([{ kind: 'at50', limit: 'ai' }])
     // Another small spend does not tell it again.
     expect((await record({ kind: 'ai', source: 'canva', inr: 10 }, at(14))).alerts).toEqual([])
     // Crossing 80% and 100% tell once each.
-    expect((await record({ kind: 'ai', source: 'runway', inr: 250 }, at(15))).alerts).toEqual([{ kind: 'at80', limit: 'ai' }])
-    expect((await record({ kind: 'ai', source: 'runway', inr: 200 }, at(16))).alerts).toEqual([{ kind: 'at100', limit: 'ai' }])
-    const after = await lq("select count(*)::int as n from app.notification where brand_id = $1 and kind = 'spend_alert'", [k.brandId])
-    const admins = await lq("select count(*)::int as n from app.membership where brand_id = $1 and role = 'brand_admin'", [k.brandId])
+    expect((await record({ kind: 'ai', source: 'runway', inr: 250 }, at(15))).alerts).toEqual([
+      { kind: 'at80', limit: 'ai' },
+    ])
+    expect((await record({ kind: 'ai', source: 'runway', inr: 200 }, at(16))).alerts).toEqual([
+      { kind: 'at100', limit: 'ai' },
+    ])
+    const after = await lq(
+      "select count(*)::int as n from app.notification where brand_id = $1 and kind = 'spend_alert'",
+      [k.brandId],
+    )
+    const admins = await lq(
+      "select count(*)::int as n from app.membership where brand_id = $1 and role = 'brand_admin'",
+      [k.brandId],
+    )
     expect(after[0].n - before[0].n).toBe(3 * admins[0].n)
     const v = await view('?month=2026-10')
-    expect(v.alerts.map((a: { kind: string; limit: string }) => `${a.limit}:${a.kind}`)).toEqual(['ai:at50', 'ai:at80', 'ai:at100'])
+    expect(v.alerts.map((a: { kind: string; limit: string }) => `${a.limit}:${a.kind}`)).toEqual([
+      'ai:at50',
+      'ai:at80',
+      'ai:at100',
+    ])
     // A new month tells them again.
     const nov = await record({ kind: 'ai', source: 'canva', inr: 900 }, new Date(Date.UTC(2026, 10, 3)))
     expect(nov.alerts.map((a) => a.kind)).toEqual(['at50', 'at80'])
   })
 
   it('does not tell an alert the customer switched off', async () => {
-    await k.admin.request('PUT', api(k.brandId, '/spending/settings'), { body: { alertAt80: false, alertAt100: false } })
+    await k.admin.request('PUT', api(k.brandId, '/spending/settings'), {
+      body: { alertAt80: false, alertAt100: false },
+    })
     const r = await record({ kind: 'ai', source: 'canva', inr: 1000 }, new Date(Date.UTC(2026, 11, 3)))
     expect(r.alerts.map((a) => a.kind)).not.toContain('at80')
     expect(r.alerts.map((a) => a.kind)).not.toContain('at100')
@@ -262,14 +291,26 @@ describe('the spending ledger', () => {
       behaviour: 'pause_and_ask',
     })
     await k.admin.request('PUT', api(k.brandId, '/spending/settings'), { body: { onLimit: 'keep_posting' } })
-    expect(await gate({ kind: 'ai', source: 'canva', inr: 1 }, dec)).toMatchObject({ ok: false, behaviour: 'keep_posting' })
+    expect(await gate({ kind: 'ai', source: 'canva', inr: 1 }, dec)).toMatchObject({
+      ok: false,
+      behaviour: 'keep_posting',
+    })
     // Ads have their own room; the overall limit counts too once the customer lowers it.
     expect(await gate({ kind: 'ads', source: 'meta', inr: 5000 }, dec)).toEqual({ ok: true })
-    expect(await gate({ kind: 'ads', source: 'meta', inr: 20001 }, dec)).toMatchObject({ ok: false, limit: 'ads-meta' })
+    expect(await gate({ kind: 'ads', source: 'meta', inr: 20001 }, dec)).toMatchObject({
+      ok: false,
+      limit: 'ads-meta',
+    })
     await k.admin.request('PUT', api(k.brandId, '/spending/limits'), { body: { overallCapInr: 10000 } })
-    expect(await gate({ kind: 'ads', source: 'meta', inr: 9500 }, dec)).toMatchObject({ ok: false, limit: 'overall' })
+    expect(await gate({ kind: 'ads', source: 'meta', inr: 9500 }, dec)).toMatchObject({
+      ok: false,
+      limit: 'overall',
+    })
     // What is on a platform that was not bought, or AI that was not bought, is not for sale to this customer.
-    expect(await gate({ kind: 'ads', source: 'google', inr: 1 }, dec)).toMatchObject({ ok: false, reason: 'not_bought' })
+    expect(await gate({ kind: 'ads', source: 'google', inr: 1 }, dec)).toMatchObject({
+      ok: false,
+      reason: 'not_bought',
+    })
   })
 
   it('keeps entries as they were: the application cannot change or remove them, and sees only its own business’s', async () => {
@@ -279,16 +320,25 @@ describe('the spending ledger', () => {
     await withBrand(l.appPool, k.brandId, async (c) => {
       await expect(c.query('delete from app.spend_entry')).rejects.toThrow()
     })
-    const others = await withBrand(l.appPool, k.brandId, async (c) => (await c.query('select 1 from app.spend_entry where brand_id <> $1', [k.brandId])).rowCount)
+    const others = await withBrand(
+      l.appPool,
+      k.brandId,
+      async (c) =>
+        (await c.query('select 1 from app.spend_entry where brand_id <> $1', [k.brandId])).rowCount,
+    )
     expect(others).toBe(0)
   })
 
   it('warns early when the month’s pace would cross a limit, once, when the customer wants it', async () => {
-    await k.admin.request('PUT', api(k.brandId, '/spending/settings'), { body: { alertEarly: true, alertAt50: false } })
+    await k.admin.request('PUT', api(k.brandId, '/spending/settings'), {
+      body: { alertEarly: true, alertAt50: false },
+    })
     // August 11th: 400 used of 1000 is 40%, but 400 over a third of the month is far more than 1000.
     const r = await record({ kind: 'ai', source: 'canva', inr: 400 }, new Date(Date.UTC(2026, 7, 11)))
     expect(r.alerts).toEqual([{ kind: 'early', limit: 'ai' }])
-    expect((await record({ kind: 'ai', source: 'canva', inr: 10 }, new Date(Date.UTC(2026, 7, 12)))).alerts).toEqual([])
+    expect(
+      (await record({ kind: 'ai', source: 'canva', inr: 10 }, new Date(Date.UTC(2026, 7, 12)))).alerts,
+    ).toEqual([])
   })
 
   it('reads this month’s spending into Home’s limit card', async () => {

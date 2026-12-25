@@ -33,11 +33,18 @@ export const monthBounds = (now: Date): { from: Date; to: Date } => ({
 export type LimitKey = 'ai' | 'overall' | `ads-${string}`
 
 // Every limit in force with what it covers and what is used of it.
-function rowsOf(limits: Limits, used: Used): Array<{ key: LimitKey; limitInr: number; usedInrMicros: bigint }> {
+function rowsOf(
+  limits: Limits,
+  used: Used,
+): Array<{ key: LimitKey; limitInr: number; usedInrMicros: bigint }> {
   const out: Array<{ key: LimitKey; limitInr: number; usedInrMicros: bigint }> = []
   if (limits.ai) out.push({ key: 'ai', limitInr: limits.ai.limitInr, usedInrMicros: used.aiInrMicros })
   for (const a of limits.ads)
-    out.push({ key: `ads-${a.platform}`, limitInr: a.limitInr, usedInrMicros: used.adsInrMicros.get(a.platform) ?? 0n })
+    out.push({
+      key: `ads-${a.platform}`,
+      limitInr: a.limitInr,
+      usedInrMicros: used.adsInrMicros.get(a.platform) ?? 0n,
+    })
   if (limits.overall)
     out.push({
       key: 'overall',
@@ -143,7 +150,12 @@ export async function raiseAlerts(
       if (written.rowCount === 0) continue
       raised.push({ kind, limit: row.key })
       for (const userId of await managers(client, brandId)) {
-        await enqueueNotification(client, { brandId, userId, kind: 'spend_alert', subject: { kind: 'spend', id: brandId } })
+        await enqueueNotification(client, {
+          brandId,
+          userId,
+          kind: 'spend_alert',
+          subject: { kind: 'spend', id: brandId },
+        })
       }
     }
   }

@@ -88,7 +88,11 @@ export async function requestEstimate(
     const result = found.state === 'ready' ? parseTrendResult(found.result) : null
     const option = makeOptionsOf(result).find((o) => o.method === method)
     if (!result || !option || option.priceInr === null || !('title' in result)) {
-      throw new AppError(409, 'cannot_make', 'This cannot be made that way. Pick one of the ways shown with a price.')
+      throw new AppError(
+        409,
+        'cannot_make',
+        'This cannot be made that way. Pick one of the ways shown with a price.',
+      )
     }
     const limits = await limitsFor(client, brandId)
     if (!limits?.ai) {
@@ -103,7 +107,11 @@ export async function requestEstimate(
       [brandId, ideaId],
     )
     if (waiting.rows.length > 0) {
-      throw new AppError(409, 'estimate_waiting', 'The price for this is already waiting for your yes in Approvals.')
+      throw new AppError(
+        409,
+        'estimate_waiting',
+        'The price for this is already waiting for your yes in Approvals.',
+      )
     }
     const inserted = await client.query<{ id: string }>(
       `insert into app.estimate (brand_id, idea_id, method, tool, title, detail, amount_inr_micros, asked_by)
@@ -189,7 +197,12 @@ export async function decideEstimate(
     const now = deps.now()
     if (decision === 'approve') {
       const amount = BigInt(row.amount_inr_micros)
-      const gate = await spendGate(client, brandId, { kind: 'ai', source: row.tool, amountInrMicros: amount }, now)
+      const gate = await spendGate(
+        client,
+        brandId,
+        { kind: 'ai', source: row.tool, amountInrMicros: amount },
+        now,
+      )
       if (!gate.ok) {
         const limits = await limitsFor(client, brandId)
         throw new AppError(
@@ -326,7 +339,11 @@ export async function decideCapSuggestion(
       const from = limits?.ads.find((a) => a.platform === row.from_platform)
       const to = limits?.ads.find((a) => a.platform === row.to_platform)
       if (!from || !to) {
-        throw new AppError(409, 'not_bought', 'One of the two platforms no longer has paid ads in your order.')
+        throw new AppError(
+          409,
+          'not_bought',
+          'One of the two platforms no longer has paid ads in your order.',
+        )
       }
       const { from: start, to: end } = monthBounds(now)
       const used = await usedIn(client, brandId, start, end)

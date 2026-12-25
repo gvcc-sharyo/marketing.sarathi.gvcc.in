@@ -86,7 +86,12 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
           brandName: out.brand?.name ?? '',
           siteUrl: out.brand?.site_url ?? null,
           // What the customer already chose and pays for on each platform, so the screens can say so.
-          running: out.running.map((p) => ({ key: p.key, organic: p.organic, paid: p.paid, adCapInr: p.adCapInr ?? 0 })),
+          running: out.running.map((p) => ({
+            key: p.key,
+            organic: p.organic,
+            paid: p.paid,
+            adCapInr: p.adCapInr ?? 0,
+          })),
           selfServe: out.brand?.self_serve ?? false,
           gstPercent: out.cat.gstPercent,
           payments: deps.provider ? deps.provider.mode : 'off',
@@ -148,7 +153,9 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
       async (_req, res) => {
         const { brandId } = brandContextOf(res)
         const { params } = inputOf<{ params: z.infer<typeof orderParams> }>(res)
-        const order = await withBrand(deps.pool, brandId, (client) => readOrder(client, brandId, params.orderId))
+        const order = await withBrand(deps.pool, brandId, (client) =>
+          readOrder(client, brandId, params.orderId),
+        )
         if (!order) throw new AppError(404, 'not_found', 'There is nothing at this address.')
         res.json(order)
       },
@@ -169,9 +176,17 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
           params: z.infer<typeof orderParams>
           body: z.infer<typeof confirmBody>
         }>(res)
-        const order = await withBrand(deps.pool, brandId, (client) => readOrder(client, brandId, params.orderId))
+        const order = await withBrand(deps.pool, brandId, (client) =>
+          readOrder(client, brandId, params.orderId),
+        )
         if (!order) throw new AppError(404, 'not_found', 'There is nothing at this address.')
-        if (!orderDeps.provider.verifyPayment({ orderId: order.providerOrderId, paymentId: body.paymentId, signature: body.signature })) {
+        if (
+          !orderDeps.provider.verifyPayment({
+            orderId: order.providerOrderId,
+            paymentId: body.paymentId,
+            signature: body.signature,
+          })
+        ) {
           throw new AppError(400, 'bad_signature', 'The payment could not be confirmed.')
         }
         const done = await settleOrder(orderDeps, {
@@ -189,7 +204,8 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
     method: 'post',
     path: '/brands/:brandId/orders/:orderId/stand-in-pay',
     access: { kind: 'permission', permission: 'edit_profile' },
-    summary: 'Test sites only: pay an order with the stand-in provider (no money moves; refused for the real provider)',
+    summary:
+      'Test sites only: pay an order with the stand-in provider (no money moves; refused for the real provider)',
     handlers: [
       validate({ params: orderParams }),
       async (_req, res) => {
@@ -198,7 +214,9 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
         }
         const { brandId } = brandContextOf(res)
         const { params } = inputOf<{ params: z.infer<typeof orderParams> }>(res)
-        const order = await withBrand(deps.pool, brandId, (client) => readOrder(client, brandId, params.orderId))
+        const order = await withBrand(deps.pool, brandId, (client) =>
+          readOrder(client, brandId, params.orderId),
+        )
         if (!order) throw new AppError(404, 'not_found', 'There is nothing at this address.')
         const done = await settleOrder(orderDeps, {
           providerOrderId: order.providerOrderId,
@@ -215,13 +233,19 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
     method: 'post',
     path: '/webhooks/razorpay',
     access: { kind: 'webhook' },
-    summary: 'Razorpay tells us a payment was captured; the signature over the exact bytes proves it is Razorpay',
+    summary:
+      'Razorpay tells us a payment was captured; the signature over the exact bytes proves it is Razorpay',
     handlers: [
       async (req, res) => {
         const provider = deps.provider
         const raw = rawBodyOf(req.body)
         const signature = req.headers['x-razorpay-signature']
-        if (!provider || provider.mode !== 'razorpay' || typeof signature !== 'string' || !provider.verifyWebhook(raw, signature)) {
+        if (
+          !provider ||
+          provider.mode !== 'razorpay' ||
+          typeof signature !== 'string' ||
+          !provider.verifyWebhook(raw, signature)
+        ) {
           deps.logger?.warn({ event: 'webhook_refused' }, 'payment webhook refused')
           throw new AppError(400, 'webhook_refused', 'This call was refused.')
         }
@@ -235,7 +259,11 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
         const payment = parsed.success ? parsed.data.payload?.payment?.entity : undefined
         // Only a captured payment for one of our orders matters; anything else is acknowledged and ignored so the
         // provider does not keep retrying it.
-        if (!parsed.success || !payment?.order_id || !['payment.captured', 'order.paid'].includes(parsed.data.event)) {
+        if (
+          !parsed.success ||
+          !payment?.order_id ||
+          !['payment.captured', 'order.paid'].includes(parsed.data.event)
+        ) {
           res.json({ ignored: true })
           return
         }
