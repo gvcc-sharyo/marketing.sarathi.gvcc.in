@@ -312,10 +312,26 @@ function creativeDirector(step: string): CreativeDirectorResult {
   }
 }
 
-// The reply to a questionnaire, facts and rules, brief choices or strategist request, or null when the request is
-// none of them. Each agent's request has its own fixed first line, so `startsWith` tells them apart: the
-// strategist's second line ("Today is ...") never reaches the facts and rules check.
+// The trend agent's post ideas (trend.v1): five fixed ideas, as research would leave them.
+const trendIdeas = () => ({
+  kind: 'ideas',
+  found: ['Pune sweet shops post gift box offers before Sankranti.'],
+  angle: 'Homemade taste, packed by hand.',
+  ideas: [
+    { title: 'How we pack a gift box', why: 'People like to see the hands behind the sweets.' },
+    { title: 'Three laddoos, three stories', why: 'Each sweet has a family recipe behind it.' },
+    { title: 'A Sankranti morning in the kitchen', why: 'The festive mood is what people search for now.' },
+    { title: 'Ask us about bulk orders', why: 'Offices order gift boxes for the festival.' },
+    { title: 'Our jaggery, from one farm', why: 'Where the jaggery comes from sets the taste apart.' },
+  ],
+})
+
+// The reply to a questionnaire, facts and rules, brief choices, strategist or trend request, or null when the request
+// is none of them. Each agent's request has its own fixed first line, so `startsWith` tells them apart: the
+// strategist's second line ("Today is ...") never reaches the facts and rules check. The trend agent's request also
+// starts "Today is ...", and its second line names the kind asked for.
 export function decisionReplyFor(step: string): string | null {
+  if (/^Today is [^\n]*\nkind: ideas\./.test(step)) return JSON.stringify(trendIdeas())
   if (step.startsWith('Find the open strategic choices.')) return JSON.stringify(briefChoices())
   if (step.startsWith('Write the strategy brief.')) return JSON.stringify(strategist(step))
   if (step.startsWith('Write the post variants.')) return JSON.stringify(copywriter(step))
