@@ -23,6 +23,8 @@ export const statusReply = z.strictObject({
   shadowMode: z.boolean(),
   canApprove: z.boolean(),
   canStop: z.boolean(),
+  // How many posts wait for this person's yes (0 for someone who cannot approve): the count on Approvals.
+  awaitingApproval: z.number().int().nonnegative().optional(),
 })
 
 // --- runs -----------------------------------------------------------------------------------------------
@@ -79,6 +81,49 @@ export const homeReply = z.strictObject({
     openAlerts: z.number().int().nonnegative(),
     reviewCalls: z.number().int().nonnegative(),
   }),
+  // Only a self-serve customer's Home has this part.
+  customer: z
+    .strictObject({
+      limit: z
+        .strictObject({ limitInr: z.number().int().nonnegative(), usedInrMicros: z.string() })
+        .nullable(),
+      notConnected: z.array(z.string()),
+      waitingByChannel: z.array(z.strictObject({ channel: z.string(), posts: z.number().int() })),
+      platforms: z.array(
+        z.strictObject({
+          key: z.string(),
+          ads: z.strictObject({ capInr: z.number().int(), usedInrMicros: z.string() }).nullable(),
+          posts: z.strictObject({
+            writing: z.number().int(),
+            waiting: z.number().int(),
+            approved: z.number().int(),
+          }),
+        }),
+      ),
+      report: z
+        .strictObject({
+          state: z.enum(['making', 'ready', 'failed']),
+          findings: z.number().int().nullable(),
+          at: z.string(),
+        })
+        .nullable(),
+      // Money decisions waiting for a yes (empty unless this person may approve budgets), and ideas the agents
+      // wrote that nobody has opened yet.
+      decisions: z
+        .array(
+          z.strictObject({
+            kind: z.enum(['estimate', 'cap']),
+            id: z.uuid(),
+            title: z.string(),
+            detail: z.string(),
+            amountInrMicros: z.string(),
+          }),
+        )
+        .default([]),
+      newIdeas: z.number().int().nonnegative().default(0),
+    })
+    .nullable()
+    .optional(),
 })
 
 // --- agents ---------------------------------------------------------------------------------------------
@@ -201,6 +246,8 @@ export const sessionReply = z.strictObject({
   user: z.strictObject({ id: z.string(), email: z.string(), name: z.string() }),
   twoFactorEnabled: z.boolean(),
   needsSecondFactor: z.boolean(),
+  // True only on a staging deployment that has the second factor turned off: no code is asked for.
+  secondFactorOff: z.boolean().optional(),
   enrolmentRequired: z.boolean(),
   platformOwner: z.boolean(),
   memberships: z.array(z.strictObject({ brandId: z.string(), role: membershipRole })),
@@ -213,6 +260,16 @@ export const brandSummary = z.strictObject({
   slug: z.string(),
   status: z.string(),
   role: z.string(),
+  // A self-serve customer's business gets the customer menu and plain wording.
+  selfServe: z.boolean(),
+})
+
+// POST /brands: a business added by the platform owner for a customer who buys from the storefront.
+export const brandCreatedReply = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+  slug: z.string(),
+  selfServe: z.boolean(),
 })
 
 export const brandsReply = z.strictObject({ brands: z.array(brandSummary) })
@@ -223,6 +280,9 @@ export const brandReply = z.strictObject({
   slug: z.string(),
   status: z.string(),
   shadowMode: z.boolean(),
+  // A prospect is a business known only by its website; it has Search and Settings and nothing else.
+  kind: z.enum(['customer', 'prospect']),
+  selfServe: z.boolean(),
   role: z.string(),
 })
 
@@ -479,6 +539,9 @@ export const alertsReply = z.strictObject({ alerts: z.array(alert) })
 
 // A write the core answers with 204 and no body.
 export const noContent = z.null()
+
+// Closing, reopening and handing over a business: the id, and a little about what changed.
+export const brandChangedReply = z.looseObject({ id: z.string() })
 
 export const runStartedReply = z.strictObject({ runId: z.uuid(), jobId: z.uuid() })
 
@@ -998,3 +1061,469 @@ export const photoReply = z.looseObject({ photo: photoView })
 export const imageHostReply = z.looseObject({ imageHost: z.string().nullable() })
 export const photoImportReply = z.looseObject({ import: photoImportView })
 export const okReply = z.looseObject({ ok: z.literal(true) })
+
+// --- the Content library -------------------------------------------------------------------------------
+
+export const contentFileView = z.looseObject({
+  // A picture is named by its photo id, a video by its hash.
+  id: z.string(),
+  kind: z.enum(['picture', 'video']),
+  title: z.string(),
+  mime: z.string(),
+  sizeBytes: z.number(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+  usedIn: z.number().int().min(0),
+  rightsConfirmed: z.boolean(),
+  addedAt: iso,
+})
+export const contentFilesReply = z.looseObject({
+  files: z.array(contentFileView),
+  limits: z.looseObject({ pictureMaxBytes: z.number(), videoMaxBytes: z.number(), videosMax: z.number() }),
+})
+export const contentFileReply = z.looseObject({ file: contentFileView })
+export const servicePauseReply = z.strictObject({
+  state: z.enum(['working', 'paused']),
+  changed: z.boolean(),
+})
+
+// --- website reports ------------------------------------------------------------------------------------
+
+export const reportState = z.enum(['queued', 'running', 'ready', 'failed'])
+export const reportStage = z.enum(['read', 'measure', 'ask', 'write'])
+
+export const reportStartedReply = z.strictObject({ reportId: z.uuid() })
+export const prospectCreatedReply = z.strictObject({ brandId: z.uuid() })
+
+export const prospectsReply = z.strictObject({
+  prospects: z.array(
+    z.strictObject({
+      brandId: z.uuid(),
+      name: z.string(),
+      siteUrl: z.string().nullable(),
+      latestScore: z.number().int().nullable(),
+      latestAt: iso.nullable(),
+      state: z.enum(['open', 'closed']),
+    }),
+  ),
+})
+
+export const reportListReply = z.strictObject({
+  reports: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      createdAt: iso,
+      state: reportState,
+      score: z.number().int().nullable(),
+      scoreChange: z.number().int().nullable(),
+      partial: z.boolean(),
+    }),
+  ),
+})
+
+export const reportFinding = z.strictObject({
+  id: z.string(),
+  severity: z.enum(['high', 'medium', 'low']),
+  title: z.string(),
+  evidence: z.strictObject({
+    urls: z.array(z.string()),
+    value: z.union([z.string(), z.number()]).nullable(),
+  }),
+})
+
+export const reportProbe = z.strictObject({
+  question: z.string(),
+  answer: z.string(),
+  sources: z.array(z.string()),
+  named: z.boolean(),
+  namedSentence: z.string().nullable(),
+  cited: z.boolean(),
+  otherDomains: z.array(z.string()),
+  competitorsNamed: z.array(z.string()),
+  notMeasured: z.boolean(),
+})
+
+export const reportReply = z.strictObject({
+  id: z.uuid(),
+  state: reportState,
+  siteUrl: z.string(),
+  businessName: z.string(),
+  otherNames: z.array(z.string()),
+  place: z.string().nullable(),
+  competitors: z.array(z.string()),
+  rerunOf: z.uuid().nullable(),
+  progress: z.strictObject({ stage: reportStage, done: z.number().int(), of: z.number().int() }).nullable(),
+  // Only what the screen reads; the page-by-page measurements stay on the server.
+  measurements: z.looseObject({ measuredAt: iso, host: z.string(), pagesRead: z.number().int() }).nullable(),
+  findings: z.array(reportFinding),
+  questions: z.array(z.string()),
+  probes: z.array(reportProbe),
+  summary: z
+    .strictObject({
+      summary: z.string(),
+      findings: z.array(z.strictObject({ id: z.string(), meaning: z.string(), action: z.string() })),
+    })
+    .nullable(),
+  score: z.number().int().nullable(),
+  scoreChange: z.number().int().nullable(),
+  partial: z.boolean(),
+  partialReasons: z.array(z.string()),
+  failure: z
+    .strictObject({
+      stage: reportStage,
+      code: z.enum(['unreachable', 'blocked', 'not_html', 'not_english', 'internal']),
+      message: z.string(),
+    })
+    .nullable(),
+  createdAt: iso,
+  finishedAt: iso.nullable(),
+  // Present for the platform owner only.
+  costUsdMicros: micros.optional(),
+})
+
+// The customer view: the businesses of one account, the services of one, and what its agents' work cost.
+
+export const accountBusinessesReply = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id: z.string(),
+      name: z.string(),
+      slug: z.string(),
+      status: z.string(),
+      role: z.string(),
+      selfServe: z.boolean(),
+      services: z.array(z.string()),
+      stopped: z.boolean(),
+      waitingForYou: z.number(),
+      // Null when this person may not see money (an approver or a viewer).
+      costThisMonth: money.nullable(),
+    }),
+  ),
+})
+
+export const servicesReply = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      key: z.string(),
+      name: z.string(),
+      plain: z.string(),
+      state: z.enum(['setting_up', 'working', 'paused', 'ended']),
+      paused: z.boolean(),
+      periodStart: z.string().nullable(),
+      periodEnd: z.string().nullable(),
+      monthlyFeeInrMicros: z.string().nullable(),
+    }),
+  ),
+})
+
+export const spendingReply = z.strictObject({
+  month: z.string(),
+  from: z.string(),
+  to: z.string(),
+  agentWork: z.strictObject({
+    total: money,
+    byAgent: z.array(z.strictObject({ agent: z.string(), cost: money })),
+  }),
+  fee: z.strictObject({
+    monthlyInrMicros: z.string().nullable(),
+    periodStart: z.string().nullable(),
+    periodEnd: z.string().nullable(),
+  }),
+  limits: z
+    .strictObject({
+      ai: z
+        .strictObject({ limitInr: z.number(), usedInrMicros: z.string(), expectedInrMicros: z.string() })
+        .nullable(),
+      ads: z.array(
+        z.strictObject({
+          platform: z.string(),
+          limitInr: z.number(),
+          usedInrMicros: z.string(),
+          expectedInrMicros: z.string(),
+        }),
+      ),
+      overall: z
+        .strictObject({
+          limitInr: z.number(),
+          usedInrMicros: z.string(),
+          expectedInrMicros: z.string(),
+          chosen: z.boolean(),
+        })
+        .nullable(),
+    })
+    .nullable(),
+  spent: z.array(
+    z.strictObject({ kind: z.enum(['ai', 'ads']), source: z.string(), usedInrMicros: z.string() }),
+  ),
+  alerts: z.array(z.strictObject({ kind: z.string(), limit: z.string(), at: z.string() })),
+  settings: z.strictObject({
+    alertAt50: z.boolean(),
+    alertAt80: z.boolean(),
+    alertAt100: z.boolean(),
+    alertEarly: z.boolean(),
+    alertLowCredit: z.boolean(),
+    alertWaiting: z.boolean(),
+    onLimit: z.enum(['pause_and_ask', 'keep_posting']),
+  }),
+  resetsOn: z.string(),
+})
+export const spendSettingsReply = z.strictObject({ settings: spendingReply.shape.settings })
+export const spendLimitsReply = z.strictObject({ ok: z.literal(true) })
+
+export const inviteSignedInReply = z.strictObject({ brandId: z.string(), role: z.string() })
+
+// --- shop and checkout ------------------------------------------------------------------------------------
+
+export const orderSelection = z.strictObject({
+  services: z.array(z.enum(['seo', 'geo', 'aeo'])),
+  platforms: z.array(
+    z.strictObject({
+      key: z.enum(['meta', 'google', 'linkedin', 'x']),
+      organic: z.boolean(),
+      paid: z.boolean(),
+      adCapInr: z.number().int().optional(),
+    }),
+  ),
+  content: z.enum(['own', 'ai', 'both']),
+  aiTools: z.array(z.enum(['canva', 'runway', 'higgsfield'])),
+  goal: z.string().optional(),
+  aiCapInr: z.number().int().optional(),
+  askAboveInr: z.number().int().optional(),
+})
+
+const orderLine = z.strictObject({ serviceKey: z.string(), label: z.string(), amountInrMicros: z.string() })
+
+export const shopReply = z.strictObject({
+  brandName: z.string(),
+  siteUrl: z.string().nullable(),
+  // The platforms already paid for, with what was chosen on each.
+  running: z.array(
+    z.strictObject({ key: z.string(), organic: z.boolean(), paid: z.boolean(), adCapInr: z.number().int() }),
+  ),
+  selfServe: z.boolean(),
+  gstPercent: z.number().int(),
+  payments: z.enum(['razorpay', 'stand_in', 'off']),
+  services: z.array(
+    z.strictObject({
+      key: z.string(),
+      name: z.string(),
+      plain: z.string(),
+      priceInrMicros: z.string().nullable(),
+      bought: z.boolean(),
+    }),
+  ),
+})
+
+export const orderCreatedReply = z.strictObject({
+  orderId: z.string(),
+  provider: z.enum(['razorpay', 'stand_in']),
+  providerOrderId: z.string(),
+  keyId: z.string().nullable(),
+  amountPaise: z.number().int(),
+  lines: z.array(orderLine),
+  subtotalInrMicros: z.string(),
+  gstPercent: z.number().int(),
+  gstInrMicros: z.string(),
+  totalInrMicros: z.string(),
+})
+
+export const orderReply = z.strictObject({
+  id: z.string(),
+  state: z.enum(['created', 'paid']),
+  lines: z.array(orderLine),
+  subtotalInrMicros: z.string(),
+  gstPercent: z.number().int(),
+  gstInrMicros: z.string(),
+  totalInrMicros: z.string(),
+  selection: orderSelection,
+  provider: z.enum(['razorpay', 'stand_in']),
+  providerOrderId: z.string(),
+  invoiceNo: z.string().nullable(),
+  paidAt: z.string().nullable(),
+  periodStart: z.string().nullable(),
+  periodEnd: z.string().nullable(),
+  method: z.string().nullable(),
+})
+
+export const orderStatusReply = z.strictObject({
+  status: z.enum(['paid', 'already_paid', 'unknown_order', 'amount_mismatch']),
+})
+
+// Self-serve sign-up: the business made for the new customer.
+export const signUpReply = z.strictObject({ brandId: z.string() })
+
+// The customer's own questionnaire (self-serve, after payment).
+export const customerQuestion = z.strictObject({
+  id: z.string(),
+  key: z.string(),
+  text: z.string(),
+  why: z.string(),
+  options: z.array(z.string()),
+  long: z.boolean(),
+  needed: z.boolean(),
+  suggestedAnswer: z.string().nullable(),
+  answer: z.string().nullable(),
+})
+export const customerQuestionnaireReply = z.strictObject({
+  parts: z.array(
+    z.strictObject({
+      id: z.number(),
+      // 'accounts' (part 6) is the choice of an account for each platform bought, not questions.
+      kind: z.enum(['questions', 'accounts']),
+      title: z.string(),
+      blurb: z.string(),
+      needed: z.boolean(),
+      done: z.boolean(),
+      answered: z.number(),
+      questions: z.array(customerQuestion),
+    }),
+  ),
+  answered: z.number(),
+  total: z.number(),
+  canStart: z.boolean(),
+  finished: z.boolean(),
+  savedAt: z.string().nullable(),
+  siteUrl: z.string().nullable(),
+  paid: z.strictObject({ totalInrMicros: z.string(), labels: z.array(z.string()) }).nullable(),
+})
+export const customerAnswerSaved = z.strictObject({ answered: z.boolean() })
+export const customerQuestionnaireFinished = z.strictObject({ answered: z.number(), blank: z.number() })
+
+// Connected accounts: the platforms bought and the account details given for each.
+export const accountsReply = z.strictObject({
+  platforms: z.array(
+    z.strictObject({
+      platform: z.enum(['meta', 'google', 'linkedin', 'x']),
+      organic: z.boolean(),
+      paid: z.boolean(),
+      adCapInr: z.number().nullable(),
+      link: z
+        .strictObject({
+          mode: z.enum(['gvcc', 'own']),
+          handle: z.string().nullable(),
+          url: z.string().nullable(),
+          adAccount: z.string().nullable(),
+          addedAt: z.string(),
+        })
+        .nullable(),
+    }),
+  ),
+})
+export const accountSavedReply = z.strictObject({ platform: z.string() })
+
+// ---- Ideas and scripts (the trend agent) ----
+export const ideaKind = z.enum(['ideas', 'video_script', 'picture_post', 'ad_words'])
+const ideaItem = z.strictObject({
+  id: z.uuid(),
+  kind: ideaKind,
+  request: z.string(),
+  place: z.string().nullable(),
+  seconds: z.number().int().nullable(),
+  source: z.enum(['customer', 'weekly']),
+  state: z.enum(['working', 'ready', 'failed']),
+  saved: z.boolean(),
+  failure: z.string().nullable(),
+  createdAt: iso,
+  finishedAt: iso.nullable(),
+})
+export const ideasReply = z.strictObject({
+  available: z.boolean(),
+  usage: z.strictObject({ used: z.number().int(), limit: z.number().int(), resetsOn: z.string() }),
+  items: z.array(ideaItem),
+})
+const ideaFound = {
+  found: z.array(z.string()),
+  angle: z.string(),
+  sources: z.array(z.strictObject({ url: z.string(), title: z.string() })),
+  searches: z.number().int(),
+}
+export const ideaScene = z.strictObject({
+  from: z.number().int(),
+  to: z.number().int(),
+  see: z.string(),
+  say: z.strictObject({ mode: z.enum(['voice', 'text', 'none']), text: z.string() }),
+})
+export const ideaResult = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('ideas'),
+    ...ideaFound,
+    ideas: z.array(z.strictObject({ title: z.string(), why: z.string() })),
+  }),
+  z.strictObject({
+    kind: z.literal('video_script'),
+    ...ideaFound,
+    title: z.string(),
+    scenes: z.array(ideaScene),
+    caption: z.string(),
+    hashtags: z.array(z.string()),
+  }),
+  z.strictObject({
+    kind: z.literal('picture_post'),
+    ...ideaFound,
+    title: z.string(),
+    picture: z.string(),
+    headline: z.string(),
+    caption: z.string(),
+    hashtags: z.array(z.string()),
+  }),
+  z.strictObject({
+    kind: z.literal('ad_words'),
+    ...ideaFound,
+    headlines: z.array(z.string()),
+    texts: z.array(z.string()),
+  }),
+])
+export const makeOption = z.strictObject({
+  method: z.enum(['ai_video', 'canva', 'film']),
+  priceInr: z.number().int().nullable(),
+  title: z.string(),
+  text: z.string(),
+})
+export const estimateRow = z.strictObject({
+  id: z.uuid(),
+  ideaId: z.uuid().nullable(),
+  method: z.enum(['ai_video', 'canva']),
+  tool: z.enum(['runway', 'canva']),
+  title: z.string(),
+  detail: z.string(),
+  amountInrMicros: z.string(),
+  state: z.enum(['waiting', 'approved', 'declined']),
+  createdAt: z.string(),
+  decidedAt: z.string().nullable(),
+})
+export const ideaReply = ideaItem.extend({
+  result: ideaResult.nullable(),
+  make: z.array(makeOption),
+  estimate: estimateRow.nullable(),
+})
+export const estimatesReply = z.strictObject({
+  credit: z.strictObject({ limitInr: z.number().int(), leftInrMicros: z.string() }).nullable(),
+  items: z.array(estimateRow),
+})
+export const estimateMadeReply = z.strictObject({ estimateId: z.uuid() })
+export const capSuggestion = z.strictObject({
+  id: z.uuid(),
+  fromPlatform: z.string(),
+  toPlatform: z.string(),
+  amountInr: z.number().int(),
+  reason: z.string(),
+  state: z.enum(['waiting', 'approved', 'declined']),
+  createdAt: z.string(),
+  decidedAt: z.string().nullable(),
+})
+export const capSuggestionsReply = z.strictObject({ items: z.array(capSuggestion) })
+export type MakeOption = z.infer<typeof makeOption>
+export type EstimateRow = z.infer<typeof estimateRow>
+export type CapSuggestion = z.infer<typeof capSuggestion>
+export const ideaStartedReply = z.strictObject({ ideaId: z.uuid() })
+export const ideaSavedReply = z.strictObject({ saved: z.boolean() })
+export type IdeaItem = z.infer<typeof ideaItem>
+export type IdeaResult = z.infer<typeof ideaResult>
+
+export const campaignDetailReply = z.strictObject({
+  platform: z.string(),
+  capInr: z.number().int(),
+  spentInrMicros: z.string(),
+  perDay: z.array(z.strictObject({ day: z.string(), inrMicros: z.string() })),
+  monthEnds: z.string(),
+})

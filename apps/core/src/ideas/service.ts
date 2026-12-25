@@ -1,0 +1,281 @@
+import { withBrand, type Pool, type PoolClient } from '@mkt/db'
+import {
+  TREND_RESULT,
+  parseTrendResult,
+  trendInputSchema,
+  trendJobInputSchema,
+  type IdeaAsk,
+  type TrendResult,
+} from '@mkt/shared'
+import { refuseIfStopped } from '../content/plan.ts'
+import { AppError } from '../errors.ts'
+import { createJob, createRun, type JobsDeps } from '../jobs/service.ts'
+import { makeOptionsOf, type MakeOption } from '../estimates/prices.ts'
+import { latestForIdea, type EstimateRow } from '../estimates/service.ts'
+import { buildBriefChoicesInput } from '../onboarding/brief-choices.ts'
+import { monthBounds } from '../spending/ledger.ts'
+
+// Ideas and scripts: a customer asks the trend agent, which researches the web and writes something to read. It makes
+// nothing and costs the customer nothing: the agent's work is in the fee, up to a number of asks a month.
+export const IDEAS_PER_MONTH = 40
+// How many asks may be at work at once for one business.
+export const IDEAS_AT_ONCE = 2
+
+const AGENT = 'trend'
+
+export type IdeaDeps = Pick<JobsDeps, 'queue' | 'backlogLimit' | 'audit' | 'now'>
+
+export interface IdeaRow {
+  id: string
+  kind: IdeaAsk['kind']
+  request: string
+  place: string | null
+  seconds: number | null
+  source: 'customer' | 'weekly'
+  state: 'working' | 'ready' | 'failed'
+  saved: boolean
+  failure: string | null
+  createdAt: string
+  finishedAt: string | null
+}
+
+type Row = {
+  id: string
+  kind: IdeaAsk['kind']
+  request: string
+  place: string | null
+  seconds: number | null
+  source: 'customer' | 'weekly'
+  state: 'working' | 'ready' | 'failed'
+  saved: boolean
+  failure: string | null
+  created_at: Date
+  finished_at: Date | null
+  result?: unknown
+}
+
+const COLUMNS = 'id, kind, request, place, seconds, source, state, saved, failure, created_at, finished_at'
+const rowOf = (r: Row): IdeaRow => ({
+  id: r.id,
+  kind: r.kind,
+  request: r.request,
+  place: r.place,
+  seconds: r.seconds,
+  source: r.source,
+  state: r.state,
+  saved: r.saved,
+  failure: r.failure,
+  createdAt: r.created_at.toISOString(),
+  finishedAt: r.finished_at ? r.finished_at.toISOString() : null,
+})
+
+export const INTERNAL_MESSAGE = 'Something went wrong while writing this. Ask again.'
+const NOT_ON = 'Ideas and scripts are not switched on yet. We will tell you when they are.'
+
+// The asks counted against this month's allowance: every one that did not fail (a failed one cost the customer nothing
+// and is given back).
+async function usedThisMonth(client: PoolClient, brandId: string, now: Date): Promise<number> {
+  const { from, to } = monthBounds(now)
+  const found = await client.query<{ n: number }>(
+    `select count(*)::int as n from app.idea
+      where brand_id = $1 and source = 'customer' and state <> 'failed' and created_at >= $2 and created_at < $3`,
+    [brandId, from, to],
+  )
+  return found.rows[0]!.n
+}
+
+export async function ideaUsage(
+  client: PoolClient,
+  brandId: string,
+  now: Date,
+): Promise<{ used: number; limit: number; resetsOn: string }> {
+  return {
+    used: await usedThisMonth(client, brandId, now),
+    limit: IDEAS_PER_MONTH,
+    resetsOn: monthBounds(now).to.toISOString().slice(0, 10),
+  }
+}
+
+export async function listIdeas(
+  pool: Pool,
+  brandId: string,
+  now: Date,
+): Promise<{ available: boolean; usage: Awaited<ReturnType<typeof ideaUsage>>; items: IdeaRow[] }> {
+  return withBrand(pool, brandId, async (client) => {
+    const live = await client.query(
+      'select 1 from app.agent_definition_version where live and agent = $1 limit 1',
+      [AGENT],
+    )
+    const rows = await client.query<Row>(
+      `select ${COLUMNS} from app.idea where brand_id = $1 order by created_at desc limit 100`,
+      [brandId],
+    )
+    return {
+      available: live.rows.length > 0,
+      usage: await ideaUsage(client, brandId, now),
+      items: rows.rows.map(rowOf),
+    }
+  })
+}
+
+export async function readIdea(
+  pool: Pool,
+  brandId: string,
+  ideaId: string,
+): Promise<IdeaRow & { result: TrendResult | null; make: MakeOption[]; estimate: EstimateRow | null }> {
+  return withBrand(pool, brandId, async (client) => {
+    const found = await client.query<Row>(
+      `select ${COLUMNS}, result from app.idea where brand_id = $1 and id = $2`,
+      [brandId, ideaId],
+    )
+    const row = found.rows[0]
+    if (!row) throw new AppError(404, 'not_found', 'There is nothing at this address.')
+    // Reading what an agent wrote on its own is what takes it off "Needs you".
+    if (row.source === 'weekly' && row.state === 'ready') {
+      await client.query(
+        'update app.idea set seen_at = now() where brand_id = $1 and id = $2 and seen_at is null',
+        [brandId, ideaId],
+      )
+    }
+    const result = row.result === null ? null : parseTrendResult(row.result)
+    return {
+      ...rowOf(row),
+      result,
+      make: makeOptionsOf(result),
+      estimate: await latestForIdea(client, brandId, ideaId),
+    }
+  })
+}
+
+export async function saveIdea(
+  pool: Pool,
+  deps: Pick<JobsDeps, 'audit'>,
+  brandId: string,
+  actor: { userId: string },
+  ideaId: string,
+  saved: boolean,
+): Promise<{ saved: boolean }> {
+  return withBrand(pool, brandId, async (client) => {
+    const updated = await client.query(
+      'update app.idea set saved = $3 where brand_id = $1 and id = $2 returning id',
+      [brandId, ideaId, saved],
+    )
+    if (updated.rows.length === 0) throw new AppError(404, 'not_found', 'There is nothing at this address.')
+    await deps.audit.record(
+      {
+        action: saved ? 'idea.saved' : 'idea.unsaved',
+        actor: actor.userId,
+        brandId,
+        subject: ideaId,
+        outcome: 'success',
+        detail: {},
+      },
+      client,
+    )
+    return { saved }
+  })
+}
+
+// Starts one ask. The business must have at least one confirmed fact (what is written rests on facts), the month's
+// allowance must not be spent, at most two asks may be at work, and the agent must be released.
+// With no actor the weekly tick is asking (source 'weekly'): it is not counted against the customer's allowance, and
+// everything else is checked the same way.
+export async function askForIdeas(
+  pool: Pool,
+  deps: IdeaDeps,
+  brandId: string,
+  actor: { userId: string } | null,
+  ask: IdeaAsk,
+): Promise<{ ideaId: string }> {
+  const source = actor ? 'customer' : 'weekly'
+  return withBrand(pool, brandId, async (client) => {
+    await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`idea:${brandId}`])
+    const brand = await client.query<{ status: string }>('select status from app.brand where id = $1', [
+      brandId,
+    ])
+    const status = brand.rows[0]?.status
+    if (!status || status === 'closed' || status === 'offboarding') {
+      throw new AppError(409, 'brand_not_active', 'This business is not active, so nothing can be asked for.')
+    }
+    await refuseIfStopped(client, brandId)
+    const now = deps.now()
+    if (actor && (await usedThisMonth(client, brandId, now)) >= IDEAS_PER_MONTH) {
+      throw new AppError(
+        409,
+        'idea_limit',
+        `You have used all ${IDEAS_PER_MONTH} requests for this month. They start again on the 1st.`,
+      )
+    }
+    const working = await client.query<{ n: number }>(
+      "select count(*)::int as n from app.idea where brand_id = $1 and state = 'working'",
+      [brandId],
+    )
+    if (working.rows[0]!.n >= IDEAS_AT_ONCE) {
+      throw new AppError(409, 'idea_busy', 'Two requests are already being written. Wait for one to finish.')
+    }
+    const live = await client.query<{ id: string; model: string }>(
+      'select id, model from app.agent_definition_version where live and agent = $1',
+      [AGENT],
+    )
+    const pinned = live.rows[0]
+    if (!pinned) throw new AppError(503, 'agent_unavailable', NOT_ON)
+    const facts = await client.query(
+      `select 1 from app.verified_fact where brand_id = $1 and status = 'active' limit 1`,
+      [brandId],
+    )
+    if (facts.rows.length === 0) {
+      throw new AppError(
+        409,
+        'facts_needed',
+        'Finish your business questionnaire first: what we write rests on the facts you confirm there.',
+      )
+    }
+    const base = await buildBriefChoicesInput(client, brandId)
+    const inserted = await client.query<{ id: string }>(
+      `insert into app.idea (brand_id, kind, request, place, seconds, source) values ($1, $2, $3, $4, $5, $6) returning id`,
+      [brandId, ask.kind, ask.brief, ask.place ?? null, ask.seconds ?? null, source],
+    )
+    const ideaId = inserted.rows[0]!.id
+    const runId = await createRun(client, brandId, {
+      agent: AGENT,
+      definitionVersionId: pinned.id,
+      startedByKind: actor ? 'user' : 'system',
+      startedById: actor ? actor.userId : null,
+    })
+    await client.query('update app.idea set run_id = $3 where brand_id = $1 and id = $2', [
+      brandId,
+      ideaId,
+      runId,
+    ])
+    const input = trendInputSchema.parse({
+      today: now.toISOString().slice(0, 10),
+      kind: ask.kind,
+      request: ask.brief,
+      place: ask.place ?? null,
+      seconds: ask.seconds ?? null,
+      brandName: base.brandName,
+      profile: base.profile,
+      facts: base.facts,
+      rules: base.rules,
+    })
+    await createJob(client, deps, brandId, {
+      runId,
+      jobClass: 'production',
+      input: trendJobInputSchema.parse({ ideaId, input }),
+      expectedResultType: TREND_RESULT,
+      agent: AGENT,
+    })
+    await deps.audit.record(
+      {
+        action: 'idea.asked',
+        actor: actor ? actor.userId : null,
+        brandId,
+        subject: ideaId,
+        outcome: 'success',
+        detail: { kind: ask.kind, place: ask.place ?? null, seconds: ask.seconds ?? null },
+      },
+      client,
+    )
+    return { ideaId }
+  })
+}

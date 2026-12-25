@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sarathi Marketing: a marketing team you can watch and stop</title>
+<meta name="claude:search" content="Marketing website mockup for a self-serve AI marketing service for small businesses in India. Hero with a working live control room where agents show their tasks and costs and a Stop everything button works. A price builder for SEO, AI-answer visibility and social campaigns, a free website check sample report, how it works, and FAQ. Blue and white, sample prices.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f6f8fa; --white:#fff; --mist:#ecf5fb; --line:#dde3ea; --line-2:#edf1f5;
+  --ink:#171c21; --ink-2:#3a434d; --ink-3:#616c77;
+  --navy:#0a2f4e; --deep:#061f36; --steel:#1268a6; --steel-dark:#0c4e82; --steel-line:#a6d0ec;
+  --live:#167c48; --live-bright:#3ddc97; --amber:#b7791f; --amber-bg:#fdf6e7; --stop:#c7362f;
+  --display:'Bricolage Grotesque','Inter',system-ui,sans-serif;
+  --body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --wrap:1160px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink-2);font:400 16px/1.65 var(--body);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0}
+ul,ol{padding:0;list-style:none}
+a{color:var(--steel);text-underline-offset:3px}
+img,svg{display:block;max-width:100%}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--steel-line);outline-offset:2px;border-radius:4px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--navy);color:#fff;padding:10px 14px;border-radius:6px;z-index:99}
+.skip:focus{left:8px}
+.wrap{width:min(var(--wrap),100% - 40px);margin-inline:auto}
+.num{font-variant-numeric:tabular-nums}
+
+h1,h2,h3{font-family:var(--display);color:var(--ink);letter-spacing:-.025em;font-weight:650;text-wrap:balance}
+h1{font-size:clamp(2.2rem,4.5vw,3.5rem);line-height:1.06;font-weight:700}
+h2{font-size:clamp(1.8rem,3.4vw,2.7rem);line-height:1.1}
+h3{font-size:1.15rem;letter-spacing:-.015em;line-height:1.3}
+.lede{font-size:1.125rem;line-height:1.6;color:var(--ink-2);max-width:56ch}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:8px;border:1px solid #c3ccd6;background:var(--white);color:var(--ink);font-weight:600;font-size:15.5px;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--line-2)}
+.btn.primary{background:var(--steel);border-color:var(--steel);color:#fff}
+.btn.primary:hover{background:var(--steel-dark);border-color:var(--steel-dark)}
+.btn.sm{min-height:40px;padding:0 16px;font-size:14.5px}
+
+/* header */
+.top{position:sticky;top:0;z-index:30;background:rgba(246,248,250,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:28px;min-height:68px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--navy);font:700 1.45rem/1 var(--display);letter-spacing:-.03em}
+.brand small{display:block;font:500 11.5px/1.2 var(--body);letter-spacing:0;color:var(--ink-3);margin-top:3px}
+.nav{display:flex;gap:26px;margin-left:12px}
+.nav a{color:var(--ink-2);text-decoration:none;font-weight:500;font-size:15px;padding:6px 0;border-bottom:2px solid transparent}
+.nav a:hover{color:var(--ink);border-color:var(--steel-line)}
+.top .end{margin-left:auto;display:flex;align-items:center;gap:10px}
+.top .signin{color:var(--ink-2);font-weight:500;text-decoration:none;font-size:15px;padding:8px 10px}
+@media(max-width:860px){.nav{display:none}.top .signin{display:none}}
+@media(max-width:520px){.brand small{display:none}.top .wrap{gap:12px}.top .btn.sm{padding:0 12px;font-size:13.5px;white-space:nowrap}}
+
+/* hero */
+.hero{padding:clamp(32px,5vw,64px) 0 clamp(48px,6vw,80px)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(32px,5vw,72px);align-items:center}
+.hero .lede{margin-top:22px}
+.check{margin-top:30px;display:grid;gap:10px;max-width:520px}
+.check label{font-weight:600;color:var(--ink);font-size:15px}
+.check .row{display:flex;gap:10px}
+.check input{flex:1;min-width:0;min-height:52px;border:1px solid #97a3b0;border-radius:8px;padding:0 16px;background:var(--white);font-size:16px}
+.check input:focus{outline:3px solid var(--steel-line);border-color:var(--steel)}
+.check .btn{min-height:52px;white-space:nowrap}
+.check p{font-size:14px;color:var(--ink-3)}
+.check .alt{font-size:14.5px}
+@media(max-width:960px){.hero .wrap{grid-template-columns:1fr}.check .row{flex-direction:column}}
+
+/* the control room: the one memorable thing */
+.room{background:var(--deep);color:#dbe7f1;border-radius:14px;box-shadow:0 30px 60px -28px rgba(6,31,54,.55),0 0 0 1px rgba(255,255,255,.04) inset;overflow:hidden}
+.room-bar{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid rgba(255,255,255,.09);font-size:14px}
+.room-bar b{color:#fff;font-weight:600}
+.live{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--live-bright)}
+.live i{width:9px;height:9px;border-radius:50%;background:var(--live-bright);box-shadow:0 0 0 0 rgba(61,220,151,.6);animation:pulse 2s infinite}
+.room.stopped .live{color:#f4a9a4}.room.stopped .live i{background:#f4a9a4;animation:none;box-shadow:none}
+@keyframes pulse{70%{box-shadow:0 0 0 9px rgba(61,220,151,0)}100%{box-shadow:0 0 0 0 rgba(61,220,151,0)}}
+.spend{padding:20px 20px 16px}
+.spend .big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.spend .amt{font:650 2.5rem/1 var(--display);letter-spacing:-.03em;color:#fff}
+.spend .of{font-size:14px;color:#9fb6c9}
+.meter{height:6px;border-radius:99px;background:rgba(255,255,255,.12);margin-top:14px;overflow:hidden}
+.meter span{display:block;height:100%;background:var(--live-bright);border-radius:99px;transition:width .6s}
+.spend .split{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:#9fb6c9}
+.agents li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:12px 20px;border-top:1px solid rgba(255,255,255,.08);align-items:center}
+.agents .who{font-weight:600;color:#fff;font-size:14.5px;display:flex;align-items:center;gap:9px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--live-bright);flex:none}
+.agents li[data-s=waiting] .dot{background:#f0c66a}
+.agents li[data-s=stopped] .dot,.agents li[data-s=paused] .dot{background:#6f8396}
+.agents .what{grid-column:1;font-size:13.5px;color:#a9bfd0;min-height:1.5em}
+.agents .cost{grid-row:1;grid-column:2;text-align:right;font-weight:600;color:#fff;font-size:14.5px}
+.agents .pz{grid-row:2;grid-column:2;justify-self:end;background:none;border:0;color:#8fb4d3;font-size:13px;cursor:pointer;padding:2px 0;text-decoration:underline;text-underline-offset:3px}
+.agents .pz:hover{color:#fff}
+.agents .state{font-weight:400;color:#8ea6b9;font-size:12.5px}
+.room-foot{display:flex;align-items:center;gap:16px;padding:16px 20px;border-top:1px solid rgba(255,255,255,.09);background:rgba(0,0,0,.18)}
+.room-foot p{font-size:13.5px;color:#a9bfd0;flex:1;line-height:1.45}
+.stopbtn{flex:none;min-height:46px;padding:0 20px;border-radius:8px;border:0;background:var(--stop);color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+.stopbtn:hover{background:#a82a24}
+.room.stopped .stopbtn{background:#fff;color:var(--navy)}
+.room.stopped .stopbtn:hover{background:var(--mist)}
+@media(max-width:520px){.room-foot{flex-direction:column;align-items:stretch}.stopbtn{width:100%}}
+
+/* promise band */
+.promise{border-block:1px solid var(--line);background:var(--white)}
+.promise .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.promise p{padding:28px 28px 28px 0;font-size:15.5px;line-height:1.55;color:var(--ink-3)}
+.promise p+p{padding-left:28px;border-left:1px solid var(--line)}
+.promise b{display:block;font:650 1.2rem/1.3 var(--display);letter-spacing:-.015em;color:var(--ink);margin-bottom:4px}
+@media(max-width:820px){.promise .wrap{grid-template-columns:1fr}.promise p,.promise p+p{padding:20px 0;border-left:0}.promise p+p{border-top:1px solid var(--line)}}
+
+/* sections */
+.sect{padding:clamp(56px,8vw,104px) 0}
+.sect.tint{background:var(--white);border-block:1px solid var(--line)}
+.sect-head{display:grid;gap:14px;max-width:700px;margin-bottom:clamp(28px,4vw,48px)}
+.sect-head .lede{font-size:1.05rem}
+
+/* builder */
+.builder{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:clamp(24px,4vw,56px);align-items:start}
+.group+.group{margin-top:34px}
+.group h3{margin-bottom:6px}
+.group>p{font-size:15px;color:var(--ink-3);margin-bottom:14px;max-width:60ch}
+.pick{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:4px 14px;align-items:start;padding:18px 20px;background:var(--white);border:1px solid var(--line);border-radius:10px;cursor:pointer;transition:border-color .12s,background .12s,box-shadow .12s}
+.pick+.pick{margin-top:10px}
+.pick:hover{border-color:#97a3b0}
+.pick:has(input:checked){border-color:var(--steel);background:var(--mist);box-shadow:0 0 0 1px var(--steel)}
+.pick:has(input:focus-visible){outline:3px solid var(--steel-line);outline-offset:2px}
+.pick input{width:20px;height:20px;margin:3px 0 0;accent-color:var(--steel)}
+.pick .t{font-weight:600;color:var(--ink);font-size:16px}
+.pick .d{grid-column:2;font-size:14.5px;color:var(--ink-3);line-height:1.5}
+.pick .p{grid-column:3;grid-row:1;font-weight:600;color:var(--navy);white-space:nowrap}
+.pick .p small{font-weight:400;color:var(--ink-3)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px 38px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid #c3ccd6;border-radius:99px;background:var(--white);color:var(--ink-2);font-weight:500;font-size:14.5px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.chip[disabled]{opacity:.5;cursor:not-allowed;border-style:dashed}
+.chips-note{margin:6px 0 0 38px;font-size:13.5px;color:var(--ink-3)}
+.est{margin:12px 0 0 38px;border:1px solid var(--line);border-radius:10px;background:var(--white);overflow:hidden;font-size:14.5px}
+.est[hidden]{display:none}
+.est div{display:flex;justify-content:space-between;gap:16px;padding:10px 16px}
+.est div+div{border-top:1px solid var(--line-2)}
+.est span:last-child{color:var(--ink);font-weight:500;text-align:right}
+.est p{padding:10px 16px;background:var(--paper);border-top:1px solid var(--line-2);font-size:13.5px;color:var(--ink-3)}
+.receipt{position:sticky;top:88px;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:24px;box-shadow:0 18px 40px -26px rgba(10,47,78,.35)}
+.receipt h3{margin-bottom:12px}
+.receipt .ln{display:flex;justify-content:space-between;gap:14px;padding:7px 0;font-size:15px}
+.receipt .ln.muted{color:var(--ink-3)}
+.receipt .tot{display:flex;justify-content:space-between;align-items:baseline;gap:14px;border-top:1px solid var(--line);margin-top:10px;padding-top:14px}
+.receipt .tot span:first-child{font-weight:600;color:var(--ink)}
+.receipt .tot b{font:700 1.9rem/1 var(--display);letter-spacing:-.03em;color:var(--ink)}
+.receipt .btn{width:100%;margin-top:18px;min-height:52px}
+.receipt .fine{font-size:13px;color:var(--ink-3);margin-top:12px;line-height:1.5}
+.receipt .none{color:var(--ink-3);font-size:15px;padding:8px 0}
+@media(max-width:960px){.builder{grid-template-columns:1fr}.receipt{position:static}}
+@media(max-width:560px){.pick{grid-template-columns:24px minmax(0,1fr)}.pick .p{grid-column:2;grid-row:auto;margin-top:4px}.chips,.chips-note,.est{margin-left:0}}
+
+/* sequence */
+.seq{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;counter-reset:s;position:relative}
+.seq li{position:relative;padding:44px 22px 0 0;counter-increment:s}
+.seq li::before{content:counter(s);position:absolute;top:0;left:0;width:30px;height:30px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font:600 14px/1 var(--display);z-index:1}
+.seq li::after{content:'';position:absolute;top:14px;left:30px;right:0;height:2px;background:var(--steel-line)}
+.seq li:last-child::after{display:none}
+.seq b{display:block;color:var(--ink);font:650 1.08rem/1.3 var(--display);letter-spacing:-.01em;margin-bottom:6px}
+.seq span{font-size:14.5px;line-height:1.55;color:var(--ink-3);display:block}
+@media(max-width:900px){.seq{grid-template-columns:1fr;gap:26px}.seq li{padding:2px 0 0 48px}.seq li::after{top:30px;bottom:-26px;left:14px;right:auto;width:2px;height:auto}}
+
+/* free check */
+.free{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(28px,5vw,72px);align-items:center}
+.free .lede{margin-top:16px}
+.free .acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+.facts{margin-top:26px;display:grid;gap:10px;font-size:15.5px}
+.facts li{padding-left:26px;position:relative}
+.facts li::before{content:'';position:absolute;left:0;top:7px;width:14px;height:14px;border-radius:50%;background:var(--mist) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4 7.2l2 2 4-4.4' fill='none' stroke='%231268a6' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat;box-shadow:0 0 0 1px var(--steel-line)}
+.sheet{background:var(--white);border:1px solid var(--line);border-radius:6px;box-shadow:0 24px 50px -30px rgba(10,47,78,.45);padding:clamp(20px,3vw,34px);font-size:14.5px}
+.sheet .hd{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:16px;flex-wrap:wrap}
+.sheet .hd b{font:650 1.25rem/1.2 var(--display);color:var(--ink);letter-spacing:-.02em}
+.sheet .hd span{color:var(--ink-3);font-size:13px;display:block;margin-top:3px}
+.sheet .pdf{font-size:13px;font-weight:600;color:var(--steel);border:1px solid var(--steel-line);border-radius:6px;padding:5px 10px;background:var(--mist)}
+.scores{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:18px 0}
+.scores div{padding-right:18px}.scores div+div{padding-left:18px;border-left:1px solid var(--line)}
+.scores .n{font:700 2.6rem/1 var(--display);color:var(--ink);letter-spacing:-.04em}
+.scores .n small{font:500 .9rem var(--body);color:var(--ink-3);letter-spacing:0}
+.scores p{font-size:13.5px;color:var(--ink-3);margin-top:6px;line-height:1.45}
+.fix h4{margin:0 0 6px;font:650 1rem var(--display);color:var(--ink)}
+.fix li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:11px 0;border-top:1px solid var(--line-2)}
+.sev{font-size:12px;font-weight:600;padding:1px 9px;border-radius:99px;height:22px;line-height:22px}
+.sev.hi{background:#fceceb;color:#a82a24}.sev.md{background:var(--amber-bg);color:#8a5a12}
+.fix li b{color:var(--ink);font-weight:600}
+.fix li span.how{grid-column:2;color:var(--ink-3);font-size:13.5px}
+@media(max-width:900px){.free{grid-template-columns:1fr}}
+
+/* team and content */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px)}
+.team li{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.team li:last-child{border-bottom:1px solid var(--line)}
+.team b{color:var(--ink);font-weight:600}
+.team span{color:var(--ink-3);font-size:15px}
+.twoways{display:grid;gap:14px}
+.way{background:var(--white);border:1px solid var(--line);border-radius:10px;padding:22px 24px}
+.way h3{margin-bottom:6px}
+.way p{font-size:15px;color:var(--ink-3)}
+.way .tools{margin-top:10px;font-size:14.5px;color:var(--ink-2);font-weight:500}
+@media(max-width:900px){.two{grid-template-columns:1fr}.team li{grid-template-columns:1fr;gap:2px}}
+
+/* faq */
+.faq{max-width:820px}
+.faq details{border-top:1px solid var(--line)}
+.faq details:last-child{border-bottom:1px solid var(--line)}
+.faq summary{list-style:none;cursor:pointer;padding:20px 40px 20px 0;font:600 1.1rem/1.4 var(--display);letter-spacing:-.01em;color:var(--ink);position:relative}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:'';position:absolute;right:6px;top:50%;width:10px;height:10px;border-right:2px solid var(--ink-3);border-bottom:2px solid var(--ink-3);transform:translateY(-70%) rotate(45deg);transition:transform .18s}
+.faq details[open] summary::after{transform:translateY(-30%) rotate(-135deg)}
+.faq details p{padding:0 40px 22px 0;max-width:64ch}
+
+/* closing + footer */
+.close{background:var(--navy);color:#cfe0ee;padding:clamp(52px,7vw,88px) 0}
+.close .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:center}
+.close h2{color:#fff;max-width:18ch}
+.close p{margin-top:12px;max-width:52ch}
+.close .btn{background:#fff;border-color:#fff;color:var(--navy);min-height:54px;padding:0 28px}
+.close .btn:hover{background:var(--mist)}
+@media(max-width:760px){.close .wrap{grid-template-columns:1fr}}
+footer{background:var(--deep);color:#8ea6b9;font-size:14px;padding:36px 0 44px}
+footer .wrap{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;justify-content:space-between}
+footer a{color:#b9cfe0;text-decoration:none}footer a:hover{text-decoration:underline}
+footer nav{display:flex;gap:22px;flex-wrap:wrap}
+footer p{max-width:46ch;line-height:1.55}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body data-layout="site">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Sarathi Marketing, home">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="14.5" fill="none" stroke="#1268a6" stroke-width="2.4"/><circle cx="17" cy="17" r="3.6" fill="#0a2f4e"/><g stroke="#1268a6" stroke-width="2" stroke-linecap="round"><path d="M17 4.5v8M17 21.5v8M4.5 17h8M21.5 17h8M8.2 8.2l5.6 5.6M20.2 20.2l5.6 5.6M25.8 8.2l-5.6 5.6M13.8 20.2l-5.6 5.6"/></g></svg>
+      <span>Sarathi<small>Marketing by GVCC</small></span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#services">Services and prices</a>
+      <a href="#how">How it works</a>
+      <a href="#free-check">Free website check</a>
+      <a href="#questions">Questions</a>
+    </nav>
+    <div class="end">
+      <a class="signin" href="sign-in.html">Sign in</a>
+      <a class="btn primary sm" href="#check-site" id="navcta">Check my website free</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <h1>A marketing team you can watch, and stop any time.</h1>
+      <p class="lede">Choose search, AI-assistant visibility or social and paid campaigns. Pay by the month, answer one questionnaire, then see what every agent is doing and what it costs. You approve every post, ad and budget.</p>
+      <form class="check" id="checkform" novalidate>
+        <label for="check-site">Your website</label>
+        <div class="row">
+          <input id="check-site" name="site" type="text" inputmode="url" autocomplete="url" placeholder="greenleaf.example">
+          <button class="btn primary" type="submit">Check my website free</button>
+        </div>
+        <p>You get a score and a fix-first list in about two minutes. No card needed.</p>
+        <p class="alt">Already know what you want? <a href="#services">See services and prices</a>.</p>
+        <a id="reportlink" href="free-check.html" hidden>report</a>
+      </form>
+    </div>
+
+    <div class="room" id="room" aria-labelledby="room-title">
+      <div class="room-bar"><b id="room-title">Greenleaf Organics</b><span>December plan</span><span class="live" id="livetag"><i></i><span id="livetxt">Live</span></span></div>
+      <div class="spend">
+        <div class="big"><span class="amt num" id="total">₹4,665</span><span class="of">used of your ₹30,000 limit for AI content and ads</span></div>
+        <div class="meter" role="img" aria-label="Share of your monthly limit used"><span id="bar" style="width:21%"></span></div>
+        <div class="split num"><span>Agents' work <b id="s-agents" style="color:#fff;font-weight:600">₹3,090</b> (in your fee)</span><span>AI tools <b style="color:#fff;font-weight:600">₹655</b></span><span>Ads, paid by you <b style="color:#fff;font-weight:600">₹4,010</b></span></div>
+      </div>
+      <ul class="agents" id="agents"></ul>
+      <div class="room-foot">
+        <p id="roomnote">This is a working sample. Pick Stop everything and watch what happens.</p>
+        <button class="stopbtn" id="stopbtn" type="button">Stop everything</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="promise" aria-label="Our promises">
+  <div class="wrap">
+    <p><b>You approve first.</b>Posts, ads and budgets wait for your yes. Nothing goes out without it.</p>
+    <p><b>You can stop.</b>One agent, one service, or everything. Stopping takes effect before the next step.</p>
+    <p><b>You see the cost.</b>One monthly fee for the agents' work. AI tools and ads, as they happen, against limits you set.</p>
+  </div>
+</section>
+
+<section class="sect" id="services">
+  <div class="wrap">
+    <div class="sect-head">
+      <h2>Choose what you need. The price moves as you choose.</h2>
+      <p class="lede">Each service is a monthly price you can stop. No set-up fee, no plan to fit into.</p>
+    </div>
+    <div class="builder">
+      <div>
+        <div class="group">
+          <h3>Be found online</h3>
+          <p>Start with search, or with the AI assistants your buyers now ask.</p>
+          <label class="pick"><input type="checkbox" data-n="SEO" data-p="6000" checked><span class="t">SEO: show up on Google and Bing</span><span class="p num">₹6,000 <small>a month</small></span><span class="d">A full audit of your site, the fixes in order of effect, keyword briefs and article drafts you approve, and a weekly report as a PDF.</span></label>
+          <label class="pick"><input type="checkbox" data-n="AEO" data-p="4000"><span class="t">AEO: be the answer people read first</span><span class="p num">₹4,000 <small>a month</small></span><span class="d">Pages and snippets written so a search engine can lift your answer into the answer box, "people also ask" and voice results.</span></label>
+          <label class="pick"><input type="checkbox" data-n="GEO" data-p="5000" checked><span class="t">GEO: be named by AI assistants</span><span class="p num">₹5,000 <small>a month</small></span><span class="d">Every week we ask an AI assistant the questions your buyers ask, and show whether you are named, whether your site is cited, and who is named instead. Today we check Claude; others follow.</span></label>
+        </div>
+
+        <div class="group">
+          <h3>Run campaigns</h3>
+          <p>Posts, ads, or both, on the platforms you pick. You set a monthly ad cap and pay the platform yourself.</p>
+          <label class="pick"><input type="checkbox" id="camp" data-camp checked><span class="t">Campaigns on social and ad platforms</span><span class="p num">₹3,500 <small>per platform, a month</small></span><span class="d">Plans, writes and designs the content, then publishes it after you approve.</span></label>
+          <div class="chips" id="plats" role="group" aria-label="Platforms">
+            <button class="chip" type="button" aria-pressed="true" data-plat="Meta">Meta: Instagram and Facebook</button>
+            <button class="chip" type="button" aria-pressed="false" data-plat="Google">Google: Search and YouTube</button>
+            <button class="chip" type="button" aria-pressed="true" data-plat="LinkedIn">LinkedIn</button>
+            <button class="chip" type="button" aria-pressed="false" data-plat="X">X</button>
+            <button class="chip" type="button" disabled>TikTok, later</button>
+            <button class="chip" type="button" disabled>Pinterest, later</button>
+          </div>
+          <p class="chips-note" id="platnote">2 platforms chosen.</p>
+        </div>
+
+        <div class="group">
+          <h3>Where your pictures and videos come from</h3>
+          <p>Upload your own, let AI tools make them, or use both. You can change this later.</p>
+          <label class="pick"><input type="radio" name="src" value="own" data-src><span class="t">I will upload my own</span><span class="p num">₹0</span><span class="d">Photos and videos: JPEG, PNG, WebP, MP4, MOV or WebM, up to 100 MB each.</span></label>
+          <label class="pick"><input type="radio" name="src" value="ai" data-src><span class="t">Make it with AI tools</span><span class="p num">₹6,000 <small>credit</small></span><span class="d">Designs and videos made with Canva, Runway and Higgsfield, paid from a credit you top up.</span></label>
+          <label class="pick"><input type="radio" name="src" value="both" data-src checked><span class="t">Both</span><span class="p num">₹6,000 <small>credit</small></span><span class="d">Your own files first. AI fills the gaps.</span></label>
+          <div class="est" id="est">
+            <div><span>Canva design</span><span class="num">about ₹30 each</span></div>
+            <div><span>Runway video clip, 10 seconds</span><span class="num">about ₹150 each</span></div>
+            <div><span>Higgsfield image or clip</span><span class="num">about ₹25 or ₹250</span></div>
+            <p>You see an estimate before every batch, and work stops at the limit you set.</p>
+          </div>
+        </div>
+      </div>
+
+      <aside class="receipt" aria-labelledby="rc-h">
+        <h3 id="rc-h">Your order</h3>
+        <div id="lines"></div>
+        <div class="ln muted"><span>GST 18%</span><span class="num" id="gst">₹0</span></div>
+        <div class="tot"><span>Total today</span><b class="num" id="grand">₹0</b></div>
+        <a class="btn primary" id="cont" href="billing.html">Continue: create your account</a>
+        <p class="fine">Services are monthly. AI credit is a one-time top-up that lasts 12 months. Stop any time and nothing renews. Ad spend is not included: you set a cap and pay the platform. Prices on this page are samples.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="sect tint" id="how">
+  <div class="wrap">
+    <div class="sect-head"><h2>From choosing to agents at work, in one sitting.</h2></div>
+    <ol class="seq">
+      <li><b>Choose</b><span>Pick services, platforms and how your content is made.</span></li>
+      <li><b>Pay</b><span>See the full order with tax first. Pay by UPI or card.</span></li>
+      <li><b>Answer one questionnaire</b><span>Only questions for what you bought. We read your site first and fill in what we can.</span></li>
+      <li><b>Agents start</b><span>Each one has a clear job. Nothing runs before you have paid and answered.</span></li>
+      <li><b>You watch, approve and stop</b><span>See every agent and its cost live. Approve posts and ads. Stop any time.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sect" id="free-check">
+  <div class="wrap free">
+    <div>
+      <h2>See where you stand before you pay anything.</h2>
+      <p class="lede">The free check reads your public pages and asks an AI assistant the questions your buyers ask. You get a report you can keep, as a PDF.</p>
+      <ul class="facts">
+        <li>A site health score and the fixes in order of effect</li>
+        <li>How often an AI assistant names you, and who it names instead</li>
+        <li>Measured by software, then explained in plain words</li>
+      </ul>
+      <div class="acts"><a class="btn primary" href="#check-site" id="runfree">Run my free check</a><a class="btn" href="free-check.html">See a full sample report</a></div>
+    </div>
+    <div class="sheet" aria-label="Sample report">
+      <div class="hd"><div><b>greenleaf.example</b><span>Checked 16 December, 23 pages read</span></div><span class="pdf">Download PDF</span></div>
+      <div class="scores">
+        <div><div class="n num">62 <small>of 100</small></div><p>Site health. Most lost points come from three fixable things.</p></div>
+        <div><div class="n num">3 <small>of 10</small></div><p>AI answers that name you. Your site is cited in 1.</p></div>
+      </div>
+      <div class="fix"><h4>Fix first</h4>
+        <ul>
+          <li><span class="sev hi">High</span><b>Your home page has no title</b><span class="how">Add a 30 to 60 character title that says what you sell and where.</span></li>
+          <li><span class="sev hi">High</span><b>Your robots file blocks AI crawlers</b><span class="how">Allow GPTBot and ClaudeBot so assistants can read your site.</span></li>
+          <li><span class="sev md">Medium</span><b>14 images have no description</b><span class="how">Describe each image in a short phrase. The list is in the report.</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sect tint">
+  <div class="wrap two">
+    <div>
+      <div class="sect-head" style="margin-bottom:22px"><h2>A named team, each with one job.</h2><p class="lede">You see the same agents the dashboard shows, with what each is doing right now.</p></div>
+      <ul class="team">
+        <li><b>SEO Specialist</b><span>Audits your site and writes the keyword briefs.</span></li>
+        <li><b>Market Research</b><span>Asks AI assistants your buyers' questions each week.</span></li>
+        <li><b>Copywriter</b><span>Writes captions and articles in your voice.</span></li>
+        <li><b>Graphic Designer</b><span>Makes pictures and carousels from your brand kit.</span></li>
+        <li><b>Compliance and Legal</b><span>Holds anything that promises a result or is not in your confirmed facts.</span></li>
+        <li><b>Agency Head</b><span>Plans the week and keeps the others on your plan.</span></li>
+      </ul>
+    </div>
+    <div>
+      <div class="sect-head" style="margin-bottom:22px"><h2>Your content, or made for you. Your choice.</h2></div>
+      <div class="twoways">
+        <div class="way"><h3>Use your own pictures and videos</h3><p>Upload product photos, shop videos, anything you own. We check the shape and size, you approve how it is used, and nothing is changed without you seeing it.</p></div>
+        <div class="way"><h3>Have AI tools make it</h3><p>Designs and videos made to your brand kit. Every batch shows an estimate first, and you can set a monthly cap.</p><p class="tools">Canva, Runway and Higgsfield</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sect" id="questions">
+  <div class="wrap">
+    <div class="sect-head"><h2>Questions people ask before they buy.</h2></div>
+    <div class="faq">
+      <details><summary>Can I stop in the middle of a month?</summary><p>Yes. Pause one agent or service on Home or Agents, or stop everything with Stop all at the top of every screen. Work and publishing halt at once, nothing renews, and your plan, answers and uploads are kept. The refund rule is shown at checkout before you pay.</p></details>
+      <details><summary>Who approves what gets posted?</summary><p>You do. Every post, ad and budget waits for your approval, and a hold is placed on anything that promises a result or is not in your confirmed facts.</p></details>
+      <details><summary>Do you spend my advertising money?</summary><p>No. You connect your own ad accounts, set a monthly cap, and pay Meta, Google and the others directly. The cap and the spend show on your Spending screen.</p></details>
+      <details><summary>What are AEO and GEO?</summary><p>AEO is being the answer a search engine lifts straight into the results. GEO is being named when someone asks an AI assistant. They need different work, so you can buy either or both.</p></details>
+      <details><summary>Which platforms can you run campaigns on?</summary><p>Meta (Instagram and Facebook), Google (Search and YouTube), LinkedIn and X. TikTok and Pinterest come later.</p></details>
+      <details><summary>Is the price final?</summary><p>Services are a fixed monthly price. AI content comes from a credit you top up, with an estimate before each batch. Ad spend is separate and capped by you. Tax is shown before you pay.</p></details>
+      <details><summary>What languages do you work in?</summary><p>English for now.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="close">
+  <div class="wrap">
+    <div><h2>Start with the free check.</h2><p>Two minutes, no card. If it shows work worth doing, order it here and watch it start.</p></div>
+    <a class="btn" href="#check-site" id="endcta">Check my website free</a>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Sarathi Marketing is a service of GVCC. Names, prices and numbers on this page are samples for a design preview.</p>
+    <nav aria-label="Footer"><a href="#">Terms</a><a href="#">Privacy</a><a href="refunds.html">Refunds and stopping</a><a href="#">Status</a><a href="index.html">All product screens</a></nav>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var inr=function(n){return '₹'+Math.round(n).toLocaleString('en-IN')};
+
+  /* ---------- control room ---------- */
+  var A=[
+   {n:'SEO Specialist',c:820,t:['Reading your website: page 14 of 23','Checking page speed on 6 pages','Writing a keyword brief: organic vegetable box'],s:'working'},
+   {n:'Market Research',c:410,t:['Asking an AI assistant question 4 of 10','Comparing who is named instead of you','Saving this week\'s answers'],s:'working'},
+   {n:'Copywriter',c:1150,t:['3 posts need your approval before anything goes out'],s:'waiting'},
+   {n:'Graphic Designer',c:360,t:['Making Thursday\'s carousel in Canva','Resizing 4 photos for LinkedIn','Choosing colours from your brand kit'],s:'working'},
+   {n:'Compliance and Legal',c:140,t:['Checking a claim against your confirmed facts','Checked 12 of 12 items today'],s:'working'},
+   {n:'Agency Head',c:210,t:['Planning next week from your approved plan','Assigning the 3 new posts'],s:'working'}
+  ];
+  var FIXED=655+4010, LIMIT=30000, stopped=false, ul=document.getElementById('agents');
+  var label={working:'Working',waiting:'Waiting for you',paused:'Paused',stopped:'Stopped'};
+  A.forEach(function(a,i){a.i=0;a.base=a.s;var li=document.createElement('li');li.dataset.s=a.s;
+    li.innerHTML='<span class="who"><i class="dot"></i>'+a.n+' <span class="state"></span></span><span class="cost num"></span><span class="what"></span><button class="pz" type="button" aria-label="Pause '+a.n+'">Pause</button>';
+    a.el=li;ul.appendChild(li)});
+  function paint(a){var s=a.s;a.el.dataset.s=s;a.el.querySelector('.state').textContent=label[s];
+    a.el.querySelector('.cost').textContent=inr(a.c);
+    a.el.querySelector('.what').textContent=(s==='stopped'||s==='paused')?'Not working. Nothing is charged.':a.t[a.i%a.t.length];
+    var b=a.el.querySelector('.pz');b.textContent=s==='paused'?'Resume':'Pause';b.hidden=stopped||a.base==='waiting';
+    b.setAttribute('aria-label',(s==='paused'?'Resume ':'Pause ')+a.n)}
+  function sum(){var t=A.reduce(function(x,a){return x+a.c},0);document.getElementById('s-agents').textContent=inr(t);
+    var all=FIXED;document.getElementById('total').textContent=inr(all);document.getElementById('bar').style.width=Math.min(100,all/LIMIT*100)+'%'}
+  function paintAll(){A.forEach(paint);sum()}
+  paintAll();
+  ul.addEventListener('click',function(e){var b=e.target.closest('.pz');if(!b||stopped)return;var li=b.closest('li'),a=A[[].indexOf.call(ul.children,li)];
+    a.s=a.s==='paused'?a.base:'paused';paint(a)});
+  var room=document.getElementById('room'),btn=document.getElementById('stopbtn'),note=document.getElementById('roomnote');
+  var calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  btn.addEventListener('click',function(){
+    stopped=!stopped;room.classList.toggle('stopped',stopped);
+    document.getElementById('livetxt').textContent=stopped?'Stopped':'Live';
+    A.forEach(function(a){a.s=stopped?'stopped':a.base});
+    if(stopped){var d=new Date(),h=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+      note.textContent='Everything stopped at '+h+'. Nothing more is charged and nothing renews. Your plan, answers and uploads are kept.';btn.textContent='Start again'}
+    else{note.textContent='Agents are back at work. This is a working sample.';btn.textContent='Stop everything'}
+    paintAll();note.setAttribute('role','status')});
+  setInterval(function(){if(stopped)return;var run=A.filter(function(a){return a.s==='working'});if(!run.length)return;
+    var a=run[Math.floor(Math.random()*run.length)];a.c+=2+Math.floor(Math.random()*8);
+    if(Math.random()<.45){a.i++}paint(a);sum()},calm?4000:1900);
+
+  /* ---------- price builder ---------- */
+  var plats={Meta:true,Google:false,LinkedIn:true,X:false};
+  var box=document.getElementById('services');
+  function calc(){
+    var lines=[],sum=0;
+    box.querySelectorAll('input[type=checkbox][data-p]').forEach(function(c){if(c.checked){var p=+c.dataset.p;sum+=p;lines.push([c.dataset.n,p])}});
+    var camp=document.getElementById('camp').checked,np=Object.keys(plats).filter(function(k){return plats[k]}).length;
+    document.getElementById('plats').style.opacity=camp?1:.45;
+    document.getElementById('plats').querySelectorAll('.chip:not([disabled])').forEach(function(b){b.tabIndex=camp?0:-1});
+    document.getElementById('platnote').textContent=camp?(np?np+(np===1?' platform':' platforms')+' chosen.':'Choose at least one platform.'):'Turn on campaigns to choose platforms.';
+    if(camp&&np){var p=np*3500;sum+=p;lines.push(['Campaigns, '+np+(np===1?' platform':' platforms'),p])}
+    var src=box.querySelector('input[data-src]:checked').value,ai=src!=='own';
+    document.getElementById('est').hidden=!ai;
+    if(ai){sum+=6000;lines.push(['AI content credit',6000])}
+    var el=document.getElementById('lines');
+    el.innerHTML=lines.length?lines.map(function(l){return '<div class="ln"><span>'+l[0]+'</span><span class="num">'+inr(l[1])+'</span></div>'}).join(''):'<p class="none">Nothing chosen yet. Tick a service to start.</p>';
+    var g=sum*0.18;document.getElementById('gst').textContent=inr(g);document.getElementById('grand').textContent=inr(sum+g);
+    var c=document.getElementById('cont');c.style.opacity=sum?1:.5;c.setAttribute('aria-disabled',sum?'false':'true')}
+  box.addEventListener('change',calc);
+  document.getElementById('plats').addEventListener('click',function(e){var b=e.target.closest('.chip');if(!b||b.disabled||!document.getElementById('camp').checked)return;
+    var k=b.dataset.plat;plats[k]=!plats[k];b.setAttribute('aria-pressed',plats[k]);calc()});
+  calc();
+
+  /* ---------- free check ---------- */
+  var input=document.getElementById('check-site');
+  function focusCheck(e){e.preventDefault();document.getElementById('top').scrollIntoView({behavior:calm?'auto':'smooth'});setTimeout(function(){input.focus()},calm?0:450)}
+  ['navcta','runfree','endcta'].forEach(function(id){document.getElementById(id).addEventListener('click',focusCheck)});
+  document.getElementById('checkform').addEventListener('submit',function(e){e.preventDefault();
+    if(!input.value.trim()){input.focus();input.placeholder='Type your website address';return}
+    document.getElementById('reportlink').click()});
+})();
+</script>
+<script src="assets/app.js"></script>
+</body>
+</html>

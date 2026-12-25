@@ -153,6 +153,9 @@ export interface JobContext {
   // `allowHeld`: stop only for a cancel (used before the result is posted, when a held job still posts so
   // the core keeps the paid-for result).
   checkStop(options?: { allowHeld?: boolean }): Promise<void>
+  // Tells the owner's screen how far a long job is (the website report's stages). Best effort: a failure is the
+  // caller's to ignore. Absent in a test double.
+  progress?(update: { reportId: string; stage: string; done: number; of: number }): Promise<void>
   // The brand documents the job lists (its input.documentIds), read through the core with the attempt token.
   document(documentId: string): Promise<{ mediaType: string; bytes: Buffer }>
   documents(): Promise<JobDocument[]>
@@ -249,6 +252,9 @@ export async function runJob(
       const control = await deps.core.control(job.id, started.token)
       if (control.cancelRequested) throw new JobStopped('cancelled')
       if (control.held && !options?.allowHeld) throw new JobStopped('held')
+    },
+    async progress(update) {
+      await deps.core.reportProgress?.(job.id, started.token, update)
     },
     document: (documentId) => deps.core.document(job.id, started.token, documentId),
     documents: () => deps.core.documents(job.id, started.token),

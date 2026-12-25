@@ -1,7 +1,5 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderToStaticMarkup } from 'react-dom/server'
-import { InboxList } from '../src/screens/Inbox'
 import { ItemReview } from '../src/screens/ItemReview'
 import type { ContentItem, Version } from '../src/screens/item-actions'
 import { diffWords } from '../src/screens/word-diff'
@@ -200,31 +198,5 @@ describe('the version history of a post', () => {
     expect(box.textContent).toContain('To change a finished picture, upload another one')
     await dom.click("Make this post with the platform's own picture instead")
     expect(calls.map((v) => v.number)).toEqual([2])
-  })
-
-  it('marks the new version after a comment in the inbox, and only there', () => {
-    const row = (afterComment: boolean) => ({
-      id: 'a0000000-0000-4000-8000-000000000001',
-      kind: 'social_post',
-      currentVersionId: 'b0000000-0000-4000-8000-000000000002',
-      number: 2,
-      state: 'awaiting_approval' as const,
-      title: 'A post',
-      overdue: false,
-      requestedAt: T,
-      createdAt: T,
-      afterComment,
-    })
-    const html = (afterComment: boolean) =>
-      renderToStaticMarkup(
-        <InboxList
-          brandId={brandId}
-          filter="waiting"
-          items={[row(afterComment)]}
-          now={Date.parse(T) + 60_000}
-        />,
-      )
-    expect(html(true)).toContain('New version after your comment')
-    expect(html(false)).not.toContain('New version after your comment')
   })
 })

@@ -1,4 +1,4 @@
-import { ModelStopped, type ModelRequest, type ModelTool } from './model.ts'
+import { ModelStopped, type ModelRequest, type ModelTool, type ModelUsage } from './model.ts'
 import { TIMEOUT_MS_BY_CLASS, type JobContext } from './runner.ts'
 
 export const DEFAULT_MAX_CONTINUATIONS = 6
@@ -34,6 +34,8 @@ export interface TurnsResult {
   content: unknown[]
   searches: number
   fetches: number
+  // The tokens and searches of every request of the turn, replayed ones included (what the turn cost in all).
+  usage: ModelUsage
 }
 
 const TOOL_NAME = { web_search_20260209: 'web_search', web_fetch_20260209: 'web_fetch' } as const
@@ -55,6 +57,14 @@ export async function modelTurns(
   let searches = 0
   let freshSearches = 0
   let fetches = 0
+  const usage: ModelUsage = {
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    serverToolSearches: 0,
+    serverToolFetches: 0,
+  }
 
   for (let turn = 0; ; turn += 1) {
     // Each request ends before the attempt's token does (less the margin), or is not started.
@@ -101,10 +111,16 @@ export async function modelTurns(
     searches += reply.usage?.serverToolSearches ?? 0
     if (!reply.replayed) freshSearches += reply.usage?.serverToolSearches ?? 0
     fetches += reply.usage?.serverToolFetches ?? 0
+    usage.inputTokens += reply.usage?.inputTokens ?? 0
+    usage.outputTokens += reply.usage?.outputTokens ?? 0
+    usage.cacheReadTokens += reply.usage?.cacheReadTokens ?? 0
+    usage.cacheWriteTokens += reply.usage?.cacheWriteTokens ?? 0
+    usage.serverToolSearches = (usage.serverToolSearches ?? 0) + (reply.usage?.serverToolSearches ?? 0)
+    usage.serverToolFetches = (usage.serverToolFetches ?? 0) + (reply.usage?.serverToolFetches ?? 0)
     const blocks = reply.content
     if (reply.stopReason === 'end_turn') {
       content.push(...(blocks ?? []))
-      return { text: reply.text, content, searches, fetches }
+      return { text: reply.text, content, searches, fetches, usage }
     }
     if (reply.stopReason !== 'pause_turn') throw new ModelStopped(reply.stopReason ?? null)
     // Never send an empty assistant turn back.

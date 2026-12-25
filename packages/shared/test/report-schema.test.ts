@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest'
+import { isMostlyEnglish, questionListSchema, reportInputSchema, reportResultSchema } from '../src/index.ts'
+
+const base = { siteUrl: 'https://example.com', businessName: 'Example', otherNames: [], competitors: [] }
+const firstMessage = (r: { success: boolean; error?: { issues: { message: string }[] } }) =>
+  r.success ? null : (r.error?.issues[0]?.message ?? null)
+
+describe('reportInputSchema', () => {
+  it('accepts a plain input', () => {
+    expect(reportInputSchema.safeParse(base).success).toBe(true)
+  })
+
+  it('refuses an address without a scheme, in plain words', () => {
+    const r = reportInputSchema.safeParse({ ...base, siteUrl: 'example.com' })
+    expect(firstMessage(r)).toBe('That address does not start with https:// or http://')
+  })
+
+  it('refuses a competitor given as a path or a URL', () => {
+    expect(reportInputSchema.safeParse({ ...base, competitors: ['a.com/x'] }).success).toBe(false)
+    expect(reportInputSchema.safeParse({ ...base, competitors: ['https://a.com'] }).success).toBe(false)
+    expect(reportInputSchema.safeParse({ ...base, competitors: ['a.com', 'b.co.in', 'c.org'] }).success).toBe(
+      true,
+    )
+  })
+
+  it('refuses a fourth competitor, a sixth other name and unknown fields', () => {
+    expect(
+      reportInputSchema.safeParse({ ...base, competitors: ['a.com', 'b.com', 'c.com', 'd.com'] }).success,
+    ).toBe(false)
+    expect(reportInputSchema.safeParse({ ...base, otherNames: ['a', 'b', 'c', 'd', 'e', 'f'] }).success).toBe(
+      false,
+    )
+    expect(reportInputSchema.safeParse({ ...base, extra: 1 }).success).toBe(false)
+  })
+})
+
+describe('questionListSchema', () => {
+  it('refuses an empty list, 16 questions, a 201-character question and duplicates', () => {
+    expect(questionListSchema.safeParse([]).success).toBe(false)
+    expect(questionListSchema.safeParse(Array.from({ length: 16 }, (_, i) => `Question ${i}?`)).success).toBe(
+      false,
+    )
+    expect(questionListSchema.safeParse(['x'.repeat(201)]).success).toBe(false)
+    expect(questionListSchema.safeParse(['Best shop?', ' best SHOP? ']).success).toBe(false)
+  })
+
+  it('accepts and trims a normal list', () => {
+    const r = questionListSchema.parse(['  Best PPF in Pune?  ', 'How to choose a PPF installer?'])
+    expect(r[0]).toBe('Best PPF in Pune?')
+  })
+})
+
+describe('isMostlyEnglish', () => {
+  it('is false for Devanagari body text with lang hi', () => {
+    expect(
+      isMostlyEnglish([{ lang: 'hi', text: 'हमारी दुकान में आपका स्वागत है। ताज़ा सब्ज़ियाँ और फल।' }]),
+    ).toBe(false)
+  })
+  it('is false for a Devanagari page that declares no language', () => {
+    expect(
+      isMostlyEnglish([{ lang: null, text: 'हमारी दुकान में आपका स्वागत है। ताज़ा सब्ज़ियाँ और फल।' }]),
+    ).toBe(false)
+  })
+  it('is true for an English page with no lang, and for en-IN', () => {
+    expect(isMostlyEnglish([{ lang: null, text: 'Fresh organic vegetables delivered to your door.' }])).toBe(
+      true,
+    )
+    expect(isMostlyEnglish([{ lang: 'en-IN', text: 'Fresh organic vegetables delivered.' }])).toBe(true)
+  })
+  it('is true when there is no text to judge, so a script-built page is not wrongly refused', () => {
+    expect(isMostlyEnglish([{ lang: null, text: '' }])).toBe(true)
+  })
+})
+
+describe('reportResultSchema', () => {
+  it('accepts a failure result with nothing else', () => {
+    const r = reportResultSchema.safeParse({
+      measurements: null,
+      findings: [],
+      score: null,
+      questions: [],
+      probes: [],
+      summary: null,
+      partial: false,
+      partialReasons: [],
+      failure: { stage: 'read', code: 'unreachable', message: 'We could not reach that website.' },
+    })
+    expect(r.success).toBe(true)
+  })
+})

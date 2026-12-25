@@ -98,12 +98,12 @@ test('photo posts: add photos, see one on Today and in review, replace it and ap
   await page.setViewportSize({ width: 1280, height: 800 })
 
   // ---- plan the week: each post is made on the photo of its product
-  await page.goto(`/b/${brandId}/content`)
-  await page.getByRole('button', { name: 'Plan the week' }).click()
+  await page.goto(`/b/${brandId}/calendar`)
+  await page.getByRole('button', { name: 'Plan next week' }).click()
   await expect(
     page.getByRole('status').filter({ hasText: `The week is planned: ${SLOTS} posts.` }),
   ).toBeVisible()
-  const slots = page.locator('li.slot')
+  const slots = page.locator('li.cal-slot')
   await expect(slots).toHaveCount(SLOTS)
   await expect(async () => {
     await page.reload()

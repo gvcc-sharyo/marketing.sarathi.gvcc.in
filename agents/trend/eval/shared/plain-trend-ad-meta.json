@@ -1,0 +1,43 @@
+{
+  "id": "plain-trend-ad-meta",
+  "title": "Meta ad words give three to five headlines and two or three texts",
+  "hostile": false,
+  "input": {
+    "today": "2026-12-20",
+    "kind": "ad_words",
+    "request": "A 15 day offer on the first check-up with cleaning.",
+    "place": "meta_ad",
+    "seconds": null,
+    "brandName": "Brightside Dental",
+    "profile": [],
+    "facts": [
+      {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "statement": "Brightside Dental is a dental clinic in Kothrud, Pune, open Monday to Saturday, 9 am to 7 pm."
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000012",
+        "statement": "The clinic offers teeth cleaning, braces and root canal treatment."
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000013",
+        "statement": "A first check-up with a cleaning costs 800 rupees."
+      }
+    ],
+    "rules": [
+      {
+        "kind": "forbidden_claim",
+        "text": "painless"
+      },
+      {
+        "kind": "forbidden_topic",
+        "text": "before and after photos of patients"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    }
+  ]
+}

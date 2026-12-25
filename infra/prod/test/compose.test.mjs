@@ -512,6 +512,8 @@ test('the example env files hold placeholders only', () => {
       if (line.trim() === '' || line.startsWith('#')) continue
       const [, key, value] = line.match(/^([A-Z][A-Z0-9_]*)=(.*)$/) ?? []
       assert.ok(key, `${name}.env.example: not KEY=value: ${line}`)
+      // A length setting, not a secret: it carries a real number.
+      if (key === 'PASSWORD_MIN_LENGTH') continue
       if (SECRET_NAME.test(key) && value !== '') {
         assert.match(value, /CHANGE_ME/, `${name}.env.example: ${key} is not a placeholder`)
       }

@@ -7,6 +7,8 @@ export function AppBar(props: {
   userName: string
   overdue: OverdueAll | null
   stopHref: string | null
+  // A customer's button says Stop all; staff's says Stop.
+  stopLabel?: string
   onSignOut: () => void
 }) {
   return (
@@ -16,7 +18,7 @@ export function AppBar(props: {
         <div className="sp" />
         {props.stopHref ? (
           <Link className="stopbtn" href={props.stopHref} title="Stop activity for a brand">
-            Stop
+            {props.stopLabel ?? 'Stop'}
           </Link>
         ) : null}
         <div className="userchip">

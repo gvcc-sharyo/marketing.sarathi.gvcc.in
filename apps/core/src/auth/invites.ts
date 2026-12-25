@@ -136,3 +136,44 @@ export async function acceptInvite(
     throw error
   }
 }
+
+// A signed-in person adds another business to the account they already have. The invite must have been made for
+// their own email; nothing is created, only the membership.
+export async function acceptInviteSignedIn(
+  pool: Pool,
+  input: {
+    token: string
+    userId: string
+    email: string
+    inside?: (client: PoolClient, accepted: { userId: string; brandId: string }) => Promise<void>
+  },
+): Promise<{ brandId: string; role: Role }> {
+  const invite = await peekInvite(pool, input.token)
+  if (!invite) throw new AppError(404, 'not_found', 'There is no invite for that link.')
+  if (invite.email.trim().toLowerCase() !== input.email.trim().toLowerCase())
+    throw new AppError(403, 'invite_for_other_email', 'This invite was sent to a different email address.')
+  const client = await pool.connect()
+  try {
+    await client.query('begin')
+    const redeemed = await client.query('select brand_id, role from app.redeem_invite($1, $2)', [
+      hashInviteToken(input.token),
+      input.userId,
+    ])
+    const accepted = {
+      brandId: redeemed.rows[0].brand_id as string,
+      role: redeemed.rows[0].role as Role,
+    }
+    await input.inside?.(client, { userId: input.userId, brandId: accepted.brandId })
+    await client.query('commit')
+    return accepted
+  } catch (error) {
+    await client.query('rollback').catch(() => undefined)
+    const code = (error as { code?: string }).code
+    if (code === 'MKT01') throw new AppError(404, 'not_found', 'There is no invite for that link.')
+    if (code === '23505')
+      throw new AppError(409, 'already_member', 'You already have access to this business.')
+    throw error
+  } finally {
+    client.release()
+  }
+}

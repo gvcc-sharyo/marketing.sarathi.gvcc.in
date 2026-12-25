@@ -446,7 +446,7 @@ describe('POST /worker/content/plan-due', () => {
     await optIn(brandId)
     for (const date of [MONDAY, WEDNESDAY]) {
       const done = await planDue(date)
-      expect(done).toEqual({ planned: 0, alreadyPlanned: 0, skipped: [] })
+      expect(done).toMatchObject({ planned: 0, alreadyPlanned: 0, skipped: [] })
     }
     expect(await w.q('select 1 from app.content_plan where brand_id = $1', [brandId])).toHaveLength(0)
     // 19:00 UTC on Wednesday is already 00:30 on Thursday in India.

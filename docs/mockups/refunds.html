@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refunds and stopping — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+</style>
+</head>
+<body data-page="refunds" data-nav="caccount" data-title="Refunds and stopping" data-role="customer">
+<main id="content">
+
+<div class="page-head"><div><h1>Refunds and stopping</h1><p>Shown on the website, at checkout and in your account, before you pay.</p></div></div>
+<div class="proposal" style="margin-bottom:18px"><b>Decided 16 Dec.</b> Based on India's e-commerce rules (no cancellation charges, refund rules shown before paying, no pre-ticked consent) and common practice for monthly services.</div>
+<div class="grid2">
+<section class="panel pad stack"><h2 style="font-size:17px">Stopping</h2><ul class="list" style="margin:-6px 0">
+<li><span><b>Stop renewing at any time,</b> with no fee. Your services keep working until the end of the month you paid for, then stop.</span></li>
+<li><span><b>Stop all</b> pauses every agent at once. It does not cancel anything; start again when you are ready.</span></li>
+<li><span>Your plan, answers, uploads and reports stay downloadable for 90 days after you stop.</span></li></ul></section>
+<section class="panel pad stack"><h2 style="font-size:17px">Your first 7 days</h2><ul class="list" style="margin:-6px 0">
+<li><span><b>Changed your mind?</b> Ask within 7 days of your first payment and the monthly fee is refunded in full.</span></li>
+<li><span>AI credit already spent on designs and videos you received is not refunded. The rest of it is.</span></li>
+<li><span>Once per business.</span></li></ul></section>
+<section class="panel pad stack"><h2 style="font-size:17px">After that</h2><ul class="list" style="margin:-6px 0">
+<li><span>A month you paid for is not refunded once the 7 days have passed.</span></li>
+<li><span><b>If we let you down:</b> if a service could not work for 7 days or more in a row because of us, those days are refunded automatically.</span></li>
+<li><span><b>Unused AI credit</b> is refunded in full when you close your account.</span></li></ul></section>
+<section class="panel pad stack"><h2 style="font-size:17px">Mistakes and how refunds arrive</h2><ul class="list" style="margin:-6px 0">
+<li><span><b>Charged twice, or charged after you stopped?</b> Always refunded in full, without asking.</span></li>
+<li><span>Refunds go back to how you paid. We start them within 2 working days; banks usually take 5 to 7 working days.</span></li>
+<li><span>Ad money is paid by you straight to Meta, Google or LinkedIn, so their own rules apply to it.</span></li></ul></section>
+</div>
+<p class="small sub" style="margin-top:16px">To ask for a refund: Account, then "Ask for a refund", or write to the support address on your invoice.</p></main>
+<script src="assets/app.js"></script>
+</body>
+</html>

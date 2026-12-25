@@ -1,6 +1,7 @@
 'use client'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { ApiError } from '../api/client'
+import { ShellContext } from '../frame/shell-context'
 
 const CODE = /^\d{6}$/
 
@@ -33,7 +34,9 @@ export function CodeForm(props: {
   onCancel?: () => void
 }) {
   const [code, setCode] = useState('')
-  const ready = CODE.test(code) && props.ready !== false
+  // Staging with the second factor off: the core checks no code, so none is asked for and a placeholder is sent.
+  const off = useContext(ShellContext)?.session.secondFactorOff === true
+  const ready = (off || CODE.test(code)) && props.ready !== false
   return (
     <form
       className="panel pad stack"
@@ -42,7 +45,7 @@ export function CodeForm(props: {
       onSubmit={(event) => {
         event.preventDefault()
         if (!ready || props.busy) return
-        props.onSubmit(code)
+        props.onSubmit(off ? '000000' : code)
         setCode('')
       }}
     >
@@ -51,7 +54,7 @@ export function CodeForm(props: {
       </h3>
       <p className="sub small">{props.explain}</p>
       {props.children}
-      <div className="field">
+      <div className="field" hidden={off}>
         <label htmlFor={`${props.id}-code`}>Your 6-digit code</label>
         <input
           id={`${props.id}-code`}

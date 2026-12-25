@@ -45,12 +45,12 @@ async function frameRatio(svg: string): Promise<number> {
 }
 
 async function waitingPosts(page: Page, brandId: string): Promise<void> {
-  await page.goto(`/b/${brandId}/content`)
-  await page.getByRole('button', { name: 'Plan the week' }).click()
+  await page.goto(`/b/${brandId}/calendar`)
+  await page.getByRole('button', { name: 'Plan next week' }).click()
   await expect(
     page.getByRole('status').filter({ hasText: `The week is planned: ${SLOTS} posts.` }),
   ).toBeVisible()
-  const slots = page.locator('li.slot')
+  const slots = page.locator('li.cal-slot')
   await expect(async () => {
     await page.reload()
     await expect(slots.filter({ hasText: 'Waiting for you' })).toHaveCount(SLOTS, { timeout: 2_000 })

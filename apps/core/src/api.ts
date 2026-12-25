@@ -2,6 +2,7 @@ import type { Pool } from '@mkt/db'
 import type { Router } from 'express'
 import type { Logger } from 'pino'
 import { RouteTable } from './access/routes.ts'
+import { PASSWORD_MIN } from './auth/policy.ts'
 import { principalOf } from './auth/session.ts'
 import type { AttemptLimiter } from './auth/limiter.ts'
 import type { Auth } from './auth/options.ts'
@@ -9,6 +10,10 @@ import { csrfTokenFor } from './guard.ts'
 import type { ChangeHandlers } from './content/change-handlers.ts'
 import type { AuditSink, Mailer } from './ports.ts'
 import { registerBrandRoutes } from './routes/brands.ts'
+import { registerCheckoutRoutes } from './routes/checkout.ts'
+import { registerCustomerRoutes } from './routes/customer.ts'
+import { registerServicePauseRoutes } from './routes/service-pause.ts'
+import type { PaymentProvider } from './payments/provider.ts'
 import { registerAlertRoutes } from './routes/alerts.ts'
 import { registerOverdueRoutes } from './routes/overdue.ts'
 import type { NotifyDeps } from './notify/ports.ts'
@@ -17,6 +22,8 @@ import { registerContentSlotsRoutes } from './routes/content-slots.ts'
 import { registerContentTodayRoutes } from './routes/content-today.ts'
 import { registerPostColoursRoutes } from './routes/post-colours.ts'
 import { registerPhotoRoutes, registerPhotoWorkerRoutes } from './routes/photos.ts'
+import { registerContentFileRoutes } from './routes/content-files.ts'
+import { registerSpendingSettingsRoutes } from './routes/spending-settings.ts'
 import { registerApprovalSettingsRoutes } from './routes/approval-settings.ts'
 import { registerOnboardingRoutes } from './routes/onboarding.ts'
 import { registerContentPlanRoutes } from './routes/content-plan.ts'
@@ -25,10 +32,17 @@ import { registerKillSwitchRoutes } from './routes/killswitch.ts'
 import { releaseHeldJobs } from './killswitch/release.ts'
 import { registerContentRoutes } from './routes/content.ts'
 import { registerInviteRoutes } from './routes/invites.ts'
+import { registerSignUpRoutes } from './routes/sign-up.ts'
+import { registerAccountRoutes } from './routes/accounts.ts'
+import { registerCustomerQuestionnaireRoutes } from './routes/customer-questionnaire.ts'
 import { registerAgentReadRoutes, registerAgentRoutes } from './routes/agents.ts'
 import { registerJobRoutes } from './routes/jobs.ts'
 import { registerAuditRoutes, type OwnerView } from './routes/audit.ts'
 import { registerHomeRoutes } from './routes/home.ts'
+import { registerReportRoutes, registerReportWorkerRoutes } from './routes/reports.ts'
+import { registerCampaignDetailRoutes } from './routes/campaign-detail.ts'
+import { registerEstimateRoutes } from './routes/estimates.ts'
+import { registerIdeaRoutes } from './routes/ideas.ts'
 import { registerStatusRoutes } from './routes/status.ts'
 import { registerUserRoutes } from './routes/users.ts'
 import { registerWorkerRoutes } from './routes/worker.ts'
@@ -46,10 +60,16 @@ export interface ApiDeps {
   // The configured public origin: invite links never use anything from the request.
   origin: string
   onMailFailure?: (error: unknown) => void
+  // The shortest password an invited person may choose; PASSWORD_MIN when unset.
+  passwordMin?: number
   // The work engine; unset, no worker route is declared.
   jobs?: JobsDeps
   // Notification and alert delivery; the reconciliation timer route runs it.
   notify?: NotifyDeps
+  // The payment provider (Razorpay or, on a test site, the stand-in). Unset: payments are off.
+  payments?: PaymentProvider | null
+  // Whether a visitor may make their own account (SELF_SERVE_SIGN_UP); closed by default.
+  signUpOpen?: boolean
   // Signed calls from n8n; unset, no trigger route is declared.
   triggers?: TriggerDeps
   // The daily duties behind POST /triggers/daily; unset, that route is not declared.
@@ -57,6 +77,8 @@ export interface ApiDeps {
   // The owner-view pool and the export store: the audit screens and the run detail read the log through them.
   // Unset, the routes that read the audit log are not declared.
   ownerView?: OwnerView
+  // The most one website report may spend, in micro-USD (config REPORT_COST_CEILING_USD). Default 1 USD.
+  reportCostCeilingUsdMicros?: bigint
   // The service's clock, for "this month" and the time of a verify. Unset: the system clock.
   now?: () => Date
   logger?: Logger
@@ -88,6 +110,8 @@ export function createApi(
           user: { id: principal.userId, email: principal.email, name: principal.name },
           twoFactorEnabled: principal.twoFactorEnabled,
           needsSecondFactor: principal.needsSecondFactor,
+          // Staging with the second factor off: the screens then ask for no code.
+          secondFactorOff: deps.auth.secondFactorOff,
           enrolmentRequired: principal.needsSecondFactor && !principal.twoFactorEnabled,
           platformOwner: principal.isPlatformOwner,
           memberships: principal.memberships,
@@ -102,8 +126,17 @@ export function createApi(
     pool: deps.pool,
     limiter: deps.limiter,
     audit: deps.audit,
+    passwordMin: deps.passwordMin ?? PASSWORD_MIN,
   })
-  registerBrandRoutes(table, { pool: deps.pool })
+  registerSignUpRoutes(table, {
+    auth: deps.auth,
+    pool: deps.pool,
+    limiter: deps.limiter,
+    audit: deps.audit,
+    passwordMin: deps.passwordMin ?? PASSWORD_MIN,
+    open: deps.signUpOpen === true,
+  })
+  registerBrandRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerUserRoutes(table, {
     auth: deps.auth,
     pool: deps.pool,
@@ -128,6 +161,10 @@ export function createApi(
   registerApprovalSettingsRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerPostColoursRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerPhotoRoutes(table, { pool: deps.pool, audit: deps.audit })
+  registerContentFileRoutes(table, { pool: deps.pool, audit: deps.audit })
+  registerSpendingSettingsRoutes(table, { pool: deps.pool, audit: deps.audit })
+  registerCustomerQuestionnaireRoutes(table, { pool: deps.pool, audit: deps.audit })
+  registerAccountRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerOnboardingRoutes(table, { pool: deps.pool, audit: deps.audit, jobs: deps.jobs, now: deps.now })
   registerDocumentRoutes(table, { pool: deps.pool, audit: deps.audit, logger: deps.logger })
   registerKillSwitchRoutes(table, {
@@ -141,6 +178,15 @@ export function createApi(
   const now = deps.now ?? (() => new Date())
   registerStatusRoutes(table, { pool: deps.pool })
   registerHomeRoutes(table, { pool: deps.pool, now })
+  registerCustomerRoutes(table, { pool: deps.pool, now, audit: deps.audit })
+  registerServicePauseRoutes(table, { pool: deps.pool, audit: deps.audit })
+  registerCheckoutRoutes(table, {
+    pool: deps.pool,
+    now,
+    audit: deps.audit,
+    provider: deps.payments ?? null,
+    logger: deps.logger,
+  })
   registerAgentReadRoutes(table, {
     pool: deps.pool,
     now,
@@ -154,6 +200,24 @@ export function createApi(
     registerPhotoWorkerRoutes(table, { pool: deps.pool, audit: deps.audit })
     registerJobRoutes(table, deps.jobs)
     registerAgentRoutes(table, deps.jobs)
+    registerReportRoutes(table, {
+      pool: deps.pool,
+      queue: deps.jobs.queue,
+      backlogLimit: deps.jobs.backlogLimit,
+      audit: deps.audit,
+      now: deps.jobs.now,
+      ceilingUsdMicros: deps.reportCostCeilingUsdMicros ?? 1_000_000n,
+    })
+    registerReportWorkerRoutes(table, deps.jobs)
+    registerIdeaRoutes(table, {
+      pool: deps.pool,
+      queue: deps.jobs.queue,
+      backlogLimit: deps.jobs.backlogLimit,
+      audit: deps.audit,
+      now: deps.jobs.now,
+    })
+    registerEstimateRoutes(table, { pool: deps.pool, audit: deps.audit, now: deps.jobs.now })
+    registerCampaignDetailRoutes(table, { pool: deps.pool, now: deps.jobs.now })
   }
 
   if (deps.triggers) registerTriggerRoutes(table, { audit: deps.audit, daily: deps.daily })

@@ -81,6 +81,12 @@ export interface CoreClient {
     input: CheckpointBody,
   ): Promise<{ costed: boolean }>
   failCall(jobId: string, token: string, callId: string, error: string): Promise<void>
+  // How far a report job is (optional: a test double of the client need not have it).
+  reportProgress?(
+    jobId: string,
+    token: string,
+    update: { reportId: string; stage: string; done: number; of: number },
+  ): Promise<void>
   postResult(
     jobId: string,
     token: string,
@@ -315,6 +321,9 @@ export function httpCoreClient(baseUrl: string, workerSecret: string): CoreClien
     async registerModelCall(jobId, token, input) {
       const reply = await call('POST', `/worker/jobs/${jobId}/model-calls`, token, input)
       return parseReply(replySchemas.registered, reply, 'a model call registration')
+    },
+    async reportProgress(jobId, token, update) {
+      await call('POST', `/worker/jobs/${jobId}/progress`, token, update)
     },
     async checkpoint(jobId, token, callId, input) {
       const reply = await call('POST', `/worker/jobs/${jobId}/model-calls/${callId}/checkpoint`, token, input)

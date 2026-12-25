@@ -18,7 +18,7 @@
 <main id="content" class="bare">
 <div class="side">
   <div class="row" style="gap:10px;font-weight:600">Marketing platform</div>
-  <div><h2>Marketing work, done and checked. You approve.</h2><p>Sign in to see results, approve what goes live, and step in when a lead needs a person.</p></div>
+  <div><h2>Your marketing, done and checked. You approve.</h2><p>Sign in to see what your agents are doing, approve what goes live, and see what it costs.</p></div>
   <div class="small" style="color:#8c97a1">Mockup: every screen uses sample data.</div>
 </div>
 <div class="main"><div class="box">
@@ -43,7 +43,7 @@
     <button class="btn primary block" type="button" id="go" disabled>Continue</button>
     <p class="muted small">Continue turns on once the box is ticked. If you leave now, your next sign-in returns here.</p>
   </section>
-  <script>document.getElementById('saved').addEventListener('change',function(e){var b=document.getElementById('go');b.disabled=!e.target.checked;if(!b.disabled)b.onclick=function(){location.href='home.html'}})</script>
+  <script>document.getElementById('saved').addEventListener('change',function(e){var b=document.getElementById('go');b.disabled=!e.target.checked;if(!b.disabled)b.onclick=function(){location.href=(function(){try{return JSON.parse(localStorage.getItem('mockState')||'{}').role==='customer'?'shop.html':'home.html'}catch(e){return 'home.html'}})()}})</script>
 </div></div>
 </main>
 <script src="assets/app.js"></script>

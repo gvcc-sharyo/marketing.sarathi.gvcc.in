@@ -21,10 +21,10 @@ test.afterEach(async () => {
 const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypisom'), Buffer.alloc(4096, 1)])
 
 async function waitingPosts(page: Page, brandId: string): Promise<void> {
-  await page.goto(`/b/${brandId}/content`)
-  await page.getByRole('button', { name: 'Plan the week' }).click()
+  await page.goto(`/b/${brandId}/calendar`)
+  await page.getByRole('button', { name: 'Plan next week' }).click()
   await expect(page.getByRole('status').filter({ hasText: /The week is planned/ })).toBeVisible()
-  const slots = page.locator('li.slot')
+  const slots = page.locator('li.cal-slot')
   await expect(async () => {
     await page.reload()
     await expect(slots.filter({ hasText: 'Waiting for you' }).first()).toBeVisible({ timeout: 2_000 })

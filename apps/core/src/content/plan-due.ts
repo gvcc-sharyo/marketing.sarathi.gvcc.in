@@ -38,7 +38,7 @@ const REFUSALS: Record<string, string> = {
   facts_needed: 'No fact is confirmed yet, so the week was not planned. Confirm one first.',
   brand_not_active: 'This brand is not active, so the week was not planned.',
 }
-const REFUSAL_OTHER = 'The week could not be planned by itself. Plan it from Content.'
+const REFUSAL_OTHER = 'The week could not be planned by itself. Plan it from Calendar.'
 
 // The note is the brand's own column: set to the reason when the tick refuses, cleared when it plans or finds the
 // week planned. Its own short transaction, after the planning one has ended.

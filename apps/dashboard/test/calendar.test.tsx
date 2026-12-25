@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CalendarScreen } from '../src/screens/Calendar'
 import { Dom, brandId, sessionAs } from './dom-support'
@@ -28,6 +29,89 @@ const plans = (...weeks: unknown[]) => ({ autoPlan: false, autoPlanNote: null, p
 const refusal = (status: number, code: string, message: string) => ({
   status,
   body: { error: { code, message } },
+})
+
+describe('planning from the Calendar, driven', () => {
+  const dom = new Dom()
+  beforeEach(() => dom.start())
+  afterEach(() => dom.stop())
+
+  const open = async (body: unknown, role: 'owner' | 'brand_admin' | 'approver' = 'owner') => {
+    dom.replies.unshift({ status: 200, body })
+    await dom.mount(<CalendarScreen brandId={brandId} today={TODAY} />, sessionAs(role))
+  }
+
+  it('plans next week for the owner, says how many posts, and shows the new plan', async () => {
+    await open(plans())
+    dom.replies.push(
+      { status: 201, body: { planId: 'p1', slots: 3, alreadyPlanned: false } },
+      { status: 200, body: plans(week('2026-12-14', [slot({ day: '2026-12-15' })])) },
+    )
+    await dom.click('Plan next week')
+    expect(dom.writes()).toEqual([{ url: `${base}/plan`, method: 'POST', body: {} }])
+    expect(dom.text()).toContain('The week is planned: 3 posts.')
+    expect(dom.text()).toContain('Why the film matters')
+  })
+
+  it('says so when the week was already planned', async () => {
+    await open(plans(week('2026-12-07', [slot()])))
+    dom.replies.push(
+      { status: 200, body: { planId: 'p1', slots: 3, alreadyPlanned: true } },
+      { status: 200, body: plans(week('2026-12-07', [slot()])) },
+    )
+    await dom.click('Plan next week')
+    expect(dom.text()).toContain('That week was already planned. Nothing new was added.')
+  })
+
+  it.each([
+    [409, 'no_brief', 'The strategy brief is not approved yet.'],
+    [409, 'brand_stopped', 'This brand is stopped, so nothing can be planned.'],
+    [503, 'queue_busy', 'Too much work is waiting. Try again in a few minutes.'],
+  ])('shows the refusal %s %s in its own plain words', async (status, code, message) => {
+    await open(plans())
+    dom.replies.push(refusal(status, code, message))
+    await dom.click('Plan next week')
+    expect(dom.host.querySelector('[role="alert"]')?.textContent).toContain(message)
+  })
+
+  it('turns the plan-by-itself switch on with a PUT, and shows its answer', async () => {
+    await open(plans())
+    dom.replies.push({ status: 200, body: { autoPlan: true } })
+    const toggle = dom.host.querySelector<HTMLInputElement>('input[role="switch"]')!
+    expect(toggle.checked).toBe(false)
+    act(() => toggle.click())
+    await dom.settle()
+    expect(dom.writes()).toEqual([{ url: `${base}/auto-plan`, method: 'PUT', body: { enabled: true } }])
+    expect(dom.host.querySelector<HTMLInputElement>('input[role="switch"]')!.checked).toBe(true)
+  })
+
+  it('shows the switch back off and says why when the change is refused', async () => {
+    await open(plans())
+    dom.replies.push(refusal(403, 'forbidden', 'x'))
+    act(() => dom.host.querySelector<HTMLInputElement>('input[role="switch"]')!.click())
+    await dom.settle()
+    expect(dom.host.querySelector<HTMLInputElement>('input[role="switch"]')!.checked).toBe(false)
+    expect(dom.host.querySelector('[role="alert"]')).not.toBeNull()
+  })
+
+  it.each(['brand_admin', 'approver'] as const)(
+    'gives a %s no plan button and a read-only switch state',
+    async (role) => {
+      await open({ ...plans(week('2026-12-07', [slot()])), autoPlan: true }, role)
+      expect(dom.buttons('Plan next week')).toHaveLength(0)
+      expect(dom.host.querySelector('input[role="switch"]')).toBeNull()
+      expect(dom.text()).toContain('Planning every week by itself: on')
+    },
+  )
+
+  it('shows why the weekly plan did not run', async () => {
+    await open({
+      ...plans(),
+      autoPlan: true,
+      autoPlanNote: 'No strategy brief is approved yet, so nothing was planned.',
+    })
+    expect(dom.text()).toContain('No strategy brief is approved yet, so nothing was planned.')
+  })
 })
 
 describe('the Calendar screen, driven', () => {
@@ -86,9 +170,9 @@ describe('the Calendar screen, driven', () => {
     await open(plans(week('2026-11-30', [slot({ day: '2026-11-30' })])))
     expect(dom.text()).toContain('Week of 7 December 2026')
     expect(dom.text()).toContain(
-      'Nothing is planned for this week. Plan the week from Content, or switch on planning by itself.',
+      'Nothing is planned for this week. Press Plan next week, or switch on planning by itself.',
     )
-    expect(dom.text()).toContain('Content')
+    expect(dom.text()).toContain('Plan next week')
   })
 
   it('opens on the coming week when only that week is planned (Plan the week plans the coming Monday)', async () => {

@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { codeMessage, enableTwoFactor, enrolMessage, verifyTotp } from '../../../api/auth'
-import { ApiError } from '../../../api/client'
+import { ApiError, safeNext } from '../../../api/client'
 import { AuthShell, ErrorLine } from '../../../auth/AuthShell'
 import { BackupCodes } from '../../../auth/BackupCodes'
 import { EnrolSetup } from '../../../auth/EnrolSetup'
@@ -89,7 +89,10 @@ export default function EnrolPage() {
         />
       ) : null}
       {step.kind === 'codes' ? (
-        <BackupCodes codes={step.backupCodes} onContinue={() => router.push('/')} />
+        <BackupCodes
+          codes={step.backupCodes}
+          onContinue={() => router.push(safeNext(new URLSearchParams(window.location.search).get('next')))}
+        />
       ) : null}
     </AuthShell>
   )

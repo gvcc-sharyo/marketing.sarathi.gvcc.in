@@ -73,10 +73,11 @@ flowchart TB
 | **1 Foundation** | Database with brand isolation, sign-in, roles, core service, dashboard shell, approval inbox, job queue, worker, ledgers, audit log, kill switch, one trivial agent | Gate 0 | Approved (version 4) |
 | **2 Onboarding and strategy** | Research, tailored questionnaire, verified facts, safety rulebook, strategy brief, evaluation harness | Gate 1 | To be written |
 | **3 Content and organic** | Creative agents, the checks, asset store, connection service, publishing to four channels, compliance profiles, search and AI visibility, review of live content | Gates 2 and 3 | To be written |
+| **3S Self-serve storefront** *(design accepted 2026-12-16; building starts on the owner's go)* | Account, service catalogue with live price, campaign platform choice, content source (own upload or AI tools with estimates), payment, questionnaire after payment, agent activity, stop at any time, spend limits, the SEO, AEO and GEO report as a PDF, ideas and scripts, several businesses, and the platform owner's back office. Starts with the SEO report slice. | The first service can be bought, paid for and watched | Report design written; storefront spec to be written |
 | **4 Leads and sales** | Lead capture, qualification, replies, booking, handover, partner routing, pipeline | Gate 4 | To be written |
 | **5 Reporting** | Metrics, attribution, weekly and monthly reports | Gate 5, after the measured pilot period | To be written |
 | **After pilot** | Paid ads with capped autonomy, landing pages, tests, email, influencer drafts, budgets, 11oils | Second brand live | To be written |
-| **For sale** | Self-serve sign-up, billing, contracts, managed tier, client approvers, sync to a customer's CRM | First outside client | To be written |
+| **For sale** | Contracts, managed tier, client approvers, sync to a customer's CRM. *(Proposal: self-serve sign-up and billing move earlier, to phase 3S. The owner's back office is part of phase 3S.)* | First outside client | To be written |
 
 ## 4. Phase 0: Preparation
 
@@ -173,6 +174,22 @@ Seven milestones, built in this order. Each ends with something that can be show
 **Owner items needed:** D1 to D4 platform approvals, D5 and D6 real assets and consent, D7 tool accounts, D8 link domains, D9 approval of the Aztek site change, D10 markets, F1 and F8 legal approver and compliance profiles, B5 tool budget.
 
 **Gate 2:** the shadow period's evaluation passes and no unverified claim got past the checks. **Gate 3:** one channel publishing reliably.
+
+## 7a. Phase 3S: Self-serve storefront *(design accepted 2026-12-16; building starts on the owner's go)*
+
+Added 16 Dec 2026 at the owner's direction: the product is sold as a storefront where a business chooses services, pays, answers a questionnaire and watches the agents. Screens: `docs/mockups/index.html`, group "Self-serve customers". Requirements: PRD v5, section 11.1a (S-1 to S-14) and the decisions in section 6a. Proposed order, each ending with something shown working:
+
+| # | Slice | Delivers | Needs |
+|---|---|---|---|
+| 1 | SEO report | The report (design approved first): audit, AI visibility, PDF; the owner runs it for a prospect | **Built 2026-12-16 on branch `site-report`, not deployed.** Left: evaluate and release the three report agents live, run on aztek.global and the 11oils site, check the cost, merge and deploy (migration 0039 when idle) |
+| 2 | Customer account and view | Customer role, its own menu, several businesses with a switcher, My services, What the agents are doing, Spending (reading what already exists: runs, costs) | Owner's go |
+| 3 | Order, pay, questionnaire | Service catalogue and live price from the admin prices, Razorpay, receipt, refund rules, AI credit top-up, questionnaire after payment, agents start only after both | Razorpay keys (test first) and the invoice details (GSTIN, SAC code); the real prices entered by the owner |
+| 4 | Stop and limits | Pause or stop an agent, a service or everything; spend limits (AI content and ads only) that stop work and offer a top-up; default alerts | None |
+| 5 | Campaigns by platform | Platform choice and caps; each platform's posting and ads as its approval and connection arrive | D1 to D4 approvals; Meta and LinkedIn ads route |
+| 6 | Content source and ideas and scripts | Customer uploads (already built for posts), AI content with Canva, Runway, Higgsfield, estimates and a credit; ideas and scripts with research before any costly make | Tool budget (B5) and accounts (D7); a short trial of the route for Runway, Higgsfield and Canva and their real unit prices (PRD open question 33, partly answered) |
+| 7 | Back office | Platform owner screens: overview, customers, one customer read only, payments and refunds, coupons, prices and plans, agents and health, payments setup | Slices 2 and 3 (customers and payments exist); order to be confirmed by the owner |
+
+Slices 1, 2 and 4 do not wait for any platform approval, which is why this phase can run ahead of leads.
 
 ## 8. Phase 4: Leads and sales
 

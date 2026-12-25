@@ -2,13 +2,23 @@
 import { api } from '../api/client'
 import { homeReply } from '../api/schemas'
 import { useLoad } from '../api/use-load'
+import { useFrame } from '../frame/frame-context'
 import { canSeeDeadLetters } from '../frame/gating'
 import { LoadError } from '../frame/LoadError'
 import { roleIn } from '../api/session'
 import { useShell } from '../frame/shell-context'
+import { CustomerHome } from './CustomerHome'
 import { HomeBlocks } from './HomeBlocks'
 
+// A customer of a self-serve business sees their own Home; the platform owner and staff-run brands see this one.
 export function BrandHome({ brandId }: { brandId: string }) {
+  const { session } = useShell()
+  const { brand } = useFrame()
+  if (brand?.selfServe && roleIn(session, brandId) !== 'owner') return <CustomerHome brandId={brandId} />
+  return <StaffHome brandId={brandId} />
+}
+
+function StaffHome({ brandId }: { brandId: string }) {
   const { session, reload } = useShell()
   const loaded = useLoad(() => api(homeReply, 'GET', `/brands/${brandId}/home`), brandId)
   return (

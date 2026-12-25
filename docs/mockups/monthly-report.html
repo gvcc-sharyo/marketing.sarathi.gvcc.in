@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monthly report — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.kpi{font-size:30px;font-weight:600;letter-spacing:-.02em;margin:2px 0 6px}.kpi small{font-size:14px;font-weight:400;color:var(--ink-3)}@media(max-width:900px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}.phone .grid4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+</style>
+</head>
+<body data-role="customer" data-page="monthly-report" data-nav="creport" data-title="Reports / Monthly report">
+<main id="content">
+
+<div class="crumbs"><a href="c-reports.html">Reports</a> / Monthly report</div>
+<div class="page-head"><div><h1>Monthly report: 16 December to 15 January</h1><p>Greenleaf Organics · services: SEO, GEO, Meta and LinkedIn campaigns, content · prepared 16 Jan 2027</p></div><div class="actions"><button class="btn primary" type="button">Download PDF</button><button class="btn" type="button">Email it</button><span class="phase">Self-serve</span></div></div>
+<div class="callout" style="margin-bottom:20px"><b>The month in short.</b> Your site health rose from 62 to 71, and AI assistants now name you in 5 of 10 answers, up from 3. 17 posts went out and your marketing brought 1,486 visits to your shop. The Meta ads cost about ₹8.50 a visit. You used ₹13,030 of your ₹30,000 limit on AI content and ads. The one thing to decide: whether to turn on AEO next month.</div>
+<div class="grid4" style="margin-bottom:26px"><div class="panel pad"><div class="small sub">Site health</div><div class="kpi">71 <small>of 100</small></div><div class="small"><span class="tag ok plain">+9 since start</span></div></div><div class="panel pad"><div class="small sub">AI assistants name you</div><div class="kpi">5 <small>of 10</small></div><div class="small"><span class="tag ok plain">+2 since start</span></div></div><div class="panel pad"><div class="small sub">Posts published</div><div class="kpi">17 <small>of 18</small></div><div class="small"><span class="tag warn plain">1 held by you</span></div></div><div class="panel pad"><div class="small sub">Visits from marketing</div><div class="kpi">1,486</div><div class="small"><span class="tag ok plain">+38 enquiries</span></div></div></div>
+
+<section class="sec"><div class="sec-head"><h2>Search (SEO)</h2><p>Checked every week</p></div>
+<div class="cols"><div class="panel pad"><div class="small sub" style="margin-bottom:6px">Site health, weekly</div>
+<svg viewBox="0 0 420 150" width="100%" height="150" role="img" aria-label="Site health: 62, 65, 68, 71"><g stroke="#edf1f5"><line x1="30" y1="20" x2="410" y2="20"/><line x1="30" y1="60" x2="410" y2="60"/><line x1="30" y1="100" x2="410" y2="100"/><line x1="30" y1="130" x2="410" y2="130"/></g><polyline fill="none" stroke="#1268a6" stroke-width="3" points="50,98 150,80 250,60 370,42"/><g fill="#1268a6"><circle cx="50" cy="98" r="5"/><circle cx="150" cy="80" r="5"/><circle cx="250" cy="60" r="5"/><circle cx="370" cy="42" r="5"/></g><g font-size="12" fill="#616c77" text-anchor="middle"><text x="50" y="146">16 Dec</text><text x="150" y="146">23 Dec</text><text x="250" y="146">30 Dec</text><text x="370" y="146">6 Jan</text></g><g font-size="12" fill="#262d34" text-anchor="middle" font-weight="600"><text x="50" y="86">62</text><text x="150" y="68">65</text><text x="250" y="48">68</text><text x="370" y="30">71</text></g></svg></div>
+<div class="panel pad"><b>What was fixed</b><ul class="stack" style="gap:8px;margin-top:10px;font-size:14.5px"><li><span class="tag ok plain">Fixed</span> Home page title added</li><li><span class="tag ok plain">Fixed</span> AI crawlers allowed in robots.txt</li><li><span class="tag ok plain">Fixed</span> 14 images described</li><li><span class="tag warn plain">Open</span> Page speed on 6 product pages</li><li><span class="tag plain">New</span> 4 articles written and approved, ready for your website</li></ul><p class="small sub" style="margin-top:8px">12 of 17 findings fixed. 5 open.</p></div></div></section>
+
+<section class="sec"><div class="sec-head"><h2>AI assistants (GEO)</h2><p>10 buyer questions, put to an AI assistant each week</p></div>
+<div class="panel"><div style="overflow-x:auto"><table class="t"><thead><tr><th>Measure</th><th class="num">Start</th><th class="num">Now</th><th>Change</th></tr></thead><tbody><tr><td>Answers that name you</td><td class="num">3 of 10</td><td class="num">5 of 10</td><td><span class="tag ok plain">+2</span></td></tr><tr><td>Answers that cite your site</td><td class="num">1 of 10</td><td class="num">3 of 10</td><td><span class="tag ok plain">+2</span></td></tr><tr><td>Most often named instead of you</td><td class="num">basket.example</td><td class="num">basket.example</td><td><span class="tag plain">Same</span></td></tr></tbody></table></div></div>
+<p class="small sub" style="margin-top:8px">One assistant (Claude), checked weekly. Results move from week to week; this is a measurement, not a ranking.</p></section>
+
+<section class="sec"><div class="sec-head"><h2>Social and ads</h2></div>
+<div class="panel"><div style="overflow-x:auto"><table class="t"><thead><tr><th>Platform</th><th class="num">Posts</th><th class="num">Reached</th><th class="num">Saves and shares</th><th class="num">Site visits</th><th class="num">Ad spend</th></tr></thead><tbody>
+<tr><td><b>Instagram</b></td><td class="num">9</td><td class="num">11,200</td><td class="num">482</td><td class="num">901</td><td class="num">₹7,600</td></tr><tr><td><b>Facebook</b></td><td class="num">5</td><td class="num">7,200</td><td class="num">144</td><td class="num">412</td><td class="num">₹3,600</td></tr><tr><td><b>LinkedIn</b></td><td class="num">3</td><td class="num">2,900</td><td class="num">61</td><td class="num">173</td><td class="num">None</td></tr></tbody></table></div></div>
+<p class="small sub" style="margin-top:8px"><b>Best post:</b> "5 ways to cook spinach" carousel, 3,100 reached and 214 saves.</p></section>
+
+<section class="sec"><div class="sec-head"><h2>What you spent</h2><p>Against the limits you set</p></div>
+<div class="panel"><div style="overflow-x:auto"><table class="t"><thead><tr><th>What</th><th class="num">Used</th><th class="num">Your limit</th><th>Level</th></tr></thead><tbody>
+<tr><td><b>Agents work</b><div class="small sub"> Included in your monthly service price</div></td><td class="num nowrap">₹9,860</td><td class="num nowrap">Included</td><td style="min-width:140px"><div class="meter"><span style="width:100%;background:#97a3b0"></span></div></td></tr><tr><td><b>AI tools (Canva, Runway, Higgsfield)</b><div class="small sub">31 designs and 6 videos</div></td><td class="num nowrap">₹1,830</td><td class="num nowrap">₹6,000</td><td style="min-width:140px"><div class="meter"><span style="width:31%"></span></div></td></tr><tr><td><b>Meta ads</b><div class="small sub">Paid by you to Meta</div></td><td class="num nowrap">₹11,200</td><td class="num nowrap">₹20,000</td><td style="min-width:140px"><div class="meter"><span style="width:56%"></span></div></td></tr><tr><td><b>Overall limit</b><div class="small sub">AI content and ads together</div></td><td class="num nowrap">₹13,030</td><td class="num nowrap">₹30,000</td><td style="min-width:140px"><div class="meter"><span style="width:43%"></span></div></td></tr></tbody></table></div></div>
+<p class="small sub" style="margin-top:8px">You also paid ₹24,000 plus GST ₹4,320 in service fees on 16 Dec. Invoice INV-2026-0042.</p></section>
+
+<section class="sec"><div class="sec-head"><h2>How approvals went</h2></div>
+<div class="grid4" style="margin-bottom:10px"><div class="panel pad"><div class="small sub">Items you reviewed</div><div class="kpi">22</div><div class="small"><span class="tag ok plain"></span></div></div><div class="panel pad"><div class="small sub">Approved first time</div><div class="kpi">17</div><div class="small"><span class="tag ok plain">77%</span></div></div><div class="panel pad"><div class="small sub">Changed on your request</div><div class="kpi">4</div><div class="small"><span class="tag ok plain">all re-checked</span></div></div><div class="panel pad"><div class="small sub">Average time to approve</div><div class="kpi">5 h</div><div class="small"><span class="tag ok plain"></span></div></div></div>
+<p class="small sub">Compliance and Legal held 2 captions before they reached you, because they promised a result. Both were rewritten. 1 item was rejected by you.</p></section>
+
+<section class="sec"><div class="sec-head"><h2>What we suggest for next month</h2><p>Nothing changes until you decide</p></div>
+<div class="panel"><ul class="list">
+<li><span class="tag info plain">Add</span><div style="flex:1"><b>AEO, ₹4,000 a month</b><div class="small sub">Your questions are being answered by others in answer boxes. Fixing 8 pages would help.</div></div><a class="btn sm primary" href="shop.html">Add it</a><a class="btn sm" href="#">Not now</a></li>
+<li><span class="tag info plain">Move</span><div style="flex:1"><b>₹3,000 of ad budget from reels to carousels</b><div class="small sub">Carousels brought visits at ₹9, reels at ₹21.</div></div><a class="btn sm primary" href="c-campaigns.html">Review</a><a class="btn sm" href="#">Not now</a></li>
+<li><span class="tag plain">Think about</span><div style="flex:1"><b>Google Search ads</b><div class="small sub">People are searching "organic vegetable box Pune" about 480 times a month.</div></div><a class="btn sm" href="shop.html">Learn more</a></li></ul></div></section>
+
+<section class="sec"><div class="panel pad row wrap" style="gap:16px;justify-content:space-between;background:var(--primary-bg);border-color:var(--primary-line)"><div><b style="font-size:17px">Your services renew on 16 January, ₹21,240.</b><div class="small sub">That is ₹18,000 plus GST. Your AI credit has ₹4,170 left; top it up only if you want more AI content. Stopping before then means nothing is charged.</div></div><div class="row wrap" style="gap:10px"><a class="btn primary" href="c-account.html">Keep as it is</a><a class="btn" href="shop.html">Change services</a><a class="btn" href="activity.html#stop">Stop</a></div></div></section>
+<p class="small sub" style="margin-top:18px"><b>How this was measured.</b> Pages read by a crawler on 6 Jan; AI answers from Claude with web search, 10 questions, run weekly; ad numbers from your Meta account; costs from our ledgers. A snapshot, not a promise of rankings.</p></main>
+<script src="assets/app.js"></script>
+</body>
+</html>

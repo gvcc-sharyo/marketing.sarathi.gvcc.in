@@ -18,10 +18,10 @@ test.afterEach(async () => {
 })
 
 async function waitingPost(page: Page, brandId: string): Promise<void> {
-  await page.goto(`/b/${brandId}/content`)
-  await page.getByRole('button', { name: 'Plan the week' }).click()
+  await page.goto(`/b/${brandId}/calendar`)
+  await page.getByRole('button', { name: 'Plan next week' }).click()
   await expect(page.getByRole('status').filter({ hasText: /The week is planned/ })).toBeVisible()
-  const slots = page.locator('li.slot')
+  const slots = page.locator('li.cal-slot')
   await expect(async () => {
     await page.reload()
     await expect(slots.filter({ hasText: 'Waiting for you' }).first()).toBeVisible({ timeout: 2_000 })
@@ -91,7 +91,7 @@ for (const [name, size] of [
     const card = page.locator('li.today-card').filter({ has: page.locator('[data-marker="after-comment"]') })
     await expect(card.getByText('New version after your comment')).toBeVisible()
     await page.goto(`/b/${brandId}/inbox`)
-    await expect(page.locator('ul.inbox').getByText('New version after your comment')).toBeVisible()
+    await expect(page.locator('#content').getByText('New version after your comment')).toBeVisible()
 
     // The new version is drawn from the choice (a navy background), not the old plain template.
     await page.goto(here)

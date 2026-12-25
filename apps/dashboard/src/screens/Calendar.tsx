@@ -4,7 +4,13 @@ import { useState } from 'react'
 import type { z } from 'zod'
 import { ApiError, api } from '../api/client'
 import { roleIn } from '../api/session'
-import { contentPlanReply, planAgainReply, slotActionReply } from '../api/schemas'
+import {
+  autoPlanReply,
+  contentPlanReply,
+  planAgainReply,
+  planStartedReply,
+  slotActionReply,
+} from '../api/schemas'
 import { useLoad } from '../api/use-load'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
@@ -17,8 +23,11 @@ import {
   channelName,
   dayName,
   planAgainProblem,
+  planProblem,
   plannedAgainMessage,
+  plannedMessage,
   slotProblem,
+  switchProblem,
   stopQuestion,
   weekName,
 } from './content-words'
@@ -157,6 +166,38 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
+  // The switch as last answered by the platform; until then it is what the plan said.
+  const [auto, setAuto] = useState<boolean | null>(null)
+  const [switching, setSwitching] = useState(false)
+
+  // Plans the coming week (the platform picks it) and shows what was made.
+  const planNext = async () => {
+    setBusy(true)
+    setDone(null)
+    setProblem(null)
+    try {
+      const reply = await api(planStartedReply, 'POST', `/brands/${brandId}/content/plan`, {})
+      setDone(plannedMessage(reply.slots, reply.alreadyPlanned, reply.restarted))
+      await loaded.refresh()
+    } catch (error) {
+      setProblem(planProblem(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const flip = async (enabled: boolean) => {
+    setSwitching(true)
+    setProblem(null)
+    try {
+      const reply = await api(autoPlanReply, 'PUT', `/brands/${brandId}/content/auto-plan`, { enabled })
+      setAuto(reply.autoPlan)
+    } catch (error) {
+      setProblem(switchProblem(error))
+    } finally {
+      setSwitching(false)
+    }
+  }
 
   const act = async (slotId: string, what: 'move' | 'stop' | 'restart', body: object) => {
     setBusy(true)
@@ -206,6 +247,13 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
           <h1>Calendar</h1>
           <p>The posts planned for each day. Nothing goes out until you approve it.</p>
         </div>
+        {isOwner ? (
+          <div className="actions">
+            <button className="btn primary" type="button" disabled={busy} onClick={() => void planNext()}>
+              Plan next week
+            </button>
+          </div>
+        ) : null}
       </div>
       {done ? (
         <div className="callout ok mb-4" role="status">
@@ -223,6 +271,35 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
       ) : null}
       {loaded.state === 'ready' ? (
         <>
+          {loaded.data.autoPlanNote ? (
+            <div className="callout warn mb-4">{loaded.data.autoPlanNote}</div>
+          ) : null}
+          <div className="panel pad mb-4">
+            {isOwner ? (
+              <label className="auto-switch" htmlFor="auto-plan">
+                <input
+                  id="auto-plan"
+                  type="checkbox"
+                  role="switch"
+                  checked={auto ?? loaded.data.autoPlan}
+                  disabled={switching}
+                  onChange={(event) => void flip(event.target.checked)}
+                />
+                <span>
+                  <b>Plan every week by itself</b>
+                  <span className="block muted small">
+                    Each week the next week is planned and written for you to approve. Off means nothing is
+                    written until you press Plan next week.
+                  </span>
+                </span>
+              </label>
+            ) : (
+              <p>
+                <b>{`Planning every week by itself: ${(auto ?? loaded.data.autoPlan) ? 'on' : 'off'}`}</b>
+                <span className="block muted small">Only the platform owner can change this.</span>
+              </p>
+            )}
+          </div>
           <div className="cal-nav">
             <button className="btn" type="button" onClick={() => setWeekStart(addDays(weekStart, -7))}>
               Previous

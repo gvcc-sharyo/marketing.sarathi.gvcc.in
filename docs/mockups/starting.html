@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your agents are starting — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+</style>
+</head>
+<body data-role="customer" data-page="starting" data-nav="chome" data-title="Your agents are starting">
+<main id="content">
+
+<div class="page-head"><div><h1>Your agents are starting</h1><p>Each one begins its job now. You can watch them, and the first posts will come to you for approval.</p></div><div class="actions"><span class="tag info">Starting</span><span class="phase">Self-serve</span></div></div>
+<div class="cols"><div class="stack-l">
+<section class="panel"><ul class="list" id="boot">
+<li data-s="done"><span class="tag ok plain">Done</span><div style="flex:1"><b>Reading your website</b><div class="small sub">23 pages read. Business, products and places found.</div></div><span class="small sub">SEO Specialist</span></li>
+<li data-s="done"><span class="tag ok plain">Done</span><div style="flex:1"><b>Checking your answers and facts</b><div class="small sub">41 facts confirmed by you. 3 left out because you did not confirm them.</div></div><span class="small sub">Compliance and Legal</span></li>
+<li data-s="done"><span class="tag ok plain">Done</span><div style="flex:1"><b>Writing your first-week plan</b><div class="small sub">7 posts across Instagram and Facebook, plus one article. LinkedIn starts when you connect it.</div></div><span class="small sub">Agency Head</span></li>
+<li data-s="now"><span class="tag info plain">Now</span><div style="flex:1"><b>Making your first 3 posts</b><div class="small sub">Using your own photos first. 2 of 3 written.</div></div><span class="small sub">Copywriter, Graphic Designer</span></li>
+<li data-s="next"><span class="tag plain">Next</span><div style="flex:1"><b>Your first AI-answer check</b><div class="small sub">10 questions put to an AI assistant to set your starting point.</div></div><span class="small sub">Market Research</span></li>
+</ul></section>
+<div class="callout">Nothing is published until you approve it. The first posts are usually ready for you within a few hours, and we email you when they are.</div>
+<div class="row wrap"><a class="btn primary" href="sign-in.html">Done for today: sign out and come back later</a><a class="btn" href="customer-home.html">Go to My services</a></div></div>
+<aside class="panel pad"><h2 style="font-size:17px">You are in control</h2><ul class="stack" style="gap:10px;margin-top:10px;font-size:14.5px"><li>See every agent and its cost on <a href="activity.html">What the agents are doing</a>.</li><li>Stop one agent, one service or everything, any time.</li><li>Your spending limits are already set: ₹6,000 for AI content, ₹20,000 for Meta ads, and ₹30,000 for both together. Agent work is in your fee and never counts against them.</li></ul></aside></div></main>
+<script src="assets/app.js"></script>
+</body>
+</html>

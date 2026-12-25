@@ -21,13 +21,19 @@ export interface Principal {
 
 // SEC-1. Only a user whose every membership is Viewer is exempt. No memberships, or any other role,
 // or being a platform owner, means a second factor is required.
-export function needsSecondFactor(isPlatformOwner: boolean, memberships: { role: Role }[]): boolean {
+// A staging deployment may turn it off for everyone (config SECOND_FACTOR_OFF, refused on any other address).
+export function needsSecondFactor(
+  isPlatformOwner: boolean,
+  memberships: { role: Role }[],
+  off = false,
+): boolean {
+  if (off) return false
   if (isPlatformOwner) return true
   if (memberships.length === 0) return true
   return memberships.some((membership) => membership.role !== 'viewer')
 }
 
-export function loadPrincipal(auth: Auth, pool: Pool): RequestHandler {
+export function loadPrincipal(auth: Auth, pool: Pool, secondFactorOff = false): RequestHandler {
   return async (req, res, next) => {
     // Once the session is older than the refresh age the library extends it and sends a renewed cookie;
     // that cookie is passed on, or the browser's copy would still end 30 minutes after sign-in.
@@ -52,7 +58,7 @@ export function loadPrincipal(auth: Auth, pool: Pool): RequestHandler {
       twoFactorEnabled: Boolean((session.user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled),
       isPlatformOwner,
       memberships,
-      needsSecondFactor: needsSecondFactor(isPlatformOwner, memberships),
+      needsSecondFactor: needsSecondFactor(isPlatformOwner, memberships, secondFactorOff),
     }
     res.locals.principal = principal
     next()

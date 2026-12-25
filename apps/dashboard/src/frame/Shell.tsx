@@ -2,6 +2,8 @@
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { signOut } from '../api/auth'
+import { api } from '../api/client'
+import { brandsReply } from '../api/schemas'
 import { loadSession } from '../api/session'
 import { useLoad } from '../api/use-load'
 import { AppBar } from './AppBar'
@@ -19,6 +21,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const loaded = useLoad(loadSession, 'session')
   const session = loaded.state === 'ready' ? loaded.data : null
   const { overdue, reload } = useOverdueAll(session !== null && shouldPollOverdue(session))
+  // Who is a customer (every business of theirs is self-serve) decides the words of the stop button.
+  const brandList = useLoad(() => api(brandsReply, 'GET', '/brands'), 'front-brands')
 
   useEffect(() => {
     if (session?.enrolmentRequired) router.replace('/enrol')
@@ -34,6 +38,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }
   if (!session || session.enrolmentRequired) return <p className="page muted">Loading…</p>
   const onBrandScreen = pathname.startsWith('/b/')
+  const mine = brandList.state === 'ready' ? brandList.data.brands : []
+  const customer = !session.platformOwner && mine.length > 0 && mine.every((b) => b.selfServe)
+  const adminOf = mine.filter((b) => b.role === 'brand_admin')
+  const stopHref = customer
+    ? adminOf.length === 0
+      ? null
+      : adminOf.length === 1
+        ? `/b/${adminOf[0]!.id}/agents#stop`
+        : '/businesses'
+    : stopTarget(session)
   const leave = () =>
     void signOut().then(
       () => router.push('/sign-in'),
@@ -49,7 +63,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <AppBar
               userName={session.user.name}
               overdue={overdue}
-              stopHref={stopTarget(session)}
+              stopHref={stopHref}
+              stopLabel={customer ? 'Stop all' : 'Stop'}
               onSignOut={leave}
             />
             {children}

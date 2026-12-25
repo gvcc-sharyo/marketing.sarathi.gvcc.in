@@ -123,12 +123,12 @@ describe('the auth schema', () => {
     }
   })
 
-  it('references auth.user from the twenty-one columns the schema document names, and enforces it', async () => {
+  it('references auth.user from the twenty-seven columns the schema document names, and enforces it', async () => {
     const result = await db.admin.query(
       `select count(*)::int as n from pg_constraint
         where contype = 'f' and confrelid = 'auth."user"'::regclass and conrelid::regclass::text like 'app.%'`,
     )
-    expect(result.rows[0].n).toBe(21) // 19, plus app.manual_post.recorded_by and undone_by (0037)
+    expect(result.rows[0].n).toBe(27) // 19, plus app.manual_post.recorded_by and undone_by (0037), app.account_link.added_by (0043), app.ad_cap.set_by (0045), and app.content_file.rights_confirmed_by (0048), and app.estimate.asked_by and decided_by and app.cap_suggestion.decided_by (0052)
     await expect(
       db.admin.query(
         "insert into app.membership (brand_id, user_id, role) values ($1, gen_random_uuid(), 'viewer')",

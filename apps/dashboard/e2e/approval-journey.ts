@@ -70,12 +70,12 @@ export async function approvalJourney(
   await layout(page.locator('main'))
 
   // ---- plan the week on Content
-  await page.goto(`/b/${brandId}/content`)
-  await press(page.getByRole('button', { name: 'Plan the week' }))
+  await page.goto(`/b/${brandId}/calendar`)
+  await press(page.getByRole('button', { name: 'Plan next week' }))
   await expect(
     page.getByRole('status').filter({ hasText: `The week is planned: ${SLOTS} posts.` }),
   ).toBeVisible()
-  const slots = page.locator('li.slot')
+  const slots = page.locator('li.cal-slot')
   await expect(slots).toHaveCount(SLOTS)
   await expect(async () => {
     await page.reload()

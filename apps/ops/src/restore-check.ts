@@ -591,14 +591,16 @@ export async function restoreCheck(target: string, env: Env): Promise<CheckResul
                 run: string | null
                 photo: string | null
                 version: string | null
+                report: string | null
               }>(
                 `select (select id from app.content_item where brand_id = $1 limit 1) as item,
                       (select id from app.content_version where brand_id = $1 limit 1) as version,
                       (select id from app.run where brand_id = $1 limit 1) as run,
-                      (select id from app.brand_photo where brand_id = $1 limit 1) as photo`,
+                      (select id from app.brand_photo where brand_id = $1 limit 1) as photo,
+                      (select id from app.site_report where brand_id = $1 limit 1) as report`,
                 [brand],
               )
-              return r.rows[0] ?? { item: null, run: null, photo: null, version: null }
+              return r.rows[0] ?? { item: null, run: null, photo: null, version: null, report: null }
             }
             const fillFor =
               (
@@ -608,6 +610,7 @@ export async function restoreCheck(target: string, env: Env): Promise<CheckResul
                   run: string | null
                   photo: string | null
                   version: string | null
+                  report: string | null
                 },
               ) =>
               (path: string) =>
@@ -617,6 +620,7 @@ export async function restoreCheck(target: string, env: Env): Promise<CheckResul
                   .replace(':runId', rows.run ?? NO_ROW)
                   .replace(':photoId', rows.photo ?? NO_ROW)
                   .replace(':versionId', rows.version ?? NO_ROW)
+                  .replace(':reportId', rows.report ?? NO_ROW)
                   .replace(':index', '0')
                   .replace(/:[a-zA-Z]+/g, NO_ROW)
             const request = (method: string, path: string, body: unknown) =>
@@ -632,6 +636,7 @@ export async function restoreCheck(target: string, env: Env): Promise<CheckResul
                   routes.filter((r) => r.method === 'get'),
                   request,
                   fillFor(own, await ids(own)),
+                  { rowsMayBeMissing: true },
                 )
               ).map((f) => `test 1 control ${f}`),
             )
@@ -907,6 +912,11 @@ export async function seedDrill(target: string, env: Env): Promise<{ jobId: stri
       await pool.query(
         `insert into app.post_video (brand_id, sha256, media_type, byte_length, bytes)
          values ($1, repeat('b', 64), 'video/mp4', 8, decode('0000001866747970', 'hex')) on conflict do nothing`,
+        [brands[slug]],
+      )
+      await pool.query(
+        `insert into app.site_report (brand_id, state, site_url, business_name, score, finished_at)
+         values ($1, 'ready', 'https://example.com', 'Drill', 62, now())`,
         [brands[slug]],
       )
     }

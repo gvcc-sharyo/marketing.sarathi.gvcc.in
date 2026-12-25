@@ -4,7 +4,6 @@ import { StatusBanner } from '../src/frame/StatusBanner'
 import { OverduePopup } from '../src/frame/OverduePopup'
 import { SideMenu, menuFor } from '../src/frame/SideMenu'
 import { StopButton } from '../src/frame/StopButton'
-import { BrandSwitcher } from '../src/frame/BrandSwitcher'
 import { LoadError } from '../src/frame/LoadError'
 import { Empty } from '../src/frame/Empty'
 import { ApiError } from '../src/api/client'
@@ -138,11 +137,11 @@ describe('the side menu', () => {
   it('lists exactly what each role may use (app-flow 6)', () => {
     expect(labels('owner')).toEqual([
       'Home',
-      'All brands',
       'Approval inbox',
       'Content',
       'Calendar',
       'Photos',
+      'Search',
       'Agents',
       'Alerts and incidents',
       'Settings',
@@ -154,13 +153,14 @@ describe('the side menu', () => {
       'Content',
       'Calendar',
       'Photos',
+      'Search',
       'Agents',
       'Alerts and incidents',
       'Settings',
     ])
-    expect(labels('approver')).toEqual(['Home', 'Approval inbox', 'Content', 'Calendar'])
+    expect(labels('approver')).toEqual(['Home', 'Approval inbox', 'Content', 'Calendar', 'Search'])
     expect(labels('sales_contact')).toEqual(['Home'])
-    expect(labels('viewer')).toEqual(['Home', 'Content', 'Calendar'])
+    expect(labels('viewer')).toEqual(['Home', 'Content', 'Calendar', 'Search'])
   })
 
   it('renders only those items, under the brand’s own address', () => {
@@ -172,30 +172,12 @@ describe('the side menu', () => {
   })
 })
 
-describe('the stop button and the brand switcher', () => {
+describe('the stop button', () => {
   it('shows the stop button only when the person can stop, linking to the safety screen', () => {
     expect(renderToStaticMarkup(<StopButton brandId="b1" canStop />)).toContain(
       'href="/b/b1/settings/safety"',
     )
     expect(renderToStaticMarkup(<StopButton brandId="b1" canStop={false} />)).toBe('')
-  })
-
-  it('lists the brands for the switcher', () => {
-    const html = renderToStaticMarkup(
-      <BrandSwitcher
-        currentId="b1"
-        brands={[
-          { id: 'b1', name: 'Aztek', slug: 'aztek', status: 'active', role: 'platform_owner' },
-          { id: 'b2', name: '11oils', slug: '11oils', status: 'active', role: 'platform_owner' },
-        ]}
-        onSwitch={noop}
-      />,
-    )
-    expect(html).toContain('Aztek')
-    expect(html).toContain('11oils')
-    expect(html).toContain('All brands')
-    // The visible "Brand" label is hidden at 640 px and below, so the select carries its own name.
-    expect(html).toMatch(/<select[^>]*aria-label="Brand"/)
   })
 })
 

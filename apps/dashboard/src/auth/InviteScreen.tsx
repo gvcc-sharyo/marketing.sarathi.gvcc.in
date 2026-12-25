@@ -2,8 +2,8 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { signIn } from '../api/auth'
-import { publicApi } from '../api/client'
-import { inviteAcceptReply, inviteLookupReply } from '../api/schemas'
+import { api, publicApi } from '../api/client'
+import { inviteAcceptReply, inviteLookupReply, inviteSignedInReply, sessionReply } from '../api/schemas'
 import { AuthShell } from './AuthShell'
 import { InviteForm, type InviteState } from './InviteForm'
 
@@ -25,6 +25,34 @@ export function InviteScreen({ token }: { token: string | null }) {
     )
   }, [token])
 
+  // Someone already signed in as the invited email adds the business to the account they have: no new password.
+  const [signedInAs, setSignedInAs] = useState<string | null>(null)
+  useEffect(() => {
+    if (state.kind !== 'ready') return
+    api(sessionReply, 'GET', '/session').then(
+      (session) =>
+        setSignedInAs(
+          session.user.email.toLowerCase() === state.invite.email.toLowerCase() && !session.enrolmentRequired
+            ? session.user.email
+            : null,
+        ),
+      () => setSignedInAs(null),
+    )
+  }, [state])
+
+  const addToAccount = async () => {
+    if (!token) return
+    setBusy(true)
+    setError(null)
+    try {
+      await api(inviteSignedInReply, 'POST', '/invites/accept-signed-in', { token })
+      router.push('/')
+    } catch {
+      setError('This business could not be added. The invite may have been used already.')
+      setBusy(false)
+    }
+  }
+
   const submit = async (name: string, password: string) => {
     if (state.kind !== 'ready' || !token) return
     setBusy(true)
@@ -41,7 +69,25 @@ export function InviteScreen({ token }: { token: string | null }) {
   return (
     <AuthShell>
       <meta name="referrer" content="no-referrer" />
-      <InviteForm state={state} busy={busy} error={error} onSubmit={(n, p) => void submit(n, p)} />
+      {state.kind === 'ready' && signedInAs ? (
+        <section className="auth-card">
+          <h1>Add {state.invite.brandName} to your account</h1>
+          <p>
+            You are signed in as {signedInAs}. This business will be added to the account you already have,
+            with the same password.
+          </p>
+          {error ? (
+            <p className="callout warn" role="alert">
+              {error}
+            </p>
+          ) : null}
+          <button className="btn primary" type="button" disabled={busy} onClick={() => void addToAccount()}>
+            Add this business to my account
+          </button>
+        </section>
+      ) : (
+        <InviteForm state={state} busy={busy} error={error} onSubmit={(n, p) => void submit(n, p)} />
+      )}
     </AuthShell>
   )
 }

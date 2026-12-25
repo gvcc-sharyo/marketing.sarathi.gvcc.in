@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The reply is a JSON object whose shape depends on `kind`. It is not sent as a structured-output schema (the provider refuses one beside web-search citations); the worker reads it and checks it with the stored result schema.",
+  "type": "object",
+  "properties": {
+    "kind": { "enum": ["ideas", "video_script", "picture_post", "ad_words"] },
+    "found": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": { "type": "string", "maxLength": 300 }
+    },
+    "angle": { "type": "string", "maxLength": 400 }
+  },
+  "required": ["kind", "found", "angle"]
+}

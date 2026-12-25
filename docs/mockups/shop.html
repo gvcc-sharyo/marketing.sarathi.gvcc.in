@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order a service — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+.phone .cols,.phone .grid3,.phone .grid2,.phone .plans{grid-template-columns:minmax(0,1fr)}.phone .sticky{position:static}
+</style>
+</head>
+<body data-role="customer" data-page="shop" data-nav="shop" data-title="Order a service">
+<main id="content">
+
+<div class="page-head"><div><h1>Choose what you want marketed</h1><p>Pick one or more. You will see the price before you pay, and the agents only start after you have paid and answered the questionnaire.</p></div><div class="actions"><span class="phase">Self-serve</span></div></div>
+<ol class="steps" aria-label="How ordering works">
+<li class="now"><b>Choose</b>What you want marketed</li>
+<li class=""><b>Details</b>For what you chose</li>
+<li class=""><b>Pay</b>One clear price</li>
+<li class=""><b>Questionnaire</b>Tell us about your business</li>
+<li class=""><b>Agents start</b>You watch, you can stop</li></ol>
+<div class="cols" style="margin-top:18px">
+<div class="stack-l">
+  <section class="panel pad stack-l" aria-labelledby="h-where">
+    <h2 id="h-where" style="font-size:18px">What should we market?</h2>
+    <div class="field"><label for="w1">Website or product</label><input class="input" id="w1" value="https://greenleaf.example"></div>
+    <div class="field"><label for="w2">Business name</label><input class="input" id="w2" value="Greenleaf Organics"></div>
+    <p class="small sub">Not sure how findable you are? <a href="search-report.html">See an example website report</a>, or run a free check first.</p>
+  </section>
+
+  <section aria-labelledby="h-find">
+    <div class="sec-head"><h2 id="h-find">Be found in search and in AI answers</h2><p>Choose any. Each one is a monthly service you can stop.</p></div>
+    <div class="stack" role="group" aria-label="Search services">
+      <div class="opt"><label><input type="checkbox" class="pick" data-n="SEO" data-p="6000" checked><span>SEO: show up on Google and Bing<br><span class="small sub" style="font-weight:400">An audit of your site, the fixes in order of effect, keyword briefs and article drafts for you to approve, and weekly tracking.</span></span><span class="price" style="margin-left:auto">₹6,000 / month</span></label>
+        <ul><li>Website audit and a fix list you can send to your developer</li><li>Keyword briefs and article drafts (you approve every one)</li><li>Weekly report, downloadable as a PDF</li></ul></div>
+      <div class="opt"><label><input type="checkbox" class="pick" data-n="AEO" data-p="4000"><span>AEO: be the answer people read straight away<br><span class="small sub" style="font-weight:400">Answer boxes, "people also ask" and voice answers: pages and snippets written so a search engine can lift your answer.</span></span><span class="price" style="margin-left:auto">₹4,000 / month</span></label>
+        <ul><li>Questions your buyers ask, and whether your site answers them</li><li>Question-and-answer content and structured data to add</li></ul></div>
+      <div class="opt"><label><input type="checkbox" class="pick" data-n="GEO" data-p="5000" checked><span>GEO: be named by AI assistants<br><span class="small sub" style="font-weight:400">We ask AI assistants the questions your buyers ask, every week, and show whether you are named and cited, and who is named instead.</span></span><span class="price" style="margin-left:auto">₹5,000 / month</span></label>
+        <ul><li>About ten buyer questions, checked weekly</li><li>What to change so assistants name you</li><li>Today we check Claude; other assistants are added as they become available</li></ul></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-camp">
+    <div class="sec-head"><h2 id="h-camp">Social and paid campaigns</h2><p>You choose the platforms next.</p></div>
+    <div class="opt"><label><input type="checkbox" class="pick" data-n="Campaigns (2 platforms)" data-p="7000" checked><span>Run campaigns on social and ad platforms<br><span class="small sub" style="font-weight:400">Posts and ads for the platforms you choose. You approve every post, every ad and every budget.</span></span><span class="price" style="margin-left:auto">from ₹3,500 per platform / month</span></label>
+      <div class="row" style="margin-left:26px;gap:10px"><a class="btn sm" href="campaign-setup.html">Choose platforms</a><span class="small sub">Selected: Meta, LinkedIn. Ad spend is separate and set by you.</span></div></div>
+  </section>
+
+  <section aria-labelledby="h-cont">
+    <div class="sec-head"><h2 id="h-cont">Your content</h2><p>Use your own pictures and videos, let AI make them, or both.</p></div>
+    <div class="opt"><label><input type="checkbox" class="pick" data-n="AI content credit" data-p="6000" checked><span>Content for your posts and ads<br><span class="small sub" style="font-weight:400">Upload your own, or have AI make designs and videos with Canva, Runway and Higgsfield. AI content is paid from a credit you top up, with an estimate before every batch.</span></span><span class="price" style="margin-left:auto">₹6,000 credit</span></label>
+      <div class="row" style="margin-left:26px;gap:10px"><a class="btn sm" href="content-source.html">Choose how content is made</a><span class="small sub">Selected: both, your own first.</span></div></div>
+  </section>
+</div>
+
+<aside class="panel pad sticky" aria-label="Your order">
+  <h2 style="font-size:17px">Your order</h2>
+  <div id="lines" style="margin-top:8px"></div>
+  <div class="tot"><span class="sub">GST 18%</span><span id="gst"></span></div>
+  <div class="tot big"><span>Total today</span><span id="total"></span></div>
+  <p class="small sub" style="margin:8px 0 12px">Services renew monthly; AI credit is a one-time top-up that lasts 12 months. Stop any time; nothing renews after you stop. Ad spend is not included: you set it and pay the ad platform.</p>
+  <a class="btn primary" href="checkout.html" style="width:100%;justify-content:center">Continue to payment</a>
+  <p class="small sub" style="margin-top:8px">Sample prices. Real prices are decided by the platform owner.</p>
+</aside>
+</div></main>
+<script src="assets/app.js"></script>
+<script>
+(function(){var f=function(n){return '₹'+n.toLocaleString('en-IN')};
+function calc(){var lines='',sum=0;document.querySelectorAll('.pick').forEach(function(c){if(c.checked){var p=+c.dataset.p;sum+=p;lines+='<div class="tot"><span>'+c.dataset.n+'</span><span>'+f(p)+'</span></div>'}});
+if(!lines)lines='<p class="sub small">Nothing chosen yet.</p>';document.getElementById('lines').innerHTML=lines;var g=Math.round(sum*0.18);document.getElementById('gst').textContent=f(g);document.getElementById('total').textContent=f(sum+g)}
+document.querySelectorAll('.pick').forEach(function(c){c.addEventListener('change',calc)});calc()})();
+</script></body>
+</html>

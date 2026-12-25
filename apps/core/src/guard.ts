@@ -47,6 +47,15 @@ export function requestGuard(options: GuardOptions): RequestHandler {
       next()
       return
     }
+    // A payment webhook carries no cookie and no Origin; its handler refuses the call unless the provider's
+    // signature over the exact bytes is right.
+    if (
+      req.originalUrl.startsWith('/api/v1/webhooks/razorpay') &&
+      typeof req.headers['x-razorpay-signature'] === 'string'
+    ) {
+      next()
+      return
+    }
     const origin = req.headers.origin
     if (typeof origin !== 'string' || !allowed.has(origin)) {
       throw new AppError(403, 'bad_origin', 'This request did not come from this application.')

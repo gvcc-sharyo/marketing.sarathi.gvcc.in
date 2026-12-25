@@ -14,6 +14,8 @@ type VerifyTotp = (input: { body: { code: string }; headers: Headers }) => Promi
 // TOTP check. That check runs the same hooks as a sign-in: the per-account lockout and the audit entry apply
 // here too, so a stolen session cannot be used to guess codes without limit.
 export async function verifySecondFactorCode(auth: Auth, req: Request, code: string): Promise<void> {
+  // Staging with the second factor off (config SECOND_FACTOR_OFF): there is no code to check.
+  if (auth.secondFactorOff) return
   try {
     const api = auth.api as unknown as { verifyTOTP: VerifyTotp }
     await api.verifyTOTP({ body: { code }, headers: fromNodeHeaders(req.headers) })

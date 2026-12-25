@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What we changed and why — Marketing platform mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.fh{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}.fi{max-width:1100px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:10px}.fb{font-size:20px;color:var(--primary);letter-spacing:-.02em;margin-right:4px}
+.fw{max-width:1100px;margin:0 auto;padding:32px 24px 80px}.fw h1{font-size:28px;font-weight:600;letter-spacing:-.02em}.lede{color:var(--ink-3);max-width:72ch;margin-top:10px}
+.t td{vertical-align:top;line-height:1.5}.dots{list-style:disc;padding-left:20px;display:grid;gap:6px}
+.opt{border:1px solid #b9c1c8;border-radius:var(--radius-m);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start;cursor:pointer}
+.opt:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);background:#fbfcff}
+.opt label{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.opt .price{font-weight:600;color:var(--ink-2);white-space:nowrap}
+.opt ul{font-size:14px;color:var(--ink-2);display:grid;gap:4px;margin-left:26px}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.sticky{position:sticky;top:76px}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.tot.big{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.drop{border:2px dashed #9aa4ac;border-radius:var(--radius-m);padding:26px;text-align:center;color:var(--ink-2);background:#fafbfb}
+.proposal{border-left:3px solid var(--warn,#b7791f);background:#fffaf0;padding:10px 14px;border-radius:6px;font-size:14px}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}.sticky{position:static}}
+</style>
+</head>
+<body data-layout="plain">
+<main id="content">
+
+<div class="fh"><div class="fi"><b class="fb">Sarathi</b><span class="small sub">What we changed and why</span><a class="btn sm" style="margin-left:auto" href="flow.html">Journey map</a><a class="btn sm primary" href="site.html?tour=1">Start the guided tour</a></div></div>
+<div class="fw">
+<h1>Making every screen explain itself</h1>
+<p class="lede">A second pass over the customer screens on 16 December 2026, based on published research on checkout, AI agents and usage-based billing. Each row is a rule, what it changed, and where to see it.</p>
+<div class="panel" style="margin-top:22px"><div style="overflow-x:auto"><table class="t"><thead><tr><th style="width:32%">The rule</th><th>What changed</th><th>Where</th></tr></thead><tbody><tr><td>A customer should always know where they are in the journey.</td><td>The guided tour is now a bar along the bottom with the six stages and a progress line. Each stage can be clicked.</td><td class="nowrap">Every screen in the tour</td></tr><tr><td>Menu names and page titles should be the same words.</td><td>The menu now reads Home, Approvals, Calendar, Campaigns, Content, Connected accounts, Agents, Spending, Reports and Account. Each page title matches its menu item.</td><td class="nowrap">All customer screens</td></tr><tr><td>SEO, AEO and GEO mean nothing to most business owners.</td><td>The first time one of these words appears on a page, hovering or tabbing to it explains it in one sentence. A Help button opens How this works and Words we use.</td><td class="nowrap">All customer screens</td></tr><tr><td>Ask for approval only where there is real risk, and let people do the low-risk part in one go.</td><td>Approvals is split into Posts ready to go, which passed every check and can be approved together, and Decisions about money, each needing its own yes. After approving, a clear message and an Undo.</td><td class="nowrap">Approvals</td></tr><tr><td>People trust an agent when they can see what it did and undo it.</td><td>Agents shows a dot for each state, one Pause button per agent that turns into Resume, and today's log where an action that can be undone says so.</td><td class="nowrap">Agents</td></tr><tr><td>Say plainly what agents do on their own.</td><td>Agents shows what happens without asking (reading, planning, drafts, checks) and what always waits for a yes (posts, ads, AI estimates above ₹500). Decided 16 Dec: there is no setting to let agents post on their own.</td><td class="nowrap">Agents</td></tr><tr><td>Spend surprises cause most cancellations of usage-priced services.</td><td>The monthly fee shows as paid; the limit covers only AI content and ads (decided 16 Dec). Each limit shows what is used and where it will be at month end, alerts at 50, 80 and 100 percent, and a choice of what happens at the limit. AI credit is a one-time top-up, so renewal is ₹21,240 (decided 16 Dec).</td><td class="nowrap">Spending</td></tr><tr><td>Show the total before payment and say what happens after paying.</td><td>Already in place: the order summary stays beside the order, the Pay button shows the amount, and the next steps are listed.</td><td class="nowrap">Pay</td></tr><tr><td>A screen with nothing in it should say what to do next.</td><td>When every post is approved, the page says so and offers the calendar.</td><td class="nowrap">Approvals</td></tr><tr><td>Labels for the mockup only should not look like product.</td><td>The Self-serve tags are hidden on customer screens. Mockup controls moved to the bottom right.</td><td class="nowrap">All screens</td></tr></tbody></table></div></div>
+<h2 style="font-size:18px;margin-top:32px">Still to decide</h2>
+<ul class="dots" style="margin-top:8px;color:var(--ink-2)"><li><b>Decided 16 Dec:</b> prices are set by the platform owner on Prices and plans; payments go through Razorpay (keys added later); AEO and GEO are sold separately; at a limit the customer can top up AI credit or raise the limit.</li><li><b>Decided 16 Dec, as recommended:</b> the <a href="refunds.html">refund rules</a> (7-day first-payment refund, refunds for days we could not deliver, unused AI credit refunded on closing) and the default alerts (50, 80 and 100 percent, an early warning, low AI credit below ₹1,000, and money decisions waiting a day).</li><li><b>Decided 16 Dec:</b> 40 ideas and scripts a month are included in the fee (changeable on Prices and plans).</li><li><b>Still open:</b> whether to offer the optional plans (bundles) on Prices and plans.</li></ul>
+<h2 style="font-size:18px;margin-top:32px">Sources</h2>
+<ul class="dots" style="margin-top:8px"><li><a href="https://baymard.com/learn/payment-ux" rel="noopener">Baymard Institute: payment and checkout usability</a></li><li><a href="https://smashingmagazine.com/2026/02/designing-agentic-ai-practical-ux-patterns/" rel="noopener">Smashing Magazine: patterns for control, consent and accountability in AI agents</a></li><li><a href="https://smashingmagazine.com/2026/05/practical-interface-patterns-ai-transparency/" rel="noopener">Smashing Magazine: interface patterns for AI transparency</a></li><li><a href="https://developers.cloudflare.com/billing/manage/budget-alerts/" rel="noopener">Cloudflare: budget alerts and usage forecast</a></li><li><a href="https://kinde.com/learn/billing/pricing/integrating-usage-caps-alerts-and-spend-limits-in-billing-ux/" rel="noopener">Kinde: usage caps, alerts and spend limits in billing</a></li><li><a href="https://ixdf.org/encyclopedia/progressive_disclosure.html" rel="noopener">Interaction Design Foundation: progressive disclosure</a></li></ul>
+</div></main>
+<script src="assets/app.js"></script>
+</body>
+</html>

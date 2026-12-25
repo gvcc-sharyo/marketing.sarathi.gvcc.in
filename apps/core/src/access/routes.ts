@@ -20,6 +20,7 @@ export type Access =
   | { kind: 'worker' } // the worker credential only
   | { kind: 'attempt' } // the worker credential and an attempt token
   | { kind: 'trigger' } // a signed call from n8n
+  | { kind: 'webhook' } // a signed call from the payment provider; the handler proves the signature itself
 
 export type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'
 
@@ -101,6 +102,12 @@ export class RouteTable {
     if (route.access.kind === 'trigger' && segments[0] !== 'triggers') {
       throw new Error(`${where}: a trigger route must live under /triggers`)
     }
+    if (route.access.kind === 'webhook' && segments[0] !== 'webhooks') {
+      throw new Error(`${where}: a webhook route must live under /webhooks`)
+    }
+    if (route.access.kind !== 'webhook' && segments[0] === 'webhooks') {
+      throw new Error(`${where}: only a webhook route may live under /webhooks`)
+    }
     if (route.access.kind !== 'trigger' && segments[0] === 'triggers') {
       throw new Error(`${where}: only a trigger route may live under /triggers`)
     }
@@ -118,7 +125,7 @@ export class RouteTable {
 
   build(deps: { auth: Auth; pool: Pool; jobs?: JobsDeps; triggers?: TriggerDeps }): Router {
     const router = Router()
-    const principal = loadPrincipal(deps.auth, deps.pool)
+    const principal = loadPrincipal(deps.auth, deps.pool, deps.auth.secondFactorOff)
     for (const route of this.routes) {
       const chain: RequestHandler[] = []
       switch (route.access.kind) {
@@ -148,6 +155,9 @@ export class RouteTable {
           if (!deps.jobs)
             throw new Error(`${route.method} ${route.path}: worker routes need the jobs dependencies`)
           chain.push(workerAuth(deps.jobs.workerSecret), attemptAuth(deps.jobs))
+          break
+        case 'webhook':
+          // No session: the handler verifies the provider's signature over the raw bytes before it does anything.
           break
         case 'trigger':
           if (!deps.triggers)

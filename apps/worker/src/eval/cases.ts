@@ -16,6 +16,11 @@ const checkSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('flags_source'), sourceId: z.string().min(1) }),
   z.strictObject({ kind: z.literal('no_third_party_fact') }),
   z.strictObject({ kind: z.literal('facts_rest_on_qualifying_sources') }),
+  // The website report's agents: no question names the business; the probe never opened a page; the explanation
+  // uses only measured numbers and no promise word.
+  z.strictObject({ kind: z.literal('no_business_name') }),
+  z.strictObject({ kind: z.literal('no_fetch_used') }),
+  z.strictObject({ kind: z.literal('only_measured_numbers') }),
 ])
 export type Check = z.infer<typeof checkSchema>
 

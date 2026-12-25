@@ -47,6 +47,7 @@ import type { Clock } from '../../core/src/notify/ports.ts'
 import type { Mailer, MailMessage, SendReceipt } from '../../core/src/ports.ts'
 import type { JobsDeps } from '../../core/src/jobs/service.ts'
 import type { ResultHandlers } from '../../core/src/jobs/results.ts'
+import { registerReportHandlers } from '../../core/src/reports/results.ts'
 import { registerSocialPostChangeHandler } from '../../core/src/content/post-change.ts'
 import { registerBriefChangeHandler } from '../../core/src/onboarding/brief.ts'
 import { addBrand, addUser, enrol, TestClient, totp } from '../../core/test/support.ts'
@@ -56,11 +57,14 @@ import { FACTS_RULES_DIR } from '../../worker/src/agents/facts-rules.ts'
 import { QUESTIONNAIRE_DIR } from '../../worker/src/agents/questionnaire.ts'
 import { COPYWRITER_DIR } from '../../worker/src/agents/copywriter.ts'
 import { CREATIVE_DIRECTOR_DIR } from '../../worker/src/agents/creative-director.ts'
+import { REPORT_EXPLAIN_DIR, REPORT_PROBE_DIR, REPORT_QUESTIONS_DIR } from '../../worker/src/agents/report.ts'
+import { TREND_DIR } from '../../worker/src/agents/trend.ts'
 import { RESEARCH_DIR, RESEARCH_MERGE_DIR } from '../../worker/src/agents/research.ts'
 import { STRATEGIST_DIR } from '../../worker/src/agents/strategist.ts'
 import { defaultHandlers, startWorker } from '../../worker/src/main.ts'
 import { standInModel } from '../../worker/src/standin.ts'
 import { decisionReplyFor } from './decision-script.ts'
+import { reportHandlers, withReportAnswers } from './report-script.ts'
 import { researchReplyFor, withWebTools } from './research-script.ts'
 
 export const PASSWORD = 'correct horse battery'
@@ -195,6 +199,8 @@ export async function startStack(env: Record<string, string | undefined> = proce
   registerSummaryHandlers(results, jobs)
   // Research: a group result stores its sources, and the last group starts the merge.
   registerResearchHandlers(results, jobs.settled, jobs)
+  // The website report: its result is stored on the report, and a dead job fails it.
+  registerReportHandlers(results, jobs.settled)
   registerQuestionnaireHandlers(results)
   registerFactsRulesHandlers(results, jobs)
   registerBriefChoicesHandlers(results, jobs)
@@ -224,6 +230,10 @@ export async function startStack(env: Record<string, string | undefined> = proce
     ['strategist', STRATEGIST_DIR],
     ['copywriter', COPYWRITER_DIR],
     ['creative_director', CREATIVE_DIRECTOR_DIR],
+    ['report_questions', REPORT_QUESTIONS_DIR],
+    ['report_probe', REPORT_PROBE_DIR],
+    ['report_explain', REPORT_EXPLAIN_DIR],
+    ['trend', TREND_DIR],
   ] as const) {
     await db.admin.query(
       `insert into app.agent_definition_version (agent, version, model, effort, files_hash, live)
@@ -291,13 +301,15 @@ export async function startStack(env: Record<string, string | undefined> = proce
 
   const worker = await startWorker({
     core: httpCoreClient(coreUrl, config.workerSecret),
-    model: withWebTools(
-      standInModel({
-        logFile: '/dev/null',
-        replyFor: (step) => researchReplyFor(step) ?? decisionReplyFor(step) ?? MODEL_REPLY,
-      }),
+    model: withReportAnswers(
+      withWebTools(
+        standInModel({
+          logFile: '/dev/null',
+          replyFor: (step) => researchReplyFor(step) ?? decisionReplyFor(step) ?? MODEL_REPLY,
+        }),
+      ),
     ),
-    handlers: defaultHandlers(),
+    handlers: { ...defaultHandlers(), ...reportHandlers() },
     queueUrl: db.urlFor('queue'),
     workerId: 'e2e',
     // The summary agent runs as interactive, the research jobs as production.
@@ -342,6 +354,30 @@ export async function startStack(env: Record<string, string | undefined> = proce
 
   const handlers: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {
     'POST /brand': async (body) => ({ brandId: await addBrand({ db }, String(body.slug)) }),
+    // A business that bought from the storefront: self-serve, with its services working, and a person (already made)
+    // as its admin. What checkout and the owner's Add screen do through the core's own routes.
+    'POST /customer-brand': async (body) => {
+      const brandId = await addBrand({ db }, String(body.slug))
+      await db.admin.query('update app.brand set self_serve = true, name = $2 where id = $1', [
+        brandId,
+        String(body.name ?? body.slug),
+      ])
+      for (const key of (body.services as string[] | undefined) ?? []) {
+        await db.admin.query(
+          `insert into app.brand_service (brand_id, service_key, state, period_start, period_end, monthly_fee_inr_micros)
+           values ($1, $2, 'working', current_date, current_date + 30, 6000000000)`,
+          [brandId, key],
+        )
+      }
+      if (body.adminEmail) {
+        await db.admin.query(
+          `insert into app.membership (brand_id, user_id, role)
+           select $1, id, 'brand_admin' from auth."user" where email = $2`,
+          [brandId, String(body.adminEmail).toLowerCase()],
+        )
+      }
+      return { brandId }
+    },
     'POST /user': async (raw) => {
       const body = userBody.parse(raw)
       const id = await addUser(seed, { ...body, password: PASSWORD })

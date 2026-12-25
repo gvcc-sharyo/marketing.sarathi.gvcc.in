@@ -1,0 +1,351 @@
+import {
+  checkExplanation,
+  collectMeasuredNumbers,
+  detectMention,
+  evaluateRules,
+  explainOutputSchema,
+  healthScore,
+  isMostlyEnglish,
+  reportResultSchema,
+  templateExplanation,
+  type ExplainOutput,
+  type Finding,
+  type LoadedAgent,
+  type ProbeResult,
+  type ReportFailure,
+  type ReportJobInput,
+  type ReportResult,
+  type SiteMeasurements,
+} from '@mkt/shared'
+import {
+  buildExplainRequest,
+  buildProbeRequest,
+  buildQuestionsRequest,
+  citedAddresses,
+  questionsReplySchema,
+} from '../agents/report-requests.ts'
+import { ModelStopped, type ModelRequest } from '../model.ts'
+import { modelTurns } from '../model-turns.ts'
+import { JobStopped, type JobContext } from '../runner.ts'
+import { CostGuard } from './budget.ts'
+import type { CrawlResult } from './crawl.ts'
+import { fetchSpeed, measureSite } from './measure.ts'
+
+export const CRAWL_DEADLINE_MS = 120_000
+// The crawl and the probes together may take this long; the explanation after them is not counted.
+export const RUN_DEADLINE_MS = 180_000
+
+export interface ReportAgents {
+  questions: LoadedAgent
+  probe: LoadedAgent
+  explain: LoadedAgent
+}
+
+export interface ReportDeps {
+  crawl(siteUrl: string, options: { maxPages: number; deadlineMs: number }): Promise<CrawlResult>
+  fetcher: typeof fetch
+  pagespeedKey: string | undefined
+  clock(): number
+  agents: ReportAgents
+}
+
+const failure = (
+  stage: ReportFailure['stage'],
+  code: ReportFailure['code'],
+  message: string,
+): ReportResult => ({
+  measurements: null,
+  findings: [],
+  score: null,
+  questions: [],
+  probes: [],
+  summary: null,
+  partial: false,
+  partialReasons: [],
+  failure: { stage, code, message },
+})
+
+const hasSearchError = (content: unknown[]): boolean =>
+  content.some((entry) => {
+    if (entry === null || typeof entry !== 'object') return false
+    const block = entry as { type?: unknown; content?: unknown }
+    if (block.type !== 'web_search_tool_result') return false
+    const inner = block.content as { type?: unknown } | null
+    return (
+      inner !== null &&
+      !Array.isArray(inner) &&
+      typeof inner === 'object' &&
+      inner.type === 'web_search_tool_result_error'
+    )
+  })
+
+// One report, start to finish. A site that cannot be read, or is not English, is a result with `failure` (never a
+// thrown error, so the queue does not retry it). A cost ceiling or time that runs out is a partial result.
+export async function runReport(
+  ctx: JobContext,
+  job: ReportJobInput,
+  deps: ReportDeps,
+): Promise<ReportResult> {
+  const startedAt = deps.clock()
+  const reasons: string[] = []
+  const { agents } = deps
+  const guard = new CostGuard(
+    BigInt(job.ceilingUsdMicros),
+    Object.fromEntries(
+      Object.entries(job.prices).map(([model, p]) => [
+        model,
+        {
+          inputMicros: BigInt(p.inputMicros),
+          outputMicros: BigInt(p.outputMicros),
+          searchMicros: BigInt(p.searchMicros),
+        },
+      ]),
+    ),
+  )
+  const say = async (
+    stage: 'read' | 'measure' | 'ask' | 'write',
+    done: number,
+    of: number,
+  ): Promise<void> => {
+    await ctx.checkStop()
+    try {
+      await ctx.progress?.({ reportId: job.reportId, stage, done, of })
+    } catch (error) {
+      if (error instanceof JobStopped) throw error
+      // Progress is a courtesy: a report is not lost because the screen could not be told.
+    }
+  }
+
+  // 1. Read and measure the site, or reuse a stored reading (a re-run).
+  let measurements: SiteMeasurements
+  let findings: Finding[]
+  let score: number | null
+  if (job.reuse) {
+    ;({ measurements, findings, score } = job.reuse)
+  } else {
+    await say('read', 0, 1)
+    const crawl = await deps.crawl(job.input.siteUrl, { maxPages: 25, deadlineMs: CRAWL_DEADLINE_MS })
+    if (crawl.failure) return failure('read', crawl.failure.code, crawl.failure.message)
+    if (crawl.timedOut) reasons.push('Reading the site ran out of time, so only some pages were measured.')
+    await say('measure', 0, 1)
+    const host = new URL(crawl.home?.url ?? job.input.siteUrl).hostname.replace(/^www\./, '')
+    const speed = await fetchSpeed(host, deps.pagespeedKey, deps.fetcher)
+    measurements = measureSite(crawl, host, new Date(deps.clock()).toISOString(), speed)
+    const readable = measurements.pages.filter((p) => p.status === 200)
+    if (readable.length > 0 && !isMostlyEnglish(readable.map((p) => ({ lang: p.lang, text: p.textSample }))))
+      return failure('measure', 'not_english', 'This version reads English sites only.')
+    // A site with no readable page (a redirect to another website, an empty answer) gets no score and no findings.
+    if (readable.length === 0) {
+      const away = crawl.foreignRedirect
+      return failure(
+        'read',
+        'unreachable',
+        away
+          ? `This address sends visitors to ${away.slice(0, 200)}. Check that address instead.`
+          : 'We could not read any page of this website.',
+      )
+    }
+    findings = evaluateRules(measurements)
+    score = healthScore(findings, measurements.pagesRead)
+  }
+
+  const names = [job.input.businessName, ...job.input.otherNames]
+  const stopped = (e: unknown): e is ModelStopped => e instanceof ModelStopped
+
+  // 2. The questions: the owner's list (a re-run), or written from the site's own text.
+  let questions: string[] = job.questions ?? []
+  if (!job.questions) {
+    await say('ask', 0, 10)
+    const pages = measurements.pages
+      .filter((p) => p.status === 200 && p.textSample.trim() !== '')
+      .slice(0, 8)
+      .map((p) => ({ url: p.url, text: p.textSample }))
+    if (pages.length === 0) {
+      reasons.push('No page could be read, so no questions were asked of an AI assistant.')
+    } else {
+      const request = buildQuestionsRequest(agents.questions, { pages, place: job.input.place ?? null })
+      if (!guard.canAfford(request)) {
+        reasons.push('The cost limit was reached before the questions were written.')
+      } else {
+        try {
+          const step = await ctx.modelStep('questions', request)
+          guard.record(request.model, step.usage ?? emptyUsage)
+          if (step.stopReason !== undefined && step.stopReason !== 'end_turn')
+            throw new ModelStopped(step.stopReason)
+          const parsed = questionsReplySchema.safeParse(JSON.parse(step.text))
+          const raw = parsed.success ? parsed.data.questions : []
+          const seen = new Set<string>()
+          questions = raw
+            .map((q) => q.trim().slice(0, 200))
+            .filter((q) => {
+              const key = q.toLowerCase()
+              if (seen.has(key)) return false
+              seen.add(key)
+              // A question never names the business, whatever the model wrote (a check by code as well as the prompt).
+              return !detectMention({
+                answer: q,
+                sources: [],
+                names,
+                domain: measurements.host,
+                competitors: [],
+              }).named
+            })
+            .slice(0, 12)
+          if (questions.length < 3) {
+            questions = []
+            reasons.push('Questions for an AI assistant could not be written for this site.')
+          }
+        } catch (error) {
+          if (!stopped(error) && !(error instanceof SyntaxError)) throw error
+          reasons.push('Questions for an AI assistant could not be written for this site.')
+        }
+      }
+    }
+  }
+
+  // 3. One probe per question: web search only, one call each, a hard ceiling on cost and time.
+  const probes: ProbeResult[] = []
+  for (const [index, question] of questions.entries()) {
+    await say('ask', index, questions.length)
+    if (deps.clock() - startedAt > RUN_DEADLINE_MS) {
+      reasons.push(`Time ran out after ${probes.length} of ${questions.length} questions.`)
+      break
+    }
+    const request = buildProbeRequest(agents.probe, { question })
+    if (!guard.canAfford(request)) {
+      reasons.push(`The cost limit was reached after ${probes.length} of ${questions.length} questions.`)
+      break
+    }
+    const empty: ProbeResult = {
+      question,
+      answer: '',
+      sources: [],
+      named: false,
+      namedSentence: null,
+      cited: false,
+      otherDomains: [],
+      competitorsNamed: [],
+      notMeasured: true,
+    }
+    try {
+      const turn = await modelTurns(ctx, `probe-${index}`, request, { searches: 2, fetches: 0 })
+      guard.record(request.model, turn.usage)
+      if (hasSearchError(turn.content)) {
+        probes.push(empty)
+        continue
+      }
+      const sources = citedAddresses(turn.content)
+      const mention = detectMention({
+        answer: turn.text,
+        sources,
+        names,
+        domain: measurements.host,
+        competitors: job.input.competitors,
+      })
+      probes.push({
+        question,
+        answer: turn.text.slice(0, 8000),
+        sources: sources.filter((u) => u.length <= 2000).slice(0, 40),
+        named: mention.named,
+        namedSentence: mention.namedSentence === null ? null : mention.namedSentence.slice(0, 1000),
+        cited: mention.cited,
+        otherDomains: mention.otherDomains.slice(0, 40),
+        competitorsNamed: mention.competitorsNamed.slice(0, 10),
+        notMeasured: false,
+      })
+    } catch (error) {
+      if (!stopped(error)) throw error
+      if (error.stopReason === 'time_budget') {
+        reasons.push(`Time ran out after ${probes.length} of ${questions.length} questions.`)
+        break
+      }
+      probes.push(empty)
+    }
+  }
+  if (questions.length > 0 && probes.every((p) => p.notMeasured))
+    reasons.push('The AI assistant could not be asked, so AI visibility is not measured.')
+
+  // 4. The explanation: the model writes it, code checks it, and fixed text is the fallback.
+  await say('write', 0, 1)
+  const asked = probes.filter((p) => !p.notMeasured)
+  const measured = collectMeasuredNumbers({
+    score,
+    pagesRead: measurements.pagesRead,
+    findings,
+    named: asked.filter((p) => p.named).length,
+    cited: asked.filter((p) => p.cited).length,
+    asked: asked.length,
+  })
+  let summary: ExplainOutput | null = null
+  const base = buildExplainRequest(agents.explain, {
+    measuredAt: measurements.measuredAt,
+    score,
+    pagesRead: measurements.pagesRead,
+    findings,
+    probeSummary: {
+      named: asked.filter((p) => p.named).length,
+      cited: asked.filter((p) => p.cited).length,
+      asked: asked.length,
+    },
+  })
+  let problems: string[] = []
+  for (const attempt of [1, 2]) {
+    const request: ModelRequest =
+      attempt === 1
+        ? base
+        : {
+            ...base,
+            messages: [
+              ...base.messages,
+              {
+                role: 'user',
+                content: `Your earlier reply was refused: ${problems.slice(0, 5).join('; ')}. Write it again, using only the numbers in the measurements and none of the forbidden words.`,
+              },
+            ],
+          }
+    if (!guard.canAfford(request)) break
+    try {
+      await ctx.checkStop()
+      const step = await ctx.modelStep(`explain-${attempt}`, request)
+      guard.record(request.model, step.usage ?? emptyUsage)
+      if (step.stopReason !== undefined && step.stopReason !== 'end_turn')
+        throw new ModelStopped(step.stopReason)
+      const parsed = explainOutputSchema.safeParse(JSON.parse(step.text))
+      if (!parsed.success) {
+        problems = ['the reply was not in the required shape']
+        continue
+      }
+      problems = checkExplanation(parsed.data, findings, measured)
+      if (problems.length === 0) {
+        summary = parsed.data
+        break
+      }
+    } catch (error) {
+      if (!stopped(error) && !(error instanceof SyntaxError)) throw error
+      problems = ['the reply could not be read']
+    }
+  }
+  if (summary === null) {
+    summary = templateExplanation(findings)
+    if (problems.length === 0) reasons.push('The plain-words explanation uses standard text (cost limit).')
+  }
+
+  const result: ReportResult = {
+    measurements,
+    findings,
+    score,
+    questions,
+    probes,
+    summary,
+    partial: reasons.length > 0,
+    partialReasons: reasons,
+    failure: null,
+  }
+  // The core refuses a result of the wrong shape and the queue would try the whole job again, paying again. Check it
+  // here: a result that cannot be stored is a plain failure, not a retry.
+  if (!reportResultSchema.safeParse(result).success)
+    return failure('write', 'internal', 'The report could not be put together. Try again.')
+  return result
+}
+
+const emptyUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }

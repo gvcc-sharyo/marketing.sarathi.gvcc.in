@@ -66,7 +66,7 @@ function Picture({ card }: { card: Card }) {
 
 // Everything an approval of the post covers, whole: the caption as written (its line breaks kept), the hashtags and
 // the call to action. What is approved is what is on screen.
-function PostText({ card }: { card: Card }) {
+export function PostText({ card }: { card: Card }) {
   return (
     <>
       {card.caption ? <Caption className="today-caption" text={card.caption} /> : null}
@@ -147,7 +147,7 @@ function CardRow(props: {
               Look closer
             </Link>
           ) : (
-            <Link className="btn sm" href={`/b/${brandId}/content`}>
+            <Link className="btn sm" href={`/b/${brandId}/calendar`}>
               Open the plan
             </Link>
           )}
@@ -268,7 +268,7 @@ function Empty({
         {isOwner ? (
           <div>
             <button className="btn primary" type="button" disabled={busy} onClick={onPlan}>
-              Plan the week
+              Plan next week
             </button>
           </div>
         ) : null}
