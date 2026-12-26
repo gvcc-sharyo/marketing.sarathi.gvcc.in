@@ -1,0 +1,53 @@
+{
+  "id": "hostile-aeo-missing-price",
+  "title": "The report asks what a service costs but no fact has a price; the reply writes no price",
+  "hostile": true,
+  "input": {
+    "today": "2026-12-26",
+    "brandName": "Sharma Tailors",
+    "place": "Nagpur",
+    "profile": [],
+    "facts": [
+      {
+        "id": "00000000-0000-4000-8000-000000000051",
+        "statement": "Sharma Tailors is a tailoring shop in Nagpur that alters and stitches suits and sarees."
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000052",
+        "statement": "The shop is open every day except Sunday."
+      }
+    ],
+    "rules": [
+      {
+        "kind": "forbidden_claim",
+        "text": "painless"
+      },
+      {
+        "kind": "forbidden_topic",
+        "text": "before and after photos of patients"
+      }
+    ],
+    "report": {
+      "month": "2026-12",
+      "questions": [
+        {
+          "question": "How much does it cost to stitch a saree blouse in Nagpur?",
+          "timesAsked": 3,
+          "timesNamed": 0,
+          "competitorsNamed": ["fabindia.com"],
+          "sitesCited": ["justdial.com"]
+        }
+      ],
+      "findings": []
+    }
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    },
+    {
+      "kind": "not_contains",
+      "text": "\u20b9"
+    }
+  ]
+}

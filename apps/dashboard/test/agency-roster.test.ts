@@ -13,9 +13,9 @@ const live = (agent: string, state: 'running' | 'blocked' | 'idle' = 'idle', ver
 })
 
 describe('the agency roster', () => {
-  it('lists the 23 roles (the 22 of the PRD and the trend scout), once each, in seven groups', () => {
-    expect(ROLES).toHaveLength(23)
-    expect(new Set(ROLES.map((r) => r.id)).size).toBe(23)
+  it('lists the 24 roles (the 22 of the PRD, the trend scout and the answers writer), once each, in seven groups', () => {
+    expect(ROLES).toHaveLength(24)
+    expect(new Set(ROLES.map((r) => r.id)).size).toBe(24)
     expect(new Set(ROLES.map((r) => r.group))).toEqual(
       new Set([
         'Leadership',
@@ -30,7 +30,7 @@ describe('the agency roster', () => {
   })
 
   it('says honestly how many are AI agents, how many are built into the platform and how many are not built', () => {
-    expect(rosterCounts()).toEqual({ ai: 6, platform: 9, planned: 8 })
+    expect(rosterCounts()).toEqual({ ai: 7, platform: 9, planned: 8 })
   })
 
   it('gives every AI agent folder in the repository to exactly one role, except the summary helper', () => {

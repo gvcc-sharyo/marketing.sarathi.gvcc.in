@@ -1,4 +1,7 @@
 import {
+  aeoAgainstInput,
+  aeoInputSchema,
+  aeoReplySchema,
   checkExplanation,
   collectMeasuredNumbers,
   explainOutputSchema,
@@ -105,6 +108,12 @@ export const RESULT_VALIDATORS: Record<string, (output: unknown, input: unknown)
     const given = trendInputSchema.safeParse(input)
     if (!result.success || !given.success) return false
     return trendAgainstInput(result.data, given.data).length === 0
+  },
+  aeo: (output, input) => {
+    const result = aeoReplySchema.safeParse(output)
+    const given = aeoInputSchema.safeParse(input)
+    if (!result.success || !given.success) return false
+    return aeoAgainstInput(result.data, given.data).length === 0
   },
   report_questions: (output) => questionsReplySchema.safeParse(output).success,
   report_probe: (output) =>

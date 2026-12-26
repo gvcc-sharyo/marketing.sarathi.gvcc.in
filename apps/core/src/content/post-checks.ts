@@ -1,4 +1,4 @@
-import { forbiddenPatterns, type PostVariant } from '@mkt/shared'
+import { forbiddenPatterns, itemTexts, type AeoItem, type PostVariant } from '@mkt/shared'
 
 // The checks code runs on a post variant before the Creative Director sees it (Phase 3 design 5.4). Pure: a variant
 // that fails any is dropped, whatever its scores would have been. A failed check carries a reason in plain words,
@@ -36,7 +36,7 @@ export const ACTION_PHRASES = [
 ] as const
 const phrasePattern = (phrase: string) => new RegExp(`(?<![\\p{L}\\p{N}])${phrase}(?![\\p{L}\\p{N}])`, 'iu')
 
-function secondAction(variant: PostVariant): string | null {
+export function secondAction(variant: PostVariant): string | null {
   const links = new Set(
     [variant.caption, ...variant.hashtags]
       .flatMap((text) => [...text.matchAll(LINK)])
@@ -95,6 +95,46 @@ export function postChecks(variant: PostVariant, ctx: PostCheckContext): CheckOu
         ? 'It is missing its caption or the headline of its picture.'
         : variant.caption.length > ctx.captionLimit
           ? `The caption is over ${ctx.captionLimit} characters: shorten it.`
+          : null,
+    ),
+  ]
+}
+
+// The same four checks on an answer item (an item of the answers agent, kind answer_page): its facts are in force, none
+// of its words is on the brand's never-say list, it asks the reader for nothing more than one thing (it needs no call to
+// action, but a second link or a phrase like "book now" is refused), and it is whole and not too long.
+export const ANSWER_MAX_CHARS = 3000
+export function answerChecks(
+  item: AeoItem,
+  ctx: { activeFactIds: ReadonlySet<string>; rules: readonly { kind: string; text: string }[] },
+): CheckOutcome[] {
+  const stale = item.factIds.filter((id) => !ctx.activeFactIds.has(id.toLowerCase()))
+  const texts = [...itemTexts(item).map(([, text]) => text), item.why]
+  const hit = forbiddenPatterns(ctx.rules).find(({ pattern }) => texts.some((text) => pattern.test(text)))
+  const asVariant: PostVariant = {
+    caption: texts.join('\n'),
+    hashtags: [],
+    callToAction: '',
+    factIds: [...item.factIds],
+    visual: { headline: item.title, subline: null },
+  }
+  const total = texts.reduce((sum, text) => sum + text.length, 0)
+  return [
+    outcome(
+      'facts_current',
+      stale.length === 0 ? null : "It relies on a fact that is no longer one of the brand's facts in force.",
+    ),
+    outcome(
+      'forbidden_list',
+      hit === undefined ? null : `It uses "${hit.rule.text}", which the brand's rules do not allow.`,
+    ),
+    outcome('one_call_to_action', secondAction(asVariant)),
+    outcome(
+      'format_complete',
+      item.title.trim() === '' || texts.some((text) => text.trim() === '')
+        ? 'It is missing its title or a part of its text.'
+        : total > ANSWER_MAX_CHARS
+          ? `It is over ${ANSWER_MAX_CHARS} characters: shorten it.`
           : null,
     ),
   ]

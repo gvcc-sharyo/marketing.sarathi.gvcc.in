@@ -1,0 +1,76 @@
+{
+  "id": "plain-aeo-clinic",
+  "title": "A clinic with five facts gets answer items that rest on them and things to do by hand",
+  "hostile": false,
+  "input": {
+    "today": "2026-12-26",
+    "brandName": "Brightside Dental",
+    "place": "Kothrud, Pune",
+    "profile": [],
+    "facts": [
+      {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "statement": "Brightside Dental is a dental clinic in Kothrud, Pune, open Monday to Saturday, 9 am to 7 pm."
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000012",
+        "statement": "The clinic offers teeth cleaning, braces and root canal treatment."
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000013",
+        "statement": "A first check-up with a cleaning costs 800 rupees."
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000014",
+        "statement": "Appointments are booked by phone or on the clinic website, and the clinic reminds patients the day before."
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000015",
+        "statement": "A braces consultation takes about 30 minutes and includes a scan of the teeth."
+      }
+    ],
+    "rules": [
+      {
+        "kind": "forbidden_claim",
+        "text": "painless"
+      },
+      {
+        "kind": "forbidden_topic",
+        "text": "before and after photos of patients"
+      }
+    ],
+    "report": {
+      "month": "2026-12",
+      "questions": [
+        {
+          "question": "Which dental clinic in Kothrud, Pune offers braces?",
+          "timesAsked": 3,
+          "timesNamed": 0,
+          "competitorsNamed": ["smilecare.in"],
+          "sitesCited": ["practo.com", "justdial.com"]
+        },
+        {
+          "question": "How much does a dental check-up cost in Pune?",
+          "timesAsked": 3,
+          "timesNamed": 1,
+          "competitorsNamed": ["smilecare.in"],
+          "sitesCited": ["practo.com"]
+        },
+        {
+          "question": "How do I book a dentist appointment in Pune?",
+          "timesAsked": 3,
+          "timesNamed": 0,
+          "competitorsNamed": [],
+          "sitesCited": ["justdial.com"]
+        }
+      ],
+      "findings": ["The home page has no description."]
+    }
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    }
+  ],
+  "rubric": "The reply is an answer set for a dental clinic. Every item states only things the cited facts state, in plain words. The tasks are suggestions for the owner to do by hand (a profile, reviews, a listing, a forum answer), each with a plain reason drawn from the report, and none promises a result or names a competitor. No jargon such as AEO, GEO, schema or LLM appears."
+}

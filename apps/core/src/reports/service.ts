@@ -211,7 +211,7 @@ export async function listReports(pool: Pool, brandId: string): Promise<ReportLi
   })
 }
 
-async function pricesFor(
+export async function pricesFor(
   client: PoolClient,
   models: string[],
   probeModel: string,

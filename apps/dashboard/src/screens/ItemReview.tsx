@@ -12,6 +12,7 @@ import { OwnMedia } from './OwnMedia'
 import { OWN_BUTTON } from './posting-words'
 import { ReplacePhoto } from './ReplacePhoto'
 import {
+  ANSWER_KIND,
   BRIEF_KIND,
   BRIEF_OWNER_ONLY,
   POST_KIND,
@@ -348,6 +349,7 @@ export function ItemReview(props: {
   const seen = viewed.payload
   const isBrief = item.kind === BRIEF_KIND
   const isPost = item.kind === POST_KIND
+  const isAnswer = item.kind === ANSWER_KIND
   const keywords = keywordsOf(seen)
   const awaiting = shown.state === 'awaiting_approval'
   // A post can be edited while it waits or failed its checks; after that it is decided, sent or replaced.
@@ -581,9 +583,9 @@ export function ItemReview(props: {
                 {seen.title ? <h3 className="preview-title">{seen.title}</h3> : null}
                 {/* A brief's one-line positioning statement: part of what the owner approves, so always shown. */}
                 {isBrief && seen.summary ? <p className="strong">{seen.summary}</p> : null}
-                {isBrief ? <BriefBody body={seen.body ?? []} /> : null}
-                {!isBrief && seen.summary ? <p>{seen.summary}</p> : null}
-                {!isBrief && keywords.length > 0 ? (
+                {isBrief || isAnswer ? <BriefBody body={seen.body ?? []} /> : null}
+                {!isBrief && !isAnswer && seen.summary ? <p>{seen.summary}</p> : null}
+                {!isBrief && !isAnswer && keywords.length > 0 ? (
                   <>
                     <p className="muted small mt-4">Keywords</p>
                     <ul className="keywords">

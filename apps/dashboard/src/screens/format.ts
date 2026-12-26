@@ -41,6 +41,7 @@ export function formatTime(iso: string): string {
 
 // "social_post" reads "Social post".
 export function words(code: string): string {
+  if (code === 'answer_page') return 'Answer for AI search'
   const spaced = code.replace(/_/g, ' ')
   return spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }

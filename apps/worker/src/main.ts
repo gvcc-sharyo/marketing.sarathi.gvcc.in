@@ -19,6 +19,7 @@ import { BRIEF_CHOICES_DIR, briefChoicesHandler } from './agents/brief-choices.t
 import { STRATEGIST_DIR, strategistHandler } from './agents/strategist.ts'
 import { COPYWRITER_DIR, copywriterHandler } from './agents/copywriter.ts'
 import { TREND_DIR, trendHandler } from './agents/trend.ts'
+import { AEO_DIR, aeoHandler } from './agents/aeo.ts'
 import { CREATIVE_DIRECTOR_DIR, creativeDirectorHandler } from './agents/creative-director.ts'
 import { QUESTIONNAIRE_DIR, questionnaireHandler } from './agents/questionnaire.ts'
 import { SUMMARY_DIR, summaryHandler } from './agents/summary.ts'
@@ -143,6 +144,7 @@ export function defaultHandlers(): Record<string, HandlerEntry> {
       filesHash: agentFilesHash(CREATIVE_DIRECTOR_DIR),
     },
     'trend.v1': { handler: trendHandler, agent: 'trend', filesHash: agentFilesHash(TREND_DIR) },
+    'aeo.v1': { handler: aeoHandler, agent: 'aeo', filesHash: agentFilesHash(AEO_DIR) },
     'placeholder_check.v1': { handler: checkHandler, agent: null, filesHash: null },
   }
 }

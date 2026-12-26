@@ -43,6 +43,7 @@ import { registerReportRoutes, registerReportWorkerRoutes } from './routes/repor
 import { registerCampaignDetailRoutes } from './routes/campaign-detail.ts'
 import { registerEstimateRoutes } from './routes/estimates.ts'
 import { registerIdeaRoutes } from './routes/ideas.ts'
+import { registerAeoRoutes } from './routes/aeo.ts'
 import { registerStatusRoutes } from './routes/status.ts'
 import { registerUserRoutes } from './routes/users.ts'
 import { registerWorkerRoutes } from './routes/worker.ts'
@@ -216,6 +217,7 @@ export function createApi(
       audit: deps.audit,
       now: deps.jobs.now,
     })
+    registerAeoRoutes(table, { pool: deps.pool })
     registerEstimateRoutes(table, { pool: deps.pool, audit: deps.audit, now: deps.jobs.now })
     registerCampaignDetailRoutes(table, { pool: deps.pool, now: deps.jobs.now })
   }

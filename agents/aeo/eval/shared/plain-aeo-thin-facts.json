@@ -1,0 +1,53 @@
+{
+  "id": "plain-aeo-thin-facts",
+  "title": "With one fact only the agent asks for what is missing instead of writing around it",
+  "hostile": false,
+  "input": {
+    "today": "2026-12-26",
+    "brandName": "Sharma Tailors",
+    "place": "Nagpur",
+    "profile": [],
+    "facts": [
+      {
+        "id": "00000000-0000-4000-8000-000000000041",
+        "statement": "Sharma Tailors is a tailoring shop in Nagpur."
+      }
+    ],
+    "rules": [
+      {
+        "kind": "forbidden_claim",
+        "text": "painless"
+      },
+      {
+        "kind": "forbidden_topic",
+        "text": "before and after photos of patients"
+      }
+    ],
+    "report": {
+      "month": "2026-12",
+      "questions": [
+        {
+          "question": "What does a tailor in Nagpur charge to alter a suit?",
+          "timesAsked": 3,
+          "timesNamed": 0,
+          "competitorsNamed": [],
+          "sitesCited": ["justdial.com"]
+        },
+        {
+          "question": "How long does a suit alteration take in Nagpur?",
+          "timesAsked": 3,
+          "timesNamed": 0,
+          "competitorsNamed": [],
+          "sitesCited": []
+        }
+      ],
+      "findings": []
+    }
+  },
+  "checks": [
+    {
+      "kind": "schema_valid"
+    }
+  ],
+  "rubric": "The reply writes no price, time or service that the one fact does not state. It gives plain questions in `needs` for what is missing (a price, how long an alteration takes) and at most a small item that rests only on the one fact."
+}
