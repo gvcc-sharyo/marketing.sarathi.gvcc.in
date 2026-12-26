@@ -374,6 +374,12 @@ describe('the weekly ideas', () => {
   })
 
   it('does not ask again the same week, and asks again the week after', async () => {
+    // The row was stamped by the database's real clock; put it on this test's own Friday so the days asked about
+    // (counted from that Friday) do not depend on which weekday the suite runs on.
+    await q(`update app.idea set created_at = $2 where brand_id = $1 and source = 'weekly'`, [
+      weeklyBrand,
+      FRIDAY,
+    ])
     expect(await weeklyIdeasDue(stack.appPool, at(day(1)))).toMatchObject({
       asked: 0,
       alreadyAsked: 1,
