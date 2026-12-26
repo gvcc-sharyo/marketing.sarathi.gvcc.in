@@ -237,9 +237,18 @@ export function registerCustomerRoutes(table: RouteTable, deps: CustomerRouteDep
       async (_req, res) => {
         const { brandId, actor } = brandContextOf(res)
         const seesMoney = Boolean(grantFor(actor, 'edit_profile'))
-        res.json({
-          items: await withBrand(deps.pool, brandId, (client) => listServices(client, brandId, seesMoney)),
-        })
+        res.json(
+          await withBrand(deps.pool, brandId, async (client) => ({
+            items: await listServices(client, brandId, seesMoney),
+            // True once the questionnaire was finished: the services are then no longer waiting on the customer.
+            questionnaireFinished: (
+              await client.query<{ done: boolean }>(
+                `select exists (select 1 from app.questionnaire where brand_id = $1 and finished_at is not null) as done`,
+                [brandId],
+              )
+            ).rows[0]!.done,
+          })),
+        )
       },
     ],
   })

@@ -132,20 +132,39 @@ export const MAKE_TITLE = 'How to make it'
 export const MAKE_SUB =
   'Make it sends the price to Approvals. Nothing is spent until a person approves it there.'
 export const MAKE_BUTTON = 'Make it: see the price'
+export const MADE_ALREADY = 'Made already.'
+export const makeAnotherButton = (priceInr: number | null) =>
+  priceInr === null ? 'Make another picture' : `Make another picture (${rupees(priceInr)})`
 export const EDIT_BUTTON = 'Edit the script'
 export const CHANGE_MARK = 'Change: '
 export const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`
 export const priceWord = (priceInr: number | null) =>
   priceInr === null ? 'Free' : `About ${rupees(priceInr)}`
+// What a made post's note says about where the post stands now.
+export const madePostWords = (postState: string | null): string =>
+  postState === 'approved'
+    ? 'The post was approved.'
+    : postState === 'scheduled'
+      ? 'The post was approved and is scheduled.'
+      : postState === 'published'
+        ? 'The post was posted.'
+        : postState === 'rejected'
+          ? 'The post was not approved.'
+          : postState === 'check_failed'
+            ? 'The post did not pass its checks. Open it to change it.'
+            : postState === 'superseded' || postState === 'withdrawn' || postState === 'invalidated'
+              ? 'The post has changed since. Open it to see where it stands.'
+              : 'The post is waiting for your yes in Approvals.'
 export const estimateLine = (
   state: 'waiting' | 'approved' | 'declined' | 'made',
   amountInr: number,
   makeError: string | null = null,
+  postState: string | null = null,
 ): string =>
   state === 'waiting'
     ? `The price, ${rupees(amountInr)}, is waiting for a yes in Approvals.`
     : state === 'made'
-      ? `Made for ${rupees(amountInr)}. The post is waiting for your yes in Approvals.`
+      ? `Made for ${rupees(amountInr)}. ${madePostWords(postState)}`
       : state === 'approved'
         ? makeError === null
           ? `Approved at ${rupees(amountInr)}. It is charged to your AI credit when it is made, not before.`

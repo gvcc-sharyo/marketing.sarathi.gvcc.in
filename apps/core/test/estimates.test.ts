@@ -351,6 +351,34 @@ describe('the picture maker', () => {
     expect(await charges(estimateId)).toHaveLength(1)
   })
 
+  it('the idea says where the made post stands, and asking again after it is made is a new price, charged once each', async () => {
+    const { ideaId, estimateId } = await ask()
+    const done = await maker.request('POST', url(brandC, `/estimates/${estimateId}/approve`))
+    expect(done.json).toMatchObject({ state: 'made' })
+    const read = async () => (await maker.request('GET', url(brandC, `/ideas/${ideaId}`))).json.estimate
+    expect(await read()).toMatchObject({ id: estimateId, state: 'made', postState: 'awaiting_approval' })
+    const hash = (
+      await q('select hash from app.content_version where id = $1', [done.json.contentVersionId])
+    )[0].hash
+    const approved = await maker.request(
+      'POST',
+      url(brandC, `/content/${done.json.contentItemId}/versions/${done.json.contentVersionId}/approve`),
+      { body: { hash, hash_scheme: 'cv1' } },
+    )
+    expect(approved.status, JSON.stringify(approved.json)).toBe(201)
+    expect(await read()).toMatchObject({ state: 'made', postState: 'approved' })
+
+    // Made already: a second ask puts a NEW price in Approvals (the first stays charged once, never again).
+    const second = await maker.request('POST', url(brandC, `/ideas/${ideaId}/make`), {
+      body: { method: 'canva' },
+    })
+    expect(second.status).toBe(201)
+    expect(second.json.estimateId).not.toBe(estimateId)
+    expect(await read()).toMatchObject({ id: second.json.estimateId, state: 'waiting', postState: null })
+    expect(await charges(estimateId)).toHaveLength(1)
+    expect(await charges(second.json.estimateId)).toEqual([])
+  })
+
   it('when making fails the yes stays with the reason, nothing is charged, and Try again makes it', async () => {
     const { estimateId } = await ask()
     await q(`insert into app.kill_switch (brand_id, scope, active, set_by) values ($1, 'brand', true, $2)`, [

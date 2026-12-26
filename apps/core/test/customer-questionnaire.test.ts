@@ -108,6 +108,8 @@ describe('the customer questionnaire', () => {
   })
 
   it('refuses to start the agents until the needed parts are answered, then finishes into statements and profile items', async () => {
+    const services = () => c.admin.request('GET', api(c.brandId, '/services'))
+    expect((await services()).json.questionnaireFinished).toBe(false)
     const early = await c.admin.request('POST', url(c.brandId, '/finish'), { body: {} })
     expect(early.status).toBe(409)
     expect(early.json.error.code).toBe('needed_parts')
@@ -122,6 +124,7 @@ describe('the customer questionnaire', () => {
     const done = await c.admin.request('POST', url(c.brandId, '/finish'), { body: {} })
     expect(done.status).toBe(200)
     expect(done.json).toMatchObject({ answered: 5 })
+    expect((await services()).json.questionnaireFinished).toBe(true)
     const items = await q(
       `select key, value from app.profile_item where brand_id = $1 and superseded_by is null order by key`,
       [c.brandId],

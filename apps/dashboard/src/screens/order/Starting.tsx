@@ -68,6 +68,7 @@ export function Starting({ brandId }: { brandId: string }) {
     )
   }
   const items = loaded.data.items
+  const finished = loaded.data.questionnaireFinished
   return (
     <main id="content" className="page">
       <div className="page-head">
@@ -94,12 +95,14 @@ export function Starting({ brandId }: { brandId: string }) {
               <ul className="list">
                 {items.map((s) => {
                   const state = STATE[s.state]
+                  // Once the questionnaire is finished a service is no longer waiting on the customer.
+                  const text = s.state === 'setting_up' && finished ? 'Set up by our team.' : state.text
                   return (
                     <li key={s.key}>
                       <span className={`tag ${state.tag} plain`}>{state.word}</span>
                       <div className="grow">
                         <b>{s.name}</b>
-                        <div className="small sub">{state.text}</div>
+                        <div className="small sub">{text}</div>
                       </div>
                     </li>
                   )
@@ -107,11 +110,21 @@ export function Starting({ brandId }: { brandId: string }) {
               </ul>
             )}
           </section>
-          <div className="callout">
-            Nothing is published until you approve it. We tell you when the first work is ready.
-          </div>
+          {finished ? (
+            <div className="callout">
+              Your questionnaire is done. Your answers are saved as your confirmed facts. Ask for ideas and
+              pictures any time on Ideas and scripts. Nothing is published until you approve it.
+            </div>
+          ) : (
+            <div className="callout">
+              Nothing is published until you approve it. We tell you when the first work is ready.
+            </div>
+          )}
           <div className="row wrap">
-            <button className="btn primary" type="button" onClick={leave}>
+            <Link className="btn primary" href={`/b/${brandId}/ideas`}>
+              Ask for ideas or a picture post
+            </Link>
+            <button className="btn" type="button" onClick={leave}>
               Done for today: sign out and come back later
             </button>
             <Link className="btn" href={`/b/${brandId}`}>

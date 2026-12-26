@@ -1,5 +1,6 @@
 import {
   choosePhoto,
+  renderDesignedSvg,
   renderPostSvg,
   type PhotoMime,
   type PostBackground,
@@ -80,7 +81,19 @@ export function renderPicture(input: {
   // The owner's choices from the fixed lists; absent means the brand's colours and the band at the foot.
   background?: PostBackground | null
   layout?: PostLayout | null
+  // The picture maker's designed poster for a post with no photo: only a post made by it asks for this.
+  design?: { cta: string; caption: string | null }
 }): string {
+  if (input.design !== undefined && input.photo === null)
+    return renderDesignedSvg({
+      headline: input.headline,
+      subline: input.subline,
+      caption: input.design.caption,
+      brandName: input.brandName,
+      colours: input.colours,
+      aspect: aspectOf(input.channel),
+      cta: input.design.cta,
+    })
   return renderPostSvg({
     background: input.background ?? null,
     layout: input.layout ?? null,

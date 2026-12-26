@@ -413,6 +413,69 @@ describe('Ideas and scripts', () => {
     expect(dom.host.querySelector(`a[href$="/inbox/${post}"]`)?.textContent).toBe('Open the post')
   })
 
+  it('says where a made post stands now: approved, scheduled or posted', async () => {
+    const post = '00000000-0000-4000-8000-0000000000c1'
+    const cases: [string, string][] = [
+      ['approved', 'Made for ₹10. The post was approved.'],
+      ['scheduled', 'Made for ₹10. The post was approved and is scheduled.'],
+      ['published', 'Made for ₹10. The post was posted.'],
+      ['awaiting_approval', 'Made for ₹10. The post is waiting for your yes in Approvals.'],
+    ]
+    for (const [postState, words] of cases) {
+      dom.replies.push({ status: 200, body: list([item(ID1)]) })
+      dom.replies.push({
+        status: 200,
+        body: {
+          ...item(ID1),
+          result: script,
+          make: options,
+          estimate: {
+            ...estimate({ state: 'made', amountInrMicros: '10000000', madeAt: WHEN, contentItemId: post }),
+            postState,
+          },
+        },
+      })
+      await mount(true, ID1)
+      expect(dom.text(), postState).toContain(words)
+      if (postState !== 'awaiting_approval') expect(dom.text()).not.toContain('waiting for your yes')
+      expect(dom.host.querySelector(`a[href$="/inbox/${post}"]`)?.textContent).toBe('Open the post')
+    }
+  })
+
+  it('does not offer a fresh purchase for a picture already made; Make another says its price', async () => {
+    const post = '00000000-0000-4000-8000-0000000000c1'
+    dom.replies.push({ status: 200, body: list([item(ID1)]) })
+    dom.replies.push({
+      status: 200,
+      body: {
+        ...item(ID1),
+        result: script,
+        make: options,
+        estimate: estimate({
+          state: 'made',
+          method: 'canva',
+          tool: 'platform',
+          amountInrMicros: '10000000',
+          madeAt: WHEN,
+          contentItemId: post,
+        }),
+      },
+    })
+    await mount(true, ID1)
+    // The picture's own button is replaced; the video's price is still a fresh one.
+    expect(dom.buttons('Make it: see the price')).toHaveLength(1)
+    expect(dom.text()).toContain('Made already.')
+    expect(dom.buttons('Make another picture (₹30)')).toHaveLength(1)
+    dom.replies.push({ status: 201, body: { estimateId: '00000000-0000-4000-8000-000000000e02' } })
+    dom.replies.push({
+      status: 200,
+      body: { ...item(ID1), result: script, make: options, estimate: estimate({ method: 'canva' }) },
+    })
+    await dom.click('Make another picture (₹30)')
+    expect(dom.writes().at(-1)).toMatchObject({ method: 'POST', body: { method: 'canva' } })
+    expect(dom.buttons('Make another picture (₹30)')).toHaveLength(0)
+  })
+
   it('says why an approved picture was not made', async () => {
     dom.replies.push({ status: 200, body: list([item(ID1)]) })
     dom.replies.push({
