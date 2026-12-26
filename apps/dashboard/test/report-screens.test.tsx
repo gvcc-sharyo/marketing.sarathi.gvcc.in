@@ -106,6 +106,8 @@ describe('Check a website', () => {
     dom.type('in-others', 'Example Traders, Ex Co')
     dom.type('in-place', 'Pune')
     dom.type('in-comp-0', 'Rival.IN')
+    dom.type('in-comp-1', 'https://www.juvilit.com/')
+    dom.type('in-comp-2', 'HTTP://WWW.Dyrect.co:8080/a?x=1')
     dom.replies.push({ status: 201, body: { brandId } }, { status: 201, body: { reportId: RID } })
     await dom.submit('Check this website')
     expect(dom.writes()[0]).toMatchObject({
@@ -119,7 +121,7 @@ describe('Check a website', () => {
         businessName: 'Example',
         otherNames: ['Example Traders', 'Ex Co'],
         place: 'Pune',
-        competitors: ['rival.in'],
+        competitors: ['rival.in', 'juvilit.com', 'dyrect.co'],
       },
     })
     expect(push).toHaveBeenCalledWith(`/b/${brandId}/search/${RID}`)

@@ -3,6 +3,20 @@ import { z } from 'zod'
 const ADDRESS_MESSAGE = 'That address does not start with https:// or http://'
 const DOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/
 
+// What the owner pastes into a competitor box is reduced to a bare domain: "https://www.Example.com:8080/a?x=1#y"
+// becomes "example.com". The dashboard keeps a copy (apps/dashboard/src/screens/competitor-domain.ts) so the box
+// can be tidied before it is sent; this one is the authority. Anything that is not a domain afterwards is still refused.
+export function competitorDomain(input: string): string {
+  let s = input
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+  s = s.split(/[/?#]/, 1)[0] ?? ''
+  s = s.slice(s.lastIndexOf('@') + 1)
+  s = s.replace(/:\d*$/, '').replace(/\.+$/, '')
+  return s.replace(/^www\./, '')
+}
+
 export const REPORT_QUESTIONS_MAX = 15
 export const REPORT_QUESTION_MAX = 200
 
@@ -16,7 +30,12 @@ export const reportInputSchema = z.strictObject({
   otherNames: z.array(z.string().trim().min(1).max(120)).max(5),
   place: z.string().trim().max(80).optional(),
   competitors: z
-    .array(z.string().trim().toLowerCase().regex(DOMAIN, 'Give a competitor as a domain, like example.com'))
+    .array(
+      z.preprocess(
+        (v) => (typeof v === 'string' ? competitorDomain(v) : v),
+        z.string().regex(DOMAIN, 'Give a competitor as a domain, like example.com'),
+      ),
+    )
     .max(3),
 })
 export type ReportInput = z.infer<typeof reportInputSchema>

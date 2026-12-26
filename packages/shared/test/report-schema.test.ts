@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { isMostlyEnglish, questionListSchema, reportInputSchema, reportResultSchema } from '../src/index.ts'
+import {
+  competitorDomain,
+  isMostlyEnglish,
+  questionListSchema,
+  reportInputSchema,
+  reportResultSchema,
+} from '../src/index.ts'
 
 const base = { siteUrl: 'https://example.com', businessName: 'Example', otherNames: [], competitors: [] }
 const firstMessage = (r: { success: boolean; error?: { issues: { message: string }[] } }) =>
@@ -15,9 +21,29 @@ describe('reportInputSchema', () => {
     expect(firstMessage(r)).toBe('That address does not start with https:// or http://')
   })
 
-  it('refuses a competitor given as a path or a URL', () => {
-    expect(reportInputSchema.safeParse({ ...base, competitors: ['a.com/x'] }).success).toBe(false)
-    expect(reportInputSchema.safeParse({ ...base, competitors: ['https://a.com'] }).success).toBe(false)
+  it('reduces a competitor given as an address to a bare domain', () => {
+    const clean = (c: string) => {
+      const r = reportInputSchema.safeParse({ ...base, competitors: [c] })
+      return r.success ? r.data.competitors[0] : null
+    }
+    expect(clean('a.com/x')).toBe('a.com')
+    expect(clean('https://a.com')).toBe('a.com')
+    expect(clean('https://www.juvilit.com/')).toBe('juvilit.com')
+    expect(clean('https://www.dyrect.co/')).toBe('dyrect.co')
+    expect(clean('https://www.claimlane.com')).toBe('claimlane.com')
+    expect(clean('HTTP://WWW.Example.com:8080/a/b?x=1#y')).toBe('example.com')
+    expect(clean('user@site.com')).toBe('site.com')
+    expect(clean('  Rival.IN  ')).toBe('rival.in')
+    expect(clean('b.co.in')).toBe('b.co.in')
+    expect(competitorDomain('https://user:pw@www.a.com:81/p')).toBe('a.com')
+  })
+
+  it('still refuses what is not a domain once cleaned, with the same words', () => {
+    for (const c of ['not a domain', 'a', 'localhost', '', 'https://', 'https://www.']) {
+      const r = reportInputSchema.safeParse({ ...base, competitors: [c] })
+      expect(firstMessage(r)).toBe('Give a competitor as a domain, like example.com')
+    }
+    expect(reportInputSchema.safeParse({ ...base, competitors: [5] }).success).toBe(false)
     expect(reportInputSchema.safeParse({ ...base, competitors: ['a.com', 'b.co.in', 'c.org'] }).success).toBe(
       true,
     )
