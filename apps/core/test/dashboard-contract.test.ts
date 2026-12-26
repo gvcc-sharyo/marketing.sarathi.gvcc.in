@@ -273,6 +273,9 @@ describe('the dashboard schemas accept the core’s replies', () => {
             otherDomains: [],
             competitorsNamed: ['rival.in'],
             notMeasured: false,
+            timesAsked: 3,
+            timesNamed: 1,
+            timesCited: 1,
           },
         ]),
       ],
@@ -283,8 +286,11 @@ describe('the dashboard schemas accept the core’s replies', () => {
       expect(view.comparison).toMatchObject({
         previousReportId: readyId,
         scoreChange: 9,
+        aiNamedChange: 'too_few',
         aiNamedBefore: 0,
         aiNamedAfter: 1,
+        askedBefore: 1,
+        askedAfter: 3,
         newCompetitors: ['rival.in'],
       })
       expect(view.comparison?.fixed.map((f) => f.id)).toEqual(['title_missing'])

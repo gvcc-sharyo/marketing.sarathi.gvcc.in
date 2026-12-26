@@ -77,7 +77,7 @@ export interface ApiDeps {
   // The owner-view pool and the export store: the audit screens and the run detail read the log through them.
   // Unset, the routes that read the audit log are not declared.
   ownerView?: OwnerView
-  // The most one website report may spend, in micro-USD (config REPORT_COST_CEILING_USD). Default 1 USD.
+  // The most one website report may spend, in micro-USD (config REPORT_COST_CEILING_USD). Default 1.5 USD.
   reportCostCeilingUsdMicros?: bigint
   // The service's clock, for "this month" and the time of a verify. Unset: the system clock.
   now?: () => Date
@@ -206,7 +206,7 @@ export function createApi(
       backlogLimit: deps.jobs.backlogLimit,
       audit: deps.audit,
       now: deps.jobs.now,
-      ceilingUsdMicros: deps.reportCostCeilingUsdMicros ?? 1_000_000n,
+      ceilingUsdMicros: deps.reportCostCeilingUsdMicros ?? 1_500_000n,
     })
     registerReportWorkerRoutes(table, deps.jobs)
     registerIdeaRoutes(table, {

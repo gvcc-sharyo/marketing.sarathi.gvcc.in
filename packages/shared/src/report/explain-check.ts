@@ -68,14 +68,18 @@ const ACTIONS: Record<string, string> = {
   descriptions_missing: 'Write a one-sentence description for each page.',
   main_heading_wrong: 'Give each page exactly one main heading.',
   broken_internal_links: 'Fix or remove the links that lead to missing pages.',
-  no_structured_data: 'Add structured data that says what the business is and where it is.',
+  ai_cannot_read_pages:
+    'Ask your web developer to make the page text appear in the page itself (server-side rendering or a static version).',
+  no_structured_data:
+    'Add structured data that says what the business is and where it is, so search engines show it correctly.',
   no_sitemap: 'Publish a sitemap listing your pages.',
   no_viewport: 'Add the viewport tag so pages fit phone screens.',
   images_without_alt: 'Describe each image in a few words.',
   canonical_missing: 'Add a canonical link to each page.',
   title_length: 'Keep each title short, clear and different from the others.',
   description_length: 'Keep each description to a sentence or two.',
-  no_llms_txt: 'Add an llms.txt file that says what the site is for.',
+  // Kept so a stored report that still has this finding reads in plain words; it is no longer produced.
+  no_llms_txt: 'An llms.txt file is optional: no major AI service has confirmed that it reads it.',
   speed_slow: 'Make the home page lighter so it opens faster on a phone.',
 }
 

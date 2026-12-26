@@ -1143,6 +1143,10 @@ export const reportProbe = z.strictObject({
   otherDomains: z.array(z.string()),
   competitorsNamed: z.array(z.string()),
   notMeasured: z.boolean(),
+  // How many times the question was asked, and how many answers named and cited the business (absent: one answer).
+  timesAsked: z.number().int().optional(),
+  timesNamed: z.number().int().optional(),
+  timesCited: z.number().int().optional(),
 })
 
 const reportComparedFinding = z.strictObject({
@@ -1159,6 +1163,7 @@ export const reportComparison = z.strictObject({
   fixed: z.array(reportComparedFinding),
   newlyBroken: z.array(reportComparedFinding),
   stillOpen: z.array(reportComparedFinding),
+  aiNamedChange: z.enum(['more', 'fewer', 'about_the_same', 'too_few']),
   aiNamedBefore: z.number().int(),
   aiNamedAfter: z.number().int(),
   citedBefore: z.number().int(),

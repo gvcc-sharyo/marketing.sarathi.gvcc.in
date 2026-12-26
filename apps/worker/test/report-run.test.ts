@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  answerCounts,
   loadAgentDefinition,
   reportResultSchema,
   templateExplanation,
@@ -151,7 +152,7 @@ function harness(script: Script, over: { crawl?: CrawlResult; clock?: () => numb
 const standard: Script = (step, request) => {
   if (step === 'questions') return questionsReply()
   if (step.startsWith('probe-')) {
-    const n = Number(step.slice(6, step.indexOf('#')))
+    const n = Number(/^probe-(\d+)-/.exec(step)?.[1])
     return n < 3
       ? probeReply('AutoShield is a popular choice in Pune.', [
           'https://autoshield.example/ppf',
@@ -183,7 +184,7 @@ describe('runReport', () => {
 
   it('stops asking when the cost ceiling would be passed and says so (a partial report)', async () => {
     const h = harness(standard)
-    const result = await runReport(h.ctx, JOB({ ceilingUsdMicros: '150000' }), h.deps)
+    const result = await runReport(h.ctx, JOB({ ceilingUsdMicros: '600000' }), h.deps)
     expect(result.probes.length).toBeLessThan(10)
     expect(result.probes.length).toBeGreaterThan(0)
     expect(result.partial).toBe(true)
@@ -202,7 +203,7 @@ describe('runReport', () => {
 
   it('marks one question not measured when its search fails, and keeps the rest', async () => {
     const h = harness((step, request) => {
-      if (step === 'probe-2#0') throw new ModelStopped('refusal')
+      if (step.startsWith('probe-2-')) throw new ModelStopped('refusal')
       return standard(step, request)
     })
     const result = await runReport(h.ctx, JOB(), h.deps)
@@ -212,9 +213,37 @@ describe('runReport', () => {
     expect(result.partial).toBe(false)
   })
 
+  it('asks every question three times and counts answers: 3 questions name the business in all 3 answers (9 of 30)', async () => {
+    const h = harness(standard)
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(h.steps.filter((s) => s.startsWith('probe-'))).toHaveLength(30)
+    expect(result.probes.every((p) => p.timesAsked === 3)).toBe(true)
+    expect(result.probes.slice(0, 3).map((p) => p.timesNamed)).toEqual([3, 3, 3])
+    expect(result.probes[3]?.timesNamed).toBe(0)
+    expect(answerCounts(result.probes)).toEqual({ asked: 30, named: 9, cited: 9 })
+  })
+
+  it('keeps the answers that worked when one repeat of a question fails', async () => {
+    const h = harness((step, request) => {
+      if (step.startsWith('probe-1-2')) throw new ModelStopped('refusal')
+      return standard(step, request)
+    })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.probes[1]).toMatchObject({ notMeasured: false, timesAsked: 2, timesNamed: 2 })
+    expect(answerCounts(result.probes).asked).toBe(29)
+  })
+
+  it('does not start a question whose three answers could pass the ceiling together', async () => {
+    const h = harness(standard)
+    const result = await runReport(h.ctx, JOB({ ceilingUsdMicros: '300000' }), h.deps)
+    // One answer's worst case fits 300000, three together do not: nothing is asked, and the report says why.
+    expect(result.probes).toEqual([])
+    expect(result.partialReasons.join(' ')).toMatch(/cost limit was reached after 0 of 10/)
+  })
+
   it('marks a question not measured when the search tool answers with an error', async () => {
     const h = harness((step, request) => {
-      if (step === 'probe-0#0')
+      if (step.startsWith('probe-0-'))
         return done('x', [
           {
             type: 'web_search_tool_result',

@@ -93,7 +93,7 @@ const questionBody = z.strictObject({
 })
 
 // The most one website report may spend when the monthly tick starts it: the same ceiling as the owner's own.
-const DEFAULT_REPORT_CEILING = 1_000_000n
+const DEFAULT_REPORT_CEILING = 1_500_000n
 
 export function registerWorkerRoutes(
   table: RouteTable,

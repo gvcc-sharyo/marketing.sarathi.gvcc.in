@@ -103,6 +103,11 @@ export const probeResultSchema = z.strictObject({
   otherDomains: z.array(text(253)).max(40),
   competitorsNamed: z.array(text(253)).max(10),
   notMeasured: z.boolean(),
+  // Each question is put to the assistant several times (answers vary from run to run). These count the answers that
+  // were measured, how many named the business and how many cited its site. Absent on an older report: one answer.
+  timesAsked: z.number().int().min(1).max(10).optional(),
+  timesNamed: z.number().int().min(0).max(10).optional(),
+  timesCited: z.number().int().min(0).max(10).optional(),
 })
 export type ProbeResult = z.infer<typeof probeResultSchema>
 
@@ -152,6 +157,9 @@ export const reportComparisonSchema = z.strictObject({
   fixed: z.array(comparedFinding),
   newlyBroken: z.array(comparedFinding),
   stillOpen: z.array(comparedFinding),
+  // Whether the move in how often AI answers named the business is bigger than chance: 'more' or 'fewer' only when it
+  // passes the margin of error for that many answers, 'too_few' when either month has too few answers to tell.
+  aiNamedChange: z.enum(['more', 'fewer', 'about_the_same', 'too_few']),
   aiNamedBefore: z.number().int().min(0),
   aiNamedAfter: z.number().int().min(0),
   citedBefore: z.number().int().min(0),

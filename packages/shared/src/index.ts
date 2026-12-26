@@ -212,8 +212,8 @@ export {
   type ReportView,
   type SiteMeasurements,
 } from './report/schema.ts'
-export { compareReports, type ComparedReport } from './report/compare.ts'
-export { evaluateRules, healthScore, RULES, type Rule } from './report/rules.ts'
+export { answerCounts, compareReports, PROBE_REPEATS, type ComparedReport } from './report/compare.ts'
+export { evaluateRules, healthScore, MIN_READABLE_TEXT, RULES, type Rule } from './report/rules.ts'
 export { detectMention, type Mention, type MentionInput } from './report/mention.ts'
 export {
   checkExplanation,

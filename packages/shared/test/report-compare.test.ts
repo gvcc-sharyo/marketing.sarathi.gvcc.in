@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  answerCounts,
   compareReports,
   reportComparisonSchema,
   type ComparedReport,
@@ -104,5 +105,55 @@ describe('compareReports', () => {
   it('produces something the schema accepts', () => {
     const c = compareReports(report(ID, { findings: [finding('a')] }), report('b'))
     expect(reportComparisonSchema.safeParse(c).success).toBe(true)
+  })
+})
+
+// Ten questions put three times each: `named` of the 30 answers name the business.
+const repeated = (named: number): ProbeResult[] =>
+  Array.from({ length: 10 }, (_, i) => {
+    const n = Math.max(0, Math.min(3, named - i * 3))
+    return probe(`Question ${i}?`, { named: n > 0, timesAsked: 3, timesNamed: n, timesCited: 0 })
+  })
+
+describe('answers, not questions', () => {
+  it('counts every answer of a repeated question, and one for an older report', () => {
+    expect(answerCounts(repeated(7))).toEqual({ asked: 30, named: 7, cited: 0 })
+    expect(
+      answerCounts([probe('Q1', { named: true, cited: true }), probe('Q2', { notMeasured: true })]),
+    ).toEqual({
+      asked: 1,
+      named: 1,
+      cited: 1,
+    })
+  })
+
+  it('says "about the same" when the move is inside the margin of error at 30 answers', () => {
+    const c = compareReports(report('a', { probes: repeated(6) }), report('b', { probes: repeated(9) }))
+    expect([c.aiNamedBefore, c.aiNamedAfter, c.askedBefore, c.askedAfter]).toEqual([6, 9, 30, 30])
+    expect(c.aiNamedChange).toBe('about_the_same')
+  })
+
+  it('calls a move real only when it passes the margin: 3 of 30 to 15 of 30 is more, and the other way fewer', () => {
+    expect(
+      compareReports(report('a', { probes: repeated(3) }), report('b', { probes: repeated(15) }))
+        .aiNamedChange,
+    ).toBe('more')
+    expect(
+      compareReports(report('a', { probes: repeated(15) }), report('b', { probes: repeated(3) }))
+        .aiNamedChange,
+    ).toBe('fewer')
+  })
+
+  it('does not call a move when either month has too few answers (an older single-answer report)', () => {
+    const old = report('a', {
+      probes: Array.from({ length: 10 }, (_, i) => probe(`Question ${i}?`, { named: i < 2 })),
+    })
+    expect(compareReports(old, report('b', { probes: repeated(15) })).aiNamedChange).toBe('too_few')
+    expect(compareReports(report('a', { probes: repeated(15) }), old).aiNamedChange).toBe('too_few')
+  })
+
+  it('leaves a retired finding out, so it never shows as fixed', () => {
+    const c = compareReports(report('a', { findings: [finding('no_llms_txt', 'low')] }), report('b'))
+    expect(c.fixed).toEqual([])
   })
 })

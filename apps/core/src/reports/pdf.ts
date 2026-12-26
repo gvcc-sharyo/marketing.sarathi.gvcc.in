@@ -1,5 +1,5 @@
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib'
-import type { ReportView } from '@mkt/shared'
+import { answerCounts, type ReportView } from '@mkt/shared'
 
 // The report as a PDF, drawn with the standard fonts (no font files, no embedded programs). Every string is
 // drawn, never interpreted; a character the standard fonts cannot show becomes '?'. The same report gives the same
@@ -193,6 +193,17 @@ class Writer {
   }
 }
 
+const NAMED_CHANGE_WORDS = {
+  more: 'More answers name you than last time, by more than chance explains.',
+  fewer: 'Fewer answers name you than last time, by more than chance explains.',
+  about_the_same: 'About the same as last time. AI answers vary from run to run.',
+  too_few: 'Too few answers to say whether this changed. AI answers vary from run to run.',
+} as const
+
+// "2 of 3" for a question asked several times, Yes or No for an older report's single answer.
+const countOf = (times: number | undefined, p: ReportView['probes'][number], yes: boolean): string =>
+  (p.timesAsked ?? 1) > 1 ? `${times ?? (yes ? 1 : 0)} of ${p.timesAsked}` : yes ? 'Yes' : 'No'
+
 const SEVERITY_ORDER = { high: 0, medium: 1, low: 2 } as const
 
 export async function renderReportPdf(report: ReportView): Promise<Uint8Array> {
@@ -268,9 +279,10 @@ export async function renderReportPdf(report: ReportView): Promise<Uint8Array> {
     if (since.askedAfter > 0) {
       w.text(
         since.askedBefore === 0
-          ? `Named in ${since.aiNamedAfter} of ${since.askedAfter} AI answers.`
-          : `Named in ${since.aiNamedAfter} of ${since.askedAfter} AI answers (was ${since.aiNamedBefore} of ${since.askedBefore}).`,
+          ? `Named in ${since.aiNamedAfter} of ${since.askedAfter} answers.`
+          : `Named in ${since.aiNamedAfter} of ${since.askedAfter} answers (was ${since.aiNamedBefore} of ${since.askedBefore}).`,
       )
+      if (since.askedBefore > 0) w.text(NAMED_CHANGE_WORDS[since.aiNamedChange], { colour: MUTED })
     }
   }
   w.heading('Fix first')
@@ -292,8 +304,9 @@ export async function renderReportPdf(report: ReportView): Promise<Uint8Array> {
   } else if (asked.length === 0) {
     w.text('AI answers were not measured for this report.')
   } else {
+    const counts = answerCounts(report.probes)
     w.text(
-      `We asked ${asked.length} buyer questions. Your business was named in ${asked.filter((p) => p.named).length} answers and your website was cited in ${asked.filter((p) => p.cited).length}.`,
+      `We asked ${asked.length} buyer questions${counts.asked > asked.length ? `, each one ${Math.round(counts.asked / asked.length)} times, because the answers differ from one run to the next` : ''}. Your business was named in ${counts.named} of ${counts.asked} answers and your website was cited in ${counts.cited}.`,
     )
     w.gap(8)
     w.row([
@@ -304,8 +317,12 @@ export async function renderReportPdf(report: ReportView): Promise<Uint8Array> {
     for (const p of report.probes) {
       w.row([
         { text: p.question, x: MARGIN, width: 330 },
-        { text: p.notMeasured ? 'Not measured' : p.named ? 'Yes' : 'No', x: MARGIN + 345, width: 70 },
-        { text: p.notMeasured ? '-' : p.cited ? 'Yes' : 'No', x: MARGIN + 420, width: 60 },
+        {
+          text: p.notMeasured ? 'Not measured' : countOf(p.timesNamed, p, p.named),
+          x: MARGIN + 345,
+          width: 70,
+        },
+        { text: p.notMeasured ? '-' : countOf(p.timesCited, p, p.cited), x: MARGIN + 420, width: 60 },
       ])
     }
   }

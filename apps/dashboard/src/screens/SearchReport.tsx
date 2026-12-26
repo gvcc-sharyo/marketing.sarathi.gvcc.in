@@ -15,12 +15,16 @@ import {
   LEAVE_NOTE,
   MAX_QUESTIONS,
   METHOD_NOTE,
+  NAMED_CHANGE_WORDS,
+  REPEAT_NOTE,
   NEW_QUESTIONS_NOTE,
   POLL_MS,
   SAME_QUESTIONS_NOTE,
   SEVERITY_ICON,
   SEVERITY_WORD,
+  answerTotals,
   CHECKED_MONTHLY,
+  countCell,
   changeWords,
   failureLine,
   isOpen,
@@ -206,8 +210,7 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
 
   const notes = new Map((report.summary?.findings ?? []).map((f) => [f.id, f]))
   const ordered = [...report.findings].sort((a, b) => ORDER[a.severity] - ORDER[b.severity])
-  const asked = report.probes.filter((p) => !p.notMeasured)
-  const named = asked.filter((p) => p.named).length
+  const totals = answerTotals(report.probes)
   const change = changeWords(report.scoreChange)
 
   return (
@@ -265,7 +268,7 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
         </div>
         <p>{scoreSentence(report.score)}</p>
         {change && !report.comparison ? <p className="muted">{change}.</p> : null}
-        <p>{visibilitySentence(named, asked.length)}</p>
+        <p>{visibilitySentence(totals.named, totals.asked)}</p>
         {report.summary ? <p>{report.summary.summary}</p> : null}
       </section>
 
@@ -290,9 +293,12 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
             )}
           </p>
           {report.comparison.askedAfter > 0 && report.comparison.askedBefore > 0 ? (
-            <p className="muted">
-              {report.comparison.sameQuestions ? SAME_QUESTIONS_NOTE : NEW_QUESTIONS_NOTE}
-            </p>
+            <>
+              <p>{NAMED_CHANGE_WORDS[report.comparison.aiNamedChange]}</p>
+              <p className="muted">
+                {report.comparison.sameQuestions ? SAME_QUESTIONS_NOTE : NEW_QUESTIONS_NOTE}
+              </p>
+            </>
           ) : null}
           {report.comparison.newCompetitors.length > 0 ? (
             <p>Named in the answers for the first time: {report.comparison.newCompetitors.join(', ')}.</p>
@@ -338,6 +344,9 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
           <p>No questions were asked of an AI assistant for this report.</p>
         ) : (
           <div className="scroll-x">
+            {report.probes.some((p) => (p.timesAsked ?? 1) > 1) ? (
+              <p className="muted">{REPEAT_NOTE}</p>
+            ) : null}
             <table className="rep-table">
               <thead>
                 <tr>
@@ -368,8 +377,12 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
                           {p.question}
                         </button>
                       </td>
-                      <td>{p.notMeasured ? 'Not measured' : p.named ? 'Yes' : 'No'}</td>
-                      <td>{p.notMeasured ? 'Not measured' : p.cited ? 'Yes' : 'No'}</td>
+                      <td>
+                        {p.notMeasured ? 'Not measured' : countCell(p.timesNamed, p.timesAsked, p.named)}
+                      </td>
+                      <td>
+                        {p.notMeasured ? 'Not measured' : countCell(p.timesCited, p.timesAsked, p.cited)}
+                      </td>
                       <td>{[...p.competitorsNamed, ...p.otherDomains].slice(0, 5).join(', ') || '—'}</td>
                     </tr>
                     {shown.has(i) ? (

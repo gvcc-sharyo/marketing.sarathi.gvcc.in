@@ -100,12 +100,13 @@ describe('renderReportPdf', () => {
       fixed: [{ id: 'a', severity: 'high' as const, title: 'The home page had no title.' }],
       newlyBroken: [],
       stillOpen: [],
-      aiNamedBefore: 1,
-      aiNamedAfter: 3,
+      aiNamedChange: 'about_the_same' as const,
+      aiNamedBefore: 6,
+      aiNamedAfter: 9,
       citedBefore: 0,
       citedAfter: 1,
-      askedBefore: 5,
-      askedAfter: 5,
+      askedBefore: 30,
+      askedAfter: 30,
       sameQuestions: true,
       competitorsSeen: [],
       newCompetitors: [],
@@ -115,7 +116,9 @@ describe('renderReportPdf', () => {
     expect(text).toContain('The score is up 9 points.')
     expect(text).toContain('Fixed: The home page had no title.')
     expect(text).toContain('New problems: none.')
-    expect(text).toContain('Named in 3 of 5 AI answers (was 1 of 5).')
+    expect(text).toContain('Named in 9 of 30 answers (was 6 of 30).')
+    expect(text).toContain('About the same as last time. AI answers vary from run to run.')
+    expect(text).not.toMatch(/trend|improved|worse/i)
   })
 
   it('draws curly quotes and dashes as plain ones, and a rupee sign, Devanagari and an emoji as question marks, without failing', async () => {

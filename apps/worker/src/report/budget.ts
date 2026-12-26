@@ -43,6 +43,11 @@ export class CostGuard {
     return this.total + this.worstCase(request) <= this.ceiling
   }
 
+  // Several calls started together: every one of them may reach its worst case, so the room for all must be there.
+  canAffordAll(request: ModelRequest, times: number): boolean {
+    return this.total + this.worstCase(request) * BigInt(times) <= this.ceiling
+  }
+
   // Cache tokens are counted at the full input price: a little over, never under.
   record(model: string, usage: ModelUsage): void {
     const price = this.prices[model]

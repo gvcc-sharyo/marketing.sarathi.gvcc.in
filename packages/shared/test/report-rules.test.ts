@@ -23,7 +23,7 @@ const page = (n: number, over: Partial<PageMeasurement> = {}): PageMeasurement =
   jsonLdTypes: n === 0 ? ['Organization'] : [],
   internalLinks: [],
   lang: 'en',
-  textSample: 'Fresh organic vegetables.',
+  textSample: 'Fresh organic vegetables from our own farm, delivered to your door every week in Pune.',
   ...over,
 })
 
@@ -87,7 +87,6 @@ describe('rules', () => {
       'description_length',
       withPages((_, i) => (i === 5 ? { description: 'Short', descriptionLength: 5 } : {})),
     ],
-    ['no_llms_txt', healthy({ llmsTxt: false })],
     ['speed_slow', healthy({ speed: { mobile: 31 } })],
   ])('%s fires on its trigger and the evidence names the pages or value', (id, m) => {
     expect(ids(m)).toContain(id)
@@ -99,6 +98,7 @@ describe('rules', () => {
   it('every rule id is tested above', () => {
     expect(RULES.map((r) => r.id).sort()).toEqual(
       [
+        'ai_cannot_read_pages',
         'https_missing',
         'robots_blocks_site',
         'home_title_missing',
@@ -115,7 +115,6 @@ describe('rules', () => {
         'canonical_missing',
         'title_length',
         'description_length',
-        'no_llms_txt',
         'speed_slow',
       ].sort(),
     )
@@ -131,11 +130,66 @@ describe('rules', () => {
 
   it('orders findings high first, then by weight', () => {
     const m = healthy({
-      llmsTxt: false,
       https: { redirects: false },
       sitemap: { present: false, urls: 0 },
+      speed: { mobile: 20 },
     })
-    expect(ids(m)).toEqual(['https_missing', 'no_sitemap', 'no_llms_txt'])
+    expect(ids(m)).toEqual(['https_missing', 'no_sitemap', 'speed_slow'])
+  })
+
+  it('no longer reports a missing llms.txt, and a stored finding with that id still scores as before (nothing)', () => {
+    expect(ids(healthy({ llmsTxt: false }))).toEqual([])
+    const old = {
+      id: 'no_llms_txt',
+      severity: 'low' as const,
+      title: 'Your site has no llms.txt file for AI assistants.',
+      evidence: { urls: [], value: null },
+    }
+    expect(healthScore([old], 10)).toBe(100)
+  })
+
+  it('the structured data finding says it helps search engines and promises nothing about AI', () => {
+    const f = evaluateRules(withPages(() => ({ jsonLdTypes: [] }))).find((x) => x.id === 'no_structured_data')
+    expect(f?.title).toMatch(/search engines/)
+    expect(f?.title).not.toMatch(/\bAI\b|ChatGPT|cite/i)
+    expect(RULES.find((r) => r.id === 'no_structured_data')?.reason).not.toMatch(/\bAI\b/)
+  })
+
+  describe('ai_cannot_read_pages', () => {
+    const shell = { textSample: '' }
+    it('does not fire on a normal site', () => {
+      expect(ids(healthy())).not.toContain('ai_cannot_read_pages')
+    })
+
+    it('fires when the home page and most pages have almost no text, and names the home page and the page count', () => {
+      const m = withPages(() => shell)
+      const f = evaluateRules(m).find((x) => x.id === 'ai_cannot_read_pages')
+      expect(f?.severity).toBe('high')
+      expect(f?.title).toBe(
+        'Your pages look empty to ChatGPT, Claude and Perplexity. They do not run JavaScript, so they cannot read pages that are drawn in the browser. Google can.',
+      )
+      expect(f?.evidence).toEqual({ urls: ['https://example.com/'], value: 10 })
+    })
+
+    it('is listed before the other high findings, and the true per-page findings still appear', () => {
+      const m = withPages((_, i) => ({ ...shell, ...(i === 0 ? { title: null, titleLength: 0 } : {}) }))
+      const order = ids({ ...m, https: { redirects: false }, sitemap: { present: false, urls: 0 } })
+      expect(order.slice(0, 3)).toEqual(['ai_cannot_read_pages', 'home_title_missing', 'https_missing'])
+      expect(order).toContain('no_sitemap')
+    })
+
+    it('needs the home page to be empty, and at least 80 percent of the pages', () => {
+      expect(ids(withPages((_, i) => (i === 0 ? {} : shell)))).not.toContain('ai_cannot_read_pages')
+      expect(ids(withPages((_, i) => (i === 0 || i > 3 ? shell : {})))).not.toContain('ai_cannot_read_pages')
+      expect(ids(withPages((_, i) => (i === 0 || i > 2 ? shell : {})))).toContain('ai_cannot_read_pages')
+      expect(ids(withPages((_, i) => (i === 3 ? {} : shell)))).toContain('ai_cannot_read_pages')
+    })
+
+    it('costs the weight of a high rule', () => {
+      const m = withPages(() => shell)
+      const f = evaluateRules(m).filter((x) => x.id === 'ai_cannot_read_pages')
+      expect(healthScore(f, 10)).toBe(88)
+    })
   })
 })
 
