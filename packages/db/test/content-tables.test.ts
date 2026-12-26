@@ -15,6 +15,7 @@ describe('content and approval tables', () => {
     expect(result.rows.map((r) => r.tablename)).toEqual([
       'account_link',
       'ad_cap',
+      'aeo_batch',
       'agent_definition_version',
       'agent_question',
       'alert',
