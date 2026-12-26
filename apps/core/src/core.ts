@@ -116,7 +116,7 @@ export function buildCore(deps: CoreDeps): {
       payments: deps.payments ?? null,
       signUpOpen: config.selfServeSignUp === true,
       passwordMin: config.passwordMinLength,
-      reportCostCeilingUsdMicros: BigInt(Math.round((config.reportCostCeilingUsd ?? 1) * 1_000_000)),
+      reportCostCeilingUsdMicros: BigInt(Math.round((config.reportCostCeilingUsd ?? 2) * 1_000_000)),
       changeHandlers: deps.changeHandlers,
       notify,
       triggers: {
