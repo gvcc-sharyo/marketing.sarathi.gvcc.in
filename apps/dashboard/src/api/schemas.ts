@@ -1145,6 +1145,31 @@ export const reportProbe = z.strictObject({
   notMeasured: z.boolean(),
 })
 
+const reportComparedFinding = z.strictObject({
+  id: z.string(),
+  severity: z.enum(['high', 'medium', 'low']),
+  title: z.string(),
+})
+
+// What changed since the ready report before this one, worked out by the server (never by a model).
+export const reportComparison = z.strictObject({
+  previousReportId: z.uuid(),
+  previousAt: iso,
+  scoreChange: z.number().int().nullable(),
+  fixed: z.array(reportComparedFinding),
+  newlyBroken: z.array(reportComparedFinding),
+  stillOpen: z.array(reportComparedFinding),
+  aiNamedBefore: z.number().int(),
+  aiNamedAfter: z.number().int(),
+  citedBefore: z.number().int(),
+  citedAfter: z.number().int(),
+  askedBefore: z.number().int(),
+  askedAfter: z.number().int(),
+  sameQuestions: z.boolean(),
+  competitorsSeen: z.array(z.string()),
+  newCompetitors: z.array(z.string()),
+})
+
 export const reportReply = z.strictObject({
   id: z.uuid(),
   state: reportState,
@@ -1168,6 +1193,8 @@ export const reportReply = z.strictObject({
     .nullable(),
   score: z.number().int().nullable(),
   scoreChange: z.number().int().nullable(),
+  comparison: reportComparison.nullable(),
+  source: z.enum(['owner', 'monthly']),
   partial: z.boolean(),
   partialReasons: z.array(z.string()),
   failure: z

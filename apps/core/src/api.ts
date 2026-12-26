@@ -196,7 +196,7 @@ export function createApi(
     registerAuditRoutes(table, { ownerView: deps.ownerView, audit: deps.audit, now, logger: deps.logger })
 
   if (deps.jobs) {
-    registerWorkerRoutes(table, deps.jobs, deps.notify)
+    registerWorkerRoutes(table, deps.jobs, deps.notify, deps.reportCostCeilingUsdMicros)
     registerPhotoWorkerRoutes(table, { pool: deps.pool, audit: deps.audit })
     registerJobRoutes(table, deps.jobs)
     registerAgentRoutes(table, deps.jobs)

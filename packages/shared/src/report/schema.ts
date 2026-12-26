@@ -143,6 +143,28 @@ export const progressSchema = z.strictObject({
 })
 export type ReportProgress = z.infer<typeof progressSchema>
 
+// What changed since the report before it, worked out by code from the two stored reports (see compare.ts).
+const comparedFinding = z.strictObject({ id: text(60), severity: z.enum(SEVERITIES), title: text(300) })
+export const reportComparisonSchema = z.strictObject({
+  previousReportId: z.uuid(),
+  previousAt: z.iso.datetime(),
+  scoreChange: z.number().int().nullable(),
+  fixed: z.array(comparedFinding),
+  newlyBroken: z.array(comparedFinding),
+  stillOpen: z.array(comparedFinding),
+  aiNamedBefore: z.number().int().min(0),
+  aiNamedAfter: z.number().int().min(0),
+  citedBefore: z.number().int().min(0),
+  citedAfter: z.number().int().min(0),
+  askedBefore: z.number().int().min(0),
+  askedAfter: z.number().int().min(0),
+  // True when every question asked now was asked before, so the AI counts are like for like.
+  sameQuestions: z.boolean(),
+  competitorsSeen: z.array(text(253)),
+  newCompetitors: z.array(text(253)),
+})
+export type ReportComparison = z.infer<typeof reportComparisonSchema>
+
 // What core returns for one report. The cost is present only for the platform owner.
 export const reportViewSchema = z.strictObject({
   id: z.uuid(),
@@ -161,6 +183,10 @@ export const reportViewSchema = z.strictObject({
   summary: explainOutputSchema.nullable(),
   score: z.number().int().nullable(),
   scoreChange: z.number().int().nullable(),
+  // Against the ready report before it; null for a report that is not ready or has none before it.
+  comparison: reportComparisonSchema.nullable(),
+  // 'monthly' when the platform's monthly check started it.
+  source: z.enum(['owner', 'monthly']),
   partial: z.boolean(),
   partialReasons: z.array(text(300)),
   failure: reportFailureSchema.nullable(),
@@ -183,6 +209,9 @@ export const reportJobInputSchema = z.strictObject({
     })
     .nullable(),
   questions: z.array(text(REPORT_QUESTION_MAX)).max(REPORT_QUESTIONS_MAX).nullable(),
+  // What the business has confirmed about itself (its facts), for the question writer to use when the site shows no
+  // readable text. Only the monthly check sends it; an owner's report is written from the form alone.
+  facts: z.array(text(300)).max(10).optional(),
   // The cost ceiling for this report and the price of each model it may call, in micro-USD (strings: bigint).
   ceilingUsdMicros: z.string().regex(/^\d{1,15}$/),
   prices: z.record(

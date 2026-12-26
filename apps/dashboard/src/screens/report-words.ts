@@ -58,6 +58,23 @@ export function changeWords(change: number | null): string | null {
   return `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)} since the report before`
 }
 
+// "Since last month" when the report before is about a month old, else plainly "since the last check".
+export function sinceTitle(previousAt: string, now: string): string {
+  const days = (Date.parse(now) - Date.parse(previousAt)) / 86_400_000
+  return days >= 20 && days <= 45 ? 'Since last month' : 'Since the last check'
+}
+
+export function namedWords(after: number, before: number, askedAfter: number, askedBefore: number): string {
+  if (askedAfter === 0) return 'AI answers were not measured this time.'
+  const now = `Named in ${after} of ${askedAfter} AI answers`
+  return askedBefore === 0 ? `${now}.` : `${now} (was ${before} of ${askedBefore}).`
+}
+
+export const CHECKED_MONTHLY = 'We check your website every month and show what changed.'
+export const SAME_QUESTIONS_NOTE = 'The questions are the same as last time, so the counts can be compared.'
+export const NEW_QUESTIONS_NOTE =
+  'Some questions are different from last time, so take the counts as a rough guide.'
+
 const STAGE_NAME: Record<Stage, string> = {
   read: 'reading the site',
   measure: 'measuring the pages',

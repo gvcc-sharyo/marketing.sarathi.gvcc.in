@@ -35,4 +35,21 @@ describe('the reports list for a customer', () => {
     expect(dom.text()).toContain('Search')
     expect(dom.text()).toContain('Run one to see how findable this site is.')
   })
+
+  const T = '2026-12-16T10:03:00.000Z'
+  const listed = {
+    reports: [{ id: brandId, createdAt: T, state: 'ready', score: 66, scoreChange: 4, partial: false }],
+  }
+
+  it('tells a customer the website is checked every month', async () => {
+    dom.replies.push({ status: 200, body: listed })
+    await dom.mount(inFrame(true), sessionAs('brand_admin'))
+    expect(dom.text()).toContain('We check your website every month and show what changed.')
+  })
+
+  it('does not say so on a staff-run brand, where checks are run by hand', async () => {
+    dom.replies.push({ status: 200, body: listed })
+    await dom.mount(inFrame(false), sessionAs('brand_admin'))
+    expect(dom.text()).not.toContain('every month')
+  })
 })

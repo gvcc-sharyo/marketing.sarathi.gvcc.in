@@ -81,6 +81,23 @@ const hasSearchError = (content: unknown[]): boolean =>
 
 // One report, start to finish. A site that cannot be read, or is not English, is a result with `failure` (never a
 // thrown error, so the queue does not retry it). A cost ceiling or time that runs out is a partial result.
+const ABOUT_ADDRESS = 'about:business-details'
+// Less visible text than this across the pages read (a title and little else) is too little to write questions from.
+const MIN_SITE_TEXT = 60
+
+// What is known about the business apart from its site: its names, the place and its confirmed facts. Null when
+// there is nothing beyond the bare name, which is too little to ask questions from.
+function businessDetails(job: ReportJobInput): string | null {
+  const { businessName, otherNames, place } = job.input
+  const facts = job.facts ?? []
+  if (facts.length === 0 && otherNames.length === 0 && !place) return null
+  const lines = [`Business name: ${businessName}`]
+  if (otherNames.length > 0) lines.push(`Also known as: ${otherNames.join(', ')}`)
+  if (place) lines.push(`Works in: ${place}`)
+  for (const fact of facts) lines.push(`Fact: ${fact}`)
+  return lines.join('\n').slice(0, 4000)
+}
+
 export async function runReport(
   ctx: JobContext,
   job: ReportJobInput,
@@ -160,8 +177,16 @@ export async function runReport(
       .filter((p) => p.status === 200 && p.textSample.trim() !== '')
       .slice(0, 8)
       .map((p) => ({ url: p.url, text: p.textSample }))
+    // A site that draws itself with JavaScript shows a crawler an empty page (at most a title). The questions are then
+    // written from what we were told about the business, given to the writer as data beside whatever text there is.
+    if (pages.reduce((n, p) => n + p.text.length, 0) < MIN_SITE_TEXT) {
+      const about = businessDetails(job)
+      if (about) pages.unshift({ url: ABOUT_ADDRESS, text: about })
+    }
     if (pages.length === 0) {
-      reasons.push('No page could be read, so no questions were asked of an AI assistant.')
+      reasons.push(
+        'No page could be read and nothing else was known about the business, so no questions were asked of an AI assistant.',
+      )
     } else {
       const request = buildQuestionsRequest(agents.questions, { pages, place: job.input.place ?? null })
       if (!guard.canAfford(request)) {

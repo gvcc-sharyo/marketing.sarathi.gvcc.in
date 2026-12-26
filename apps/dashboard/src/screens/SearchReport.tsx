@@ -15,13 +15,18 @@ import {
   LEAVE_NOTE,
   MAX_QUESTIONS,
   METHOD_NOTE,
+  NEW_QUESTIONS_NOTE,
   POLL_MS,
+  SAME_QUESTIONS_NOTE,
   SEVERITY_ICON,
   SEVERITY_WORD,
+  CHECKED_MONTHLY,
   changeWords,
   failureLine,
   isOpen,
+  namedWords,
   scoreSentence,
+  sinceTitle,
   stageLines,
   visibilitySentence,
 } from './report-words'
@@ -31,6 +36,23 @@ type Finding = Report['findings'][number]
 const ORDER = { high: 0, medium: 1, low: 2 } as const
 
 type Note = NonNullable<Report['summary']>['findings'][number]
+
+function ChangeList({ title, items }: { title: string; items: { id: string; title: string }[] }) {
+  return (
+    <div>
+      <b>{title}</b>
+      {items.length === 0 ? (
+        <p className="muted">None.</p>
+      ) : (
+        <ul className="bullets">
+          {items.map((f) => (
+            <li key={f.id}>{f.title}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
 
 function FindingRow({ finding, note }: { finding: Finding; note: Note | undefined }) {
   return (
@@ -197,6 +219,7 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
             Checked {formatTime(report.finishedAt ?? report.createdAt)} ·{' '}
             {report.measurements?.pagesRead ?? 0} pages read · AI answers from Claude with web search
           </p>
+          {report.source === 'monthly' ? <p className="muted">{CHECKED_MONTHLY}</p> : null}
         </div>
       </div>
       <div className="rep-actions">
@@ -241,10 +264,41 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
           <span className="muted"> {report.score === null ? '' : 'out of 100'}</span>
         </div>
         <p>{scoreSentence(report.score)}</p>
-        {change ? <p className="muted">{change}.</p> : null}
+        {change && !report.comparison ? <p className="muted">{change}.</p> : null}
         <p>{visibilitySentence(named, asked.length)}</p>
         {report.summary ? <p>{report.summary.summary}</p> : null}
       </section>
+
+      {report.comparison ? (
+        <section className="panel pad stack" aria-labelledby="since-title">
+          <h2 id="since-title">{sinceTitle(report.comparison.previousAt, report.createdAt)}</h2>
+          <p>
+            {report.comparison.scoreChange === null
+              ? 'The score cannot be compared.'
+              : report.comparison.scoreChange === 0
+                ? 'The score has not changed.'
+                : `The score is ${report.comparison.scoreChange > 0 ? 'up' : 'down'} ${Math.abs(report.comparison.scoreChange)} points.`}
+          </p>
+          <ChangeList title="Fixed" items={report.comparison.fixed} />
+          <ChangeList title="New problems" items={report.comparison.newlyBroken} />
+          <p>
+            {namedWords(
+              report.comparison.aiNamedAfter,
+              report.comparison.aiNamedBefore,
+              report.comparison.askedAfter,
+              report.comparison.askedBefore,
+            )}
+          </p>
+          {report.comparison.askedAfter > 0 && report.comparison.askedBefore > 0 ? (
+            <p className="muted">
+              {report.comparison.sameQuestions ? SAME_QUESTIONS_NOTE : NEW_QUESTIONS_NOTE}
+            </p>
+          ) : null}
+          {report.comparison.newCompetitors.length > 0 ? (
+            <p>Named in the answers for the first time: {report.comparison.newCompetitors.join(', ')}.</p>
+          ) : null}
+        </section>
+      ) : null}
 
       <section className="panel pad stack">
         <h2>Fix first</h2>

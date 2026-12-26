@@ -28,6 +28,15 @@ export const isPlanningDayIst = (now: Date): boolean => {
   return weekday === 0 || weekday >= 4
 }
 
+// The 1st to the 7th of the month in India: the days the monthly website check may start.
+export const isMonthlyCheckDayIst = (now: Date): boolean => istDay(now).date.getUTCDate() <= 7
+
+// The moment this month began in India (midnight on the 1st, India time).
+export const monthStartIst = (now: Date): Date => {
+  const { date } = istDay(now)
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) - IST_OFFSET_MS)
+}
+
 // What the owner reads when the weekly tick refused a brand (the code stays in the log and the result).
 const REFUSALS: Record<string, string> = {
   no_brief: 'The strategy brief is not approved yet, so the week was not planned.',

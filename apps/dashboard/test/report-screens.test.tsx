@@ -66,6 +66,8 @@ const report = (over: Record<string, unknown> = {}) => ({
   },
   score: 62,
   scoreChange: 4,
+  comparison: null,
+  source: 'owner',
   partial: false,
   partialReasons: [],
   failure: null,
@@ -281,6 +283,74 @@ describe('the report screen', () => {
     await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('owner'))
     expect(dom.text()).toContain('This report is partial.')
     expect(dom.text()).toContain('The cost limit was reached after 3 of 10 questions.')
+  })
+})
+
+const comparison = (over: Record<string, unknown> = {}) => ({
+  previousReportId: NEW_ID,
+  previousAt: '2026-11-16T10:00:00.000Z',
+  scoreChange: 6,
+  fixed: [{ id: 'old_one', severity: 'high', title: 'Your home page had no title.' }],
+  newlyBroken: [{ id: 'new_one', severity: 'medium', title: 'Your site has slow pages.' }],
+  stillOpen: [{ id: 'med_one', severity: 'medium', title: 'Your site has no sitemap.' }],
+  aiNamedBefore: 1,
+  aiNamedAfter: 3,
+  citedBefore: 0,
+  citedAfter: 1,
+  askedBefore: 5,
+  askedAfter: 5,
+  sameQuestions: true,
+  competitorsSeen: ['rival.in'],
+  newCompetitors: ['rival.in'],
+  ...over,
+})
+
+describe('the report screen, since last month', () => {
+  it('shows the score change, what was fixed, the new problems and the AI count with the old one', async () => {
+    dom.replies.push({ status: 200, body: report({ source: 'monthly', comparison: comparison() }) })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    const text = dom.text()
+    expect(text).toContain('Since last month')
+    expect(text).toContain('The score is up 6 points.')
+    expect(text).toContain('Fixed')
+    expect(text).toContain('Your home page had no title.')
+    expect(text).toContain('New problems')
+    expect(text).toContain('Your site has slow pages.')
+    expect(text).toContain('Named in 3 of 5 AI answers (was 1 of 5).')
+    expect(text).toContain('The questions are the same as last time')
+    expect(text).toContain('We check your website every month and show what changed.')
+    // The old one-line change is not repeated beside the score.
+    expect(text).not.toContain('since the report before')
+  })
+
+  it('says None when nothing was fixed, and warns when the questions changed', async () => {
+    dom.replies.push({
+      status: 200,
+      body: report({
+        comparison: comparison({ fixed: [], newlyBroken: [], sameQuestions: false, scoreChange: 0 }),
+      }),
+    })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    expect(dom.text()).toContain('The score has not changed.')
+    expect(dom.text()).toContain('None.')
+    expect(dom.text()).toContain('Some questions are different from last time')
+    expect(dom.text()).not.toContain('We check your website every month')
+  })
+
+  it('has no block for a first report', async () => {
+    dom.replies.push({ status: 200, body: report() })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    expect(dom.text()).not.toContain('Since last month')
+    expect(dom.text()).toContain('Up 4 since the report before')
+  })
+
+  it('names the check "since the last check" when the report before is not about a month old', async () => {
+    dom.replies.push({
+      status: 200,
+      body: report({ comparison: comparison({ previousAt: '2026-12-14T10:00:00.000Z' }) }),
+    })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    expect(dom.text()).toContain('Since the last check')
   })
 })
 

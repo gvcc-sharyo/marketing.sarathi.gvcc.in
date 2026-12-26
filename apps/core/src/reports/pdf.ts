@@ -244,6 +244,35 @@ export async function renderReportPdf(report: ReportView): Promise<Uint8Array> {
   w.heading('Summary')
   w.text(report.summary?.summary ?? 'This report has no written summary.')
   const ordered = [...report.findings].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity])
+  const since = report.comparison
+  if (since) {
+    const days = (Date.parse(report.createdAt) - Date.parse(since.previousAt)) / 86_400_000
+    w.heading(days >= 20 && days <= 45 ? 'Since last month' : 'Since the last check')
+    if (since.scoreChange !== null) {
+      w.text(
+        since.scoreChange === 0
+          ? 'The score has not changed.'
+          : `The score is ${since.scoreChange > 0 ? 'up' : 'down'} ${Math.abs(since.scoreChange)} points.`,
+      )
+    }
+    w.text(
+      since.fixed.length === 0
+        ? 'Fixed: nothing yet.'
+        : `Fixed: ${since.fixed.map((f) => f.title).join(' ')}`,
+    )
+    w.text(
+      since.newlyBroken.length === 0
+        ? 'New problems: none.'
+        : `New problems: ${since.newlyBroken.map((f) => f.title).join(' ')}`,
+    )
+    if (since.askedAfter > 0) {
+      w.text(
+        since.askedBefore === 0
+          ? `Named in ${since.aiNamedAfter} of ${since.askedAfter} AI answers.`
+          : `Named in ${since.aiNamedAfter} of ${since.askedAfter} AI answers (was ${since.aiNamedBefore} of ${since.askedBefore}).`,
+      )
+    }
+  }
   w.heading('Fix first')
   if (ordered.length === 0) w.text('Nothing to fix in what we measured.')
   for (const f of ordered.slice(0, 3)) {

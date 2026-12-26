@@ -371,6 +371,63 @@ describe('runReport', () => {
     expect(result.findings).toEqual([])
   })
 
+  // A site drawn by JavaScript: the HTML a crawler gets is an empty shell with no text at all.
+  const SHELL = crawlOf([
+    {
+      ...page('https://autoshield.example/', '', ''),
+      html: '<html lang="en"><head><title>AutoShield</title></head><body><div id="root"></div><script src="/app.js"></script></body></html>',
+    },
+  ])
+  it('an empty-shell site still gets questions, written from the names, place and facts, and the SEO side is unchanged', async () => {
+    const seen: ModelRequest[] = []
+    const h = harness(
+      (step, request) => {
+        if (step === 'questions') seen.push(request)
+        return standard(step, request)
+      },
+      { crawl: SHELL },
+    )
+    const job = JOB({ facts: ['Places served: Pune, Mumbai.', 'Main products: paint protection film.'] })
+    const result = await runReport(
+      h.ctx,
+      { ...job, input: { ...job.input, otherNames: ['Auto Shield Co'] } },
+      h.deps,
+    )
+    expect(result.failure).toBeNull()
+    expect(result.probes).toHaveLength(10)
+    expect(result.partial).toBe(false)
+    expect(result.partialReasons.join(' ')).not.toContain('No page could be read')
+    const sent = String(seen[0]?.messages[0]?.content)
+    expect(sent).toContain('Main products: paint protection film.')
+    expect(sent).toContain('Also known as: Auto Shield Co')
+    expect(sent).toContain('Works in: Pune')
+    expect(sent).toMatch(/<page[^>]*>[\s\S]*Business name: AutoShield/)
+    // The measurements still say the page had only a title and the score is still worked out from them.
+    expect(result.measurements?.pages[0]?.textSample).toBe('AutoShield')
+    expect(result.score).not.toBeNull()
+  })
+
+  it('an empty-shell site with only the form (names and place) also gets questions', async () => {
+    const h = harness(standard, { crawl: SHELL })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.probes).toHaveLength(10)
+    expect(result.partial).toBe(false)
+  })
+
+  it('an empty-shell site with nothing but the business name is partial and asks nothing', async () => {
+    const h = harness(standard, {
+      crawl: crawlOf([
+        { ...SHELL.pages[0]!, html: SHELL.pages[0]!.html.replace('<title>AutoShield</title>', '') },
+      ]),
+    })
+    const bare = JOB()
+    const result = await runReport(h.ctx, { ...bare, input: { ...bare.input, place: undefined } }, h.deps)
+    expect(result.probes).toEqual([])
+    expect(result.partial).toBe(true)
+    expect(result.partialReasons.join(' ')).toContain('No page could be read')
+    expect(h.steps).not.toContain('questions')
+  })
+
   it('a very long AI sentence still gives a result the core accepts', async () => {
     const long = `AutoShield ${'is a good choice '.repeat(300)}in Pune.`
     const h = harness((step, request) =>

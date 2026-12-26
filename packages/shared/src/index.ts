@@ -193,6 +193,7 @@ export {
   reportFailureSchema,
   reportInputSchema,
   reportJobInputSchema,
+  reportComparisonSchema,
   reportResultSchema,
   reportViewSchema,
   SEVERITIES,
@@ -205,11 +206,13 @@ export {
   type ReportFailure,
   type ReportInput,
   type ReportJobInput,
+  type ReportComparison,
   type ReportProgress,
   type ReportResult,
   type ReportView,
   type SiteMeasurements,
 } from './report/schema.ts'
+export { compareReports, type ComparedReport } from './report/compare.ts'
 export { evaluateRules, healthScore, RULES, type Rule } from './report/rules.ts'
 export { detectMention, type Mention, type MentionInput } from './report/mention.ts'
 export {

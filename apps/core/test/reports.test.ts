@@ -356,6 +356,59 @@ describe('applying the worker result', () => {
     expect(list.map((r: { score: number }) => r.score)).toEqual([64, 50])
     expect(list[0].scoreChange).toBe(14)
   })
+
+  it('the view compares a ready report with the ready one before it, in code, and the first has none', async () => {
+    const brand = await freshBrand()
+    const finding = (id: string) => ({
+      id,
+      severity: 'high' as const,
+      title: `Problem ${id}`,
+      evidence: { urls: [], value: null },
+    })
+    const probe = (named: boolean) => ({
+      question: 'Which film is best?',
+      answer: 'An answer.',
+      sources: [],
+      named,
+      namedSentence: null,
+      cited: false,
+      otherDomains: [],
+      competitorsNamed: [],
+      notMeasured: false,
+    })
+    const mk = async (over: Partial<ReportResult>) => {
+      const id = (await owner.request('POST', base(brand), { body: INPUT })).json.reportId as string
+      const claims = await claimFor(await runOf(id))
+      await postResult(jobs, claims, { type: 'site_report.v1', result: result(over) })
+      return id
+    }
+    const first = await mk({
+      score: 40,
+      findings: [finding('a_one'), finding('b_two')],
+      probes: [probe(false)],
+    })
+    const second = await mk({
+      score: 55,
+      findings: [finding('b_two'), finding('c_three')],
+      probes: [probe(true)],
+    })
+    const one = (await owner.request('GET', `${base(brand)}/${first}`)).json
+    expect(one.comparison).toBeNull()
+    expect(one.source).toBe('owner')
+    const view = (await owner.request('GET', `${base(brand)}/${second}`)).json
+    expect(view.comparison).toMatchObject({
+      previousReportId: first,
+      scoreChange: 15,
+      aiNamedBefore: 0,
+      aiNamedAfter: 1,
+      askedBefore: 1,
+      askedAfter: 1,
+      sameQuestions: true,
+    })
+    expect(view.comparison.fixed.map((f: { id: string }) => f.id)).toEqual(['a_one'])
+    expect(view.comparison.newlyBroken.map((f: { id: string }) => f.id)).toEqual(['c_three'])
+    expect(view.comparison.stillOpen.map((f: { id: string }) => f.id)).toEqual(['b_two'])
+  })
 })
 
 describe('a job that dies before it posts', () => {

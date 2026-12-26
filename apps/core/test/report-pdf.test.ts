@@ -65,6 +65,8 @@ const view = (over: Partial<ReportView> = {}): ReportView => ({
   },
   score: 62,
   scoreChange: null,
+  comparison: null,
+  source: 'owner',
   partial: false,
   partialReasons: [],
   failure: null,
@@ -86,6 +88,34 @@ describe('renderReportPdf', () => {
     expect(text).not.toContain(ID)
     expect(text).not.toMatch(/cost/i)
     expect(pages).toBeGreaterThanOrEqual(4)
+  })
+
+  it('adds a Since last month block only when the report has a comparison', async () => {
+    const none = await textOf(await renderReportPdf(view()))
+    expect(none.text).not.toContain('Since last month')
+    const comparison = {
+      previousReportId: ID,
+      previousAt: '2026-11-16T10:00:00.000Z',
+      scoreChange: 9,
+      fixed: [{ id: 'a', severity: 'high' as const, title: 'The home page had no title.' }],
+      newlyBroken: [],
+      stillOpen: [],
+      aiNamedBefore: 1,
+      aiNamedAfter: 3,
+      citedBefore: 0,
+      citedAfter: 1,
+      askedBefore: 5,
+      askedAfter: 5,
+      sameQuestions: true,
+      competitorsSeen: [],
+      newCompetitors: [],
+    }
+    const { text } = await textOf(await renderReportPdf(view({ comparison })))
+    expect(text).toContain('Since last month')
+    expect(text).toContain('The score is up 9 points.')
+    expect(text).toContain('Fixed: The home page had no title.')
+    expect(text).toContain('New problems: none.')
+    expect(text).toContain('Named in 3 of 5 AI answers (was 1 of 5).')
   })
 
   it('draws curly quotes and dashes as plain ones, and a rupee sign, Devanagari and an emoji as question marks, without failing', async () => {
