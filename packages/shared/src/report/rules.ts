@@ -13,6 +13,10 @@ export interface Rule {
   check(m: SiteMeasurements): Finding | null
 }
 
+// A page with less visible text than this, read without running JavaScript, looks empty to an AI crawler.
+export const MIN_READABLE_TEXT = 60
+const EMPTY_SHARE = 0.8
+
 const W = { high: 12, medium: 6, low: 2 } as const
 const ok = (m: SiteMeasurements): PageMeasurement[] => m.pages.filter((p) => p.status === 200)
 const finding = (
@@ -57,6 +61,25 @@ const pageRule = (
   })
 
 export const RULES: ReadonlyArray<Rule> = [
+  // High rules of equal weight sort by id, so this one, which leads the list when it fires, comes first.
+  define(
+    'ai_cannot_read_pages',
+    'high',
+    'site',
+    'ChatGPT, Claude and Perplexity read the page as it is sent, without running JavaScript, so a page drawn in the browser is empty to them.',
+    (m, f) => {
+      const read = ok(m)
+      const home = m.pages[0]
+      if (!home || home.status !== 200 || home.textSample.trim().length >= MIN_READABLE_TEXT) return null
+      const empty = read.filter((p) => p.textSample.trim().length < MIN_READABLE_TEXT)
+      if (empty.length < Math.ceil(read.length * EMPTY_SHARE)) return null
+      return f(
+        'Your pages look empty to ChatGPT, Claude and Perplexity. They do not run JavaScript, so they cannot read pages that are drawn in the browser. Google can.',
+        [home.url],
+        read.length,
+      )
+    },
+  ),
   define(
     'https_missing',
     'high',
@@ -162,11 +185,11 @@ export const RULES: ReadonlyArray<Rule> = [
     'no_structured_data',
     'medium',
     'site',
-    'Structured data tells search engines and AI what the business is.',
+    'Structured data helps search engines show the business correctly in results.',
     (m, f) =>
       ok(m).every((p) => p.jsonLdTypes.length === 0)
         ? f(
-            'None of the pages we read describes the business in a way machines can read (structured data).',
+            'None of the pages we read describes the business in a way search engines can read (structured data). It helps them show your business correctly.',
             m.pages.slice(0, 1).map((p) => p.url),
             0,
           )
@@ -226,16 +249,8 @@ export const RULES: ReadonlyArray<Rule> = [
         .map((p) => p.url),
     (n) => `${plural(n, 'page has', 'pages have')} a description that is too short or too long.`,
   ),
-  define(
-    'no_llms_txt',
-    'low',
-    'site',
-    'An llms.txt file tells AI assistants what the site is for.',
-    (m, f) =>
-      !m.llmsTxt
-        ? f('Your site has no llms.txt file for AI assistants.', [`https://${m.host}/llms.txt`])
-        : null,
-  ),
+  // The llms.txt check was removed: no major AI service has confirmed it reads that file. Stored reports that carry
+  // the finding stay readable; it is no longer scored (healthScore skips an id with no rule) or compared.
   define('speed_slow', 'low', 'site', 'A slow mobile page loses visitors.', (m, f) =>
     m.speed.mobile !== null && m.speed.mobile < 50
       ? f(`Your home page scores ${m.speed.mobile} out of 100 for speed on a phone.`, [], m.speed.mobile)

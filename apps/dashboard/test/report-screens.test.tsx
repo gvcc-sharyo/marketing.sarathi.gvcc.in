@@ -66,6 +66,8 @@ const report = (over: Record<string, unknown> = {}) => ({
   },
   score: 62,
   scoreChange: 4,
+  comparison: null,
+  source: 'owner',
   partial: false,
   partialReasons: [],
   failure: null,
@@ -209,7 +211,7 @@ describe('the report screen', () => {
     expect(text).toContain('62')
     expect(text).toContain('The site works, but the fixes below will help people and search engines find it.')
     expect(text).toContain('Up 4 since the report before')
-    expect(text).toContain('AI answers name you in 1 of 1 questions.')
+    expect(text).toContain('You were named in 1 of 1 AI answers.')
     const fixFirst = [...dom.host.querySelectorAll('.rep-finding')]
       .slice(0, 3)
       .map((li) => li.textContent ?? '')
@@ -281,6 +283,111 @@ describe('the report screen', () => {
     await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('owner'))
     expect(dom.text()).toContain('This report is partial.')
     expect(dom.text()).toContain('The cost limit was reached after 3 of 10 questions.')
+  })
+})
+
+const comparison = (over: Record<string, unknown> = {}) => ({
+  previousReportId: NEW_ID,
+  previousAt: '2026-11-16T10:00:00.000Z',
+  scoreChange: 6,
+  fixed: [{ id: 'old_one', severity: 'high', title: 'Your home page had no title.' }],
+  newlyBroken: [{ id: 'new_one', severity: 'medium', title: 'Your site has slow pages.' }],
+  stillOpen: [{ id: 'med_one', severity: 'medium', title: 'Your site has no sitemap.' }],
+  aiNamedChange: 'about_the_same',
+  aiNamedBefore: 6,
+  aiNamedAfter: 9,
+  citedBefore: 0,
+  citedAfter: 1,
+  askedBefore: 30,
+  askedAfter: 30,
+  sameQuestions: true,
+  competitorsSeen: ['rival.in'],
+  newCompetitors: ['rival.in'],
+  ...over,
+})
+
+describe('the report screen, since last month', () => {
+  it('shows the score change, what was fixed, the new problems and the AI count with the old one', async () => {
+    dom.replies.push({ status: 200, body: report({ source: 'monthly', comparison: comparison() }) })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    const text = dom.text()
+    expect(text).toContain('Since last month')
+    expect(text).toContain('The score is up 6 points.')
+    expect(text).toContain('Fixed')
+    expect(text).toContain('Your home page had no title.')
+    expect(text).toContain('New problems')
+    expect(text).toContain('Your site has slow pages.')
+    expect(text).toContain('Named in 9 of 30 answers (was 6 of 30).')
+    expect(text).toContain('About the same as last time. AI answers vary from run to run.')
+    expect(text).not.toMatch(/trend|improved|worse/i)
+    expect(text).toContain('The questions are the same as last time')
+    expect(text).toContain('We check your website every month and show what changed.')
+    // The old one-line change is not repeated beside the score.
+    expect(text).not.toContain('since the report before')
+  })
+
+  it('says None when nothing was fixed, and warns when the questions changed', async () => {
+    dom.replies.push({
+      status: 200,
+      body: report({
+        comparison: comparison({ fixed: [], newlyBroken: [], sameQuestions: false, scoreChange: 0 }),
+      }),
+    })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    expect(dom.text()).toContain('The score has not changed.')
+    expect(dom.text()).toContain('None.')
+    expect(dom.text()).toContain('Some questions are different from last time')
+    expect(dom.text()).not.toContain('We check your website every month')
+  })
+
+  it('says a move is bigger than chance only when the server says so, and says too few when it cannot tell', async () => {
+    dom.replies.push({
+      status: 200,
+      body: report({ comparison: comparison({ aiNamedChange: 'more', aiNamedBefore: 3, aiNamedAfter: 15 }) }),
+    })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    expect(dom.text()).toContain('More answers name you than last time, by more than chance explains.')
+    dom.stop()
+    dom = new Dom()
+    dom.start()
+    dom.replies.push({
+      status: 200,
+      body: report({ comparison: comparison({ aiNamedChange: 'too_few', askedBefore: 10, askedAfter: 30 }) }),
+    })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    expect(dom.text()).toContain('Too few answers to say whether this changed.')
+  })
+
+  it('shows each question as "2 of 3" and counts answers, not questions, on a repeated report', async () => {
+    dom.replies.push({
+      status: 200,
+      body: report({
+        probes: [
+          probe('Which film is best?', { named: true, timesAsked: 3, timesNamed: 2, timesCited: 0 }),
+          probe('Who installs film in Pune?', { named: false, timesAsked: 3, timesNamed: 0, timesCited: 0 }),
+        ],
+      }),
+    })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    expect(dom.text()).toContain('You were named in 2 of 6 AI answers.')
+    expect(dom.text()).toContain('2 of 3')
+    expect(dom.text()).toContain('Each question is asked three times')
+  })
+
+  it('has no block for a first report', async () => {
+    dom.replies.push({ status: 200, body: report() })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    expect(dom.text()).not.toContain('Since last month')
+    expect(dom.text()).toContain('Up 4 since the report before')
+  })
+
+  it('names the check "since the last check" when the report before is not about a month old', async () => {
+    dom.replies.push({
+      status: 200,
+      body: report({ comparison: comparison({ previousAt: '2026-12-14T10:00:00.000Z' }) }),
+    })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    expect(dom.text()).toContain('Since the last check')
   })
 })
 

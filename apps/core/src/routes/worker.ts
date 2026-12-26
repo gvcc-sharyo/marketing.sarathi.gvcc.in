@@ -19,6 +19,8 @@ import { raiseAgentQuestion, remindAgentQuestions } from '../onboarding/agent-qu
 import { listJobDocuments, readJobDocument, readJobDocumentPart } from '../onboarding/documents.ts'
 import { planDue } from '../content/plan-due.ts'
 import { weeklyIdeasDue } from '../ideas/weekly.ts'
+import { monthlyReportsDue } from '../reports/monthly.ts'
+import type { ReportDeps } from '../reports/service.ts'
 import { tick as approvalsTick } from '../approvals/requests.ts'
 import { runNotifyTick } from '../notify/tick.ts'
 import { errorName, type NotifyDeps } from '../notify/ports.ts'
@@ -90,7 +92,22 @@ const questionBody = z.strictObject({
   suggested: text(500).nullable(),
 })
 
-export function registerWorkerRoutes(table: RouteTable, deps: JobsDeps, notify?: NotifyDeps): void {
+// The most one website report may spend when the monthly tick starts it: the same ceiling as the owner's own.
+const DEFAULT_REPORT_CEILING = 1_500_000n
+
+export function registerWorkerRoutes(
+  table: RouteTable,
+  deps: JobsDeps,
+  notify?: NotifyDeps,
+  reportCeilingUsdMicros: bigint = DEFAULT_REPORT_CEILING,
+): void {
+  const reportDeps: ReportDeps = {
+    queue: deps.queue,
+    backlogLimit: deps.backlogLimit,
+    audit: deps.audit,
+    now: deps.now,
+    ceilingUsdMicros: reportCeilingUsdMicros,
+  }
   table.add({
     method: 'post',
     path: '/worker/jobs/:jobId/attempts',
@@ -390,7 +407,9 @@ export function registerWorkerRoutes(table: RouteTable, deps: JobsDeps, notify?:
         const planned = await planDue(deps.pool, deps)
         // The trend agent's weekly ideas ride the same tick. Their failure never changes what the plan answers.
         const ideas = await weeklyIdeasDue(deps.pool, deps).catch(() => null)
-        res.json(ideas ? { ...planned, ideas } : planned)
+        // So does the monthly website check (first week of the month in India). Its failure changes nothing either.
+        const monthly = await monthlyReportsDue(deps.pool, reportDeps).catch(() => null)
+        res.json({ ...planned, ...(ideas ? { ideas } : {}), ...(monthly ? { monthly } : {}) })
       },
     ],
   })

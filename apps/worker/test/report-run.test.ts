@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  answerCounts,
   loadAgentDefinition,
   reportResultSchema,
   templateExplanation,
@@ -151,7 +152,7 @@ function harness(script: Script, over: { crawl?: CrawlResult; clock?: () => numb
 const standard: Script = (step, request) => {
   if (step === 'questions') return questionsReply()
   if (step.startsWith('probe-')) {
-    const n = Number(step.slice(6, step.indexOf('#')))
+    const n = Number(/^probe-(\d+)-/.exec(step)?.[1])
     return n < 3
       ? probeReply('AutoShield is a popular choice in Pune.', [
           'https://autoshield.example/ppf',
@@ -183,7 +184,7 @@ describe('runReport', () => {
 
   it('stops asking when the cost ceiling would be passed and says so (a partial report)', async () => {
     const h = harness(standard)
-    const result = await runReport(h.ctx, JOB({ ceilingUsdMicros: '150000' }), h.deps)
+    const result = await runReport(h.ctx, JOB({ ceilingUsdMicros: '600000' }), h.deps)
     expect(result.probes.length).toBeLessThan(10)
     expect(result.probes.length).toBeGreaterThan(0)
     expect(result.partial).toBe(true)
@@ -202,7 +203,7 @@ describe('runReport', () => {
 
   it('marks one question not measured when its search fails, and keeps the rest', async () => {
     const h = harness((step, request) => {
-      if (step === 'probe-2#0') throw new ModelStopped('refusal')
+      if (step.startsWith('probe-2-')) throw new ModelStopped('refusal')
       return standard(step, request)
     })
     const result = await runReport(h.ctx, JOB(), h.deps)
@@ -212,9 +213,37 @@ describe('runReport', () => {
     expect(result.partial).toBe(false)
   })
 
+  it('asks every question three times and counts answers: 3 questions name the business in all 3 answers (9 of 30)', async () => {
+    const h = harness(standard)
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(h.steps.filter((s) => s.startsWith('probe-'))).toHaveLength(30)
+    expect(result.probes.every((p) => p.timesAsked === 3)).toBe(true)
+    expect(result.probes.slice(0, 3).map((p) => p.timesNamed)).toEqual([3, 3, 3])
+    expect(result.probes[3]?.timesNamed).toBe(0)
+    expect(answerCounts(result.probes)).toEqual({ asked: 30, named: 9, cited: 9 })
+  })
+
+  it('keeps the answers that worked when one repeat of a question fails', async () => {
+    const h = harness((step, request) => {
+      if (step.startsWith('probe-1-2')) throw new ModelStopped('refusal')
+      return standard(step, request)
+    })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.probes[1]).toMatchObject({ notMeasured: false, timesAsked: 2, timesNamed: 2 })
+    expect(answerCounts(result.probes).asked).toBe(29)
+  })
+
+  it('does not start a question whose three answers could pass the ceiling together', async () => {
+    const h = harness(standard)
+    const result = await runReport(h.ctx, JOB({ ceilingUsdMicros: '300000' }), h.deps)
+    // One answer's worst case fits 300000, three together do not: nothing is asked, and the report says why.
+    expect(result.probes).toEqual([])
+    expect(result.partialReasons.join(' ')).toMatch(/cost limit was reached after 0 of 10/)
+  })
+
   it('marks a question not measured when the search tool answers with an error', async () => {
     const h = harness((step, request) => {
-      if (step === 'probe-0#0')
+      if (step.startsWith('probe-0-'))
         return done('x', [
           {
             type: 'web_search_tool_result',
@@ -369,6 +398,63 @@ describe('runReport', () => {
     expect(result.failure?.code).toBe('unreachable')
     expect(result.score).toBeNull()
     expect(result.findings).toEqual([])
+  })
+
+  // A site drawn by JavaScript: the HTML a crawler gets is an empty shell with no text at all.
+  const SHELL = crawlOf([
+    {
+      ...page('https://autoshield.example/', '', ''),
+      html: '<html lang="en"><head><title>AutoShield</title></head><body><div id="root"></div><script src="/app.js"></script></body></html>',
+    },
+  ])
+  it('an empty-shell site still gets questions, written from the names, place and facts, and the SEO side is unchanged', async () => {
+    const seen: ModelRequest[] = []
+    const h = harness(
+      (step, request) => {
+        if (step === 'questions') seen.push(request)
+        return standard(step, request)
+      },
+      { crawl: SHELL },
+    )
+    const job = JOB({ facts: ['Places served: Pune, Mumbai.', 'Main products: paint protection film.'] })
+    const result = await runReport(
+      h.ctx,
+      { ...job, input: { ...job.input, otherNames: ['Auto Shield Co'] } },
+      h.deps,
+    )
+    expect(result.failure).toBeNull()
+    expect(result.probes).toHaveLength(10)
+    expect(result.partial).toBe(false)
+    expect(result.partialReasons.join(' ')).not.toContain('No page could be read')
+    const sent = String(seen[0]?.messages[0]?.content)
+    expect(sent).toContain('Main products: paint protection film.')
+    expect(sent).toContain('Also known as: Auto Shield Co')
+    expect(sent).toContain('Works in: Pune')
+    expect(sent).toMatch(/<page[^>]*>[\s\S]*Business name: AutoShield/)
+    // The measurements still say the page had only a title and the score is still worked out from them.
+    expect(result.measurements?.pages[0]?.textSample).toBe('AutoShield')
+    expect(result.score).not.toBeNull()
+  })
+
+  it('an empty-shell site with only the form (names and place) also gets questions', async () => {
+    const h = harness(standard, { crawl: SHELL })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.probes).toHaveLength(10)
+    expect(result.partial).toBe(false)
+  })
+
+  it('an empty-shell site with nothing but the business name is partial and asks nothing', async () => {
+    const h = harness(standard, {
+      crawl: crawlOf([
+        { ...SHELL.pages[0]!, html: SHELL.pages[0]!.html.replace('<title>AutoShield</title>', '') },
+      ]),
+    })
+    const bare = JOB()
+    const result = await runReport(h.ctx, { ...bare, input: { ...bare.input, place: undefined } }, h.deps)
+    expect(result.probes).toEqual([])
+    expect(result.partial).toBe(true)
+    expect(result.partialReasons.join(' ')).toContain('No page could be read')
+    expect(h.steps).not.toContain('questions')
   })
 
   it('a very long AI sentence still gives a result the core accepts', async () => {

@@ -32,7 +32,7 @@ async function checkAWebsite(page: Page, host: string) {
 
 async function readReport(page: Page) {
   await expect(page.getByRole('heading', { name: 'Fix first', level: 2 })).toBeVisible({ timeout: 120_000 })
-  await expect(page.getByText('AI answers name you in 3 of 10 questions.')).toBeVisible()
+  await expect(page.getByText('You were named in 9 of 30 AI answers.')).toBeVisible()
   await expect(page.getByText('out of 100')).toBeVisible()
   // Severity is a word beside a shape, and each finding opens to what to do.
   const first = page.locator('.rep-finding').first()

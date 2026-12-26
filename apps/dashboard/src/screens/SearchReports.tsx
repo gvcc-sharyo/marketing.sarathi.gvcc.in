@@ -11,7 +11,7 @@ import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
 import { ReportForm } from './CheckWebsite'
 import { formatTime, words } from './format'
-import { NO_REPORTS, changeWords } from './report-words'
+import { CHECKED_MONTHLY, NO_REPORTS, changeWords } from './report-words'
 
 // A brand's website reports, newest first. The platform owner runs a new one; everyone who can read the brand
 // reads the list.
@@ -52,6 +52,7 @@ export function SearchReportsScreen({ brandId }: { brandId: string }) {
         </Empty>
       ) : (
         <div className="panel">
+          {customer ? <p className="muted pad">{CHECKED_MONTHLY}</p> : null}
           <ul className="list">
             {loaded.data.reports.map((r) => (
               <li key={r.id} className="wrap-row">

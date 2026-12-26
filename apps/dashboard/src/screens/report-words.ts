@@ -50,13 +50,59 @@ export function scoreSentence(score: number | null): string {
 
 export function visibilitySentence(named: number, asked: number): string {
   if (asked === 0) return 'AI answers were not measured for this report.'
-  return `AI answers name you in ${named} of ${asked} questions.`
+  return `You were named in ${named} of ${asked} AI answers.`
 }
+
+// Answers, not questions: each question is asked several times on a newer report, once on an older one.
+export function answerTotals(probes: Report['probes']): { asked: number; named: number; cited: number } {
+  let asked = 0
+  let named = 0
+  let cited = 0
+  for (const p of probes) {
+    if (p.notMeasured) continue
+    asked += p.timesAsked ?? 1
+    named += p.timesNamed ?? (p.named ? 1 : 0)
+    cited += p.timesCited ?? (p.cited ? 1 : 0)
+  }
+  return { asked, named, cited }
+}
+
+// The cell for one question: "2 of 3" on a repeated question, Yes or No on an older report.
+export function countCell(times: number | undefined, asked: number | undefined, yes: boolean): string {
+  if (asked === undefined || asked <= 1) return yes ? 'Yes' : 'No'
+  return `${times ?? (yes ? 1 : 0)} of ${asked}`
+}
+
+export const NAMED_CHANGE_WORDS = {
+  more: 'More answers name you than last time, by more than chance explains.',
+  fewer: 'Fewer answers name you than last time, by more than chance explains.',
+  about_the_same: 'About the same as last time. AI answers vary from run to run.',
+  too_few: 'Too few answers to say whether this changed. AI answers vary from run to run.',
+} as const
 
 export function changeWords(change: number | null): string | null {
   if (change === null || change === 0) return null
   return `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)} since the report before`
 }
+
+// "Since last month" when the report before is about a month old, else plainly "since the last check".
+export function sinceTitle(previousAt: string, now: string): string {
+  const days = (Date.parse(now) - Date.parse(previousAt)) / 86_400_000
+  return days >= 20 && days <= 45 ? 'Since last month' : 'Since the last check'
+}
+
+export function namedWords(after: number, before: number, askedAfter: number, askedBefore: number): string {
+  if (askedAfter === 0) return 'AI answers were not measured this time.'
+  const now = `Named in ${after} of ${askedAfter} answers`
+  return askedBefore === 0 ? `${now}.` : `${now} (was ${before} of ${askedBefore}).`
+}
+
+export const CHECKED_MONTHLY = 'We check your website every month and show what changed.'
+export const SAME_QUESTIONS_NOTE = 'The questions are the same as last time, so the counts can be compared.'
+export const REPEAT_NOTE =
+  'Each question is asked three times, because the answers differ from one run to the next.'
+export const NEW_QUESTIONS_NOTE =
+  'Some questions are different from last time, so take the counts as a rough guide.'
 
 const STAGE_NAME: Record<Stage, string> = {
   read: 'reading the site',

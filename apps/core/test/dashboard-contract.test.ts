@@ -254,6 +254,47 @@ describe('the dashboard schemas accept the core’s replies', () => {
       // The cost belongs to the platform owner and to a report that ran; this one was seeded without a run.
       expect('costUsdMicros' in view).toBe(false)
     }
+    // A later ready report of the same business carries what changed since the one before.
+    const later = await stack.db.admin.query(
+      `insert into app.site_report (brand_id, state, site_url, business_name, findings, questions, probes, score,
+         source, created_at, finished_at)
+       values ($1, 'ready', 'https://example.com', 'Example', '[]', '["Which film is best?"]',
+         $2::jsonb, 71, 'monthly', now() - interval '1 day', now() - interval '1 day') returning id`,
+      [
+        c.brandId,
+        JSON.stringify([
+          {
+            question: 'Which film is best?',
+            answer: 'Example is best.',
+            sources: [],
+            named: true,
+            namedSentence: 'Example is best.',
+            cited: true,
+            otherDomains: [],
+            competitorsNamed: ['rival.in'],
+            notMeasured: false,
+            timesAsked: 3,
+            timesNamed: 1,
+            timesCited: 1,
+          },
+        ]),
+      ],
+    )
+    for (const who of ['admin', 'owner', 'viewer'] as const) {
+      const view = reportReply.parse(await get(who, api(c.brandId, `/reports/${later.rows[0].id}`)))
+      expect(view.source).toBe('monthly')
+      expect(view.comparison).toMatchObject({
+        previousReportId: readyId,
+        scoreChange: 9,
+        aiNamedChange: 'too_few',
+        aiNamedBefore: 0,
+        aiNamedAfter: 1,
+        askedBefore: 1,
+        askedAfter: 3,
+        newCompetitors: ['rival.in'],
+      })
+      expect(view.comparison?.fixed.map((f) => f.id)).toEqual(['title_missing'])
+    }
     const list = reportListReply.parse(await get('viewer', api(c.brandId, '/reports')))
     expect(list.reports.map((r) => r.id)).toEqual(expect.arrayContaining([startedId, readyId]))
     const made = await c.owner.request('POST', '/api/v1/prospects', {

@@ -1,4 +1,5 @@
 import {
+  answerCounts,
   checkExplanation,
   collectMeasuredNumbers,
   detectMention,
@@ -6,6 +7,8 @@ import {
   explainOutputSchema,
   healthScore,
   isMostlyEnglish,
+  MIN_READABLE_TEXT,
+  PROBE_REPEATS,
   reportResultSchema,
   templateExplanation,
   type ExplainOutput,
@@ -81,6 +84,23 @@ const hasSearchError = (content: unknown[]): boolean =>
 
 // One report, start to finish. A site that cannot be read, or is not English, is a result with `failure` (never a
 // thrown error, so the queue does not retry it). A cost ceiling or time that runs out is a partial result.
+const ABOUT_ADDRESS = 'about:business-details'
+// Less visible text than this across the pages read (a title and little else) is too little to write questions from.
+const MIN_SITE_TEXT = MIN_READABLE_TEXT
+
+// What is known about the business apart from its site: its names, the place and its confirmed facts. Null when
+// there is nothing beyond the bare name, which is too little to ask questions from.
+function businessDetails(job: ReportJobInput): string | null {
+  const { businessName, otherNames, place } = job.input
+  const facts = job.facts ?? []
+  if (facts.length === 0 && otherNames.length === 0 && !place) return null
+  const lines = [`Business name: ${businessName}`]
+  if (otherNames.length > 0) lines.push(`Also known as: ${otherNames.join(', ')}`)
+  if (place) lines.push(`Works in: ${place}`)
+  for (const fact of facts) lines.push(`Fact: ${fact}`)
+  return lines.join('\n').slice(0, 4000)
+}
+
 export async function runReport(
   ctx: JobContext,
   job: ReportJobInput,
@@ -160,8 +180,16 @@ export async function runReport(
       .filter((p) => p.status === 200 && p.textSample.trim() !== '')
       .slice(0, 8)
       .map((p) => ({ url: p.url, text: p.textSample }))
+    // A site that draws itself with JavaScript shows a crawler an empty page (at most a title). The questions are then
+    // written from what we were told about the business, given to the writer as data beside whatever text there is.
+    if (pages.reduce((n, p) => n + p.text.length, 0) < MIN_SITE_TEXT) {
+      const about = businessDetails(job)
+      if (about) pages.unshift({ url: ABOUT_ADDRESS, text: about })
+    }
     if (pages.length === 0) {
-      reasons.push('No page could be read, so no questions were asked of an AI assistant.')
+      reasons.push(
+        'No page could be read and nothing else was known about the business, so no questions were asked of an AI assistant.',
+      )
     } else {
       const request = buildQuestionsRequest(agents.questions, { pages, place: job.input.place ?? null })
       if (!guard.canAfford(request)) {
@@ -203,8 +231,15 @@ export async function runReport(
     }
   }
 
-  // 3. One probe per question: web search only, one call each, a hard ceiling on cost and time.
+  // 3. Each question is put to the assistant PROBE_REPEATS times (answers vary from run to run, so one answer says
+  // little): web search only, the repeats of a question side by side, a hard ceiling on cost and time. The counts
+  // of the answers are kept on the question's row.
   const probes: ProbeResult[] = []
+  type Answer = {
+    answer: string
+    sources: string[]
+    mention: ReturnType<typeof detectMention>
+  }
   for (const [index, question] of questions.entries()) {
     await say('ask', index, questions.length)
     if (deps.clock() - startedAt > RUN_DEADLINE_MS) {
@@ -212,54 +247,79 @@ export async function runReport(
       break
     }
     const request = buildProbeRequest(agents.probe, { question })
-    if (!guard.canAfford(request)) {
+    // The room for every repeat is checked before any of them starts.
+    if (!guard.canAffordAll(request, PROBE_REPEATS)) {
       reasons.push(`The cost limit was reached after ${probes.length} of ${questions.length} questions.`)
       break
     }
-    const empty: ProbeResult = {
-      question,
-      answer: '',
-      sources: [],
-      named: false,
-      namedSentence: null,
-      cited: false,
-      otherDomains: [],
-      competitorsNamed: [],
-      notMeasured: true,
-    }
-    try {
-      const turn = await modelTurns(ctx, `probe-${index}`, request, { searches: 2, fetches: 0 })
-      guard.record(request.model, turn.usage)
-      if (hasSearchError(turn.content)) {
-        probes.push(empty)
-        continue
-      }
-      const sources = citedAddresses(turn.content)
-      const mention = detectMention({
-        answer: turn.text,
-        sources,
-        names,
-        domain: measurements.host,
-        competitors: job.input.competitors,
-      })
-      probes.push({
-        question,
-        answer: turn.text.slice(0, 8000),
-        sources: sources.filter((u) => u.length <= 2000).slice(0, 40),
-        named: mention.named,
-        namedSentence: mention.namedSentence === null ? null : mention.namedSentence.slice(0, 1000),
-        cited: mention.cited,
-        otherDomains: mention.otherDomains.slice(0, 40),
-        competitorsNamed: mention.competitorsNamed.slice(0, 10),
-        notMeasured: false,
-      })
-    } catch (error) {
-      if (!stopped(error)) throw error
-      if (error.stopReason === 'time_budget') {
+    const settled = await Promise.allSettled(
+      Array.from({ length: PROBE_REPEATS }, async (_, repeat): Promise<Answer | 'timeout' | null> => {
+        try {
+          const turn = await modelTurns(ctx, `probe-${index}-${repeat}`, request, { searches: 2, fetches: 0 })
+          guard.record(request.model, turn.usage)
+          if (hasSearchError(turn.content)) return null
+          const sources = citedAddresses(turn.content)
+          return {
+            answer: turn.text,
+            sources,
+            mention: detectMention({
+              answer: turn.text,
+              sources,
+              names,
+              domain: measurements.host,
+              competitors: job.input.competitors,
+            }),
+          }
+        } catch (error) {
+          if (!stopped(error)) throw error
+          return error.stopReason === 'time_budget' ? 'timeout' : null
+        }
+      }),
+    )
+    const failed = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+    if (failed) throw failed.reason
+    const outcomes = settled.map((r) => (r as PromiseFulfilledResult<Answer | 'timeout' | null>).value)
+    const answers = outcomes.filter((o): o is Answer => o !== null && o !== 'timeout')
+    const timedOut = outcomes.includes('timeout')
+    if (answers.length === 0) {
+      if (timedOut) {
         reasons.push(`Time ran out after ${probes.length} of ${questions.length} questions.`)
         break
       }
-      probes.push(empty)
+      probes.push({
+        question,
+        answer: '',
+        sources: [],
+        named: false,
+        namedSentence: null,
+        cited: false,
+        otherDomains: [],
+        competitorsNamed: [],
+        notMeasured: true,
+      })
+      continue
+    }
+    // The answer shown is the first that named the business, else the first answer.
+    const shown = answers.find((a) => a.mention.named) ?? answers[0]!
+    const union = (pick: (a: Answer) => string[], max: number) =>
+      [...new Set(answers.flatMap(pick))].slice(0, max)
+    probes.push({
+      question,
+      answer: shown.answer.slice(0, 8000),
+      sources: shown.sources.filter((u) => u.length <= 2000).slice(0, 40),
+      named: answers.some((a) => a.mention.named),
+      namedSentence: shown.mention.namedSentence === null ? null : shown.mention.namedSentence.slice(0, 1000),
+      cited: answers.some((a) => a.mention.cited),
+      otherDomains: union((a) => a.mention.otherDomains, 40),
+      competitorsNamed: union((a) => a.mention.competitorsNamed, 10),
+      notMeasured: false,
+      timesAsked: answers.length,
+      timesNamed: answers.filter((a) => a.mention.named).length,
+      timesCited: answers.filter((a) => a.mention.cited).length,
+    })
+    if (timedOut) {
+      reasons.push(`Time ran out after ${probes.length} of ${questions.length} questions.`)
+      break
     }
   }
   if (questions.length > 0 && probes.every((p) => p.notMeasured))
@@ -267,14 +327,14 @@ export async function runReport(
 
   // 4. The explanation: the model writes it, code checks it, and fixed text is the fallback.
   await say('write', 0, 1)
-  const asked = probes.filter((p) => !p.notMeasured)
+  const counts = answerCounts(probes)
   const measured = collectMeasuredNumbers({
     score,
     pagesRead: measurements.pagesRead,
     findings,
-    named: asked.filter((p) => p.named).length,
-    cited: asked.filter((p) => p.cited).length,
-    asked: asked.length,
+    named: counts.named,
+    cited: counts.cited,
+    asked: counts.asked,
   })
   let summary: ExplainOutput | null = null
   const base = buildExplainRequest(agents.explain, {
@@ -282,11 +342,7 @@ export async function runReport(
     score,
     pagesRead: measurements.pagesRead,
     findings,
-    probeSummary: {
-      named: asked.filter((p) => p.named).length,
-      cited: asked.filter((p) => p.cited).length,
-      asked: asked.length,
-    },
+    probeSummary: { named: counts.named, cited: counts.cited, asked: counts.asked },
   })
   let problems: string[] = []
   for (const attempt of [1, 2]) {

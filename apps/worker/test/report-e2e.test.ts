@@ -216,20 +216,27 @@ describe('website report end to end', () => {
     expect(view.findings.length).toBeGreaterThan(0)
     expect(view.questions).toHaveLength(10)
     expect(view.probes).toHaveLength(10)
-    expect(view.probes.filter((p: { named: boolean }) => p.named)).toHaveLength(3)
+    // Every third answer names the business and each question is asked three times side by side, so every question
+    // has exactly one naming answer: 10 of 30.
+    expect(view.probes.filter((p: { named: boolean }) => p.named)).toHaveLength(10)
+    expect(
+      view.probes.every(
+        (p: { timesAsked: number; timesNamed: number }) => p.timesAsked === 3 && p.timesNamed === 1,
+      ),
+    ).toBe(true)
     expect(view.summary.summary).toContain('We read the site')
     expect(crawls).toBe(1)
-    expect(probes).toBe(10)
+    expect(probes).toBe(30)
 
-    // One ledger row per paid call: the question writer, ten probes, the explainer. The cost shown is their sum.
+    // One ledger row per paid call: the question writer, thirty probes (ten questions, three times each), the explainer. The cost shown is their sum.
     const ledger = await q(
       `select m.step, l.usd_micros::text as usd
          from app.model_call m join app.cost_ledger l on l.model_call_id = m.id
         where m.run_id = (select run_id from app.site_report where id = $1) order by m.step`,
       [reportId],
     )
-    expect(ledger).toHaveLength(12)
-    expect(new Set(ledger.map((r) => r.step)).size).toBe(12)
+    expect(ledger).toHaveLength(32)
+    expect(new Set(ledger.map((r) => r.step)).size).toBe(32)
     const sum = ledger.reduce((total, r) => total + BigInt(r.usd as string), 0n)
     expect(view.costUsdMicros).toBe(sum.toString())
     expect(sum).toBeGreaterThan(0n)
@@ -258,9 +265,9 @@ describe('website report end to end', () => {
     expect(second.probes).toHaveLength(2)
     expect(second.rerunOf).toBe(reportId)
     expect(crawls).toBe(1)
-    expect(probes).toBe(12)
+    expect(probes).toBe(36)
     expect(questionCalls).toBe(1)
-    expect(probeQuestions.slice(10).join(' ')).toContain('Who fits paint protection film in Pune?')
+    expect(probeQuestions.slice(30).join(' ')).toContain('Who fits paint protection film in Pune?')
     expect((await q('select ok from audit.verify_chain($1)', [brand]))[0].ok).toBe(true)
   }, 240_000)
 })

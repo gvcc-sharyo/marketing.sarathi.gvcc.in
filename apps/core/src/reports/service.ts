@@ -1,8 +1,10 @@
 import { withBrand, type Pool, type PoolClient } from '@mkt/db'
 import {
+  compareReports,
   progressSchema,
   REPORT_RESULT,
   reportJobInputSchema,
+  type ReportComparison,
   type ReportInput,
   type ReportView,
 } from '@mkt/shared'
@@ -48,13 +50,14 @@ type Row = {
   partial: boolean
   partial_reasons: string[]
   failure: ReportView['failure']
+  source: 'owner' | 'monthly'
   created_at: Date
   finished_at: Date | null
 }
 
 const COLUMNS = `id, state, site_url, business_name, other_names, place, competitors, rerun_of, run_id, progress,
-  measurements, findings, questions, probes, summary, score, partial, partial_reasons, failure, created_at,
-  finished_at`
+  measurements, findings, questions, probes, summary, score, partial, partial_reasons, failure, source,
+  created_at, finished_at`
 
 // The change since the report before it: the previous ready report of the same brand that has a score.
 async function previousScore(client: PoolClient, brandId: string, row: Row): Promise<number | null> {
@@ -65,6 +68,44 @@ async function previousScore(client: PoolClient, brandId: string, row: Row): Pro
     [brandId, row.created_at, row.id],
   )
   return found.rows[0]?.score ?? null
+}
+
+// What changed since the ready report before this one (any report with a score or not), worked out by code.
+async function comparisonFor(
+  client: PoolClient,
+  brandId: string,
+  row: Row,
+): Promise<ReportComparison | null> {
+  const found = await client.query<{
+    id: string
+    created_at: Date
+    score: number | null
+    findings: ReportView['findings'] | null
+    probes: ReportView['probes'] | null
+  }>(
+    `select id, created_at, score, findings, probes from app.site_report
+      where brand_id = $1 and state = 'ready' and (created_at, id) < ($2, $3)
+      order by created_at desc, id desc limit 1`,
+    [brandId, row.created_at, row.id],
+  )
+  const before = found.rows[0]
+  if (!before) return null
+  return compareReports(
+    {
+      id: before.id,
+      createdAt: before.created_at.toISOString(),
+      score: before.score,
+      findings: before.findings ?? [],
+      probes: before.probes ?? [],
+    },
+    {
+      id: row.id,
+      createdAt: row.created_at.toISOString(),
+      score: row.score,
+      findings: row.findings ?? [],
+      probes: row.probes ?? [],
+    },
+  )
 }
 
 async function viewOf(
@@ -94,6 +135,8 @@ async function viewOf(
     summary: row.summary,
     score: row.score,
     scoreChange: before !== null && row.score !== null ? row.score - before : null,
+    comparison: row.state === 'ready' ? await comparisonFor(client, brandId, row) : null,
+    source: row.source,
     partial: row.partial,
     partialReasons: row.partial_reasons,
     failure: row.failure,
@@ -205,6 +248,10 @@ async function pricesFor(
 interface StartOptions {
   rerunOf?: string
   questions?: string[]
+  // Confirmed facts about the business, used for the questions when the site has no readable text.
+  facts?: string[]
+  // Who asked: the platform owner (default) or the monthly tick, which has no person to name.
+  source?: 'owner' | 'monthly'
 }
 
 // Starts a report on a brand (a customer or a prospect). One report runs at a time per brand.
@@ -212,7 +259,7 @@ export async function startReport(
   pool: Pool,
   deps: ReportDeps,
   brandId: string,
-  actor: Actor,
+  actor: Actor | null,
   body: ReportInput,
   options: StartOptions = {},
 ): Promise<{ reportId: string }> {
@@ -278,13 +325,14 @@ export async function startReport(
     const runId = await createRun(client, brandId, {
       agent: PINNED_AGENT,
       definitionVersionId: pinned.id,
-      startedByKind: 'user',
-      startedById: actor.userId,
+      startedByKind: actor ? 'user' : 'system',
+      startedById: actor ? actor.userId : null,
     })
     const inserted = await client.query<{ id: string }>(
       `insert into app.site_report
-         (brand_id, state, site_url, business_name, other_names, place, competitors, rerun_of, run_id, created_by)
-       values ($1, 'queued', $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+         (brand_id, state, site_url, business_name, other_names, place, competitors, rerun_of, run_id, created_by,
+          source)
+       values ($1, 'queued', $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
       [
         brandId,
         body.siteUrl,
@@ -294,7 +342,8 @@ export async function startReport(
         body.competitors,
         options.rerunOf ?? null,
         runId,
-        actor.userId,
+        actor ? actor.userId : null,
+        options.source ?? 'owner',
       ],
     )
     const reportId = inserted.rows[0]!.id
@@ -305,6 +354,7 @@ export async function startReport(
       input: { ...body, place: body.place || undefined },
       reuse,
       questions: options.questions ?? null,
+      ...(options.facts && options.facts.length > 0 ? { facts: options.facts } : {}),
       ceilingUsdMicros: deps.ceilingUsdMicros.toString(),
       prices: await pricesFor(client, models, pinned.model, today),
     })
@@ -318,11 +368,16 @@ export async function startReport(
     await deps.audit.record(
       {
         action: options.rerunOf ? 'report.rerun_started' : 'report.started',
-        actor: actor.userId,
+        actor: actor ? actor.userId : null,
         brandId,
         subject: reportId,
         outcome: 'success',
-        detail: { reportId, rerunOf: options.rerunOf ?? null, questions: options.questions?.length ?? null },
+        detail: {
+          reportId,
+          rerunOf: options.rerunOf ?? null,
+          questions: options.questions?.length ?? null,
+          source: options.source ?? 'owner',
+        },
       },
       client,
     )

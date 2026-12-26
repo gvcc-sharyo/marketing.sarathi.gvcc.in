@@ -45,7 +45,7 @@ const schema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   // The most one website report may spend, in US dollars (the worker stops asking when the next call could pass it).
-  REPORT_COST_CEILING_USD: z.coerce.number().min(0.05).max(20).default(1),
+  REPORT_COST_CEILING_USD: z.coerce.number().min(0.05).max(20).default(1.5),
   PUBLIC_ORIGIN: z.url(),
   // No missing-heartbeat alert until the daily n8n workflow is live.
   N8N_HEARTBEAT_EXPECTED: z
