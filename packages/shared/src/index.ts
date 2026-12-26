@@ -190,6 +190,7 @@ export {
   REPORT_QUESTION_MAX,
   REPORT_QUESTIONS_MAX,
   REPORT_RESULT,
+  competitorDomain,
   reportFailureSchema,
   reportInputSchema,
   reportJobInputSchema,

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ApiError, api } from '../api/client'
 import { prospectCreatedReply, reportStartedReply } from '../api/schemas'
 import { useShell } from '../frame/shell-context'
+import { competitorDomain } from './competitor-domain'
 import { failureWords } from './onboarding-words'
 import { ADDRESS_ERROR } from './report-words'
 
@@ -18,7 +19,7 @@ export const EMPTY_FIELDS: Fields = { site: '', name: '', others: '', place: '',
 
 const ADDRESS = /^https?:\/\/[^\s/]+/i
 
-// What is sent to the core: blanks left out, names split at commas, competitors as typed in lower case.
+// What is sent to the core: blanks left out, names split at commas, competitors cut down to a bare domain.
 function bodyOf(f: Fields) {
   const body: {
     siteUrl: string
@@ -33,7 +34,7 @@ function bodyOf(f: Fields) {
       .split(',')
       .map((n) => n.trim())
       .filter((n) => n !== ''),
-    competitors: f.comps.map((c) => c.trim().toLowerCase()).filter((c) => c !== ''),
+    competitors: f.comps.map(competitorDomain).filter((c) => c !== ''),
   }
   if (f.place.trim() !== '') body.place = f.place.trim()
   return body
