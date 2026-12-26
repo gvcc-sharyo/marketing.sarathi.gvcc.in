@@ -42,6 +42,10 @@ test('a customer who finishes the questionnaire can ask for ideas straight away'
   await page.getByLabel('Which places do you serve?').fill('Pune')
   await page.getByRole('button', { name: 'Start my agents' }).click()
   await page.waitForURL(`**/b/${id}/order/starting`)
+  // The questionnaire is finished, so nothing says a service is waiting for it, and the next step is offered.
+  await expect(page.getByText('Your questionnaire is done.')).toBeVisible()
+  await expect(page.getByText('Waiting for your questionnaire')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Ask for ideas or a picture post' })).toBeVisible()
 
   await page.goto(`/b/${id}/ideas`)
   await page.getByRole('button', { name: 'Ideas', exact: true }).click()

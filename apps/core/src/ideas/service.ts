@@ -123,11 +123,35 @@ export async function listIdeas(
   })
 }
 
+// Where the post a picture was made into stands now (its current version's state), so the idea can say so.
+async function withPostState(
+  client: PoolClient,
+  brandId: string,
+  estimate: EstimateRow | null,
+): Promise<(EstimateRow & { postState: string | null }) | null> {
+  if (estimate === null) return null
+  if (estimate.contentItemId === null) return { ...estimate, postState: null }
+  const found = await client.query<{ state: string }>(
+    `select s.state::text as state
+       from app.content_item i join app.content_version_state s
+         on s.brand_id = i.brand_id and s.content_version_id = i.current_version_id
+      where i.brand_id = $1 and i.id = $2`,
+    [brandId, estimate.contentItemId],
+  )
+  return { ...estimate, postState: found.rows[0]?.state ?? null }
+}
+
 export async function readIdea(
   pool: Pool,
   brandId: string,
   ideaId: string,
-): Promise<IdeaRow & { result: TrendResult | null; make: MakeOption[]; estimate: EstimateRow | null }> {
+): Promise<
+  IdeaRow & {
+    result: TrendResult | null
+    make: MakeOption[]
+    estimate: (EstimateRow & { postState: string | null }) | null
+  }
+> {
   return withBrand(pool, brandId, async (client) => {
     const found = await client.query<Row>(
       `select ${COLUMNS}, result from app.idea where brand_id = $1 and id = $2`,
@@ -147,7 +171,7 @@ export async function readIdea(
       ...rowOf(row),
       result,
       make: makeOptionsOf(result),
-      estimate: await latestForIdea(client, brandId, ideaId),
+      estimate: await withPostState(client, brandId, await latestForIdea(client, brandId, ideaId)),
     }
   })
 }

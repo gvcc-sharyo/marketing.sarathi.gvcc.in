@@ -252,3 +252,22 @@ export {
   type TrendReply,
   type TrendResult,
 } from './trend.ts'
+export {
+  DESIGN_ICONS,
+  DESIGN_TEMPLATES,
+  designPicture,
+  designTemplateOf,
+  ensureContrast,
+  fitWords,
+  iconFor,
+  mix,
+  paletteOf,
+  readableOn,
+  renderDesignedSvg,
+  supportingLine,
+  type DesignIcon,
+  type DesignInput,
+  type DesignPalette,
+  type DesignTemplate,
+  type Designed,
+} from './post-design.ts'

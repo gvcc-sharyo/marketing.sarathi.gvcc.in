@@ -390,6 +390,35 @@ describe('the receipt and what comes after', () => {
     expect(dom.text()).toContain('Its agents are working now.')
   })
 
+  it('says honestly that a finished questionnaire is no longer being waited for, and offers ideas', async () => {
+    dom.replies.push({
+      status: 200,
+      body: {
+        questionnaireFinished: true,
+        items: [
+          {
+            key: 'seo',
+            name: 'SEO',
+            plain: 'p',
+            state: 'setting_up',
+            paused: false,
+            periodStart: null,
+            periodEnd: null,
+            monthlyFeeInrMicros: null,
+          },
+        ],
+      },
+    })
+    await dom.mount(<Starting brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).not.toContain('Waiting for your questionnaire')
+    expect(dom.text()).toContain('Set up by our team.')
+    expect(dom.text()).toContain(
+      'Your questionnaire is done. Your answers are saved as your confirmed facts. Ask for ideas and pictures any time on Ideas and scripts.',
+    )
+    const ask = dom.host.querySelector(`a[href="/b/${brandId}/ideas"]`)
+    expect(ask?.textContent).toBe('Ask for ideas or a picture post')
+  })
+
   it('names the platforms bought on the connect step, and says nothing is lost on leaving', async () => {
     window.history.pushState({}, '', '/b/x/order/welcome?order=o1')
     dom.replies.push({

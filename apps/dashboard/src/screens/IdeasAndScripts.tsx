@@ -24,6 +24,8 @@ import {
   MAKE_SUB,
   MAKE_TITLE,
   estimateLine,
+  MADE_ALREADY,
+  makeAnotherButton,
   makeProblem,
   priceWord,
   EXAMPLES,
@@ -342,6 +344,8 @@ function HowToMake({
   const [busy, setBusy] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const waiting = item.estimate?.state === 'waiting'
+  // A picture already made for this idea with this tool: asking again is a new, separate purchase, said so.
+  const alreadyMade = (method: string) => item.estimate?.state === 'made' && item.estimate.method === method
   const make = async (method: 'ai_video' | 'canva') => {
     setBusy(method)
     setProblem(null)
@@ -373,6 +377,7 @@ function HowToMake({
             item.estimate.state,
             Number(BigInt(item.estimate.amountInrMicros) / 1_000_000n),
             item.estimate.makeError,
+            item.estimate.postState,
           )}{' '}
           {item.estimate.state === 'waiting' ? (
             <Link href={`/b/${brandId}/inbox`}>Open Approvals</Link>
@@ -392,7 +397,24 @@ function HowToMake({
                 <div className="small sub">{option.text}</div>
               </div>
               <div className="small sub">{priceWord(option.priceInr)}</div>
-              {option.method !== 'film' && canAsk ? (
+              {option.method !== 'film' && alreadyMade(option.method) ? (
+                <>
+                  <span className="small sub">{MADE_ALREADY}</span>
+                  {item.estimate?.contentItemId ? (
+                    <Link href={`/b/${brandId}/inbox/${item.estimate.contentItemId}`}>Open the post</Link>
+                  ) : null}
+                  {canAsk ? (
+                    <button
+                      className="btn sm"
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={() => void make(option.method as 'ai_video' | 'canva')}
+                    >
+                      {busy === option.method ? 'Sending…' : makeAnotherButton(option.priceInr)}
+                    </button>
+                  ) : null}
+                </>
+              ) : option.method !== 'film' && canAsk ? (
                 <button
                   className="btn"
                   type="button"

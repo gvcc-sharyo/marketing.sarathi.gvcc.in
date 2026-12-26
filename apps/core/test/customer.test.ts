@@ -18,7 +18,7 @@ describe('services of a business', () => {
     for (const who of [c.admin, c.approver, c.viewer]) {
       const res = await who.request('GET', api(c.brandId, '/services'))
       expect(res.status).toBe(200)
-      expect(res.json).toEqual({ items: [] })
+      expect(res.json).toEqual({ items: [], questionnaireFinished: false })
     }
   })
 

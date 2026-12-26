@@ -53,4 +53,10 @@ test('a picture post is priced, approved and made, and waits for a yes with its 
 
   await page.goto(`/b/${id}/ideas?idea=${ideaId}`)
   await expect(page.getByText('Made for ₹10. The post is waiting for your yes in Approvals.')).toBeVisible()
+  // Made already: no fresh purchase is offered for the picture, only a clearly priced second one.
+  await expect(page.getByText('Made already.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open the post' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Make it: see the price' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Make another picture (₹10)' }).click()
+  await expect(page.getByText('The price, ₹10, is waiting for a yes in Approvals.')).toBeVisible()
 })

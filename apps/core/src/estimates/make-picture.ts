@@ -167,6 +167,8 @@ async function make(
     colours: colours.colours,
     channel,
     photo,
+    // A post with no photo gets the designed poster, with the fixed call to action drawn on it.
+    design: { cta: MADE_POST_CTA, caption: result.caption },
   })
   const ref = assetRefOf(svg)
   const pictureSha256 = await storePicture(client, brandId, svg)

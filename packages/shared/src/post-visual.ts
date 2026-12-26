@@ -33,6 +33,12 @@ const runWidth = (runs: MetricRuns, code: number): number | undefined => {
   return undefined
 }
 
+// Whether the drawing fonts have a glyph for this character.
+export const hasGlyph = (ch: string): boolean => {
+  const code = ch.codePointAt(0) ?? 0
+  return runWidth(REGULAR_RUNS, code) !== undefined || runWidth(BOLD_RUNS, code) !== undefined
+}
+
 // How wide `text` is at `size`, in the same units as `size`.
 export function textWidth(text: string, size: number, bold: boolean): number {
   const runs = bold ? BOLD_RUNS : REGULAR_RUNS
@@ -42,7 +48,7 @@ export function textWidth(text: string, size: number, bold: boolean): number {
 }
 const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/
 
-const escapeXml = (text: string): string =>
+export const escapeXml = (text: string): string =>
   text.replace(
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c] ?? c,
@@ -50,10 +56,11 @@ const escapeXml = (text: string): string =>
 
 // Control characters XML 1.0 cannot carry are dropped.
 // eslint-disable-next-line no-control-regex
-const stripUnsafe = (text: string): string => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '')
+const UNSAFE = new RegExp('[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\uFFFE\\uFFFF]', 'g')
+export const stripUnsafe = (text: string): string => text.replace(UNSAFE, '')
 
 // Words on lines at most `max` wide (at `size`, bold or not); a word wider than a line is cut.
-function wrap(text: string, max: number, size: number, bold: boolean): string[] {
+export function wrap(text: string, max: number, size: number, bold: boolean): string[] {
   const wide = (t: string) => textWidth(t, size, bold)
   const lines: string[] = []
   let line = ''
@@ -81,7 +88,7 @@ function wrap(text: string, max: number, size: number, bold: boolean): string[] 
 }
 
 // One line cut to at most `max` wide, with an ellipsis when it was cut.
-function clipLine(text: string, max: number, size: number, bold: boolean): string {
+export function clipLine(text: string, max: number, size: number, bold: boolean): string {
   if (textWidth(text, size, bold) <= max) return text
   let out = ''
   for (const ch of text) {
@@ -98,7 +105,7 @@ const channel = (hex: string, at: number): number => {
   const v = parseInt(hex.slice(at, at + 2), 16) / 255
   return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
 }
-const luminance = (hex: string): number =>
+export const luminance = (hex: string): number =>
   0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5)
 
 // The WCAG contrast ratio of two #rrggbb colours: 1 (the same) to 21 (black on white).

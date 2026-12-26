@@ -1216,6 +1216,8 @@ export const servicesReply = z.strictObject({
       monthlyFeeInrMicros: z.string().nullable(),
     }),
   ),
+  // The questionnaire was finished: no service is waiting on the customer any more.
+  questionnaireFinished: z.boolean().default(false),
 })
 
 export const spendingReply = z.strictObject({
@@ -1502,7 +1504,8 @@ export const estimateRow = z.strictObject({
 export const ideaReply = ideaItem.extend({
   result: ideaResult.nullable(),
   make: z.array(makeOption),
-  estimate: estimateRow.nullable(),
+  // postState: where the post it made stands now (a version state), null when not made or unknown.
+  estimate: estimateRow.extend({ postState: z.string().nullable().default(null) }).nullable(),
 })
 export const estimatesReply = z.strictObject({
   credit: z.strictObject({ limitInr: z.number().int(), leftInrMicros: z.string() }).nullable(),
