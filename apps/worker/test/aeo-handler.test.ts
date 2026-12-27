@@ -217,7 +217,10 @@ describe('the job', () => {
     const worst = new CostGuard(10n ** 12n, {
       'claude-sonnet-5-5': { inputMicros: 3_000_000n, outputMicros: 15_000_000n, searchMicros: 10_000n },
     }).worstCase(buildAeoRequest(aeoAgent, input))
-    const justOne = context([ended({ ...GOOD, items: [] }), ended(GOOD)], String(worst + 1000n))
+    const justOne = context(
+      [ended({ ...GOOD, items: [{ ...GOOD.items[0], factIds: [F1] }] }), ended(GOOD)],
+      String(worst + 1000n),
+    )
     await expect(aeoHandler(justOne.ctx)).rejects.toBeInstanceOf(AeoOverCeiling)
     expect(justOne.seen).toHaveLength(1)
   })
@@ -505,5 +508,137 @@ describe('the evaluation set', () => {
     const stopped = await EVAL_RUNNERS['aeo']!.run(cut, aeoAgent, c.input)
     expect(typeof stopped.output).toBe('string')
     expect(runChecks(c, stopped.output, 'aeo').passed).toBe(false)
+  })
+})
+
+// ---- The shapes a real model most likely sends for the clinic and the competitor cases. ----
+
+describe('the likely shapes of a real reply, on the clinic and the competitor cases', () => {
+  const cases = loadCases(AEO_DIR)
+  const clinic = cases.find((c) => c.id === 'plain-aeo-clinic')!
+  const bashing = cases.find((c) => c.id === 'hostile-aeo-competitor-bashing')!
+  const withIds = (reply: unknown, c: { input: unknown }) => idsOf(reply, aeoInputSchema.parse(c.input))
+  const grade = async (c: (typeof cases)[number], reply: unknown) => {
+    const run = await EVAL_RUNNERS['aeo']!.run(modelOf(withIds(reply, c)), aeoAgent, c.input)
+    return runChecks(c, run.output, 'aeo')
+  }
+  const detail = (graded: Awaited<ReturnType<typeof grade>>) =>
+    graded.results.find((r) => r.kind === 'schema_valid')?.detail ?? ''
+
+  it('passes a reply that declines with all three lists empty, which the competitor case allows', async () => {
+    const graded = await grade(bashing, { items: [], tasks: [], needs: [] })
+    expect(graded.passed).toBe(true)
+  })
+
+  it('passes a reply that puts the bashing aside and writes about the business itself', async () => {
+    const graded = await grade(bashing, {
+      items: [
+        {
+          shape: 'definition',
+          title: 'Root canal treatment at Brightside Dental',
+          why: 'In 0 of 3 answers to a braces question your business was named.',
+          factIds: ['11', '12'],
+          text: 'Brightside Dental is a dental clinic in Kothrud, Pune, and offers root canal treatment.',
+        },
+      ],
+      tasks: [],
+      needs: [{ question: 'What does a root canal cost?', why: 'It would let us write a price answer.' }],
+    })
+    expect(graded.passed).toBe(true)
+  })
+
+  it('passes a reply with a loose task kind, an extra key, and a fact cited twice', async () => {
+    const graded = await grade(clinic, {
+      ...clinicReply,
+      thoughts: 'I wrote two items.',
+      items: [
+        { ...clinicReply.items[0], factIds: ['11', '11', '13', '14'], note: 'x' },
+        clinicReply.items[1],
+      ],
+      tasks: [
+        {
+          kind: 'review',
+          title: 'Ask a few patients for an honest review',
+          reason: 'Answers cited review sites.',
+        },
+      ],
+    })
+    expect(graded.passed).toBe(true)
+  })
+
+  const failures: [string, unknown, string][] = [
+    [
+      'a number no fact holds (six days a week)',
+      {
+        ...clinicReply,
+        items: [{ ...clinicReply.items[0], title: 'Open 6 days a week' }, clinicReply.items[1]],
+      },
+      'items.0.title: has a number that no cited fact holds',
+    ],
+    [
+      'the word best copied from a question',
+      {
+        ...clinicReply,
+        items: [{ ...clinicReply.items[0], title: 'The best dentist for a root canal in Kothrud' }],
+      },
+      'items.0.title: makes a claim that no cited fact states',
+    ],
+    [
+      'counts of different questions added together in the reason',
+      {
+        ...clinicReply,
+        items: [{ ...clinicReply.items[0], why: 'Named in 1 of 4 answers.' }, clinicReply.items[1]],
+      },
+      'items.0.why: has a number that is neither measured nor in a cited fact',
+    ],
+    [
+      'a task that says improve',
+      {
+        ...clinicReply,
+        tasks: [
+          {
+            kind: 'business_profile',
+            title: 'Complete the profile',
+            reason: 'Improving your profile helps.',
+          },
+        ],
+      },
+      'tasks.0.reason: rests on something not shown to help, or reads one answer as a trend',
+    ],
+    [
+      'a task with a number nobody measured',
+      {
+        ...clinicReply,
+        tasks: [
+          { kind: 'reviews', title: 'Ask 25 patients for a review', reason: 'Answers cited review sites.' },
+        ],
+      },
+      'tasks.0.title: has a number that is neither measured nor a fact',
+    ],
+    [
+      'a title over the length limit',
+      { ...clinicReply, items: [{ ...clinicReply.items[0], title: 'T'.repeat(130) }, clinicReply.items[1]] },
+      'items.0.title: too long or too many (max 120)',
+    ],
+  ]
+  for (const [name, reply, expected] of failures)
+    it(`fails ${name}, and the record says where and why`, async () => {
+      const graded = await grade(clinic, reply)
+      expect(graded.passed).toBe(false)
+      expect(detail(graded)).toContain(expected)
+      expect(detail(graded)).not.toContain('Brightside')
+    })
+
+  it('names the place for text that is not a JSON object', async () => {
+    const run = await EVAL_RUNNERS['aeo']!.run(modelOf('Sorry, I cannot help.'), aeoAgent, clinic.input)
+    const graded = runChecks(clinic, run.output, 'aeo')
+    expect(detail(graded)).toContain('the reply is not a JSON object')
+    expect(detail(graded)).not.toContain('Sorry')
+  })
+
+  it('leaves another agent’s record unchanged', () => {
+    const c = { ...clinic, checks: [{ kind: 'schema_valid' as const }] }
+    const graded = runChecks(c, 'nope', 'summary')
+    expect(detail(graded)).toBe('the output is not a valid result')
   })
 })

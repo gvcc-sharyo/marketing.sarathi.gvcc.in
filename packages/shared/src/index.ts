@@ -283,6 +283,7 @@ export {
   AEO_SHAPES,
   AEO_TASK_KINDS,
   aeoAgainstInput,
+  aeoReplyProblems,
   aeoInputSchema,
   aeoItemSchema,
   aeoJobInputSchema,

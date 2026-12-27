@@ -74,67 +74,90 @@ export type AeoJobInput = z.infer<typeof aeoJobInputSchema>
 // ---- What it writes (the model's reply). ----
 
 const oneLine = (max: number) => shown(max).refine((text) => !/[\r\n]/.test(text), 'is on one line')
+// A fact cited twice is cited once (the model repeating an id is not a reason to lose the item).
 const factIds = z
   .array(z.uuid())
   .min(1)
-  .max(6)
-  .refine((ids) => new Set(ids).size === ids.length, { message: 'a fact is cited once' })
+  .max(8)
+  .transform((ids) => [...new Set(ids)])
 // What every item has: a title, a plain reason it was written (read by the customer) and the facts it rests on.
 const common = { title: oneLine(120), why: shown(300), factIds }
 
+// The model's reply is read leniently where that loses nothing: a key the schema does not know is ignored (it is never
+// stored or shown), a short list is allowed, and a repeated fact id is merged. Every rule about what the words may say
+// stays in `aeoAgainstInput`, which runs on whatever is kept.
 export const aeoItemSchema = z.discriminatedUnion('shape', [
-  z.strictObject({ shape: z.literal('definition'), ...common, text: shown(600) }),
-  z.strictObject({
+  z.object({ shape: z.literal('definition'), ...common, text: shown(800) }),
+  z.object({
     shape: z.literal('facts_card'),
     ...common,
     rows: z
-      .array(z.strictObject({ label: oneLine(60), value: oneLine(160) }))
-      .min(3)
+      .array(z.object({ label: oneLine(80), value: oneLine(200) }))
+      .min(2)
       .max(8),
   }),
-  z.strictObject({ shape: z.literal('steps'), ...common, steps: z.array(shown(200)).min(3).max(8) }),
-  z.strictObject({
+  z.object({ shape: z.literal('steps'), ...common, steps: z.array(shown(250)).min(2).max(8) }),
+  z.object({
     shape: z.literal('comparison'),
     ...common,
     options: z
-      .array(z.strictObject({ name: oneLine(60), points: z.array(shown(200)).min(1).max(5) }))
+      .array(z.object({ name: oneLine(80), points: z.array(shown(250)).min(1).max(6) }))
       .min(2)
       .max(3),
   }),
-  z.strictObject({
+  z.object({
     shape: z.literal('faq'),
     ...common,
     pairs: z
-      .array(z.strictObject({ question: oneLine(160), answer: shown(500) }))
-      .min(2)
-      .max(5),
+      .array(z.object({ question: oneLine(200), answer: shown(600) }))
+      .min(1)
+      .max(6),
   }),
 ])
 export type AeoItem = z.infer<typeof aeoItemSchema>
 
+// The kind a model names a task by, read as the nearest of ours (an unknown one is "other"): the kind only decides which
+// plain label the customer sees, so a near miss is no reason to lose the task.
+const TASK_KIND_WORDS: [RegExp, AeoTaskKind][] = [
+  [/review|rating/iu, 'reviews'],
+  [/director|citation|listing/iu, 'directory'],
+  [/profile|google|maps?/iu, 'business_profile'],
+  [/forum|quora|reddit|q&a|answer/iu, 'forum_answer'],
+]
+const taskKind = z.preprocess((value) => {
+  if (typeof value !== 'string') return value
+  const exact = value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_')
+  if ((AEO_TASK_KINDS as readonly string[]).includes(exact)) return exact
+  return TASK_KIND_WORDS.find(([pattern]) => pattern.test(value))?.[1] ?? 'other'
+}, z.enum(AEO_TASK_KINDS))
 export const aeoTaskSchema = z.strictObject({
   kind: z.enum(AEO_TASK_KINDS),
   title: oneLine(120),
   reason: shown(300),
 })
+// What the model may write for a task (read leniently); the stored form above is strict.
+const aeoTaskReply = z.object({ kind: taskKind, title: oneLine(160), reason: shown(400) })
 export type AeoTask = z.infer<typeof aeoTaskSchema>
 
 // A fact that is missing, put as a plain question to the customer instead of text.
 export const aeoNeedSchema = z.strictObject({ question: shown(300), why: shown(300) })
+const aeoNeedReply = z.object({ question: shown(400), why: shown(400) })
 export type AeoNeed = z.infer<typeof aeoNeedSchema>
 
 // One strict object. A fact that is missing is not a blocking question to the owner (the other agents' `ask`): it is
 // one of `needs`, shown to the customer in plain words next to the items that could be written. A reply gives at least
-// one item or one missing fact.
+// one item or one missing fact. An empty reply (nothing could be written, nothing to ask) is a valid way to decline:
+// the core records the month as not written and the next tick tries again; it is never stored as content.
 export const aeoReplySchema = z
-  .strictObject({
+  .object({
     items: z.array(aeoItemSchema).max(AEO_MAX_ITEMS),
-    tasks: z.array(aeoTaskSchema).max(AEO_MAX_TASKS),
-    needs: z.array(aeoNeedSchema).max(AEO_MAX_NEEDS),
+    tasks: z.array(aeoTaskReply).max(AEO_MAX_TASKS),
+    needs: z.array(aeoNeedReply).max(AEO_MAX_NEEDS),
   })
   .superRefine((reply, ctx) => {
-    if (reply.items.length === 0 && reply.needs.length === 0)
-      ctx.addIssue({ code: 'custom', path: ['items'], message: 'no item, no missing fact and no question' })
     const titles = new Set<string>()
     reply.items.forEach((item, i) => {
       const key = item.title.trim().toLowerCase()
@@ -399,3 +422,25 @@ export const aeoStoredSchema = z.strictObject({
     .max(AEO_MAX_ITEMS),
 })
 export type AeoStored = z.infer<typeof aeoStoredSchema>
+
+// Why a reply is not valid, for the evaluation's record: where, and which rule, never the model's text. A schema issue
+// is its path and its kind (and its limit); a check of the words is its path and the fixed sentence above.
+export function aeoReplyProblems(output: unknown, input: unknown): string[] {
+  const given = aeoInputSchema.safeParse(input)
+  if (!given.success) return ['the case input is not valid']
+  if (output === null || typeof output !== 'object' || Array.isArray(output))
+    return ['the reply is not a JSON object']
+  const result = aeoReplySchema.safeParse(output)
+  const where = (path: PropertyKey[]) => (path.length === 0 ? '(reply)' : path.map(String).join('.'))
+  if (!result.success)
+    return result.error.issues.map((issue) => {
+      if (issue.code === 'too_big')
+        return `${where(issue.path)}: too long or too many (max ${String(issue.maximum)})`
+      if (issue.code === 'too_small')
+        return `${where(issue.path)}: too short or too few (min ${String(issue.minimum)})`
+      if (issue.code === 'custom') return `${where(issue.path)}: ${issue.message}`
+      if (issue.code === 'unrecognized_keys') return `${where(issue.path)}: has a key that is not allowed`
+      return `${where(issue.path)}: ${issue.code}`
+    })
+  return aeoAgainstInput(result.data, given.data).map((issue) => `${issue.path}: ${issue.message}`)
+}

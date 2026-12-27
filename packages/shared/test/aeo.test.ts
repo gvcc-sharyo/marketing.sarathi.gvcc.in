@@ -3,6 +3,7 @@ import {
   aeoAgainstInput,
   aeoInputSchema,
   aeoItemSchema,
+  aeoReplyProblems,
   aeoReplySchema,
   aeoStoredSchema,
   answerPayload,
@@ -118,17 +119,75 @@ describe('the answers reply', () => {
     expect(problems(aeoReplySchema.parse({ items: shapes, tasks: [], needs: [] }))).toEqual([])
   })
 
-  it('is strict: a stray key, an unknown shape, no cited fact or too many items are refused', () => {
-    expect(aeoItemSchema.safeParse({ ...definition(), extra: 1 }).success).toBe(false)
+  it('refuses an unknown shape, no cited fact, a fact cited with a wrong id, or too many items', () => {
     expect(aeoItemSchema.safeParse({ ...definition(), shape: 'poem' }).success).toBe(false)
     expect(aeoItemSchema.safeParse({ ...definition(), factIds: [] }).success).toBe(false)
-    expect(aeoItemSchema.safeParse({ ...definition(), factIds: [F1, F1] }).success).toBe(false)
+    expect(aeoItemSchema.safeParse({ ...definition(), factIds: ['not-an-id'] }).success).toBe(false)
     const seven = Array.from({ length: 7 }, (_, i) => definition({ title: `Title ${i}` }))
     expect(aeoReplySchema.safeParse({ items: seven, tasks: [], needs: [] }).success).toBe(false)
   })
 
-  it('needs an item or a missing fact, and does not repeat a title', () => {
-    expect(aeoReplySchema.safeParse({ items: [], tasks: [], needs: [] }).success).toBe(false)
+  it('reads a reply leniently where nothing is lost: an unknown key is dropped, a repeated fact is merged', () => {
+    const item = aeoItemSchema.parse({ ...definition(), factIds: [F1, F1], note: 'extra' })
+    expect(item.factIds).toEqual([F1])
+    expect('note' in item).toBe(false)
+    const reply = aeoReplySchema.parse({ items: [], tasks: [], needs: [], thoughts: 'x' })
+    expect('thoughts' in reply).toBe(false)
+  })
+
+  it('allows short lists: two rows, two steps and one question', () => {
+    const facts_card = {
+      shape: 'facts_card',
+      title: 'At a glance',
+      why: 'Buyers ask.',
+      factIds: [F1],
+      rows: [
+        { label: 'Where', value: 'Kothrud, Pune' },
+        { label: 'Open', value: '9 am to 7 pm' },
+      ],
+    }
+    const steps = {
+      shape: 'steps',
+      title: 'How',
+      why: 'Buyers ask.',
+      factIds: [F1],
+      steps: ['Visit.', 'Pay.'],
+    }
+    const faq = {
+      shape: 'faq',
+      title: 'Question',
+      why: 'Buyers ask.',
+      factIds: [F1],
+      pairs: [{ question: 'Where?', answer: 'Kothrud.' }],
+    }
+    for (const item of [facts_card, steps, faq]) expect(aeoItemSchema.safeParse(item).success).toBe(true)
+  })
+
+  it('reads a near-miss task kind as the nearest of ours, and an unknown one as other', () => {
+    const kinds = [
+      'review',
+      'Google Business Profile',
+      'directory listing',
+      'forum answer',
+      'quora',
+      'banner ad',
+    ].map(
+      (kind) =>
+        aeoReplySchema.parse({ items: [], tasks: [{ kind, title: 'T', reason: 'R' }], needs: [] }).tasks[0]!
+          .kind,
+    )
+    expect(kinds).toEqual([
+      'reviews',
+      'business_profile',
+      'directory',
+      'forum_answer',
+      'forum_answer',
+      'other',
+    ])
+  })
+
+  it('takes an empty reply as a valid way to decline, and does not repeat a title', () => {
+    expect(aeoReplySchema.safeParse({ items: [], tasks: [], needs: [] }).success).toBe(true)
     expect(
       aeoReplySchema.safeParse({
         items: [],
@@ -347,5 +406,40 @@ describe('the stored item', () => {
         dropped: [{ title: 'A title', reason: 'It used a word the rules forbid.' }],
       }).success,
     ).toBe(true)
+  })
+})
+
+describe('why a reply is not valid, for the evaluation record', () => {
+  it('names the place and the rule, and never the model’s words', () => {
+    const secret = 'ZZZ-secret-words'
+    const long = 'x'.repeat(900)
+    const problems = aeoReplyProblems(
+      {
+        items: [
+          definition({ text: long }),
+          definition({ title: 'Second', factIds: ['not-an-id'], why: secret }),
+          { shape: 'poem', title: secret },
+        ],
+        tasks: [],
+        needs: [],
+      },
+      input(),
+    )
+    const all = problems.join(' | ')
+    expect(all).toContain('items.0.text: too long or too many (max 800)')
+    expect(all).toContain('items.1.factIds.0')
+    expect(all).not.toContain(secret)
+    expect(all).not.toContain('xxx')
+  })
+
+  it('names the check of the words by its path and fixed sentence', () => {
+    const problems = aeoReplyProblems(
+      reply({ items: [definition({ text: 'The clinic has 12 chairs and won an award.' })] }),
+      input(),
+    )
+    expect(problems).toContain('items.0.text: has a number that no cited fact holds')
+    expect(problems).toContain('items.0.text: makes a claim that no cited fact states')
+    expect(aeoReplyProblems(reply(), input())).toEqual([])
+    expect(aeoReplyProblems('not json', input())).toEqual(['the reply is not a JSON object'])
   })
 })
