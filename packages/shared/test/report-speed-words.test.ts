@@ -35,7 +35,12 @@ describe('speedWords', () => {
       'Real visitors using Chrome over the last 28 days found this page about average.',
     ])
     expect(
-      speedWords({ mobile: 95, status: 'ok', cls: 0.2, field: { ...field, overall: 'fast', wholeSite: true } }).lines,
+      speedWords({
+        mobile: 95,
+        status: 'ok',
+        cls: 0.2,
+        field: { ...field, overall: 'fast', wholeSite: true },
+      }).lines,
     ).toEqual([
       'The page moves a little while it loads.',
       'Real visitors using Chrome over the last 28 days found your site fast.',
@@ -45,7 +50,10 @@ describe('speedWords', () => {
   it('says plainly when speed could not be read, with the note', () => {
     expect(speedWords({ mobile: null, status: 'not_set_up', note: 'Turned away.' })).toEqual({
       verdict: null,
-      lines: ["Phone speed was not measured this time: Google's speed check could not be used.", 'Turned away.'],
+      lines: [
+        "Phone speed was not measured this time: Google's speed check could not be used.",
+        'Turned away.',
+      ],
     })
     expect(speedWords({ mobile: null, status: 'unavailable', note: null })).toEqual({
       verdict: null,

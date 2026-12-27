@@ -153,7 +153,8 @@ describe('the PageSpeed key', () => {
       loadWorkerConfig({ ...base, ANTHROPIC_API_KEY: SECRET_KEY, PAGESPEED_API_KEY: '' }).pagespeedApiKey,
     ).toBeNull()
     expect(
-      loadWorkerConfig({ ...base, ANTHROPIC_API_KEY: SECRET_KEY, PAGESPEED_API_KEY: 'p-key' }).pagespeedApiKey,
+      loadWorkerConfig({ ...base, ANTHROPIC_API_KEY: SECRET_KEY, PAGESPEED_API_KEY: 'p-key' })
+        .pagespeedApiKey,
     ).toBe('p-key')
   })
 

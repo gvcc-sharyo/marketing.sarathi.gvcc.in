@@ -227,7 +227,9 @@ describe('the phone-speed block', () => {
     const scored = await textOf(await renderReportPdf(view({ measurements: measurements({ mobile: 93 }) })))
     expect(scored.text).toContain('93 out of 100: Fast')
     expect(scored.text).not.toContain('real visitors')
-    const unmeasured = await textOf(await renderReportPdf(view({ measurements: measurements({ mobile: null }) })))
+    const unmeasured = await textOf(
+      await renderReportPdf(view({ measurements: measurements({ mobile: null }) })),
+    )
     expect(unmeasured.text).toContain('Phone speed was not measured for this report.')
   })
 })

@@ -94,7 +94,13 @@ describe('templateExplanation', () => {
 })
 
 describe('withFixedWords', () => {
-  const SPEED_IDS = ['speed_slow', 'speed_needs_work', 'speed_main_part_slow', 'speed_page_jumps', 'speed_heavy_scripts']
+  const SPEED_IDS = [
+    'speed_slow',
+    'speed_needs_work',
+    'speed_main_part_slow',
+    'speed_page_jumps',
+    'speed_heavy_scripts',
+  ]
 
   it('gives every phone-speed finding its fixed meaning and action, and leaves the others as the explainer wrote them', () => {
     const written: ExplainOutput = {
@@ -125,7 +131,14 @@ describe('withFixedWords', () => {
       checkExplanation(
         out,
         speedFindings,
-        collectMeasuredNumbers({ score: 50, pagesRead: 1, findings: speedFindings, named: 0, cited: 0, asked: 0 }),
+        collectMeasuredNumbers({
+          score: 50,
+          pagesRead: 1,
+          findings: speedFindings,
+          named: 0,
+          cited: 0,
+          asked: 0,
+        }),
       ),
     ).toEqual([])
   })

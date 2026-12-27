@@ -56,7 +56,10 @@ export async function fetchSpeed(
       await response.body?.cancel()
       if (!apiKey && (response.status === 429 || response.status === 403))
         return notMeasured('not_set_up', NOTE.turnedAway)
-      return notMeasured('unavailable', response.status === 429 ? NOTE.dailyLimit : NOTE.refused(response.status))
+      return notMeasured(
+        'unavailable',
+        response.status === 429 ? NOTE.dailyLimit : NOTE.refused(response.status),
+      )
     }
     body = await response.json()
   } catch (error) {
@@ -67,7 +70,8 @@ export async function fetchSpeed(
 }
 
 type Json = Record<string, unknown>
-const obj = (v: unknown): Json | null => (v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null)
+const obj = (v: unknown): Json | null =>
+  v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null
 
 // A number Google measured, or null when it is missing or outside what the stored report accepts.
 function measured(audits: Json | null, id: string, max: number, digits: number): number | null {
@@ -95,7 +99,9 @@ function fieldOf(page: Json | null, origin: Json | null): SpeedMeasurement['fiel
       cls: of('CUMULATIVE_LAYOUT_SHIFT_SCORE'),
       wholeSite,
     }
-    return field.overall === null && field.lcp === null && field.inp === null && field.cls === null ? null : field
+    return field.overall === null && field.lcp === null && field.inp === null && field.cls === null
+      ? null
+      : field
   }
   return pick(page, page?.['origin_fallback'] === true) ?? pick(origin, true)
 }

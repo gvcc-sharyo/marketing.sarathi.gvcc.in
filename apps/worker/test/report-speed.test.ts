@@ -70,7 +70,9 @@ describe('fetchSpeed', () => {
   })
 
   it('has no real-visitor data for a small site, and uses the whole site’s when that is all Google has', async () => {
-    const none = stub(() => json({ lighthouseResult: lighthouse(0.95, LAB), loadingExperience: { id: PAGE } }))
+    const none = stub(() =>
+      json({ lighthouseResult: lighthouse(0.95, LAB), loadingExperience: { id: PAGE } }),
+    )
     expect(await fetchSpeed(PAGE, 'k', none.fetcher)).toMatchObject({ mobile: 95, status: 'ok', field: null })
     const bare = stub(() => json({ lighthouseResult: lighthouse(0.95) }))
     expect(await fetchSpeed(PAGE, 'k', bare.fetcher)).toMatchObject({
@@ -101,7 +103,10 @@ describe('fetchSpeed', () => {
       json({
         lighthouseResult: lighthouse(0.7),
         loadingExperience: { metrics: {} },
-        originLoadingExperience: { overall_category: 'FAST', metrics: { INTERACTION_TO_NEXT_PAINT: { category: 'FAST' } } },
+        originLoadingExperience: {
+          overall_category: 'FAST',
+          metrics: { INTERACTION_TO_NEXT_PAINT: { category: 'FAST' } },
+        },
       }),
     )
     expect((await fetchSpeed(PAGE, 'k', originOnly.fetcher)).field).toMatchObject({
@@ -147,7 +152,11 @@ describe('fetchSpeed', () => {
     const started = Date.now()
     const speed = await fetchSpeed(PAGE, 'k', fetcher, { timeoutMs: 50 })
     expect(Date.now() - started).toBeLessThan(2000)
-    expect(speed).toMatchObject({ mobile: null, status: 'unavailable', note: expect.stringMatching(/too long/) })
+    expect(speed).toMatchObject({
+      mobile: null,
+      status: 'unavailable',
+      note: expect.stringMatching(/too long/),
+    })
   })
 
   it('stops when the report ends first', async () => {
@@ -189,7 +198,9 @@ describe('fetchSpeed', () => {
 describe('readSpeed', () => {
   it('says Google could not open the page when Lighthouse reports a runtime error', () => {
     expect(
-      readSpeed({ lighthouseResult: { ...lighthouse(0), runtimeError: { code: 'FAILED_DOCUMENT_REQUEST' } } }),
+      readSpeed({
+        lighthouseResult: { ...lighthouse(0), runtimeError: { code: 'FAILED_DOCUMENT_REQUEST' } },
+      }),
     ).toMatchObject({ mobile: null, status: 'unavailable', note: expect.stringMatching(/could not open/) })
   })
 
@@ -208,7 +219,10 @@ describe('readSpeed', () => {
   it('ignores a category word it does not know', () => {
     const speed = readSpeed({
       lighthouseResult: lighthouse(0.5),
-      loadingExperience: { overall_category: 'NONE', metrics: { LARGEST_CONTENTFUL_PAINT_MS: { category: 'X' } } },
+      loadingExperience: {
+        overall_category: 'NONE',
+        metrics: { LARGEST_CONTENTFUL_PAINT_MS: { category: 'X' } },
+      },
     })
     expect(speed.field).toBeNull()
   })

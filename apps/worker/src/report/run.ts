@@ -201,13 +201,11 @@ async function reportSteps(
     speed = fetchSpeed(crawl.home?.url ?? job.input.siteUrl, deps.pagespeedKey, deps.fetcher, {
       signal: speedSignal,
       timeoutMs: speedTimeoutMs(ctx),
-    }).catch(
-      (): SpeedMeasurement => ({
-        mobile: null,
-        status: 'unavailable',
-        note: "Google's speed check could not be used this time.",
-      }),
-    )
+    }).catch((): SpeedMeasurement => ({
+      mobile: null,
+      status: 'unavailable',
+      note: "Google's speed check could not be used this time.",
+    }))
   }
 
   const names = [job.input.businessName, ...job.input.otherNames]

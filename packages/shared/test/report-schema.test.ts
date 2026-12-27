@@ -237,8 +237,12 @@ describe('speedMeasurementSchema', () => {
     }
     expect(siteMeasurementsSchema.safeParse(measurements(full)).success).toBe(true)
     expect(
-      speedMeasurementSchema.safeParse({ mobile: null, status: 'not_set_up', field: null, note: 'Turned away.' })
-        .success,
+      speedMeasurementSchema.safeParse({
+        mobile: null,
+        status: 'not_set_up',
+        field: null,
+        note: 'Turned away.',
+      }).success,
     ).toBe(true)
   })
 

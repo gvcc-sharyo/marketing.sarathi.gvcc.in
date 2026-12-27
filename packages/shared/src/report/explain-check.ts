@@ -107,7 +107,9 @@ export function withFixedWords(output: ExplainOutput): ExplainOutput {
   return {
     ...output,
     findings: output.findings.map((f) =>
-      FIXED_WORDS.has(f.id) ? { id: f.id, meaning: reasons.get(f.id) ?? f.meaning, action: ACTIONS[f.id] ?? f.action } : f,
+      FIXED_WORDS.has(f.id)
+        ? { id: f.id, meaning: reasons.get(f.id) ?? f.meaning, action: ACTIONS[f.id] ?? f.action }
+        : f,
     ),
   }
 }

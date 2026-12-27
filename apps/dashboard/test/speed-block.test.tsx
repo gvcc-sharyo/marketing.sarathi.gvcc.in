@@ -59,8 +59,12 @@ describe('speedWords (the dashboard copy)', () => {
       'Real visitors using Chrome over the last 28 days found this page about average.',
     ])
     expect(
-      speedWords({ mobile: 95, status: 'ok', cls: 0.2, field: { ...field, overall: 'fast', wholeSite: true } })
-        .lines,
+      speedWords({
+        mobile: 95,
+        status: 'ok',
+        cls: 0.2,
+        field: { ...field, overall: 'fast', wholeSite: true },
+      }).lines,
     ).toEqual([
       'The page moves a little while it loads.',
       'Real visitors using Chrome over the last 28 days found your site fast.',
@@ -84,7 +88,15 @@ describe('SpeedBlock', () => {
   it('shows the score with its word, the three plain lines and the real-visitor sentence', async () => {
     await dom.mount(
       <SpeedBlock
-        measurements={at({ mobile: 42, status: 'ok', lcpMs: 5234, cls: 0.31, tbtMs: 845, field: null, note: null })}
+        measurements={at({
+          mobile: 42,
+          status: 'ok',
+          lcpMs: 5234,
+          cls: 0.31,
+          tbtMs: 845,
+          field: null,
+          note: null,
+        })}
       />,
       sessionAs('viewer'),
     )
@@ -100,7 +112,11 @@ describe('SpeedBlock', () => {
   it('shows the plain status and the note when speed could not be read', async () => {
     await dom.mount(
       <SpeedBlock
-        measurements={at({ mobile: null, status: 'unavailable', note: "Google's speed check took too long to answer." })}
+        measurements={at({
+          mobile: null,
+          status: 'unavailable',
+          note: "Google's speed check took too long to answer.",
+        })}
       />,
       sessionAs('viewer'),
     )

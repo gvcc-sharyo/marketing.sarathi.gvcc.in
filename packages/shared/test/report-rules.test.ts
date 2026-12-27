@@ -133,8 +133,10 @@ describe('rules', () => {
   })
 
   describe('phone speed', () => {
-    const speedIds = (speed: SiteMeasurements['speed']) => ids(healthy({ speed })).filter((id) => id.startsWith('speed_'))
-    const one = (speed: SiteMeasurements['speed'], id: string) => evaluateRules(healthy({ speed })).find((f) => f.id === id)
+    const speedIds = (speed: SiteMeasurements['speed']) =>
+      ids(healthy({ speed })).filter((id) => id.startsWith('speed_'))
+    const one = (speed: SiteMeasurements['speed'], id: string) =>
+      evaluateRules(healthy({ speed })).find((f) => f.id === id)
 
     it('a score under 50 is high, 50 to 89 medium, 90 and over nothing; the two never fire together', () => {
       expect(speedIds({ mobile: 49 })).toEqual(['speed_slow'])
@@ -173,7 +175,15 @@ describe('rules', () => {
       expect(speedIds({ mobile: null })).toEqual([])
       expect(speedIds({ mobile: null, status: 'not_set_up', note: 'x' })).toEqual([])
       expect(
-        speedIds({ mobile: null, status: 'unavailable', lcpMs: null, cls: null, tbtMs: null, field: null, note: 'x' }),
+        speedIds({
+          mobile: null,
+          status: 'unavailable',
+          lcpMs: null,
+          cls: null,
+          tbtMs: null,
+          field: null,
+          note: 'x',
+        }),
       ).toEqual([])
       expect(speedIds({ mobile: 92 })).toEqual([])
     })
