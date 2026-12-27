@@ -9,6 +9,7 @@ import { Empty } from '../frame/Empty'
 import { useFrame } from '../frame/frame-context'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
+import { AnswersForAiSearch } from './AnswersForAiSearch'
 import { ReportForm } from './CheckWebsite'
 import { formatTime, words } from './format'
 import { CHECKED_MONTHLY, NO_REPORTS, changeWords } from './report-words'
@@ -76,6 +77,7 @@ export function SearchReportsScreen({ brandId }: { brandId: string }) {
           </ul>
         </div>
       )}
+      {loaded.state === 'ready' ? <AnswersForAiSearch brandId={brandId} /> : null}
     </main>
   )
 }

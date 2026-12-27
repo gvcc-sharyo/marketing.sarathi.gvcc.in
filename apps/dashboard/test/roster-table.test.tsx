@@ -12,15 +12,15 @@ const live = (agent: string, version = 1) => ({
   costThisMonth: money,
 })
 
-describe('the staff roster of 23 roles', () => {
+describe('the staff roster of 24 roles', () => {
   const html = renderToStaticMarkup(<RosterTable agents={[live('copywriter', 6), live('research', 2)]} />)
 
   it('counts the roles by what is behind them', () => {
-    expect(html).toContain('23 roles: 6 AI agents, 9 built into the platform, 8 not built yet.')
+    expect(html).toContain('24 roles: 7 AI agents, 9 built into the platform, 8 not built yet.')
   })
 
   it('lists every role under its group, with how it is done', () => {
-    expect((html.match(/<tr class="role"/g) ?? []).length).toBe(23)
+    expect((html.match(/<tr class="role"/g) ?? []).length).toBe(24)
     for (const group of ['Leadership', 'Strategy and research', 'Finance, administration and legal']) {
       expect(html).toContain(group)
     }

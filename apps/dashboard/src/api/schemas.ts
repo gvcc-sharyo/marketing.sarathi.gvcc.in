@@ -1570,3 +1570,40 @@ export const campaignDetailReply = z.strictObject({
   perDay: z.array(z.strictObject({ day: z.string(), inrMicros: z.string() })),
   monthEnds: z.string(),
 })
+
+// --- answers for AI search -----------------------------------------------------------------------------
+
+export const answersReply = z.strictObject({
+  available: z.boolean(),
+  service: z.enum(['setting_up', 'working', 'paused', 'ended']).nullable(),
+  batch: z
+    .strictObject({
+      id: z.uuid(),
+      month: z.string(),
+      state: z.enum(['working', 'ready', 'failed']),
+      failure: z.string().nullable(),
+      createdAt: iso,
+      finishedAt: iso.nullable(),
+      items: z.array(
+        z.strictObject({
+          itemId: z.uuid(),
+          versionId: z.uuid().nullable(),
+          shape: z.enum(['definition', 'facts_card', 'steps', 'comparison', 'faq']),
+          title: z.string(),
+          why: z.string().nullable(),
+          state: z.string().nullable(),
+        }),
+      ),
+      tasks: z.array(
+        z.strictObject({
+          kind: z.enum(['business_profile', 'reviews', 'directory', 'forum_answer', 'other']),
+          title: z.string(),
+          reason: z.string(),
+        }),
+      ),
+      needs: z.array(z.strictObject({ question: z.string(), why: z.string() })),
+      droppedCount: z.number().int(),
+    })
+    .nullable(),
+})
+export type AnswersReply = z.infer<typeof answersReply>

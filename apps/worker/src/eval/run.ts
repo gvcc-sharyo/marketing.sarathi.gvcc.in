@@ -1,5 +1,6 @@
 import { z, type ZodType } from 'zod'
 import {
+  aeoInputSchema,
   briefChoicesInputSchema,
   briefSchema,
   factsRulesInputSchema,
@@ -33,6 +34,7 @@ import {
 } from '../agents/report-requests.ts'
 import { buildSummaryRequest } from '../agents/summary.ts'
 import { buildTrendRequest } from '../agents/trend.ts'
+import { buildAeoRequest } from '../agents/aeo.ts'
 import { extractJsonObject } from '../json-reply.ts'
 import type { ModelClient, ModelReply, ModelUsage } from '../model.ts'
 
@@ -204,6 +206,20 @@ export const EVAL_RUNNERS: Record<string, { inputSchema: ZodType; run: EvalRunne
   trend: {
     inputSchema: trendInputSchema,
     run: async (model, def, input) => trendTurn(model, def, trendInputSchema.parse(input)),
+  },
+  // The answers agent has no tools and reads only its input; its reply is JSON in the text, graded as the job reads it.
+  aeo: {
+    inputSchema: aeoInputSchema,
+    run: async (model, def, input) => {
+      const reply = await model.send(buildAeoRequest(def, aeoInputSchema.parse(input)))
+      if (reply.stopReason !== null && reply.stopReason !== 'end_turn')
+        return { output: reply.text, usage: reply.usage }
+      try {
+        return { output: extractJsonObject(reply.text), usage: reply.usage }
+      } catch {
+        return { output: reply.text, usage: reply.usage }
+      }
+    },
   },
   report_explain: {
     inputSchema: explainInputSchema,

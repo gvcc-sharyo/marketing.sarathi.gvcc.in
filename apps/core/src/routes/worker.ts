@@ -20,6 +20,8 @@ import { listJobDocuments, readJobDocument, readJobDocumentPart } from '../onboa
 import { planDue } from '../content/plan-due.ts'
 import { weeklyIdeasDue } from '../ideas/weekly.ts'
 import { monthlyReportsDue } from '../reports/monthly.ts'
+import { aeoBatchesDue } from '../aeo/monthly.ts'
+import { DEFAULT_AEO_CEILING, type AeoDeps } from '../aeo/service.ts'
 import type { ReportDeps } from '../reports/service.ts'
 import { tick as approvalsTick } from '../approvals/requests.ts'
 import { runNotifyTick } from '../notify/tick.ts'
@@ -107,6 +109,14 @@ export function registerWorkerRoutes(
     audit: deps.audit,
     now: deps.now,
     ceilingUsdMicros: reportCeilingUsdMicros,
+  }
+  // The most one month's answers for one business may spend (a fixed ceiling, not a setting).
+  const aeoDeps: AeoDeps = {
+    queue: deps.queue,
+    backlogLimit: deps.backlogLimit,
+    audit: deps.audit,
+    now: deps.now,
+    ceilingUsdMicros: DEFAULT_AEO_CEILING,
   }
   table.add({
     method: 'post',
@@ -409,7 +419,14 @@ export function registerWorkerRoutes(
         const ideas = await weeklyIdeasDue(deps.pool, deps).catch(() => null)
         // So does the monthly website check (first week of the month in India). Its failure changes nothing either.
         const monthly = await monthlyReportsDue(deps.pool, reportDeps).catch(() => null)
-        res.json({ ...planned, ...(ideas ? { ideas } : {}), ...(monthly ? { monthly } : {}) })
+        // And the month's answers for AI search, once that month's website report is there. Same rule: it changes nothing else.
+        const answers = await aeoBatchesDue(deps.pool, aeoDeps).catch(() => null)
+        res.json({
+          ...planned,
+          ...(ideas ? { ideas } : {}),
+          ...(monthly ? { monthly } : {}),
+          ...(answers ? { answers } : {}),
+        })
       },
     ],
   })

@@ -31,6 +31,8 @@ const CONFLICTS: Record<string, string> = {
 
 export const BRIEF_KIND = 'strategy_brief'
 export const POST_KIND = 'social_post'
+// An answer written for AI search: read and decided like any content, posted by the customer by hand.
+export const ANSWER_KIND = 'answer_page'
 export const BRIEF_OWNER_ONLY = 'Only the platform owner decides on the strategy brief.'
 
 // Why a brief's next version did not start: the revision limit, or the core's refusal code in plain words.
@@ -55,6 +57,7 @@ export interface ChangesReply {
 // version comes only from a rewrite that started.
 export function changesNotice(kind: string, reply: ChangesReply): string {
   if (kind === POST_KIND) return postChangesNotice(reply)
+  if (kind === ANSWER_KIND) return 'Noted. This answer is closed and will not be used.'
   if (kind !== BRIEF_KIND) return 'Comment saved.'
   if (reply.runId) return 'Your comment was sent. A new version will come back to your inbox.'
   if (reply.notStarted === REVISION_LIMIT)

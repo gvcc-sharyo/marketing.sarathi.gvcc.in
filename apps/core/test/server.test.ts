@@ -112,6 +112,7 @@ describe('startServer', () => {
     try {
       expect(registered).toHaveLength(1)
       expect([...registered[0]!.keys()].sort()).toEqual([
+        'aeo.v1',
         'brief_choices.v1',
         'copywriter.v1',
         'creative_director.v1',
@@ -131,6 +132,7 @@ describe('startServer', () => {
         'research_group.v1',
         'site_report.v1',
         'trend.v1',
+        'aeo.v1',
         'copywriter.v1',
         'creative_director.v1',
       ])
