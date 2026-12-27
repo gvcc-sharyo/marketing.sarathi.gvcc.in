@@ -115,6 +115,15 @@ describe('anthropicModel', () => {
     expect(calls).toEqual(['stream'])
   })
 
+  it("refuses Gemini's Google Search tool without sending anything", async () => {
+    const { calls, makeClient } = recording()
+    const error = await anthropicModel('key', { makeClient })
+      .send({ ...base, tools: [{ type: 'google_search', maxUses: 4 }] })
+      .catch((e: unknown) => e)
+    expect(isDefiniteRefusal(error)).toBe(true)
+    expect(calls).toEqual([])
+  })
+
   it('sends a request without tools as a plain create call', async () => {
     const { calls, makeClient } = recording()
     await anthropicModel('key', { makeClient }).send(base)

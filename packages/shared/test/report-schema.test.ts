@@ -4,7 +4,9 @@ import {
   isMostlyEnglish,
   questionListSchema,
   reportInputSchema,
+  reportJobInputSchema,
   reportResultSchema,
+  reportViewSchema,
 } from '../src/index.ts'
 
 const base = { siteUrl: 'https://example.com', businessName: 'Example', otherNames: [], competitors: [] }
@@ -112,5 +114,87 @@ describe('reportResultSchema', () => {
       failure: { stage: 'read', code: 'unreachable', message: 'We could not reach that website.' },
     })
     expect(r.success).toBe(true)
+  })
+
+  const ready = {
+    measurements: null,
+    findings: [],
+    score: null,
+    questions: ['Best film?'],
+    probes: [],
+    summary: null,
+    partial: false,
+    partialReasons: [],
+    failure: null,
+  }
+
+  it('reads an older result without engines as having none', () => {
+    const r = reportResultSchema.parse(ready)
+    expect(r.engines).toEqual([])
+  })
+
+  it('accepts a Gemini engine with its own answers, and refuses an unknown engine or status', () => {
+    const engine = {
+      engine: 'gemini',
+      model: 'gemini-3.5-flash-lite',
+      status: 'cost_limit',
+      note: 'The Gemini cost limit was reached after 4 of 10 questions.',
+      probes: [],
+    }
+    expect(reportResultSchema.safeParse({ ...ready, engines: [engine] }).success).toBe(true)
+    expect(
+      reportResultSchema.safeParse({ ...ready, engines: [{ ...engine, engine: 'chatgpt' }] }).success,
+    ).toBe(false)
+    expect(
+      reportResultSchema.safeParse({ ...ready, engines: [{ ...engine, status: 'broken' }] }).success,
+    ).toBe(false)
+  })
+})
+
+describe('reportJobInputSchema and reportViewSchema', () => {
+  const job = {
+    reportId: '7a1b2c3d-0000-4000-8000-0000000000a1',
+    input: base,
+    reuse: null,
+    questions: null,
+    ceilingUsdMicros: '2000000',
+    prices: {},
+  }
+  it('takes a job with or without the second engine, and only a gemini- model for it', () => {
+    expect(reportJobInputSchema.safeParse(job).success).toBe(true)
+    const gemini = { model: 'gemini-3.5-flash-lite', ceilingUsdMicros: '1250000' }
+    expect(reportJobInputSchema.safeParse({ ...job, gemini }).success).toBe(true)
+    expect(
+      reportJobInputSchema.safeParse({ ...job, gemini: { ...gemini, model: 'claude-sonnet-5-5' } }).success,
+    ).toBe(false)
+  })
+
+  it('a view without engines (what a customer gets) is still a view', () => {
+    const view = {
+      id: '7a1b2c3d-0000-4000-8000-0000000000a1',
+      state: 'ready',
+      siteUrl: 'https://example.com',
+      businessName: 'Example',
+      otherNames: [],
+      place: null,
+      competitors: [],
+      rerunOf: null,
+      progress: null,
+      measurements: null,
+      findings: [],
+      questions: [],
+      probes: [],
+      summary: null,
+      score: null,
+      scoreChange: null,
+      comparison: null,
+      source: 'owner',
+      partial: false,
+      partialReasons: [],
+      failure: null,
+      createdAt: '2026-12-16T10:03:00.000Z',
+      finishedAt: null,
+    }
+    expect(reportViewSchema.safeParse(view).success).toBe(true)
   })
 })

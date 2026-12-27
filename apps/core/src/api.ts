@@ -40,6 +40,7 @@ import { registerJobRoutes } from './routes/jobs.ts'
 import { registerAuditRoutes, type OwnerView } from './routes/audit.ts'
 import { registerHomeRoutes } from './routes/home.ts'
 import { registerReportRoutes, registerReportWorkerRoutes } from './routes/reports.ts'
+import { DEFAULT_REPORT_GEMINI, type ReportGemini } from './reports/service.ts'
 import { registerCampaignDetailRoutes } from './routes/campaign-detail.ts'
 import { registerEstimateRoutes } from './routes/estimates.ts'
 import { registerIdeaRoutes } from './routes/ideas.ts'
@@ -80,6 +81,9 @@ export interface ApiDeps {
   ownerView?: OwnerView
   // The most one website report may spend, in micro-USD (config REPORT_COST_CEILING_USD). Default 2 USD.
   reportCostCeilingUsdMicros?: bigint
+  // The report's second engine: the Gemini model and its own ceiling in micro-USD (config REPORT_GEMINI_MODEL and
+  // REPORT_GEMINI_CEILING_USD). Default gemini-3.5-flash-lite and 1.25 USD.
+  reportGemini?: ReportGemini
   // The service's clock, for "this month" and the time of a verify. Unset: the system clock.
   now?: () => Date
   logger?: Logger
@@ -197,7 +201,13 @@ export function createApi(
     registerAuditRoutes(table, { ownerView: deps.ownerView, audit: deps.audit, now, logger: deps.logger })
 
   if (deps.jobs) {
-    registerWorkerRoutes(table, deps.jobs, deps.notify, deps.reportCostCeilingUsdMicros)
+    registerWorkerRoutes(
+      table,
+      deps.jobs,
+      deps.notify,
+      deps.reportCostCeilingUsdMicros,
+      deps.reportGemini ?? DEFAULT_REPORT_GEMINI,
+    )
     registerPhotoWorkerRoutes(table, { pool: deps.pool, audit: deps.audit })
     registerJobRoutes(table, deps.jobs)
     registerAgentRoutes(table, deps.jobs)
@@ -208,6 +218,7 @@ export function createApi(
       audit: deps.audit,
       now: deps.jobs.now,
       ceilingUsdMicros: deps.reportCostCeilingUsdMicros ?? 2_000_000n,
+      gemini: deps.reportGemini ?? DEFAULT_REPORT_GEMINI,
     })
     registerReportWorkerRoutes(table, deps.jobs)
     registerIdeaRoutes(table, {

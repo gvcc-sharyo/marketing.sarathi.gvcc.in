@@ -100,6 +100,21 @@ describe('loadConfig', () => {
     ).toThrow('PAYMENTS_STAND_IN')
   })
 
+  it("reads the report's Gemini ceiling and model, 1.25 USD and gemini-3.5-flash-lite by default", () => {
+    expect(loadConfig(base)).toMatchObject({
+      reportCostCeilingUsd: 2,
+      reportGeminiCeilingUsd: 1.25,
+      reportGeminiModel: 'gemini-3.5-flash-lite',
+    })
+    expect(
+      loadConfig({ ...base, REPORT_GEMINI_CEILING_USD: '0.5', REPORT_GEMINI_MODEL: 'gemini-3.6-flash' }),
+    ).toMatchObject({ reportGeminiCeilingUsd: 0.5, reportGeminiModel: 'gemini-3.6-flash' })
+    expect(() => loadConfig({ ...base, REPORT_GEMINI_CEILING_USD: '0' })).toThrow('REPORT_GEMINI_CEILING_USD')
+    expect(() => loadConfig({ ...base, REPORT_GEMINI_MODEL: 'claude-sonnet-5-5' })).toThrow(
+      'REPORT_GEMINI_MODEL',
+    )
+  })
+
   it('reads the backlog limit when it is set', () => {
     expect(loadConfig({ ...base, QUEUE_BACKLOG_LIMIT: '50' }).queueBacklogLimit).toBe(50)
   })

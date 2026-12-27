@@ -11,6 +11,7 @@ import {
   PROBE_REPEATS,
   reportResultSchema,
   templateExplanation,
+  type EngineResult,
   type ExplainOutput,
   type Finding,
   type LoadedAgent,
@@ -27,9 +28,9 @@ import {
   citedAddresses,
   questionsReplySchema,
 } from '../agents/report-requests.ts'
-import { ModelStopped, type ModelRequest } from '../model.ts'
-import { modelTurns } from '../model-turns.ts'
-import { JobStopped, type JobContext } from '../runner.ts'
+import { ModelRefusedError, ModelStopped, type ModelRequest } from '../model.ts'
+import { attemptTimeoutMs, modelTurns } from '../model-turns.ts'
+import { JobStopped, JobWaiting, type JobContext } from '../runner.ts'
 import { CostGuard } from './budget.ts'
 import type { CrawlResult } from './crawl.ts'
 import { fetchSpeed, measureSite } from './measure.ts'
@@ -37,6 +38,9 @@ import { fetchSpeed, measureSite } from './measure.ts'
 export const CRAWL_DEADLINE_MS = 120_000
 // The crawl and the probes together may take this long; the explanation after them is not counted.
 export const RUN_DEADLINE_MS = 180_000
+// Google Search has no per-request cap. The Gemini cost guard assumes one answer may run this many searches (the
+// probe is told to search at most twice); what it spends is counted from the searches each reply reports.
+export const GEMINI_WORST_SEARCHES = 4
 
 export interface ReportAgents {
   questions: LoadedAgent
@@ -50,6 +54,9 @@ export interface ReportDeps {
   pagespeedKey: string | undefined
   clock(): number
   agents: ReportAgents
+  // True when the worker has a Gemini key (GEMINI_API_KEY). Absent or false: Gemini is not asked and the report
+  // says it is not set up.
+  geminiReady?: boolean
 }
 
 const failure = (
@@ -62,6 +69,7 @@ const failure = (
   score: null,
   questions: [],
   probes: [],
+  engines: [],
   summary: null,
   partial: false,
   partialReasons: [],
@@ -109,19 +117,17 @@ export async function runReport(
   const startedAt = deps.clock()
   const reasons: string[] = []
   const { agents } = deps
-  const guard = new CostGuard(
-    BigInt(job.ceilingUsdMicros),
-    Object.fromEntries(
-      Object.entries(job.prices).map(([model, p]) => [
-        model,
-        {
-          inputMicros: BigInt(p.inputMicros),
-          outputMicros: BigInt(p.outputMicros),
-          searchMicros: BigInt(p.searchMicros),
-        },
-      ]),
-    ),
+  const prices = Object.fromEntries(
+    Object.entries(job.prices).map(([model, p]) => [
+      model,
+      {
+        inputMicros: BigInt(p.inputMicros),
+        outputMicros: BigInt(p.outputMicros),
+        searchMicros: BigInt(p.searchMicros),
+      },
+    ]),
   )
+  const guard = new CostGuard(BigInt(job.ceilingUsdMicros), prices)
   const say = async (
     stage: 'read' | 'measure' | 'ask' | 'write',
     done: number,
@@ -171,6 +177,33 @@ export async function runReport(
 
   const names = [job.input.businessName, ...job.input.otherNames]
   const stopped = (e: unknown): e is ModelStopped => e instanceof ModelStopped
+  const answerOf = (answer: string, sources: string[]): Answer => ({
+    answer,
+    sources,
+    mention: detectMention({
+      answer,
+      sources,
+      names,
+      domain: measurements.host,
+      competitors: job.input.competitors,
+    }),
+  })
+  // One Gemini answer. Its spend is counted against Gemini's own ceiling. A stop is passed on; any other error is
+  // returned, so it ends Gemini's part and never the report.
+  const askGemini = async (step: string, request: ModelRequest, spent: CostGuard): Promise<GeminiOutcome> => {
+    try {
+      const reply = await ctx.modelStep(step, {
+        ...request,
+        timeoutMs: attemptTimeoutMs(ctx, request.timeoutMs),
+      })
+      spent.record(request.model, reply.usage ?? emptyUsage)
+      return answerOf(reply.text, citedAddresses(reply.content ?? []))
+    } catch (error) {
+      if (error instanceof JobStopped || error instanceof JobWaiting) throw error
+      if (stopped(error)) return error.stopReason === 'time_budget' ? 'timeout' : null
+      return { error }
+    }
+  }
 
   // 2. The questions: the owner's list (a re-run), or written from the site's own text.
   let questions: string[] = job.questions ?? []
@@ -234,11 +267,20 @@ export async function runReport(
   // 3. Each question is put to the assistant PROBE_REPEATS times (answers vary from run to run, so one answer says
   // little): web search only, the repeats of a question side by side, a hard ceiling on cost and time. The counts
   // of the answers are kept on the question's row.
+  //
+  // Gemini, when the core asks for it, gets the same questions the same number of times, alongside Claude's, with a
+  // cost ceiling of its own. Its answers are kept apart (never added to Claude's) and nothing it does can stop the
+  // report: an error, a missing key or price, or its ceiling only ends Gemini's part, with its status saying why.
   const probes: ProbeResult[] = []
-  type Answer = {
-    answer: string
-    sources: string[]
-    mention: ReturnType<typeof detectMention>
+  const gemini: (Omit<EngineResult, 'engine'> & { guard: CostGuard | null }) | null = job.gemini
+    ? { model: job.gemini.model, status: 'ok', note: null, probes: [], guard: null }
+    : null
+  if (gemini) {
+    if (!deps.geminiReady) gemini.status = 'not_set_up'
+    else if (!prices[gemini.model]) {
+      gemini.status = 'unavailable'
+      gemini.note = 'The price of the Gemini model is not recorded, so Gemini was not asked.'
+    } else gemini.guard = new CostGuard(BigInt(job.gemini!.ceilingUsdMicros), prices)
   }
   for (const [index, question] of questions.entries()) {
     await say('ask', index, questions.length)
@@ -252,71 +294,76 @@ export async function runReport(
       reasons.push(`The cost limit was reached after ${probes.length} of ${questions.length} questions.`)
       break
     }
-    const settled = await Promise.allSettled(
-      Array.from({ length: PROBE_REPEATS }, async (_, repeat): Promise<Answer | 'timeout' | null> => {
-        try {
-          const turn = await modelTurns(ctx, `probe-${index}-${repeat}`, request, { searches: 2, fetches: 0 })
-          guard.record(request.model, turn.usage)
-          if (hasSearchError(turn.content)) return null
-          const sources = citedAddresses(turn.content)
-          return {
-            answer: turn.text,
-            sources,
-            mention: detectMention({
-              answer: turn.text,
-              sources,
-              names,
-              domain: measurements.host,
-              competitors: job.input.competitors,
-            }),
+    let geminiRequest: ModelRequest | null = null
+    const geminiGuard = gemini?.guard ?? null
+    if (gemini && geminiGuard && gemini.status === 'ok') {
+      geminiRequest = {
+        ...request,
+        model: gemini.model,
+        tools: [{ type: 'google_search', maxUses: GEMINI_WORST_SEARCHES }],
+      }
+      delete geminiRequest.effort
+      if (!geminiGuard.canAffordAll(geminiRequest, PROBE_REPEATS)) {
+        gemini.status = 'cost_limit'
+        gemini.note = `The Gemini cost limit was reached after ${gemini.probes.length} of ${questions.length} questions.`
+        geminiRequest = null
+      }
+    }
+    const [settled, geminiSettled] = await Promise.all([
+      Promise.allSettled(
+        Array.from({ length: PROBE_REPEATS }, async (_, repeat): Promise<Answer | 'timeout' | null> => {
+          try {
+            const turn = await modelTurns(ctx, `probe-${index}-${repeat}`, request, {
+              searches: 2,
+              fetches: 0,
+            })
+            guard.record(request.model, turn.usage)
+            if (hasSearchError(turn.content)) return null
+            return answerOf(turn.text, citedAddresses(turn.content))
+          } catch (error) {
+            if (!stopped(error)) throw error
+            return error.stopReason === 'time_budget' ? 'timeout' : null
           }
-        } catch (error) {
-          if (!stopped(error)) throw error
-          return error.stopReason === 'time_budget' ? 'timeout' : null
-        }
-      }),
-    )
+        }),
+      ),
+      geminiRequest && geminiGuard
+        ? Promise.allSettled(
+            Array.from({ length: PROBE_REPEATS }, (_, repeat) =>
+              askGemini(`gemini-${index}-${repeat}`, geminiRequest!, geminiGuard),
+            ),
+          )
+        : Promise.resolve(null),
+    ])
     const failed = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected')
     if (failed) throw failed.reason
+    // Only a stop (a cancel or a hold) gets out of a Gemini answer.
+    const geminiStopped = geminiSettled?.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+    if (geminiStopped) throw geminiStopped.reason
+    if (gemini && geminiSettled) {
+      const outcomes = geminiSettled.map((r) => (r as PromiseFulfilledResult<GeminiOutcome>).value)
+      const answers = outcomes.filter(isAnswer)
+      const trouble = outcomes.find(
+        (o): o is { error: unknown } => o !== null && typeof o === 'object' && 'error' in o,
+      )
+      if (answers.length > 0) gemini.probes.push(probeOf(question, answers))
+      else if (!trouble && !outcomes.includes('timeout')) gemini.probes.push(notMeasuredProbe(question))
+      if (trouble) {
+        gemini.status = 'unavailable'
+        gemini.note = `${geminiTrouble(trouble.error)} Gemini was not asked again after ${gemini.probes.length} of ${questions.length} questions.`
+      }
+    }
     const outcomes = settled.map((r) => (r as PromiseFulfilledResult<Answer | 'timeout' | null>).value)
-    const answers = outcomes.filter((o): o is Answer => o !== null && o !== 'timeout')
+    const answers = outcomes.filter(isAnswer)
     const timedOut = outcomes.includes('timeout')
     if (answers.length === 0) {
       if (timedOut) {
         reasons.push(`Time ran out after ${probes.length} of ${questions.length} questions.`)
         break
       }
-      probes.push({
-        question,
-        answer: '',
-        sources: [],
-        named: false,
-        namedSentence: null,
-        cited: false,
-        otherDomains: [],
-        competitorsNamed: [],
-        notMeasured: true,
-      })
+      probes.push(notMeasuredProbe(question))
       continue
     }
-    // The answer shown is the first that named the business, else the first answer.
-    const shown = answers.find((a) => a.mention.named) ?? answers[0]!
-    const union = (pick: (a: Answer) => string[], max: number) =>
-      [...new Set(answers.flatMap(pick))].slice(0, max)
-    probes.push({
-      question,
-      answer: shown.answer.slice(0, 8000),
-      sources: shown.sources.filter((u) => u.length <= 2000).slice(0, 40),
-      named: answers.some((a) => a.mention.named),
-      namedSentence: shown.mention.namedSentence === null ? null : shown.mention.namedSentence.slice(0, 1000),
-      cited: answers.some((a) => a.mention.cited),
-      otherDomains: union((a) => a.mention.otherDomains, 40),
-      competitorsNamed: union((a) => a.mention.competitorsNamed, 10),
-      notMeasured: false,
-      timesAsked: answers.length,
-      timesNamed: answers.filter((a) => a.mention.named).length,
-      timesCited: answers.filter((a) => a.mention.cited).length,
-    })
+    probes.push(probeOf(question, answers))
     if (timedOut) {
       reasons.push(`Time ran out after ${probes.length} of ${questions.length} questions.`)
       break
@@ -392,6 +439,17 @@ export async function runReport(
     score,
     questions,
     probes,
+    engines: gemini
+      ? [
+          {
+            engine: 'gemini',
+            model: gemini.model,
+            status: gemini.status,
+            note: gemini.note,
+            probes: gemini.probes,
+          },
+        ]
+      : [],
     summary,
     partial: reasons.length > 0,
     partialReasons: reasons,
@@ -405,3 +463,58 @@ export async function runReport(
 }
 
 const emptyUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }
+
+type Answer = {
+  answer: string
+  sources: string[]
+  mention: ReturnType<typeof detectMention>
+}
+type GeminiOutcome = Answer | 'timeout' | null | { error: unknown }
+const isAnswer = (o: unknown): o is Answer =>
+  o !== null && typeof o === 'object' && 'mention' in o && 'answer' in o
+
+function notMeasuredProbe(question: string): ProbeResult {
+  return {
+    question,
+    answer: '',
+    sources: [],
+    named: false,
+    namedSentence: null,
+    cited: false,
+    otherDomains: [],
+    competitorsNamed: [],
+    notMeasured: true,
+  }
+}
+
+// The row of one question from its measured answers. The answer shown is the first that named the business, else
+// the first answer.
+function probeOf(question: string, answers: Answer[]): ProbeResult {
+  const shown = answers.find((a) => a.mention.named) ?? answers[0]!
+  const union = (pick: (a: Answer) => string[], max: number) =>
+    [...new Set(answers.flatMap(pick))].slice(0, max)
+  return {
+    question,
+    answer: shown.answer.slice(0, 8000),
+    sources: shown.sources.filter((u) => u.length <= 2000).slice(0, 40),
+    named: answers.some((a) => a.mention.named),
+    namedSentence: shown.mention.namedSentence === null ? null : shown.mention.namedSentence.slice(0, 1000),
+    cited: answers.some((a) => a.mention.cited),
+    otherDomains: union((a) => a.mention.otherDomains, 40),
+    competitorsNamed: union((a) => a.mention.competitorsNamed, 10),
+    notMeasured: false,
+    timesAsked: answers.length,
+    timesNamed: answers.filter((a) => a.mention.named).length,
+    timesCited: answers.filter((a) => a.mention.cited).length,
+  }
+}
+
+// What went wrong with Gemini, in plain words for the platform owner.
+function geminiTrouble(error: unknown): string {
+  if (error instanceof ModelRefusedError) {
+    if (error.status === 429) return 'Google said too many requests (the daily Gemini limit may be reached).'
+    if (error.status === 401 || error.status === 403) return 'Google refused the Gemini key.'
+    return `Google refused the Gemini request (error ${error.status}).`
+  }
+  return 'Gemini did not answer in a way that could be read.'
+}

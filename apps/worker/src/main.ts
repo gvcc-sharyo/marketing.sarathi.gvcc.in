@@ -2,6 +2,7 @@ import { REPORT_PROBE_DIR, siteReportHandler } from './agents/report.ts'
 import { agentFilesHash, initErrorTracking } from '@mkt/shared'
 import { openQueue, type JobClass } from '@mkt/queue'
 import { anthropicModel } from './anthropic.ts'
+import { geminiModel, routedModel } from './gemini.ts'
 import { loadWorkerConfig, type WorkerConfig } from './config.ts'
 import { httpCoreClient, type CoreClient } from './core-client.ts'
 import type { ModelClient } from './model.ts'
@@ -166,7 +167,11 @@ export async function chooseModel(config: WorkerConfig): Promise<ModelClient> {
       delayMs: config.standinDelayMs,
     })
   }
-  return anthropicModel(config.anthropicApiKey!)
+  // A model named gemini-... (the website report's second engine) goes to Gemini, every other to Claude.
+  return routedModel(
+    anthropicModel(config.anthropicApiKey!),
+    config.geminiApiKey ? geminiModel(config.geminiApiKey) : null,
+  )
 }
 
 // The production entry, guarded so importing this module (from a test) starts nothing and reads no

@@ -22,7 +22,7 @@ import { weeklyIdeasDue } from '../ideas/weekly.ts'
 import { monthlyReportsDue } from '../reports/monthly.ts'
 import { aeoBatchesDue } from '../aeo/monthly.ts'
 import { DEFAULT_AEO_CEILING, type AeoDeps } from '../aeo/service.ts'
-import type { ReportDeps } from '../reports/service.ts'
+import { DEFAULT_REPORT_GEMINI, type ReportDeps, type ReportGemini } from '../reports/service.ts'
 import { tick as approvalsTick } from '../approvals/requests.ts'
 import { runNotifyTick } from '../notify/tick.ts'
 import { errorName, type NotifyDeps } from '../notify/ports.ts'
@@ -102,6 +102,7 @@ export function registerWorkerRoutes(
   deps: JobsDeps,
   notify?: NotifyDeps,
   reportCeilingUsdMicros: bigint = DEFAULT_REPORT_CEILING,
+  reportGemini: ReportGemini = DEFAULT_REPORT_GEMINI,
 ): void {
   const reportDeps: ReportDeps = {
     queue: deps.queue,
@@ -109,6 +110,7 @@ export function registerWorkerRoutes(
     audit: deps.audit,
     now: deps.now,
     ceilingUsdMicros: reportCeilingUsdMicros,
+    gemini: reportGemini,
   }
   // The most one month's answers for one business may spend (a fixed ceiling, not a setting).
   const aeoDeps: AeoDeps = {

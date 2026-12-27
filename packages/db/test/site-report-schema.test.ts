@@ -179,6 +179,41 @@ describe('site_report', () => {
     })
   })
 
+  it('has the second engines as an empty list on a new report, written by the app until the report is ready (0056)', async () => {
+    await inTx(A, async (c) => {
+      const id = await newReport(c, A, 'running')
+      const fresh = await c.query('select engines from app.site_report where id = $1', [id])
+      expect(fresh.rows[0].engines).toEqual([])
+      const engines = [
+        { engine: 'gemini', model: 'gemini-3.5-flash-lite', status: 'ok', note: null, probes: [] },
+      ]
+      await c.query(
+        `update app.site_report set state = 'ready', engines = $2::jsonb, finished_at = now() where id = $1`,
+        [id, JSON.stringify(engines)],
+      )
+      expect(
+        (await c.query('select engines from app.site_report where id = $1', [id])).rows[0].engines,
+      ).toEqual(engines)
+      expect(
+        await code(() => c.query(`update app.site_report set engines = '[]'::jsonb where id = $1`, [id])),
+      ).toBe('55000')
+    })
+  })
+
+  it('takes the engines column off cleanly when rolled back to 0055, keeping the reports', async () => {
+    const own = await createTestDatabase()
+    try {
+      await rollBackTo(own.urlFor('migration'), 55)
+      const col = await own.admin.query(
+        `select 1 from information_schema.columns where table_schema = 'app' and table_name = 'site_report' and column_name = 'engines'`,
+      )
+      expect(col.rowCount).toBe(0)
+      expect((await own.admin.query(`select to_regclass('app.site_report') as t`)).rows[0].t).not.toBeNull()
+    } finally {
+      await own.drop()
+    }
+  })
+
   it('comes off cleanly: the table and the column are gone after rolling back to 0038', async () => {
     const own = await createTestDatabase()
     try {

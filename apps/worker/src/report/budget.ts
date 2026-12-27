@@ -30,8 +30,9 @@ export class CostGuard {
     const price = this.prices[request.model]
     // A model with no known price cannot be afforded.
     if (!price) return this.ceiling + 1n
+    // A Claude web search and a Gemini Google Search are each priced per search (the price row's search_micros).
     const searches = (request.tools ?? [])
-      .filter((t) => t.type === 'web_search_20260209')
+      .filter((t) => t.type === 'web_search_20260209' || t.type === 'google_search')
       .reduce((sum, t) => sum + t.maxUses, 0)
     const chars = (request.system?.length ?? 0) + JSON.stringify(request.messages).length
     const inputTokens = BigInt(Math.ceil(chars / 3) + searches * INPUT_TOKENS_PER_SEARCH)

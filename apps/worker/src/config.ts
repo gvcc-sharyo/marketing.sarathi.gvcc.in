@@ -15,6 +15,9 @@ const schema = z.object({
   // when MODEL_BACKEND=standin; with the real model it is not read.
   STANDIN_DELAY_MS: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  // The website report's second engine (Google Gemini). Optional: unset or empty, Gemini is not asked and the report
+  // says it is not set up. A credential: never logged or put in an error.
+  GEMINI_API_KEY: z.string().min(1).optional(),
   // The maintenance tick is the heartbeat, and the core reports the worker stale after 900 s without one:
   // at most 450 s leaves room for one missed tick.
   RECONCILE_INTERVAL_SECONDS: z.coerce.number().int().positive().max(450).default(300),
@@ -39,6 +42,7 @@ export interface WorkerConfig {
   // 0 unless MODEL_BACKEND=standin and STANDIN_DELAY_MS is set.
   standinDelayMs: number
   anthropicApiKey: string | null
+  geminiApiKey: string | null
   reconcileIntervalSeconds: number
   superviseIntervalSeconds: number | undefined
   sentryDsn?: string
@@ -46,11 +50,12 @@ export interface WorkerConfig {
 }
 
 export function loadWorkerConfig(env: Record<string, string | undefined>): WorkerConfig {
-  // An empty SENTRY_DSN is the same as unset.
+  // An empty SENTRY_DSN or GEMINI_API_KEY is the same as unset (the example file leaves the key empty).
   const picked: Record<string, string> = {}
   for (const key of Object.keys(schema.shape)) {
     const value = env[key]
-    if (value !== undefined && !(key === 'SENTRY_DSN' && value === '')) picked[key] = value
+    if (value !== undefined && !((key === 'SENTRY_DSN' || key === 'GEMINI_API_KEY') && value === ''))
+      picked[key] = value
   }
   const parsed = schema.safeParse(picked)
   if (!parsed.success) {
@@ -94,6 +99,7 @@ export function loadWorkerConfig(env: Record<string, string | undefined>): Worke
     modelBackend: c.MODEL_BACKEND,
     standinDelayMs,
     anthropicApiKey: c.ANTHROPIC_API_KEY ?? null,
+    geminiApiKey: c.GEMINI_API_KEY ?? null,
     reconcileIntervalSeconds: c.RECONCILE_INTERVAL_SECONDS,
     superviseIntervalSeconds: c.SUPERVISE_INTERVAL_SECONDS,
     sentryDsn: c.SENTRY_DSN,

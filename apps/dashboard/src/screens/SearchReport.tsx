@@ -11,6 +11,8 @@ import { useShell } from '../frame/shell-context'
 import { formatMicros, formatTime } from './format'
 import { failureWords } from './onboarding-words'
 import {
+  GEMINI_OWNER_ONLY,
+  GEMINI_STAND_IN_NOTE,
   KEEP_ONE_QUESTION,
   LEAVE_NOTE,
   MAX_QUESTIONS,
@@ -26,6 +28,8 @@ import {
   CHECKED_MONTHLY,
   countCell,
   changeWords,
+  enginesSentence,
+  engineStatusSentence,
   failureLine,
   isOpen,
   namedWords,
@@ -94,6 +98,123 @@ function FindingRow({ finding, note }: { finding: Finding; note: Note | undefine
   )
 }
 
+// One engine's answers, question by question: how many named and cited the business, and who was named instead.
+function ProbeTable({ probes }: { probes: Report['probes'] }) {
+  const [shown, setShown] = useState<Set<number>>(new Set())
+  return (
+    <div className="scroll-x">
+      {probes.some((p) => (p.timesAsked ?? 1) > 1) ? <p className="muted">{REPEAT_NOTE}</p> : null}
+      <table className="rep-table">
+        <thead>
+          <tr>
+            <th scope="col">Question</th>
+            <th scope="col">You named</th>
+            <th scope="col">You cited</th>
+            <th scope="col">Named instead</th>
+          </tr>
+        </thead>
+        <tbody>
+          {probes.map((p, i) => (
+            <Fragment key={p.question}>
+              <tr>
+                <td>
+                  <button
+                    className="bare"
+                    type="button"
+                    aria-expanded={shown.has(i)}
+                    onClick={() =>
+                      setShown((now) => {
+                        const next = new Set(now)
+                        if (next.has(i)) next.delete(i)
+                        else next.add(i)
+                        return next
+                      })
+                    }
+                  >
+                    {p.question}
+                  </button>
+                </td>
+                <td>{p.notMeasured ? 'Not measured' : countCell(p.timesNamed, p.timesAsked, p.named)}</td>
+                <td>{p.notMeasured ? 'Not measured' : countCell(p.timesCited, p.timesAsked, p.cited)}</td>
+                <td>{[...p.competitorsNamed, ...p.otherDomains].slice(0, 5).join(', ') || '—'}</td>
+              </tr>
+              {shown.has(i) ? (
+                <tr>
+                  <td colSpan={4} className="rep-answer">
+                    {p.notMeasured ? (
+                      <p>This question could not be asked, so it is not measured.</p>
+                    ) : (
+                      <>
+                        <p>{p.answer}</p>
+                        {p.namedSentence ? (
+                          <p>
+                            <b>The sentence that names you.</b> {p.namedSentence}
+                          </p>
+                        ) : null}
+                        {p.sources.length > 0 ? (
+                          <ul className="bullets">
+                            {p.sources.map((s) => (
+                              <li key={s} className="onb-wrap small">
+                                {s}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ) : null}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+// Gemini's answers beside Claude's. The core sends them to the platform owner only, and this is drawn only for the
+// platform owner too, so a customer never sees Gemini or this note.
+function GeminiPanel({
+  engine,
+  claude,
+  change,
+}: {
+  engine: NonNullable<Report['engines']>[number]
+  claude: { named: number; asked: number }
+  change: NonNullable<NonNullable<Report['comparison']>['engines']>[number] | undefined
+}) {
+  const totals = answerTotals(engine.probes)
+  const status = engineStatusSentence(engine)
+  const both = enginesSentence(claude, totals)
+  return (
+    <section className="panel pad stack" aria-labelledby="gemini-title">
+      <h2 id="gemini-title">Gemini, for you only</h2>
+      <p className="muted">{GEMINI_OWNER_ONLY}</p>
+      {status ? (
+        <div className="callout warn" role="status">
+          <b>{status}</b>
+          {engine.note ? <p className="small">{engine.note}</p> : null}
+        </div>
+      ) : null}
+      {both ? <p>{both}</p> : null}
+      {change && change.askedAfter > 0 ? (
+        <>
+          <p>
+            Gemini:{' '}
+            {namedWords(change.aiNamedAfter, change.aiNamedBefore, change.askedAfter, change.askedBefore)}
+          </p>
+          {change.askedBefore > 0 ? <p>{NAMED_CHANGE_WORDS[change.aiNamedChange]}</p> : null}
+        </>
+      ) : null}
+      {engine.probes.length > 0 ? <ProbeTable probes={engine.probes} /> : null}
+      <p className="muted small">
+        {GEMINI_STAND_IN_NOTE} Model: {engine.model}.
+      </p>
+    </section>
+  )
+}
+
 function Progress({ report }: { report: Report }) {
   return (
     <section className="panel pad stack" aria-live="polite">
@@ -130,7 +251,6 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
   const [questions, setQuestions] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [shown, setShown] = useState<Set<number>>(new Set())
   const [all, setAll] = useState(false)
   const ready = loaded.state === 'ready' ? loaded.data : null
   useEffect(() => {
@@ -212,6 +332,8 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
   const ordered = [...report.findings].sort((a, b) => ORDER[a.severity] - ORDER[b.severity])
   const totals = answerTotals(report.probes)
   const change = changeWords(report.scoreChange)
+  // Only for the platform owner (the core sends it to no one else).
+  const gemini = owner ? report.engines?.find((e) => e.engine === 'gemini') : undefined
 
   return (
     <main id="content" className="page">
@@ -343,82 +465,17 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
         {report.probes.length === 0 ? (
           <p>No questions were asked of an AI assistant for this report.</p>
         ) : (
-          <div className="scroll-x">
-            {report.probes.some((p) => (p.timesAsked ?? 1) > 1) ? (
-              <p className="muted">{REPEAT_NOTE}</p>
-            ) : null}
-            <table className="rep-table">
-              <thead>
-                <tr>
-                  <th scope="col">Question</th>
-                  <th scope="col">You named</th>
-                  <th scope="col">You cited</th>
-                  <th scope="col">Named instead</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.probes.map((p, i) => (
-                  <Fragment key={p.question}>
-                    <tr>
-                      <td>
-                        <button
-                          className="bare"
-                          type="button"
-                          aria-expanded={shown.has(i)}
-                          onClick={() =>
-                            setShown((now) => {
-                              const next = new Set(now)
-                              if (next.has(i)) next.delete(i)
-                              else next.add(i)
-                              return next
-                            })
-                          }
-                        >
-                          {p.question}
-                        </button>
-                      </td>
-                      <td>
-                        {p.notMeasured ? 'Not measured' : countCell(p.timesNamed, p.timesAsked, p.named)}
-                      </td>
-                      <td>
-                        {p.notMeasured ? 'Not measured' : countCell(p.timesCited, p.timesAsked, p.cited)}
-                      </td>
-                      <td>{[...p.competitorsNamed, ...p.otherDomains].slice(0, 5).join(', ') || '—'}</td>
-                    </tr>
-                    {shown.has(i) ? (
-                      <tr>
-                        <td colSpan={4} className="rep-answer">
-                          {p.notMeasured ? (
-                            <p>This question could not be asked, so it is not measured.</p>
-                          ) : (
-                            <>
-                              <p>{p.answer}</p>
-                              {p.namedSentence ? (
-                                <p>
-                                  <b>The sentence that names you.</b> {p.namedSentence}
-                                </p>
-                              ) : null}
-                              {p.sources.length > 0 ? (
-                                <ul className="bullets">
-                                  {p.sources.map((s) => (
-                                    <li key={s} className="onb-wrap small">
-                                      {s}
-                                    </li>
-                                  ))}
-                                </ul>
-                              ) : null}
-                            </>
-                          )}
-                        </td>
-                      </tr>
-                    ) : null}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ProbeTable probes={report.probes} />
         )}
       </section>
+
+      {gemini ? (
+        <GeminiPanel
+          engine={gemini}
+          claude={totals}
+          change={report.comparison?.engines?.find((e) => e.engine === 'gemini')}
+        />
+      ) : null}
 
       {report.questions.length > 0 ? (
         <section className="panel pad stack">

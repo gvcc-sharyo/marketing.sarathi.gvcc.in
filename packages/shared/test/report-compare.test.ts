@@ -4,6 +4,7 @@ import {
   compareReports,
   reportComparisonSchema,
   type ComparedReport,
+  type EngineResult,
   type Finding,
   type ProbeResult,
 } from '../src/index.ts'
@@ -155,5 +156,64 @@ describe('answers, not questions', () => {
   it('leaves a retired finding out, so it never shows as fixed', () => {
     const c = compareReports(report('a', { findings: [finding('no_llms_txt', 'low')] }), report('b'))
     expect(c.fixed).toEqual([])
+  })
+})
+
+const gemini = (probes: ProbeResult[], status: EngineResult['status'] = 'ok'): EngineResult => ({
+  engine: 'gemini',
+  model: 'gemini-3.5-flash-lite',
+  status,
+  note: null,
+  probes,
+})
+
+describe('a second engine, compared on its own answers', () => {
+  it("works out each engine apart and never adds its answers to Claude's", () => {
+    const c = compareReports(
+      report(ID, { probes: repeated(15), engines: [gemini(repeated(3))] }),
+      report('b', { probes: repeated(15), engines: [gemini(repeated(15))] }),
+    )
+    // Claude alone: 15 of 30 both months, whatever Gemini did.
+    expect([c.aiNamedBefore, c.aiNamedAfter, c.askedBefore, c.askedAfter]).toEqual([15, 15, 30, 30])
+    expect(c.aiNamedChange).toBe('about_the_same')
+    expect(c.engines).toEqual([
+      {
+        engine: 'gemini',
+        aiNamedChange: 'more',
+        aiNamedBefore: 3,
+        aiNamedAfter: 15,
+        citedBefore: 0,
+        citedAfter: 0,
+        askedBefore: 30,
+        askedAfter: 30,
+      },
+    ])
+    expect(reportComparisonSchema.safeParse(c).success).toBe(true)
+  })
+
+  it('keeps the same rule: inside the margin is about the same, and under 20 answers a month is too few', () => {
+    const same = compareReports(
+      report('a', { engines: [gemini(repeated(6))] }),
+      report('b', { engines: [gemini(repeated(9))] }),
+    )
+    expect(same.engines?.[0]?.aiNamedChange).toBe('about_the_same')
+    const few = compareReports(
+      report('a', { engines: [gemini(repeated(3).slice(0, 6))] }),
+      report('b', { engines: [gemini(repeated(15))] }),
+    )
+    expect(few.engines?.[0]).toMatchObject({ askedBefore: 18, aiNamedChange: 'too_few' })
+  })
+
+  it('has no answers before when the earlier report did not ask the engine', () => {
+    const c = compareReports(
+      report('a', { probes: repeated(3) }),
+      report('b', { engines: [gemini(repeated(15))] }),
+    )
+    expect(c.engines?.[0]).toMatchObject({ askedBefore: 0, aiNamedBefore: 0, aiNamedChange: 'too_few' })
+  })
+
+  it('leaves the engines out when the later report has none, so an older comparison reads as before', () => {
+    const c = compareReports(report('a', { engines: [gemini(repeated(3))] }), report('b'))
+    expect('engines' in c).toBe(false)
   })
 })

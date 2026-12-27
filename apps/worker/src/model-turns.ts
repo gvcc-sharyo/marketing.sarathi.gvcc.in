@@ -38,7 +38,13 @@ export interface TurnsResult {
   usage: ModelUsage
 }
 
-const TOOL_NAME = { web_search_20260209: 'web_search', web_fetch_20260209: 'web_fetch' } as const
+// google_search is Gemini's and is not sent through modelTurns (Gemini has no pause_turn); it is named only so every
+// tool type has a name.
+const TOOL_NAME = {
+  web_search_20260209: 'web_search',
+  web_fetch_20260209: 'web_fetch',
+  google_search: 'google_search',
+} as const
 
 // One logical model turn that may take several provider requests: the provider pauses a long turn with
 // `pause_turn` and expects the same request back with its assistant content appended (no "continue" message).

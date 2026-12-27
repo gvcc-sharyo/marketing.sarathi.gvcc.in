@@ -17,6 +17,7 @@ import { errorName, systemClock, type AlertChannel, type Clock, type NotifyDeps 
 import type { AuditSink, Mailer } from './ports.ts'
 import type { PaymentProvider } from './payments/provider.ts'
 import type { JobsDeps } from './jobs/service.ts'
+import { DEFAULT_REPORT_GEMINI } from './reports/service.ts'
 import type { ExportStore } from './audit/store.ts'
 import { runDailyDuties } from './triggers/duties.ts'
 import type { FxSource } from './triggers/fx.ts'
@@ -117,6 +118,10 @@ export function buildCore(deps: CoreDeps): {
       signUpOpen: config.selfServeSignUp === true,
       passwordMin: config.passwordMinLength,
       reportCostCeilingUsdMicros: BigInt(Math.round((config.reportCostCeilingUsd ?? 2) * 1_000_000)),
+      reportGemini: {
+        model: config.reportGeminiModel ?? DEFAULT_REPORT_GEMINI.model,
+        ceilingUsdMicros: BigInt(Math.round((config.reportGeminiCeilingUsd ?? 1.25) * 1_000_000)),
+      },
       changeHandlers: deps.changeHandlers,
       notify,
       triggers: {

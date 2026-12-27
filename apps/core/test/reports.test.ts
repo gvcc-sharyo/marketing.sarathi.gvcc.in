@@ -68,6 +68,7 @@ const result = (over: Partial<ReportResult> = {}): ReportResult => ({
   score: 62,
   questions: ['Which film is best?'],
   probes: [],
+  engines: [],
   summary: { summary: 'Done.', findings: [] },
   partial: false,
   partialReasons: [],
@@ -199,6 +200,36 @@ describe('starting a report', () => {
     expect(res.json.error.code).toBe('agent_unavailable')
     expect((await q('select count(*)::int as c from app.site_report'))[0].c).toBe(before)
   })
+
+  it('asks for Gemini beside Claude with its own ceiling, and starts without a Gemini price', async () => {
+    await clearRunning()
+    const brand = await freshBrand()
+    const res = await owner.request('POST', base(brand), { body: INPUT })
+    expect(res.status).toBe(201)
+    const input = (
+      await q('select input from app.job_input where run_id = $1', [await runOf(res.json.reportId)])
+    )[0].input
+    expect(input.gemini).toEqual({ model: 'gemini-3.5-flash-lite', ceilingUsdMicros: '1250000' })
+    expect(Object.keys(input.prices)).toEqual(['claude-sonnet-5-5'])
+    // With a price recorded (by the owner, as for Claude) it travels in the job like Claude's.
+    const today = jobs.now().toISOString().slice(0, 10)
+    await q(
+      `insert into app.model_price (model, effective_from, input_micros, output_micros, cache_read_micros, cache_write_micros, search_micros, source)
+       values ('gemini-3.5-flash-lite', $1::date - 30, 300000, 2500000, 0, 0, 14000, 'test')`,
+      [today],
+    )
+    await clearRunning()
+    const again = await owner.request('POST', base(brand), { body: INPUT })
+    const priced = (
+      await q('select input from app.job_input where run_id = $1', [await runOf(again.json.reportId)])
+    )[0].input
+    expect(priced.prices['gemini-3.5-flash-lite']).toEqual({
+      inputMicros: '300000',
+      outputMicros: '2500000',
+      searchMicros: '14000',
+    })
+    await clearRunning()
+  })
 })
 
 describe('reading reports', () => {
@@ -304,6 +335,132 @@ describe('applying the worker result', () => {
     expect('costUsdMicros' in asAdmin.json).toBe(false)
     const list = await admin.request('GET', base(brandA))
     expect(list.json.reports[0]).toMatchObject({ id: reportId, state: 'ready', score: 62, partial: true })
+  })
+
+  it("Gemini's answers and spend: stored apart, shown to the platform owner only, costed in the same ledger", async () => {
+    await clearRunning()
+    const brand = await freshBrand()
+    await addUser(stack, {
+      email: 'gem-admin@rep.test',
+      password: PASSWORD,
+      role: 'brand_admin',
+      brandId: brand,
+    })
+    const brandAdmin = (await enrolledClient(stack, 'gem-admin@rep.test', PASSWORD)).client
+    const today = jobs.now().toISOString().slice(0, 10)
+    await q(
+      `insert into app.model_price (model, effective_from, input_micros, output_micros, cache_read_micros, cache_write_micros, search_micros, source)
+       values ('gemini-3.5-flash-lite', $1::date - 30, 300000, 2500000, 0, 0, 14000, 'test')
+       on conflict do nothing`,
+      [today],
+    )
+    const probe = (named: boolean, timesNamed: number) => ({
+      question: 'Which film is best?',
+      answer: named ? 'Aztek is a good choice.' : 'An answer.',
+      sources: [],
+      named,
+      namedSentence: named ? 'Aztek is a good choice.' : null,
+      cited: false,
+      otherDomains: [],
+      competitorsNamed: [],
+      notMeasured: false,
+      timesAsked: 3,
+      timesNamed,
+      timesCited: 0,
+    })
+    const gemini = (timesNamed: number) => ({
+      engine: 'gemini' as const,
+      model: 'gemini-3.5-flash-lite',
+      status: 'ok' as const,
+      note: null,
+      probes: [probe(timesNamed > 0, timesNamed)],
+    })
+    const mk = async (claudeNamed: number, geminiNamed: number, withCall = false) => {
+      const id = (await owner.request('POST', base(brand), { body: INPUT })).json.reportId as string
+      const claims = await claimFor(await runOf(id))
+      if (withCall) {
+        // One Gemini answer: 1000 in, 200 out, 2 searches = 300 + 500 + 28000 micro-USD, in the same ledger.
+        const reg = await registerModelCall(jobs, claims, {
+          step: 'gemini-0-0',
+          requestHash: 'g',
+          model: 'gemini-3.5-flash-lite',
+        })
+        if (reg.outcome !== 'send') throw new Error('unexpected')
+        await saveCheckpoint(jobs, claims, {
+          callId: reg.callId,
+          step: 'gemini-0-0',
+          output: JSON.stringify({ text: 'x', content: [], stopReason: 'end_turn' }),
+          model: 'gemini-3.5-flash-lite',
+          providerMessageId: 'resp-1',
+          providerRequestId: null,
+          usage: {
+            inputTokens: 1000,
+            outputTokens: 200,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            serverToolSearches: 2,
+            serverToolFetches: 0,
+          },
+        })
+      }
+      await postResult(jobs, claims, {
+        type: 'site_report.v1',
+        result: result({ probes: [probe(claudeNamed > 0, claudeNamed)], engines: [gemini(geminiNamed)] }),
+      })
+      return id
+    }
+    await mk(1, 0)
+    const second = await mk(1, 3, true)
+    const asOwner = (await owner.request('GET', `${base(brand)}/${second}`)).json
+    expect(asOwner.engines).toEqual([gemini(3)])
+    expect(asOwner.probes[0].timesNamed).toBe(1)
+    expect(asOwner.costUsdMicros).toBe('28800')
+    // Month on month, each engine on its own answers.
+    expect(asOwner.comparison).toMatchObject({
+      aiNamedBefore: 1,
+      aiNamedAfter: 1,
+      askedBefore: 3,
+      askedAfter: 3,
+    })
+    expect(asOwner.comparison.engines).toEqual([
+      {
+        engine: 'gemini',
+        aiNamedChange: 'too_few',
+        aiNamedBefore: 0,
+        aiNamedAfter: 3,
+        citedBefore: 0,
+        citedAfter: 0,
+        askedBefore: 3,
+        askedAfter: 3,
+      },
+    ])
+    const ledger = await q(
+      `select c.model, l.usd_micros::text as usd from app.cost_ledger l join app.model_call c on c.id = l.model_call_id
+        where l.brand_id = $1`,
+      [brand],
+    )
+    expect(ledger).toEqual([{ model: 'gemini-3.5-flash-lite', usd: '28800' }])
+    // A customer sees neither the Gemini answers nor the Gemini comparison.
+    const asAdmin = (await brandAdmin.request('GET', `${base(brand)}/${second}`)).json
+    expect('engines' in asAdmin).toBe(false)
+    expect('engines' in asAdmin.comparison).toBe(false)
+    expect(asAdmin.comparison).toMatchObject({ aiNamedBefore: 1, aiNamedAfter: 1 })
+    expect(JSON.stringify(asAdmin)).not.toMatch(/gemini/i)
+    // The stored row keeps them apart from Claude's answers.
+    const row = (await q('select probes, engines from app.site_report where id = $1', [second]))[0]
+    expect(row.probes).toHaveLength(1)
+    expect(row.engines[0].engine).toBe('gemini')
+  })
+
+  it('a result from an older worker, without engines, is stored with none', async () => {
+    await clearRunning()
+    const reportId = (await owner.request('POST', base(brandA), { body: INPUT })).json.reportId as string
+    const claims = await claimFor(await runOf(reportId))
+    const older: Record<string, unknown> = { ...result() }
+    delete older.engines
+    await postResult(jobs, claims, { type: 'site_report.v1', result: older })
+    expect((await q('select engines from app.site_report where id = $1', [reportId]))[0].engines).toEqual([])
+    expect((await owner.request('GET', `${base(brandA)}/${reportId}`)).json.engines).toEqual([])
   })
 
   it('a failure result makes the report failed with the plain reason', async () => {

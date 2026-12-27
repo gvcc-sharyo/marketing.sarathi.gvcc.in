@@ -130,6 +130,22 @@ export const probeResultSchema = z.strictObject({
 })
 export type ProbeResult = z.infer<typeof probeResultSchema>
 
+// A second AI engine asked the same questions as Claude, the same number of times. Its answers are kept apart and
+// never added to Claude's (`probes` stays Claude only, so older reports read as before). `status` says, in one word,
+// why it may have no answers: 'not_set_up' (no key), 'unavailable' (it gave errors or has no price), 'cost_limit'
+// (its own ceiling was reached). It is shown to the platform owner only, until the owner has compared it with the
+// Gemini app.
+export const ENGINES = ['gemini'] as const
+export const ENGINE_STATUSES = ['ok', 'not_set_up', 'unavailable', 'cost_limit'] as const
+export const engineResultSchema = z.strictObject({
+  engine: z.enum(ENGINES),
+  model: text(100),
+  status: z.enum(ENGINE_STATUSES),
+  note: text(300).nullable(),
+  probes: z.array(probeResultSchema).max(REPORT_QUESTIONS_MAX),
+})
+export type EngineResult = z.infer<typeof engineResultSchema>
+
 export const explainOutputSchema = z.strictObject({
   summary: text(1200),
   findings: z.array(z.strictObject({ id: text(60), meaning: text(600), action: text(600) })).max(40),
@@ -153,6 +169,8 @@ export const reportResultSchema = z.strictObject({
   score: z.number().int().min(0).max(100).nullable(),
   questions: z.array(text(REPORT_QUESTION_MAX)).max(REPORT_QUESTIONS_MAX),
   probes: z.array(probeResultSchema).max(REPORT_QUESTIONS_MAX),
+  // Absent on a result from a worker before the second engine: none.
+  engines: z.array(engineResultSchema).max(ENGINES.length).default([]),
   summary: explainOutputSchema.nullable(),
   partial: z.boolean(),
   partialReasons: z.array(text(300)).max(20),
@@ -189,10 +207,26 @@ export const reportComparisonSchema = z.strictObject({
   sameQuestions: z.boolean(),
   competitorsSeen: z.array(text(253)),
   newCompetitors: z.array(text(253)),
+  // The same move for each second engine, worked out on that engine's answers alone (never pooled with Claude's).
+  // Present for the platform owner only.
+  engines: z
+    .array(
+      z.strictObject({
+        engine: z.enum(ENGINES),
+        aiNamedChange: z.enum(['more', 'fewer', 'about_the_same', 'too_few']),
+        aiNamedBefore: z.number().int().min(0),
+        aiNamedAfter: z.number().int().min(0),
+        citedBefore: z.number().int().min(0),
+        citedAfter: z.number().int().min(0),
+        askedBefore: z.number().int().min(0),
+        askedAfter: z.number().int().min(0),
+      }),
+    )
+    .optional(),
 })
 export type ReportComparison = z.infer<typeof reportComparisonSchema>
 
-// What core returns for one report. The cost is present only for the platform owner.
+// What core returns for one report. The cost and the second engines are present only for the platform owner.
 export const reportViewSchema = z.strictObject({
   id: z.uuid(),
   state: z.enum(['queued', 'running', 'ready', 'failed']),
@@ -220,6 +254,8 @@ export const reportViewSchema = z.strictObject({
   createdAt: z.iso.datetime(),
   finishedAt: z.iso.datetime().nullable(),
   costUsdMicros: z.string().optional(),
+  // The second engines' answers: present for the platform owner only, like the cost.
+  engines: z.array(engineResultSchema).optional(),
 })
 export type ReportView = z.infer<typeof reportViewSchema>
 
@@ -241,6 +277,14 @@ export const reportJobInputSchema = z.strictObject({
   facts: z.array(text(300)).max(10).optional(),
   // The cost ceiling for this report and the price of each model it may call, in micro-USD (strings: bigint).
   ceilingUsdMicros: z.string().regex(/^\d{1,15}$/),
+  // The second engine to ask beside Claude, with its own ceiling. Its price is in `prices` when one is recorded; a
+  // missing price is not a reason to refuse the report (the engine is then marked unavailable). Absent: not asked.
+  gemini: z
+    .strictObject({
+      model: z.string().regex(/^gemini-[a-z0-9.-]{1,60}$/),
+      ceilingUsdMicros: z.string().regex(/^\d{1,15}$/),
+    })
+    .optional(),
   prices: z.record(
     z.string(),
     z.strictObject({

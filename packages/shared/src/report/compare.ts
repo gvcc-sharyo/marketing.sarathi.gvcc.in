@@ -1,4 +1,4 @@
-import type { Finding, ProbeResult, ReportComparison } from './schema.ts'
+import type { EngineResult, Finding, ProbeResult, ReportComparison } from './schema.ts'
 
 // How many times each question is put to the assistant. One answer is a coin toss; repeating gives counts that are
 // worth comparing. The worker repeats; the comparison and the screens read the counts.
@@ -11,6 +11,8 @@ export interface ComparedReport {
   score: number | null
   findings: Finding[]
   probes: ProbeResult[]
+  // The second engines' answers (absent: none). Each is compared with the same engine's answers only.
+  engines?: EngineResult[]
 }
 
 // Findings whose rule was removed: they stay readable on a stored report but are left out of a comparison, so a
@@ -86,5 +88,30 @@ export function compareReports(before: ComparedReport, after: ComparedReport): R
       askedAfter.length > 0 && askedAfter.every((p) => earlier.has(p.question.trim().toLowerCase())),
     competitorsSeen,
     newCompetitors: competitorsSeen.filter((c) => !seenBefore.has(c)),
+    ...(after.engines && after.engines.length > 0
+      ? { engines: after.engines.map((now) => engineChange(before.engines ?? [], now)) }
+      : {}),
+  }
+}
+
+// One engine's month against the same engine's month before: its answers are never added to Claude's or another
+// engine's, and the same margin and the same 20-answer minimum apply. An engine the earlier report did not ask has
+// no answers before, so its move is 'too_few'.
+function engineChange(
+  before: EngineResult[],
+  now: EngineResult,
+): NonNullable<ReportComparison['engines']>[number] {
+  const was = before.find((e) => e.engine === now.engine)
+  const countsBefore = answerCounts(was?.probes ?? [])
+  const countsAfter = answerCounts(now.probes)
+  return {
+    engine: now.engine,
+    aiNamedChange: namedChange(countsBefore, countsAfter),
+    aiNamedBefore: countsBefore.named,
+    aiNamedAfter: countsAfter.named,
+    citedBefore: countsBefore.cited,
+    citedAfter: countsAfter.cited,
+    askedBefore: countsBefore.asked,
+    askedAfter: countsAfter.asked,
   }
 }

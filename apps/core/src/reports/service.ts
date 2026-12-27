@@ -1,6 +1,7 @@
 import { withBrand, type Pool, type PoolClient } from '@mkt/db'
 import {
   compareReports,
+  engineResultSchema,
   progressSchema,
   REPORT_RESULT,
   reportJobInputSchema,
@@ -22,6 +23,18 @@ const PINNED_AGENT = 'report_probe'
 export interface ReportDeps extends Pick<JobsDeps, 'queue' | 'backlogLimit' | 'audit' | 'now'> {
   // The most one report may spend, in micro-USD (config REPORT_COST_CEILING_USD).
   ceilingUsdMicros: bigint
+  // The second engine asked beside Claude, with its own ceiling. Absent: only Claude is asked.
+  gemini?: ReportGemini
+}
+
+// Config REPORT_GEMINI_MODEL and REPORT_GEMINI_CEILING_USD (micro-USD here).
+export interface ReportGemini {
+  model: string
+  ceilingUsdMicros: bigint
+}
+export const DEFAULT_REPORT_GEMINI: ReportGemini = {
+  model: 'gemini-3.5-flash-lite',
+  ceilingUsdMicros: 1_250_000n,
 }
 
 interface Actor {
@@ -45,6 +58,7 @@ type Row = {
   findings: ReportView['findings'] | null
   questions: string[] | null
   probes: ReportView['probes'] | null
+  engines: unknown
   summary: ReportView['summary']
   score: number | null
   partial: boolean
@@ -56,8 +70,14 @@ type Row = {
 }
 
 const COLUMNS = `id, state, site_url, business_name, other_names, place, competitors, rerun_of, run_id, progress,
-  measurements, findings, questions, probes, summary, score, partial, partial_reasons, failure, source,
+  measurements, findings, questions, probes, engines, summary, score, partial, partial_reasons, failure, source,
   created_at, finished_at`
+
+// The stored second-engine answers, read leniently: a row that does not parse shows none rather than failing the view.
+const enginesOf = (stored: unknown): NonNullable<ReportView['engines']> => {
+  const parsed = engineResultSchema.array().safeParse(stored ?? [])
+  return parsed.success ? parsed.data : []
+}
 
 // The change since the report before it: the previous ready report of the same brand that has a score.
 async function previousScore(client: PoolClient, brandId: string, row: Row): Promise<number | null> {
@@ -70,11 +90,13 @@ async function previousScore(client: PoolClient, brandId: string, row: Row): Pro
   return found.rows[0]?.score ?? null
 }
 
-// What changed since the ready report before this one (any report with a score or not), worked out by code.
+// What changed since the ready report before this one (any report with a score or not), worked out by code. The
+// second engines are compared for the platform owner only (each on its own answers).
 async function comparisonFor(
   client: PoolClient,
   brandId: string,
   row: Row,
+  withEngines: boolean,
 ): Promise<ReportComparison | null> {
   const found = await client.query<{
     id: string
@@ -82,8 +104,9 @@ async function comparisonFor(
     score: number | null
     findings: ReportView['findings'] | null
     probes: ReportView['probes'] | null
+    engines: unknown
   }>(
-    `select id, created_at, score, findings, probes from app.site_report
+    `select id, created_at, score, findings, probes, engines from app.site_report
       where brand_id = $1 and state = 'ready' and (created_at, id) < ($2, $3)
       order by created_at desc, id desc limit 1`,
     [brandId, row.created_at, row.id],
@@ -97,6 +120,7 @@ async function comparisonFor(
       score: before.score,
       findings: before.findings ?? [],
       probes: before.probes ?? [],
+      ...(withEngines ? { engines: enginesOf(before.engines) } : {}),
     },
     {
       id: row.id,
@@ -104,15 +128,18 @@ async function comparisonFor(
       score: row.score,
       findings: row.findings ?? [],
       probes: row.probes ?? [],
+      ...(withEngines ? { engines: enginesOf(row.engines) } : {}),
     },
   )
 }
 
+// `forPlatformOwner` adds what only the platform owner sees: the cost, and the second engines' answers (Gemini is
+// not shown to customers until the owner has compared it with the Gemini app).
 async function viewOf(
   client: PoolClient,
   brandId: string,
   row: Row,
-  includeCost: boolean,
+  forPlatformOwner: boolean,
 ): Promise<ReportView> {
   const before =
     row.state === 'ready' && row.score !== null ? await previousScore(client, brandId, row) : null
@@ -135,7 +162,7 @@ async function viewOf(
     summary: row.summary,
     score: row.score,
     scoreChange: before !== null && row.score !== null ? row.score - before : null,
-    comparison: row.state === 'ready' ? await comparisonFor(client, brandId, row) : null,
+    comparison: row.state === 'ready' ? await comparisonFor(client, brandId, row, forPlatformOwner) : null,
     source: row.source,
     partial: row.partial,
     partialReasons: row.partial_reasons,
@@ -143,7 +170,8 @@ async function viewOf(
     createdAt: row.created_at.toISOString(),
     finishedAt: row.finished_at ? row.finished_at.toISOString() : null,
   }
-  if (includeCost && row.run_id) {
+  if (forPlatformOwner) view.engines = enginesOf(row.engines)
+  if (forPlatformOwner && row.run_id) {
     const cost = await client.query<{ usd: string }>(
       'select coalesce(sum(usd_micros), 0)::text as usd from app.cost_ledger where brand_id = $1 and run_id = $2',
       [brandId, row.run_id],
@@ -157,7 +185,7 @@ export async function readReport(
   pool: Pool,
   brandId: string,
   reportId: string,
-  includeCost: boolean,
+  forPlatformOwner: boolean,
 ): Promise<ReportView> {
   return withBrand(pool, brandId, async (client) => {
     const found = await client.query<Row>(
@@ -166,7 +194,7 @@ export async function readReport(
     )
     const row = found.rows[0]
     if (!row) throw new AppError(404, 'not_found', 'There is nothing at this address.')
-    return viewOf(client, brandId, row, includeCost)
+    return viewOf(client, brandId, row, forPlatformOwner)
   })
 }
 
@@ -243,6 +271,26 @@ export async function pricesFor(
     }
   }
   return out
+}
+
+// The latest price of a model that searches, or null when none is recorded or it has no search price.
+async function searchPriceFor(
+  client: PoolClient,
+  model: string,
+  today: string,
+): Promise<{ inputMicros: string; outputMicros: string; searchMicros: string } | null> {
+  const price = await client.query<{
+    input_micros: string
+    output_micros: string
+    search_micros: string | null
+  }>(
+    `select input_micros, output_micros, search_micros from app.model_price
+      where model = $1 and effective_from <= $2::date order by effective_from desc limit 1`,
+    [model, today],
+  )
+  const p = price.rows[0]
+  if (!p || p.search_micros === null) return null
+  return { inputMicros: p.input_micros, outputMicros: p.output_micros, searchMicros: p.search_micros }
 }
 
 interface StartOptions {
@@ -349,6 +397,11 @@ export async function startReport(
     const reportId = inserted.rows[0]!.id
     const today = deps.now().toISOString().slice(0, 10)
     const models = [...new Set(live.rows.map((r) => r.model))]
+    const prices = await pricesFor(client, models, pinned.model, today)
+    // Gemini's price is looked up but never required: without it the worker marks Gemini unavailable and the report
+    // goes on with Claude.
+    const geminiPrice = deps.gemini ? await searchPriceFor(client, deps.gemini.model, today) : null
+    if (deps.gemini && geminiPrice) prices[deps.gemini.model] = geminiPrice
     const jobInput = reportJobInputSchema.parse({
       reportId,
       input: { ...body, place: body.place || undefined },
@@ -356,7 +409,15 @@ export async function startReport(
       questions: options.questions ?? null,
       ...(options.facts && options.facts.length > 0 ? { facts: options.facts } : {}),
       ceilingUsdMicros: deps.ceilingUsdMicros.toString(),
-      prices: await pricesFor(client, models, pinned.model, today),
+      prices,
+      ...(deps.gemini
+        ? {
+            gemini: {
+              model: deps.gemini.model,
+              ceilingUsdMicros: deps.gemini.ceilingUsdMicros.toString(),
+            },
+          }
+        : {}),
     })
     await createJob(client, deps, brandId, {
       runId,
