@@ -202,6 +202,9 @@ export {
   reportViewSchema,
   SEVERITIES,
   siteMeasurementsSchema,
+  SPEED_CATEGORIES,
+  SPEED_STATUSES,
+  speedMeasurementSchema,
   type EngineResult,
   type ExplainOutput,
   type Finding,
@@ -216,15 +219,18 @@ export {
   type ReportResult,
   type ReportView,
   type SiteMeasurements,
+  type SpeedMeasurement,
 } from './report/schema.ts'
 export { answerCounts, compareReports, PROBE_REPEATS, type ComparedReport } from './report/compare.ts'
-export { evaluateRules, healthScore, MIN_READABLE_TEXT, RULES, type Rule } from './report/rules.ts'
+export { evaluateRules, healthScore, MIN_READABLE_TEXT, RULES, SPEED, type Rule } from './report/rules.ts'
+export { SPEED_HEADING, speedWord, speedWords, type SpeedWords } from './report/speed-words.ts'
 export { detectMention, type Mention, type MentionInput } from './report/mention.ts'
 export {
   checkExplanation,
   collectMeasuredNumbers,
   numbersIn,
   templateExplanation,
+  withFixedWords,
   type NumberSource,
 } from './report/explain-check.ts'
 export {

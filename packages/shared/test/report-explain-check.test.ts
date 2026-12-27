@@ -4,6 +4,7 @@ import {
   collectMeasuredNumbers,
   RULES,
   templateExplanation,
+  withFixedWords,
   type ExplainOutput,
   type Finding,
 } from '../src/index.ts'
@@ -89,5 +90,43 @@ describe('templateExplanation', () => {
     'You will be #1 for film.',
   ])('refuses a promise worded as: %s', (summary) => {
     expect(checkExplanation({ ...good, summary }, findings, measured).join(' ')).toMatch(/forbidden/i)
+  })
+})
+
+describe('withFixedWords', () => {
+  const SPEED_IDS = ['speed_slow', 'speed_needs_work', 'speed_main_part_slow', 'speed_page_jumps', 'speed_heavy_scripts']
+
+  it('gives every phone-speed finding its fixed meaning and action, and leaves the others as the explainer wrote them', () => {
+    const written: ExplainOutput = {
+      summary: 'A summary.',
+      findings: [
+        { id: 'speed_slow', meaning: 'Model words.', action: 'Model action.' },
+        { id: 'home_title_missing', meaning: 'Kept.', action: 'Kept too.' },
+      ],
+    }
+    const out = withFixedWords(written)
+    expect(out.summary).toBe('A summary.')
+    expect(out.findings[1]).toEqual(written.findings[1])
+    expect(out.findings[0]!.meaning).toMatch(/phone/)
+    expect(out.findings[0]!.action).toMatch(/^Ask your web developer/)
+  })
+
+  it('the fixed words promise nothing, use no number and fit the stored lengths', () => {
+    const all = SPEED_IDS.map((id) => ({ id, meaning: 'x', action: 'y' }))
+    const out = withFixedWords({ summary: 'S.', findings: all })
+    for (const f of out.findings) {
+      expect(f.meaning).not.toBe('x')
+      expect(f.action).not.toBe('y')
+      expect(f.meaning.length).toBeLessThanOrEqual(600)
+      expect(f.action.length).toBeLessThanOrEqual(600)
+    }
+    const speedFindings = SPEED_IDS.map((id) => ({ ...finding(id), evidence: { urls: [], value: null } }))
+    expect(
+      checkExplanation(
+        out,
+        speedFindings,
+        collectMeasuredNumbers({ score: 50, pagesRead: 1, findings: speedFindings, named: 0, cited: 0, asked: 0 }),
+      ),
+    ).toEqual([])
   })
 })

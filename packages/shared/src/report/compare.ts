@@ -13,12 +13,17 @@ export interface ComparedReport {
   probes: ProbeResult[]
   // The second engines' answers (absent: none). Each is compared with the same engine's answers only.
   engines?: EngineResult[]
+  // False when Google's phone-speed check gave no reading for this report (absent: treated as measured, as before).
+  speedMeasured?: boolean
 }
 
 // Findings whose rule was removed: they stay readable on a stored report but are left out of a comparison, so a
 // retired check never shows as "fixed".
 const RETIRED = new Set(['no_llms_txt'])
 const live = (findings: Finding[]) => findings.filter((f) => !RETIRED.has(f.id))
+// A month with no speed reading has no speed findings because nothing was measured, not because the page got
+// faster: when either report lacks a reading, the speed findings are left out of the comparison on both sides.
+const isSpeed = (f: Finding) => f.id.startsWith('speed_')
 
 const note = (f: Finding) => ({ id: f.id, severity: f.severity, title: f.title })
 
@@ -59,8 +64,9 @@ export function namedChange(
 // What changed between two ready reports of one business. Decided in code, never by a model: a finding is fixed when
 // the earlier report had it and the later does not, and new when it is the other way round.
 export function compareReports(before: ComparedReport, after: ComparedReport): ReportComparison {
-  const beforeFindings = live(before.findings)
-  const afterFindings = live(after.findings)
+  const bothSpeed = before.speedMeasured !== false && after.speedMeasured !== false
+  const beforeFindings = live(before.findings).filter((f) => bothSpeed || !isSpeed(f))
+  const afterFindings = live(after.findings).filter((f) => bothSpeed || !isSpeed(f))
   const was = new Map(beforeFindings.map((f) => [f.id, f]))
   const now = new Map(afterFindings.map((f) => [f.id, f]))
   const askedBefore = before.probes.filter((p) => !p.notMeasured)

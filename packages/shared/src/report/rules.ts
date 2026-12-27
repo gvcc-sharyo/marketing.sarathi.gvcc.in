@@ -18,6 +18,20 @@ export const MIN_READABLE_TEXT = 60
 const EMPTY_SHARE = 0.8
 
 const W = { high: 12, medium: 6, low: 2 } as const
+
+// The phone-speed limits. The score bands are Lighthouse's; the other three are Google's "poor" lines for Largest
+// Contentful Paint (4 s) and Cumulative Layout Shift (0.25), and a Total Blocking Time of 600 ms, Lighthouse's
+// poor line on a phone.
+export const SPEED = {
+  slowBelow: 50,
+  fastFrom: 90,
+  lcpSlowMs: 4000,
+  clsJumpsAbove: 0.25,
+  clsSettledBelow: 0.1,
+  tbtHeavyMs: 600,
+} as const
+// Milliseconds as seconds to one decimal (4,260 ms is 4.3).
+const tenths = (ms: number): number => Math.round(ms / 100) / 10
 const ok = (m: SiteMeasurements): PageMeasurement[] => m.pages.filter((p) => p.status === 200)
 const finding = (
   rule: Pick<Rule, 'id' | 'severity'>,
@@ -251,10 +265,68 @@ export const RULES: ReadonlyArray<Rule> = [
   ),
   // The llms.txt check was removed: no major AI service has confirmed it reads that file. Stored reports that carry
   // the finding stay readable; it is no longer scored (healthScore skips an id with no rule) or compared.
-  define('speed_slow', 'low', 'site', 'A slow mobile page loses visitors.', (m, f) =>
-    m.speed.mobile !== null && m.speed.mobile < 50
-      ? f(`Your home page scores ${m.speed.mobile} out of 100 for speed on a phone.`, [], m.speed.mobile)
-      : null,
+  // Phone speed, from Google PageSpeed (Lighthouse's own bands: under 50 poor, 50 to 89 needs improvement). Only a
+  // measured number fires a rule: "not measured" is never a finding. The score rules exclude each other; the three
+  // causes below are low because the score rule already carries the cost of a slow page.
+  define(
+    'speed_slow',
+    'high',
+    'site',
+    'Most people shop on their phone, and many leave a page that is slow to open before they see what you sell.',
+    (m, f) =>
+      m.speed.mobile !== null && m.speed.mobile < SPEED.slowBelow
+        ? f(`Your home page scores ${m.speed.mobile} out of 100 for speed on a phone.`, [], m.speed.mobile)
+        : null,
+  ),
+  define(
+    'speed_needs_work',
+    'medium',
+    'site',
+    'A page that is a little slow on a phone loses some of the people who would have stayed on a faster one.',
+    (m, f) =>
+      m.speed.mobile !== null && m.speed.mobile >= SPEED.slowBelow && m.speed.mobile < SPEED.fastFrom
+        ? f(`Your home page scores ${m.speed.mobile} out of 100 for speed on a phone.`, [], m.speed.mobile)
+        : null,
+  ),
+  define(
+    'speed_main_part_slow',
+    'low',
+    'site',
+    'Visitors wait for the biggest picture or block of text a page opens with before they see anything useful.',
+    (m, f) => {
+      const ms = m.speed.lcpMs ?? null
+      if (ms === null || ms <= SPEED.lcpSlowMs) return null
+      const seconds = tenths(ms)
+      return f(`The main part of your home page takes ${seconds} seconds to appear on a phone.`, [], seconds)
+    },
+  ),
+  define(
+    'speed_page_jumps',
+    'low',
+    'site',
+    'When the page moves about while it loads, people lose their place or tap the wrong thing.',
+    (m, f) => {
+      const cls = m.speed.cls ?? null
+      return cls !== null && cls > SPEED.clsJumpsAbove
+        ? f('Parts of your home page jump about while it loads on a phone.', [], cls)
+        : null
+    },
+  ),
+  define(
+    'speed_heavy_scripts',
+    'low',
+    'site',
+    'While scripts keep the page busy, it does not answer a tap, so it feels stuck.',
+    (m, f) => {
+      const ms = m.speed.tbtMs ?? null
+      if (ms === null || ms <= SPEED.tbtHeavyMs) return null
+      const seconds = tenths(ms)
+      return f(
+        `Scripts keep your home page busy for ${seconds} seconds before it answers a tap on a phone.`,
+        [],
+        seconds,
+      )
+    },
   ),
 ]
 

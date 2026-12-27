@@ -80,7 +80,36 @@ const ACTIONS: Record<string, string> = {
   description_length: 'Keep each description to a sentence or two.',
   // Kept so a stored report that still has this finding reads in plain words; it is no longer produced.
   no_llms_txt: 'An llms.txt file is optional: no major AI service has confirmed that it reads it.',
-  speed_slow: 'Make the home page lighter so it opens faster on a phone.',
+  speed_slow:
+    'Ask your web developer to make the home page lighter for phones: smaller pictures, fewer add-ons and scripts, and what a visitor sees first loaded first.',
+  speed_needs_work:
+    'Ask your web developer to make the home page lighter for phones: smaller pictures and fewer add-ons and scripts.',
+  speed_main_part_slow:
+    'Ask your web developer to shrink the main picture of the home page for phones and to load it before anything else.',
+  speed_page_jumps:
+    'Ask your web developer to keep room for pictures, banners and pop-ups before they load, so nothing pushes the page down.',
+  speed_heavy_scripts:
+    'Ask your web developer to remove add-ons and scripts the home page does not need, and to load the rest after the page shows.',
+}
+
+// Findings whose meaning and action are always these fixed words, whatever the explainer wrote for them: the
+// phone-speed findings, so the advice handed to a web developer is the same every month and never a promise.
+const FIXED_WORDS = new Set([
+  'speed_slow',
+  'speed_needs_work',
+  'speed_main_part_slow',
+  'speed_page_jumps',
+  'speed_heavy_scripts',
+])
+
+export function withFixedWords(output: ExplainOutput): ExplainOutput {
+  const reasons = new Map(RULES.map((r) => [r.id, r.reason]))
+  return {
+    ...output,
+    findings: output.findings.map((f) =>
+      FIXED_WORDS.has(f.id) ? { id: f.id, meaning: reasons.get(f.id) ?? f.meaning, action: ACTIONS[f.id] ?? f.action } : f,
+    ),
+  }
 }
 
 // The fixed text used when the model's wording fails the check twice, so a report is never blocked by wording.

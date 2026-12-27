@@ -7,6 +7,8 @@ import {
   reportJobInputSchema,
   reportResultSchema,
   reportViewSchema,
+  siteMeasurementsSchema,
+  speedMeasurementSchema,
 } from '../src/index.ts'
 
 const base = { siteUrl: 'https://example.com', businessName: 'Example', otherNames: [], competitors: [] }
@@ -196,5 +198,62 @@ describe('reportJobInputSchema and reportViewSchema', () => {
       finishedAt: null,
     }
     expect(reportViewSchema.safeParse(view).success).toBe(true)
+  })
+})
+
+describe('speedMeasurementSchema', () => {
+  const measurements = (speed: unknown) => ({
+    measuredAt: '2026-12-16T10:00:00.000Z',
+    host: 'example.com',
+    pagesRead: 1,
+    pages: [],
+    robots: { present: true, blocksSite: false, blocksAiCrawlers: [] },
+    sitemap: { present: true, urls: 1 },
+    llmsTxt: false,
+    https: { redirects: true },
+    foreignRedirect: null,
+    duplicateTitleUrls: [],
+    brokenLinks: [],
+    speed,
+  })
+
+  it('still reads the measurements of a report from before the fuller check, unchanged', () => {
+    for (const speed of [{ mobile: null }, { mobile: 72 }]) {
+      const r = siteMeasurementsSchema.safeParse(measurements(speed))
+      expect(r.success).toBe(true)
+      expect(r.data?.speed).toEqual(speed)
+    }
+  })
+
+  it('takes the full reading, and a skipped one with its status and note', () => {
+    const full = {
+      mobile: 42,
+      status: 'ok',
+      lcpMs: 5235,
+      cls: 0.312,
+      tbtMs: 845,
+      field: { overall: 'slow', lcp: 'slow', inp: null, cls: 'average', wholeSite: true },
+      note: null,
+    }
+    expect(siteMeasurementsSchema.safeParse(measurements(full)).success).toBe(true)
+    expect(
+      speedMeasurementSchema.safeParse({ mobile: null, status: 'not_set_up', field: null, note: 'Turned away.' })
+        .success,
+    ).toBe(true)
+  })
+
+  it('refuses an unknown status or category, a number out of range and an unknown field', () => {
+    expect(speedMeasurementSchema.safeParse({ mobile: 50, status: 'maybe' }).success).toBe(false)
+    expect(speedMeasurementSchema.safeParse({ mobile: 101 }).success).toBe(false)
+    expect(speedMeasurementSchema.safeParse({ mobile: 50, lcpMs: -1 }).success).toBe(false)
+    expect(speedMeasurementSchema.safeParse({ mobile: 50, lcpMs: 1.5 }).success).toBe(false)
+    expect(
+      speedMeasurementSchema.safeParse({
+        mobile: 50,
+        field: { overall: 'quick', lcp: null, inp: null, cls: null, wholeSite: false },
+      }).success,
+    ).toBe(false)
+    expect(speedMeasurementSchema.safeParse({ mobile: 50, key: 'x' }).success).toBe(false)
+    expect(speedMeasurementSchema.safeParse({ mobile: 50, note: 'x'.repeat(301) }).success).toBe(false)
   })
 })

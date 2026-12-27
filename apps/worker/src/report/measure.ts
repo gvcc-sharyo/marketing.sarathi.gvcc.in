@@ -1,4 +1,4 @@
-import type { PageMeasurement, SiteMeasurements } from '@mkt/shared'
+import type { PageMeasurement, SiteMeasurements, SpeedMeasurement } from '@mkt/shared'
 import type { CrawlResult, Page } from './crawl.ts'
 import { stripTags, tagsOf } from './html.ts'
 
@@ -178,7 +178,7 @@ export function measureSite(
   crawl: CrawlResult,
   host: string,
   measuredAt: string,
-  speedMobile: number | null,
+  speed: SpeedMeasurement,
 ): SiteMeasurements {
   const pages = crawl.pages.map(measurePage)
   const readable = pages.filter((p) => p.status === 200)
@@ -208,34 +208,6 @@ export function measureSite(
     foreignRedirect: crawl.foreignRedirect,
     duplicateTitleUrls,
     brokenLinks: brokenLinks.slice(0, 200),
-    speed: { mobile: speedMobile },
-  }
-}
-
-// Google's free PageSpeed result for the home page on a phone, out of 100. No key, or any failure, is "not measured".
-export async function fetchSpeed(
-  host: string,
-  apiKey: string | undefined,
-  fetcher: typeof fetch,
-): Promise<number | null> {
-  if (!apiKey) return null
-  try {
-    const query = new URLSearchParams({
-      url: `https://${host}/`,
-      strategy: 'mobile',
-      category: 'performance',
-      key: apiKey,
-    })
-    const response = await fetcher(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${query}`, {
-      signal: AbortSignal.timeout(30_000),
-    })
-    if (!response.ok) return null
-    const body = (await response.json()) as {
-      lighthouseResult?: { categories?: { performance?: { score?: unknown } } }
-    }
-    const score = body.lighthouseResult?.categories?.performance?.score
-    return typeof score === 'number' && score >= 0 && score <= 1 ? Math.round(score * 100) : null
-  } catch {
-    return null
+    speed,
   }
 }
