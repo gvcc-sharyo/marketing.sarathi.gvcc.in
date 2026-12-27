@@ -244,12 +244,20 @@ export const auditVerifyReply = z.strictObject({
 // A membership role as the core reports it. A platform owner has no membership role; `platformOwner` says so.
 export const membershipRole = z.enum(['brand_admin', 'approver', 'sales_contact', 'viewer'])
 
+// Where a customer reaches a person (core SUPPORT_EMAIL, SUPPORT_WHATSAPP); either may be unset.
+export const supportContactReply = z.strictObject({
+  email: z.string().nullable(),
+  whatsapp: z.string().nullable(),
+})
+
 export const sessionReply = z.strictObject({
   user: z.strictObject({ id: z.string(), email: z.string(), name: z.string() }),
   twoFactorEnabled: z.boolean(),
   needsSecondFactor: z.boolean(),
   // True only on a staging deployment that has the second factor turned off: no code is asked for.
   secondFactorOff: z.boolean().optional(),
+  // Present only when the deployment set a support contact.
+  support: supportContactReply.optional(),
   enrolmentRequired: z.boolean(),
   platformOwner: z.boolean(),
   memberships: z.array(z.strictObject({ brandId: z.string(), role: membershipRole })),

@@ -53,6 +53,7 @@ import {
   sessionReply,
   shadowModeReply,
   statusReply,
+  supportContactReply,
   switchReleasedReply,
   switchSetReply,
   usersReply,
@@ -172,6 +173,7 @@ describe('the dashboard schemas accept the core’s replies', () => {
     for (const who of ['admin', 'owner', 'approver', 'viewer'] as const) {
       sessionReply.parse(await get(who, '/api/v1/session'))
     }
+    supportContactReply.parse(await get('viewer', '/api/v1/support-contact'))
     brandsReply.parse(await get('admin', '/api/v1/brands'))
     const ownerBrands = brandsReply.parse(await get('owner', '/api/v1/brands'))
     expect(ownerBrands.brands.map((b) => b.id)).toContain(c.brandId)

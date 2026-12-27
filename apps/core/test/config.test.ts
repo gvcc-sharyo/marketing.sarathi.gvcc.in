@@ -33,10 +33,43 @@ describe('loadConfig', () => {
   })
 
   it('keeps the password minimum at 12 unless the deployment lowers it, and never below 4', () => {
+    const staging = { ...base, PUBLIC_ORIGIN: 'https://stg.marketing.example.test' }
     expect(loadConfig(base).passwordMinLength).toBe(12)
-    expect(loadConfig({ ...base, PASSWORD_MIN_LENGTH: '5' }).passwordMinLength).toBe(5)
-    expect(() => loadConfig({ ...base, PASSWORD_MIN_LENGTH: '3' })).toThrow()
+    expect(loadConfig({ ...staging, PASSWORD_MIN_LENGTH: '5' }).passwordMinLength).toBe(5)
+    expect(loadConfig({ ...staging, PASSWORD_MIN_LENGTH: '4' }).passwordMinLength).toBe(4)
+    expect(() => loadConfig({ ...staging, PASSWORD_MIN_LENGTH: '3' })).toThrow()
     expect(() => loadConfig({ ...base, PASSWORD_MIN_LENGTH: '129' })).toThrow()
+  })
+
+  it('lowers the password minimum below 12 only on a staging address', () => {
+    expect(() => loadConfig({ ...base, PASSWORD_MIN_LENGTH: '4' })).toThrow(
+      'Invalid configuration: PASSWORD_MIN_LENGTH',
+    )
+    expect(() =>
+      loadConfig({ ...base, PUBLIC_ORIGIN: 'https://marketing.sarathi.gvcc.in', PASSWORD_MIN_LENGTH: '11' }),
+    ).toThrow('Invalid configuration: PASSWORD_MIN_LENGTH')
+    expect(
+      loadConfig({ ...base, PUBLIC_ORIGIN: 'https://marketing.sarathi.gvcc.in', PASSWORD_MIN_LENGTH: '12' })
+        .passwordMinLength,
+    ).toBe(12)
+    expect(loadConfig({ ...base, PASSWORD_MIN_LENGTH: '20' }).passwordMinLength).toBe(20)
+  })
+
+  it('reads the optional support contact, a blank line being the same as unset', () => {
+    expect(loadConfig(base).support).toBeUndefined()
+    expect(loadConfig({ ...base, SUPPORT_EMAIL: '', SUPPORT_WHATSAPP: '' }).support).toBeUndefined()
+    expect(loadConfig({ ...base, SUPPORT_EMAIL: 'help@example.test' }).support).toEqual({
+      email: 'help@example.test',
+      whatsapp: null,
+    })
+    expect(
+      loadConfig({ ...base, SUPPORT_EMAIL: 'help@example.test', SUPPORT_WHATSAPP: '+910000000000' }).support,
+    ).toEqual({ email: 'help@example.test', whatsapp: '+910000000000' })
+    expect(() => loadConfig({ ...base, SUPPORT_EMAIL: 'not an address' })).toThrow('SUPPORT_EMAIL')
+    // The WhatsApp number in full international form: a plus, the country code, digits only.
+    for (const bad of ['0000000000', '+91 00000 00000', '+0123456789', '+91000']) {
+      expect(() => loadConfig({ ...base, SUPPORT_WHATSAPP: bad }), bad).toThrow('SUPPORT_WHATSAPP')
+    }
   })
 
   it('turns the second factor off only on a staging address, and not by default', () => {

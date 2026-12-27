@@ -6,6 +6,7 @@ import { shopReply } from '../../api/schemas'
 import { useLoad } from '../../api/use-load'
 import { LoadError } from '../../frame/LoadError'
 import { formatRupees } from '../customer-words'
+import { EACH_MONTH_PAID } from '../stopping-words'
 import { estimate, platformsWithoutChoice, type PlatformChoice, type ServiceKey } from './order-draft'
 import { OrderSteps, Totals } from './OrderParts'
 import { CONTENT_WORDS, INCLUDES, PLATFORM_SHORT, SERVICE_LEAD, SERVICE_SUB } from './order-words'
@@ -208,8 +209,8 @@ export function Shop({ brandId }: { brandId: string }) {
           <h2 className="head-17">Your order</h2>
           <Totals est={est} gstPercent={shop.gstPercent} totalLabel="Total today" />
           <p className="small sub gap-text">
-            Services renew monthly; AI credit is a one-time top-up that lasts 12 months. Stop any time;
-            nothing renews after you stop. Ad spend is not included: you set it and pay the ad platform.
+            Services are paid by the month. {EACH_MONTH_PAID} AI credit is a one-time top-up that lasts 12
+            months. Stop any time. Ad spend is not included: you set it and pay the ad platform.
           </p>
           <button
             className="btn primary full"

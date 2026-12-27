@@ -58,4 +58,18 @@ describe('the account screen', () => {
     expect(dom.text()).toContain('Only the person who manages this business can see the account.')
     expect(dom.calls).toHaveLength(0)
   })
+
+  it('says how long data is kept after stopping, and where to talk to a person', async () => {
+    dom.replies.push({ status: 200, body: { items: [] } })
+    const session = { ...sessionAs('brand_admin'), support: { email: 'help@example.test', whatsapp: null } }
+    await dom.mount(<Account brandId={brandId} />, session)
+    expect(dom.text()).toContain('kept for 30 days')
+    expect(dom.text()).toContain('Talk to a person')
+    expect(dom.host.querySelector('a[href="mailto:help@example.test"]')).not.toBeNull()
+    dom.stop()
+    dom.start()
+    dom.replies.push({ status: 200, body: { items: [] } })
+    await dom.mount(<Account brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('Ask your account contact.')
+  })
 })
