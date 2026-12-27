@@ -1,5 +1,7 @@
 import Link from 'next/link'
+import { PublicSupportContact } from '../../../frame/SupportContact'
 import { LegalPage } from '../../../screens/site/LegalPage'
+import { EACH_MONTH_PAID } from '../../../screens/stopping-words'
 
 export const metadata = { title: 'Service terms' }
 
@@ -40,8 +42,8 @@ export default function Terms() {
             <ul className="plain-list">
               <li>Prices are shown in rupees before you pay. GST at 18% is added and shown separately.</li>
               <li>
-                Services renew every month until you stop them. AI credit is a one-time top-up that lasts 12
-                months.
+                Each service is paid for by the month. {EACH_MONTH_PAID} AI credit is a one-time top-up that
+                lasts 12 months.
               </li>
               <li>Payments are taken by Razorpay. We never see or store your card details.</li>
               <li>
@@ -62,7 +64,7 @@ export default function Terms() {
               <li>
                 You can pause one agent, or press Stop all to pause every agent and all publishing at once.
               </li>
-              <li>You can stop renewing at any time, with no fee.</li>
+              <li>You can stop at any time, with no fee: do not pay for the next month.</li>
             </ul>
           ),
         },
@@ -113,6 +115,9 @@ export default function Terms() {
                 month.
               </li>
               <li>These terms are governed by the laws of India.</li>
+              <li>
+                Questions about these terms: <PublicSupportContact />
+              </li>
             </ul>
           ),
         },

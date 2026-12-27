@@ -7,7 +7,9 @@ import { useLoad } from '../api/use-load'
 import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
+import { SessionSupportContact } from '../frame/SupportContact'
 import { formatRupees } from './customer-words'
+import { DATA_KEPT_DAYS } from './stopping-words'
 
 // A customer's account: who is signed in, what the services cost each month, and where people, stopping and
 // their data are handled. Invoices, the payment method and GSTIN arrive with ordering and payment.
@@ -105,7 +107,16 @@ export function Account({ brandId }: { brandId: string }) {
         </p>
         <p className="muted">
           Download your data or close your account: ask us and it is done on request. After you stop, your
-          data is kept for 30 days, then deleted.
+          data is kept for {DATA_KEPT_DAYS} days, then deleted.
+        </p>
+      </section>
+
+      <section className="sec" aria-labelledby="h-person">
+        <div className="sec-head">
+          <h2 id="h-person">Talk to a person</h2>
+        </div>
+        <p>
+          <SessionSupportContact />
         </p>
       </section>
     </main>
