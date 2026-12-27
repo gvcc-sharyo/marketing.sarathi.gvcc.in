@@ -72,6 +72,28 @@ describe('loadConfig', () => {
     }
   })
 
+  it('reads the seller for tax invoices only when both the legal name and the address are set', () => {
+    expect(loadConfig(base).seller).toBeUndefined()
+    expect(loadConfig({ ...base, SELLER_LEGAL_NAME: '', SELLER_ADDRESS: '' }).seller).toBeUndefined()
+    expect(loadConfig({ ...base, SELLER_LEGAL_NAME: 'Example Seller Pvt Ltd' }).seller).toBeUndefined()
+    expect(loadConfig({ ...base, SELLER_ADDRESS: '1 Test Road' }).seller).toBeUndefined()
+    expect(
+      loadConfig({
+        ...base,
+        SELLER_LEGAL_NAME: ' Example Seller Pvt Ltd ',
+        SELLER_ADDRESS: '1 Test Road\\n Test Town 560000 \\n\\nKarnataka',
+      }).seller,
+    ).toEqual({
+      legalName: 'Example Seller Pvt Ltd',
+      addressLines: ['1 Test Road', 'Test Town 560000', 'Karnataka'],
+    })
+    expect(
+      loadConfig({ ...base, SELLER_LEGAL_NAME: 'Example', SELLER_ADDRESS: '\\n\\n' }).seller,
+    ).toBeUndefined()
+    expect(() => loadConfig({ ...base, SELLER_LEGAL_NAME: 'a\u0007b' })).toThrow('SELLER_LEGAL_NAME')
+    expect(() => loadConfig({ ...base, SELLER_ADDRESS: 'x'.repeat(501) })).toThrow('SELLER_ADDRESS')
+  })
+
   it('turns the second factor off only on a staging address, and not by default', () => {
     expect(loadConfig(base).secondFactorOff).toBe(false)
     const staging = { ...base, PUBLIC_ORIGIN: 'https://stg.marketing.example.test' }

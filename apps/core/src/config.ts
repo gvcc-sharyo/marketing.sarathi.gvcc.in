@@ -35,6 +35,23 @@ const schema = z.object({
     .string()
     .regex(/^\+[1-9][0-9]{7,14}$/)
     .optional(),
+  // The seller on a GST tax invoice: the company's legal name and its address (one line; `\n` starts a new line on
+  // the invoice). The GSTIN is the platform setting `gstin`, and the seller's state is its first two digits. With
+  // either unset, no tax invoice is made (orders and payments still work).
+  SELLER_LEGAL_NAME: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .regex(/^[^\p{Cc}]+$/u)
+    .optional(),
+  SELLER_ADDRESS: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .regex(/^[^\p{Cc}]+$/u)
+    .optional(),
   // Razorpay: all three or none. The key id starts rzp_test_ (test mode) or rzp_live_; the secrets are never logged.
   RAZORPAY_KEY_ID: z
     .string()
@@ -106,6 +123,8 @@ const BLANK_IS_UNSET = new Set([
   'SENTRY_DSN',
   'SUPPORT_EMAIL',
   'SUPPORT_WHATSAPP',
+  'SELLER_LEGAL_NAME',
+  'SELLER_ADDRESS',
   'AUDIT_STORE_URL',
   'AUDIT_STORE_BUCKET',
   'AUDIT_STORE_KEY_ID',
@@ -136,6 +155,8 @@ export interface Config {
   secondFactorOff?: boolean
   // Absent when neither SUPPORT_EMAIL nor SUPPORT_WHATSAPP is set.
   support?: SupportContact
+  // Absent unless both SELLER_LEGAL_NAME and SELLER_ADDRESS are set: no tax invoice is made.
+  seller?: SellerDetails
   // Absent: payments are off (unless the stand-in is on).
   razorpay?: { keyId: string; keySecret: string; webhookSecret: string }
   paymentsStandIn?: boolean
@@ -164,6 +185,12 @@ export interface Config {
 export interface SupportContact {
   email: string | null
   whatsapp: string | null
+}
+
+export interface SellerDetails {
+  legalName: string
+  // One entry per line of the address, as printed.
+  addressLines: string[]
 }
 
 // Reads only the variables the service knows. A failure names the variables and never prints a value.
@@ -228,6 +255,10 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (storeMissing.length > 0 && storeSet) {
     throw new Error(`Invalid configuration: ${storeMissing.join(', ')}`)
   }
+  const sellerAddress = (value.SELLER_ADDRESS ?? '')
+    .split('\\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== '')
   return {
     nodeEnv: value.NODE_ENV,
     port: value.PORT,
@@ -244,6 +275,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     secondFactorOff: value.SECOND_FACTOR_OFF,
     ...(value.SUPPORT_EMAIL || value.SUPPORT_WHATSAPP
       ? { support: { email: value.SUPPORT_EMAIL ?? null, whatsapp: value.SUPPORT_WHATSAPP ?? null } }
+      : {}),
+    ...(value.SELLER_LEGAL_NAME && sellerAddress.length > 0
+      ? { seller: { legalName: value.SELLER_LEGAL_NAME, addressLines: sellerAddress } }
       : {}),
     ...(value.RAZORPAY_KEY_ID && value.RAZORPAY_KEY_SECRET && value.RAZORPAY_WEBHOOK_SECRET
       ? {

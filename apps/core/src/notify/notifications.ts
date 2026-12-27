@@ -1,4 +1,6 @@
 import { withBrand, type Pool, type PoolClient } from '@mkt/db'
+import { halfRate } from '../payments/gst.ts'
+import { rupeesWithPaise } from '../payments/invoice-pdf.ts'
 import { raiseAlert } from './alerts.ts'
 import { errorName, overBudget, withSendTimeout, type NotifyDeps } from './ports.ts'
 import { emailOf } from './recipients.ts'
@@ -33,16 +35,53 @@ interface Row {
   user_id: string
   kind: string
   subject_kind: string | null
+  subject_id: string | null
   attempts: number
 }
 
+// What a receipt says about its order: the invoice number and the tax in words. Null when the order is not found.
+async function receiptFacts(client: PoolClient, orderId: string | null): Promise<string | null> {
+  if (!orderId) return null
+  const { rows } = await client.query<{
+    invoice_no: string | null
+    total: string
+    gst: string
+    gst_percent: number
+    cgst: string | null
+    sgst: string | null
+    igst: string | null
+    same_state: boolean
+  }>(
+    `select invoice_no, total_inr_micros::text as total, gst_inr_micros::text as gst, gst_percent,
+            cgst_inr_micros::text as cgst, sgst_inr_micros::text as sgst, igst_inr_micros::text as igst,
+            coalesce(left(seller_gstin, 2) = customer_state_code, false) as same_state
+       from app.checkout_order where id = $1`,
+    [orderId],
+  )
+  const o = rows[0]
+  if (!o) return null
+  const tax =
+    o.cgst !== null && o.sgst !== null && o.igst !== null
+      ? !o.same_state
+        ? `IGST at ${o.gst_percent}%, ${rupeesWithPaise(BigInt(o.igst))}`
+        : `CGST at ${halfRate(o.gst_percent)}%, ${rupeesWithPaise(BigInt(o.cgst))}, and SGST at ${halfRate(o.gst_percent)}%, ${rupeesWithPaise(BigInt(o.sgst))}`
+      : `GST at ${o.gst_percent}%, ${rupeesWithPaise(BigInt(o.gst))}`
+  return [
+    `You paid ${rupeesWithPaise(BigInt(o.total))}, which includes ${tax}.`,
+    o.invoice_no ? `Your invoice number is ${o.invoice_no}.` : null,
+  ]
+    .filter((l) => l !== null)
+    .join(' ')
+}
+
 // The text of a notification names the kind of thing, never its content: the person opens the application.
-function messageFor(row: Row): { subject: string; text: string } {
-  // A receipt says what happened and where to find it; the amounts and invoice are in the application.
+async function messageFor(client: PoolClient, row: Row): Promise<{ subject: string; text: string }> {
+  // A receipt says what happened, the invoice number and the tax charged; the invoice itself is in the application.
   if (row.kind === 'order_paid') {
+    const facts = await receiptFacts(client, row.subject_kind === 'order' ? row.subject_id : null)
     return {
       subject: 'Marketing Sarathi: payment received, here is your receipt',
-      text: 'Thank you. Your payment was received and your services are being set up. Open Marketing Sarathi to see your receipt, print it, and start the questionnaire.',
+      text: `Thank you. Your payment was received and your services are being set up.${facts ? ` ${facts}` : ''} Open Marketing Sarathi to see your receipt, download your tax invoice from Account, and start the questionnaire.`,
     }
   }
   const what = row.subject_kind ? ` (${row.subject_kind})` : ''
@@ -78,7 +117,7 @@ export async function deliverPending(
     if (overBudget(deps, startedAt)) break
     const outcome = await withBrand(pool, brandId, async (client) => {
       const found = await client.query<Row>(
-        `select id, user_id, kind, subject_kind, attempts from app.notification
+        `select id, user_id, kind, subject_kind, subject_id, attempts from app.notification
           where id = $1 and state = 'queued' and attempts < $2
             and (next_attempt_at is null or next_attempt_at <= $3) for update skip locked`,
         [id, MAX_ATTEMPTS, deps.clock.now()],
@@ -88,7 +127,8 @@ export async function deliverPending(
       try {
         const to = await emailOf(client, row.user_id)
         if (!to) throw Object.assign(new Error('recipient'), { name: 'RecipientNotFound' })
-        const receipt = await withSendTimeout(deps, () => deps.mailer.send({ to, ...messageFor(row) }))
+        const message = await messageFor(client, row)
+        const receipt = await withSendTimeout(deps, () => deps.mailer.send({ to, ...message }))
         if (!receipt?.providerId)
           throw Object.assign(new Error('receipt'), { name: 'NoProviderConfirmation' })
         await client.query(

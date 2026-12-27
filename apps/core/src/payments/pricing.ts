@@ -107,6 +107,8 @@ export function financialYear(at: Date): string {
   return `${start}-${String((start + 1) % 100).padStart(2, '0')}`
 }
 
+// The printed number (owner, R240): the financial year written short ("2026-27" becomes 2627) and a six-digit serial,
+// so "INV/2627/000001" stays within the 16 characters CGST Rule 46 allows. `fy` is the counter's key, unchanged.
 export function invoiceNumber(prefix: string, fy: string, n: number): string {
-  return `${prefix}/${fy}/${String(n).padStart(4, '0')}`
+  return `${prefix}/${fy.slice(2, 4)}${fy.slice(5, 7)}/${String(n).padStart(6, '0')}`
 }

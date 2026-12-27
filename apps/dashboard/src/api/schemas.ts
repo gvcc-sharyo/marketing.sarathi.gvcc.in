@@ -1363,6 +1363,9 @@ export const orderSelection = z.strictObject({
 
 const orderLine = z.strictObject({ serviceKey: z.string(), label: z.string(), amountInrMicros: z.string() })
 
+// A state or union territory by its GST state code ("29", Karnataka): the place of supply on a tax invoice.
+const gstState = z.strictObject({ code: z.string(), name: z.string() })
+
 export const shopReply = z.strictObject({
   brandName: z.string(),
   siteUrl: z.string().nullable(),
@@ -1372,6 +1375,9 @@ export const shopReply = z.strictObject({
   ),
   selfServe: z.boolean(),
   gstPercent: z.number().int(),
+  // The seller's state, from its GSTIN (null when unset): the customer's state the same means CGST and SGST.
+  sellerStateCode: z.string().nullable(),
+  states: z.array(gstState),
   payments: z.enum(['razorpay', 'stand_in', 'off']),
   services: z.array(
     z.strictObject({
@@ -1413,7 +1419,39 @@ export const orderReply = z.strictObject({
   periodStart: z.string().nullable(),
   periodEnd: z.string().nullable(),
   method: z.string().nullable(),
+  billing: z.strictObject({
+    state: gstState.nullable(),
+    gstin: z.string().nullable(),
+    legalName: z.string().nullable(),
+    address: z.string().nullable(),
+  }),
+  tax: z
+    .strictObject({
+      kind: z.enum(['cgst_sgst', 'igst']),
+      cgstInrMicros: z.string(),
+      sgstInrMicros: z.string(),
+      igstInrMicros: z.string(),
+    })
+    .nullable(),
+  // Null until paid. ready: the PDF can be downloaded; needs_state: the customer adds their state first (an order
+  // paid before checkout asked); being_set_up: the seller's invoice details are not set yet.
+  invoiceStatus: z.enum(['ready', 'needs_state', 'being_set_up']).nullable(),
 })
+
+export const invoicesReply = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      orderId: z.string(),
+      invoiceNo: z.string(),
+      paidAt: z.string(),
+      totalInrMicros: z.string(),
+      status: z.enum(['ready', 'needs_state', 'being_set_up']),
+    }),
+  ),
+  states: z.array(gstState),
+})
+
+export const billingAddedReply = z.strictObject({ status: z.literal('added') })
 
 export const orderStatusReply = z.strictObject({
   status: z.enum(['paid', 'already_paid', 'unknown_order', 'amount_mismatch']),

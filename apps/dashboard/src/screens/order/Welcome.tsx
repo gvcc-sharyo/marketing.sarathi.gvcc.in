@@ -159,17 +159,53 @@ export function Welcome({ brandId }: { brandId: string }) {
               <span>{formatRupees(l.amountInrMicros)}</span>
             </div>
           ))}
-          <div className="tot">
-            <span className="sub">GST {order.gstPercent}%</span>
-            <span className="sub">{formatRupees(order.gstInrMicros)}</span>
-          </div>
+          {order.tax?.kind === 'cgst_sgst' ? (
+            <>
+              <div className="tot">
+                <span className="sub">CGST {order.gstPercent / 2}%</span>
+                <span className="sub">{formatRupees(order.tax.cgstInrMicros)}</span>
+              </div>
+              <div className="tot">
+                <span className="sub">SGST {order.gstPercent / 2}%</span>
+                <span className="sub">{formatRupees(order.tax.sgstInrMicros)}</span>
+              </div>
+            </>
+          ) : (
+            <div className="tot">
+              <span className="sub">
+                {order.tax ? 'IGST' : 'GST'} {order.gstPercent}%
+              </span>
+              <span className="sub">{formatRupees(order.gstInrMicros)}</span>
+            </div>
+          )}
           <div className="tot big">
             <span>Paid</span>
             <span>{formatRupees(order.totalInrMicros)}</span>
           </div>
-          <button className="btn sm top-gap-l" type="button" onClick={() => window.print()}>
-            Print receipt
-          </button>
+          <div className="row top-gap-l">
+            {order.invoiceStatus === 'ready' ? (
+              <a
+                className="btn sm primary"
+                href={`/api/v1/brands/${brandId}/orders/${order.id}/invoice`}
+                download
+              >
+                Download invoice
+              </a>
+            ) : null}
+            <button className="btn sm" type="button" onClick={() => window.print()}>
+              Print receipt
+            </button>
+          </div>
+          {order.invoiceStatus === 'being_set_up' ? (
+            <p className="small sub top-gap">
+              Invoice details are being set up. Your tax invoice will be in Account.
+            </p>
+          ) : null}
+          {order.invoiceStatus === 'needs_state' ? (
+            <p className="small sub top-gap">
+              Add your state in <Link href={`/b/${brandId}/account`}>Account</Link> to get your tax invoice.
+            </p>
+          ) : null}
         </aside>
       </div>
     </main>

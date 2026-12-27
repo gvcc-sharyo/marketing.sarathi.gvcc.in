@@ -10,6 +10,8 @@ import { useShell } from '../../frame/shell-context'
 import { formatRupees } from '../customer-words'
 import { failureWords } from '../onboarding-words'
 import { EACH_MONTH_PAID } from '../stopping-words'
+import { BillingFields } from './BillingFields'
+import { billingBody, billingProblem, emptyBilling, splitTax } from './gst'
 import { clearDraft, estimate, platformsWithoutChoice, selectionOf } from './order-draft'
 import { Crumbs, OrderSteps } from './OrderParts'
 import { CHECKOUT_INCLUDES, renewalDay } from './order-words'
@@ -25,6 +27,7 @@ export function Checkout({ brandId }: { brandId: string }) {
   const loaded = useLoad(() => api(shopReply, 'GET', `/brands/${brandId}/shop`), `shop-${brandId}`)
   const { draft, ready } = useDraft(brandId)
   const [accepted, setAccepted] = useState(false)
+  const [billing, setBilling] = useState(emptyBilling)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -48,6 +51,13 @@ export function Checkout({ brandId }: { brandId: string }) {
       100n
     ).toString(),
   )
+  const billingWrong = billingProblem(billing, shop.states)
+  // Once the state is known, the tax shows as it will on the invoice: CGST and SGST in the seller's state, else IGST.
+  const split =
+    billing.stateCode && shop.sellerStateCode
+      ? splitTax(est.gst, shop.sellerStateCode, billing.stateCode)
+      : null
+  const half = shop.gstPercent / 2
 
   const pay = async () => {
     setBusy(true)
@@ -56,6 +66,7 @@ export function Checkout({ brandId }: { brandId: string }) {
       const made = await api(orderCreatedReply, 'POST', `/brands/${brandId}/orders`, {
         selection: selectionOf(draft),
         acceptedTerms: true,
+        billing: billingBody(billing),
       })
       if (BigInt(made.totalInrMicros) !== est.total) {
         setError(`The price changed to ${formatRupees(made.totalInrMicros)}. Check your order and try again.`)
@@ -161,6 +172,19 @@ export function Checkout({ brandId }: { brandId: string }) {
             </div>
           </section>
 
+          <section className="panel pad stack-l" aria-labelledby="h-bill">
+            <h2 id="h-bill" className="head-18">
+              Your invoice details
+            </h2>
+            <p className="small sub">You get a GST tax invoice for every payment.</p>
+            <BillingFields idPrefix="bill" states={shop.states} value={billing} onChange={setBilling} />
+            {billing.stateCode && billingWrong ? (
+              <p className="errtext" role="alert">
+                {billingWrong}
+              </p>
+            ) : null}
+          </section>
+
           <section className="panel pad stack-l" aria-labelledby="h-pay">
             <h2 id="h-pay" className="head-18">
               Payment
@@ -221,10 +245,25 @@ export function Checkout({ brandId }: { brandId: string }) {
             <span className="sub">Services</span>
             <span>{formatRupees(est.subtotal.toString())}</span>
           </div>
-          <div className="tot">
-            <span className="sub">GST {shop.gstPercent}%</span>
-            <span>{formatRupees(est.gst.toString())}</span>
-          </div>
+          {split?.kind === 'cgst_sgst' ? (
+            <>
+              <div className="tot">
+                <span className="sub">CGST {half}%</span>
+                <span>{formatRupees(split.cgst.toString())}</span>
+              </div>
+              <div className="tot">
+                <span className="sub">SGST {half}%</span>
+                <span>{formatRupees(split.sgst.toString())}</span>
+              </div>
+            </>
+          ) : (
+            <div className="tot">
+              <span className="sub">
+                {split ? 'IGST' : 'GST'} {shop.gstPercent}%
+              </span>
+              <span>{formatRupees(est.gst.toString())}</span>
+            </div>
+          )}
           <div className="tot big">
             <span>You pay</span>
             <span>{total}</span>
@@ -241,11 +280,14 @@ export function Checkout({ brandId }: { brandId: string }) {
           <button
             className="btn primary full"
             type="button"
-            disabled={busy || empty || !accepted || shop.payments === 'off'}
+            disabled={busy || empty || !accepted || billingWrong !== null || shop.payments === 'off'}
             onClick={() => void pay()}
           >
             {busy ? 'Working…' : stand ? `Pay ${total} (test payment)` : `Pay ${total}`}
           </button>
+          {!empty && !billing.stateCode ? (
+            <p className="small sub top-gap">Choose your state first.</p>
+          ) : null}
           {!accepted && !empty ? (
             <p className="small sub top-gap">Tick the box to accept the terms first.</p>
           ) : null}
