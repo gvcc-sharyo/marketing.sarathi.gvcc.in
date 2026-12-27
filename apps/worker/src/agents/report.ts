@@ -26,6 +26,8 @@ export function defaultReportDeps(): ReportDeps {
     pagespeedKey: process.env['PAGESPEED_API_KEY'] || undefined,
     clock: Date.now,
     agents,
+    // The same variable the worker's model client reads (main.ts): with it, Gemini requests are sent.
+    geminiReady: Boolean(process.env['GEMINI_API_KEY']),
   }
 }
 

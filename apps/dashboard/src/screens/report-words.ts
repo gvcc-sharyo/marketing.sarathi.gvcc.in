@@ -115,6 +115,43 @@ export function failureLine(failure: NonNullable<Report['failure']>): string {
   return `The report stopped while ${STAGE_NAME[failure.stage]}. ${failure.message}`
 }
 
+// Gemini, the second engine: the platform owner's eyes only, in plain words.
+type Engine = NonNullable<Report['engines']>[number]
+export const GEMINI_OWNER_ONLY =
+  'Only you see this part. Customers do not see Gemini until you decide to show it.'
+export const GEMINI_STAND_IN_NOTE =
+  'Gemini here is asked through Google’s API with Google Search. That is a close stand-in for the Gemini app, not an exact copy: the app can answer differently.'
+
+// One plain sentence when Gemini did not answer every question; null when it did.
+export function engineStatusSentence(engine: Engine): string | null {
+  const some = engine.probes.length > 0
+  switch (engine.status) {
+    case 'ok':
+      return null
+    case 'not_set_up':
+      return 'Gemini was not checked this time: it is not set up yet.'
+    case 'unavailable':
+      return some
+        ? 'Gemini answered only some questions this time: it stopped answering.'
+        : 'Gemini was not checked this time: it was not available.'
+    case 'cost_limit':
+      return some
+        ? 'Gemini answered only some questions this time: it reached its cost limit.'
+        : 'Gemini was not checked this time: it reached its cost limit.'
+  }
+}
+
+// Claude's and Gemini's counts side by side, never added together.
+export function enginesSentence(
+  claude: { named: number; asked: number },
+  gemini: { named: number; asked: number },
+): string | null {
+  if (gemini.asked === 0) return null
+  const geminiPart = `${gemini.named} of ${gemini.asked} Gemini answers`
+  if (claude.asked === 0) return `Named in ${geminiPart}.`
+  return `Named in ${claude.named} of ${claude.asked} Claude answers and ${geminiPart}.`
+}
+
 export const LEAVE_NOTE = 'You can leave this page; the report keeps going.'
 export const METHOD_NOTE =
   'AI answers come from Claude with web search. Search results change: this is a snapshot, not a promise. “Named” means the answer says your business name; “cited” means the answer links to your website.'

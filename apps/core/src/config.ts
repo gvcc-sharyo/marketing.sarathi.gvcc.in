@@ -46,6 +46,13 @@ const schema = z.object({
     .transform((v) => v === 'true'),
   // The most one website report may spend, in US dollars (the worker stops asking when the next call could pass it).
   REPORT_COST_CEILING_USD: z.coerce.number().min(0.05).max(20).default(2),
+  // The website report's second engine, Google Gemini: its own ceiling per report (never shared with Claude's) and
+  // the model asked. The key is the worker's (GEMINI_API_KEY); without it the report says Gemini is not set up.
+  REPORT_GEMINI_CEILING_USD: z.coerce.number().min(0.05).max(20).default(1.25),
+  REPORT_GEMINI_MODEL: z
+    .string()
+    .regex(/^gemini-[a-z0-9.-]{1,60}$/)
+    .default('gemini-3.5-flash-lite'),
   PUBLIC_ORIGIN: z.url(),
   // No missing-heartbeat alert until the daily n8n workflow is live.
   N8N_HEARTBEAT_EXPECTED: z
@@ -121,6 +128,8 @@ export interface Config {
   paymentsStandIn?: boolean
   selfServeSignUp?: boolean
   reportCostCeilingUsd?: number
+  reportGeminiCeilingUsd?: number
+  reportGeminiModel?: string
   publicOrigin: string
   n8nHeartbeatExpected: boolean
   smtpUrl?: string
@@ -223,6 +232,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     paymentsStandIn: value.PAYMENTS_STAND_IN,
     selfServeSignUp: value.SELF_SERVE_SIGN_UP,
     reportCostCeilingUsd: value.REPORT_COST_CEILING_USD,
+    reportGeminiCeilingUsd: value.REPORT_GEMINI_CEILING_USD,
+    reportGeminiModel: value.REPORT_GEMINI_MODEL,
     publicOrigin: new URL(value.PUBLIC_ORIGIN).origin,
     n8nHeartbeatExpected: value.N8N_HEARTBEAT_EXPECTED,
     smtpUrl: value.SMTP_URL,

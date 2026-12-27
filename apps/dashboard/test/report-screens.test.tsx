@@ -393,6 +393,131 @@ describe('the report screen, since last month', () => {
   })
 })
 
+const repeated = (question: string, timesNamed: number, over: Record<string, unknown> = {}) =>
+  probe(question, { named: timesNamed > 0, timesAsked: 3, timesNamed, timesCited: 0, ...over })
+const engine = (over: Record<string, unknown> = {}) => ({
+  engine: 'gemini',
+  model: 'gemini-3.5-flash-lite',
+  status: 'ok',
+  note: null,
+  probes: [
+    repeated('Which film is best?', 3, {
+      answer: 'Gemini says Example is best.',
+      competitorsNamed: ['rival.in'],
+    }),
+    repeated('Who installs film in Pune?', 1),
+  ],
+  ...over,
+})
+const withGemini = (over: Record<string, unknown> = {}) =>
+  report({
+    probes: [repeated('Which film is best?', 2), repeated('Who installs film in Pune?', 0)],
+    engines: [engine()],
+    ...over,
+  })
+
+describe('the report screen, Gemini beside Claude (platform owner only)', () => {
+  it("shows the platform owner both counts apart, the stand-in note and Gemini's answers", async () => {
+    dom.replies.push({ status: 200, body: withGemini() })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('owner'))
+    const text = dom.text()
+    expect(text).toContain('Gemini, for you only')
+    expect(text).toContain('Named in 2 of 6 Claude answers and 4 of 6 Gemini answers.')
+    // Claude's own sentence is unchanged: Gemini is never added to it.
+    expect(text).toContain('You were named in 2 of 6 AI answers.')
+    expect(text).toContain('close stand-in for the Gemini app, not an exact copy')
+    expect(text).toContain('Only you see this part.')
+    expect(text).toContain('3 of 3')
+    expect(text).toContain('rival.in')
+    expect(text).not.toContain('Gemini was not checked')
+  })
+
+  it('shows a customer nothing of Gemini, even if a reply carried it', async () => {
+    for (const role of ['brand_admin', 'viewer'] as const) {
+      dom.stop()
+      dom = new Dom()
+      dom.start()
+      dom.replies.push({
+        status: 200,
+        body: withGemini({
+          comparison: comparison({
+            engines: [
+              {
+                engine: 'gemini',
+                aiNamedChange: 'more',
+                aiNamedBefore: 3,
+                aiNamedAfter: 15,
+                citedBefore: 0,
+                citedAfter: 0,
+                askedBefore: 30,
+                askedAfter: 30,
+              },
+            ],
+          }),
+        }),
+      })
+      await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs(role))
+      expect(dom.text()).toContain('You were named in 2 of 6 AI answers.')
+      expect(dom.text()).not.toMatch(/gemini/i)
+      expect(dom.text()).not.toContain('stand-in')
+    }
+  })
+
+  it('says in one plain sentence why Gemini was not checked', async () => {
+    const cases: [Record<string, unknown>, string][] = [
+      [{ status: 'not_set_up', probes: [] }, 'Gemini was not checked this time: it is not set up yet.'],
+      [
+        { status: 'unavailable', probes: [], note: 'Google refused the Gemini key.' },
+        'Gemini was not checked this time: it was not available.',
+      ],
+      [{ status: 'cost_limit' }, 'Gemini answered only some questions this time: it reached its cost limit.'],
+    ]
+    for (const [over, sentence] of cases) {
+      dom.stop()
+      dom = new Dom()
+      dom.start()
+      dom.replies.push({ status: 200, body: withGemini({ engines: [engine(over)] }) })
+      await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('owner'))
+      expect(dom.text()).toContain(sentence)
+      if (over.note) expect(dom.text()).toContain(String(over.note))
+      if ((over.probes as unknown[] | undefined)?.length === 0)
+        expect(dom.text()).not.toContain('Gemini answers.')
+    }
+  })
+
+  it('compares Gemini month on month on its own answers, with the same careful words', async () => {
+    dom.replies.push({
+      status: 200,
+      body: withGemini({
+        comparison: comparison({
+          engines: [
+            {
+              engine: 'gemini',
+              aiNamedChange: 'too_few',
+              aiNamedBefore: 1,
+              aiNamedAfter: 4,
+              citedBefore: 0,
+              citedAfter: 0,
+              askedBefore: 6,
+              askedAfter: 6,
+            },
+          ],
+        }),
+      }),
+    })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('owner'))
+    expect(dom.text()).toContain('Gemini: Named in 4 of 6 answers (was 1 of 6).')
+    expect(dom.text()).toContain('Too few answers to say whether this changed.')
+    expect(dom.text()).not.toMatch(/trend|improved|worse/i)
+  })
+
+  it('an older report without engines shows the owner no Gemini panel', async () => {
+    dom.replies.push({ status: 200, body: report() })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('owner'))
+    expect(dom.text()).not.toMatch(/gemini/i)
+  })
+})
+
 describe('the Search list', () => {
   it('says what to do when there is no report, and offers Run a report to the owner only', async () => {
     dom.replies.push({ status: 200, body: { reports: [] } })

@@ -1149,6 +1149,15 @@ export const reportProbe = z.strictObject({
   timesCited: z.number().int().optional(),
 })
 
+// A second AI engine's answers (Gemini), kept apart from Claude's. The core sends them to the platform owner only.
+export const reportEngine = z.strictObject({
+  engine: z.enum(['gemini']),
+  model: z.string(),
+  status: z.enum(['ok', 'not_set_up', 'unavailable', 'cost_limit']),
+  note: z.string().nullable(),
+  probes: z.array(reportProbe),
+})
+
 const reportComparedFinding = z.strictObject({
   id: z.string(),
   severity: z.enum(['high', 'medium', 'low']),
@@ -1173,6 +1182,21 @@ export const reportComparison = z.strictObject({
   sameQuestions: z.boolean(),
   competitorsSeen: z.array(z.string()),
   newCompetitors: z.array(z.string()),
+  // The same move for each second engine, on its own answers. Platform owner only.
+  engines: z
+    .array(
+      z.strictObject({
+        engine: z.enum(['gemini']),
+        aiNamedChange: z.enum(['more', 'fewer', 'about_the_same', 'too_few']),
+        aiNamedBefore: z.number().int(),
+        aiNamedAfter: z.number().int(),
+        citedBefore: z.number().int(),
+        citedAfter: z.number().int(),
+        askedBefore: z.number().int(),
+        askedAfter: z.number().int(),
+      }),
+    )
+    .optional(),
 })
 
 export const reportReply = z.strictObject({
@@ -1213,6 +1237,8 @@ export const reportReply = z.strictObject({
   finishedAt: iso.nullable(),
   // Present for the platform owner only.
   costUsdMicros: micros.optional(),
+  // Present for the platform owner only: Gemini is not shown to customers yet.
+  engines: z.array(reportEngine).optional(),
 })
 
 // The customer view: the businesses of one account, the services of one, and what its agents' work cost.

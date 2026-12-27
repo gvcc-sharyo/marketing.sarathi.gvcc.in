@@ -44,6 +44,24 @@ describe('CostGuard', () => {
     expect(guard.canAfford(request())).toBe(false)
   })
 
+  it('prices a Gemini Google Search like a web search, at the search price of the row', () => {
+    const gemini = { inputMicros: 300_000n, outputMicros: 2_500_000n, searchMicros: 14_000n }
+    const guard = new CostGuard(10_000_000n, { g: gemini })
+    const plain = guard.worstCase(request({ model: 'g' }))
+    const grounded = guard.worstCase(request({ model: 'g', tools: [{ type: 'google_search', maxUses: 4 }] }))
+    // Four searches at 14,000 each, plus the 8,000 input tokens each may bring at 0.30 USD per million (2,400).
+    expect(grounded - plain).toBe(4n * 14_000n + 4n * 2_400n)
+    guard.record('g', {
+      inputTokens: 1000,
+      outputTokens: 100,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      serverToolSearches: 2,
+    })
+    // 1000 in (300) + 100 out (250) + 2 searches (28,000)
+    expect(guard.spent()).toBe(28_550n)
+  })
+
   it('cannot afford a model it has no price for', () => {
     const guard = new CostGuard(10_000_000n, { m: PRICE })
     expect(guard.canAfford(request({ model: 'other' }))).toBe(false)

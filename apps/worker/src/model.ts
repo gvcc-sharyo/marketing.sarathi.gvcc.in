@@ -13,7 +13,9 @@ export interface ModelRequest {
   timeoutMs?: number
 }
 export interface ModelTool {
-  type: 'web_search_20260209' | 'web_fetch_20260209'
+  // google_search: Gemini's Google Search grounding. Google has no per-request search cap, so `maxUses` is not
+  // sent; it is the most searches the cost guard assumes one reply may run.
+  type: 'web_search_20260209' | 'web_fetch_20260209' | 'google_search'
   maxUses: number
   // web_fetch only: the most text of one fetched page the provider gives the model (R42).
   maxContentTokens?: number

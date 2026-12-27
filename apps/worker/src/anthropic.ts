@@ -21,6 +21,9 @@ export function anthropicModel(apiKey: string, options: AnthropicOptions = {}): 
   const client = options.makeClient ? options.makeClient(clientOptions) : new Anthropic(clientOptions)
   return {
     async send(request: ModelRequest): Promise<ModelReply> {
+      // Google Search is Gemini's tool: refused here (nothing is sent), never passed on as another tool.
+      if (request.tools?.some((t) => t.type === 'google_search'))
+        throw new ModelRefusedError(400, 'google_search is a Gemini tool; Claude cannot run it.')
       let response
       const controller = new AbortController()
       let timer: ReturnType<typeof setTimeout> | undefined
@@ -46,7 +49,7 @@ export function anthropicModel(apiKey: string, options: AnthropicOptions = {}): 
                   tool.type === 'web_search_20260209'
                     ? { type: tool.type, name: 'web_search' as const, max_uses: tool.maxUses }
                     : {
-                        type: tool.type,
+                        type: 'web_fetch_20260209' as const,
                         name: 'web_fetch' as const,
                         max_uses: tool.maxUses,
                         ...(tool.maxContentTokens === undefined

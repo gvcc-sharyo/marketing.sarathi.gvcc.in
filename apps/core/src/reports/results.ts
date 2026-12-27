@@ -16,7 +16,7 @@ export const reportResultHandler: ResultHandler = async (client, context) => {
     `update app.site_report
         set state = $3, measurements = $4::jsonb, findings = $5::jsonb, questions = $6::jsonb, probes = $7::jsonb,
             summary = $8::jsonb, score = $9, partial = $10, partial_reasons = $11, failure = $12::jsonb,
-            progress = '{}'::jsonb, finished_at = now()
+            engines = $13::jsonb, progress = '{}'::jsonb, finished_at = now()
       where brand_id = $1 and run_id = $2 and state in ('queued', 'running')`,
     [
       context.brandId,
@@ -31,6 +31,7 @@ export const reportResultHandler: ResultHandler = async (client, context) => {
       r.partial,
       r.partialReasons,
       JSON.stringify(r.failure),
+      JSON.stringify(r.engines),
     ],
   )
   return { applied: (updated.rowCount ?? 0) > 0, state }

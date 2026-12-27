@@ -7,7 +7,7 @@ import {
   type ReportJobInput,
   type ReportProgress,
 } from '@mkt/shared'
-import { ModelStopped, type ModelRequest } from '../src/model.ts'
+import { ModelRefusedError, ModelStopped, type ModelRequest } from '../src/model.ts'
 import { JobStopped, type JobContext, type ModelStepResult } from '../src/runner.ts'
 import type { CrawlResult, Page } from '../src/report/crawl.ts'
 import { parseRobots } from '../src/report/robots.ts'
@@ -112,7 +112,10 @@ const GOOD_EXPLAIN = (ids: string[]) =>
   )
 
 type Script = (step: string, request: ModelRequest) => ModelStepResult | Promise<ModelStepResult>
-function harness(script: Script, over: { crawl?: CrawlResult; clock?: () => number; stopAt?: number } = {}) {
+function harness(
+  script: Script,
+  over: { crawl?: CrawlResult; clock?: () => number; stopAt?: number; geminiReady?: boolean } = {},
+) {
   const steps: string[] = []
   const progress: ReportProgress[] = []
   let crawls = 0
@@ -145,6 +148,7 @@ function harness(script: Script, over: { crawl?: CrawlResult; clock?: () => numb
     pagespeedKey: undefined,
     clock: over.clock ?? (() => Date.parse('2026-12-16T10:00:00Z')),
     agents,
+    ...(over.geminiReady === undefined ? {} : { geminiReady: over.geminiReady }),
   }
   return { ctx, deps, steps, progress, crawls: () => crawls }
 }
@@ -476,5 +480,188 @@ describe('runReport', () => {
     })
     const result = await runReport(h.ctx, JOB(), h.deps)
     expect(reportResultSchema.safeParse(result).success).toBe(true)
+  })
+})
+
+const GEMINI = 'gemini-3.5-flash-lite'
+const GEMINI_PRICE = { inputMicros: '300000', outputMicros: '2500000', searchMicros: '14000' }
+const WITH_GEMINI = (over: Partial<ReportJobInput> = {}): ReportJobInput =>
+  JOB({
+    prices: { [model]: PRICE, [GEMINI]: GEMINI_PRICE },
+    gemini: { model: GEMINI, ceilingUsdMicros: '1250000' },
+    ...over,
+  })
+// A Gemini answer as the adapter gives it: one text block whose citations are the grounding sources.
+const geminiReply = (text: string, urls: string[] = []) =>
+  done(
+    text,
+    [
+      { type: 'text', text, citations: urls.map((url) => ({ type: 'gemini_grounding', url })) },
+      { type: 'gemini_search', queries: ['q1'] },
+    ],
+    usage(900, 200, 1),
+  )
+// Gemini names the business in its first answer to every question only: 10 of 30.
+const withGemini: Script = (step, request) => {
+  if (step.startsWith('gemini-')) {
+    expect(request.model).toBe(GEMINI)
+    return step.endsWith('-0')
+      ? geminiReply('AutoShield is often recommended.', ['https://autoshield.example/'])
+      : geminiReply('Several shops in Pune fit film.', ['https://rival.in/'])
+  }
+  return standard(step, request)
+}
+const geminiSteps = (steps: string[]) => steps.filter((s) => s.startsWith('gemini-'))
+
+describe('runReport with Gemini as a second engine', () => {
+  it("asks Gemini the same questions three times each and keeps its answers apart from Claude's", async () => {
+    const seen: ModelRequest[] = []
+    const h = harness(
+      (step, request) => {
+        if (step.startsWith('gemini-')) seen.push(request)
+        return withGemini(step, request)
+      },
+      { geminiReady: true },
+    )
+    const result = await runReport(h.ctx, WITH_GEMINI(), h.deps)
+    expect(reportResultSchema.safeParse(result).success).toBe(true)
+    expect(geminiSteps(h.steps)).toHaveLength(30)
+    // Claude's counts are exactly what they are without Gemini.
+    expect(answerCounts(result.probes)).toEqual({ asked: 30, named: 9, cited: 9 })
+    const [engine] = result.engines
+    expect(engine).toMatchObject({ engine: 'gemini', model: GEMINI, status: 'ok', note: null })
+    expect(engine!.probes.map((p) => p.question)).toEqual(result.questions)
+    expect(answerCounts(engine!.probes)).toEqual({ asked: 30, named: 10, cited: 10 })
+    expect(engine!.probes[0]).toMatchObject({ competitorsNamed: ['rival.in'], otherDomains: ['rival.in'] })
+    // Google Search only, with the probe's own instructions; no Claude effort setting.
+    expect(seen[0]!.tools).toEqual([{ type: 'google_search', maxUses: 4 }])
+    expect(seen[0]!.system).toBe(agents.probe.system)
+    expect('effort' in seen[0]!).toBe(false)
+    expect(result.partial).toBe(false)
+  })
+
+  it('finishes the report when Gemini fails, marks Gemini unavailable and stops asking it', async () => {
+    const h = harness(
+      (step, request) => {
+        if (step.startsWith('gemini-2-')) throw new ModelRefusedError(429, 'Gemini answered 429.')
+        return withGemini(step, request)
+      },
+      { geminiReady: true },
+    )
+    const result = await runReport(h.ctx, WITH_GEMINI(), h.deps)
+    expect(result.failure).toBeNull()
+    expect(result.probes).toHaveLength(10)
+    expect(result.partial).toBe(false)
+    expect(result.partialReasons.join(' ')).not.toMatch(/Gemini/)
+    expect(result.engines[0]).toMatchObject({ status: 'unavailable' })
+    expect(result.engines[0]!.note).toBe(
+      'Google said too many requests (the daily Gemini limit may be reached). Gemini was not asked again after 2 of 10 questions.',
+    )
+    expect(result.engines[0]!.probes).toHaveLength(2)
+    expect(geminiSteps(h.steps).filter((s) => !/^gemini-[012]-/.test(s))).toEqual([])
+  })
+
+  it('finishes the report whatever error Gemini throws', async () => {
+    const h = harness(
+      (step, request) => {
+        if (step.startsWith('gemini-')) throw new Error('the reply could not be read')
+        return withGemini(step, request)
+      },
+      { geminiReady: true },
+    )
+    const result = await runReport(h.ctx, WITH_GEMINI(), h.deps)
+    expect(result.failure).toBeNull()
+    expect(result.probes).toHaveLength(10)
+    expect(result.engines[0]).toMatchObject({ status: 'unavailable', probes: [] })
+    expect(result.engines[0]!.note).toMatch(/^Gemini did not answer in a way that could be read\./)
+  })
+
+  it('a Gemini answer that stops early is not measured, and Gemini goes on', async () => {
+    const h = harness(
+      (step, request) => {
+        if (step.startsWith('gemini-1-')) throw new ModelStopped('max_tokens')
+        return withGemini(step, request)
+      },
+      { geminiReady: true },
+    )
+    const result = await runReport(h.ctx, WITH_GEMINI(), h.deps)
+    expect(result.engines[0]!.status).toBe('ok')
+    expect(result.engines[0]!.probes[1]?.notMeasured).toBe(true)
+    expect(result.engines[0]!.probes).toHaveLength(10)
+  })
+
+  it("stops Gemini at its own ceiling (cost_limit) without touching Claude's questions", async () => {
+    const h = harness(withGemini, { geminiReady: true })
+    const result = await runReport(
+      h.ctx,
+      WITH_GEMINI({ gemini: { model: GEMINI, ceilingUsdMicros: '400000' } }),
+      h.deps,
+    )
+    expect(result.probes).toHaveLength(10)
+    expect(result.partial).toBe(false)
+    const engine = result.engines[0]!
+    expect(engine.status).toBe('cost_limit')
+    expect(engine.probes.length).toBeGreaterThan(0)
+    expect(engine.probes.length).toBeLessThan(10)
+    expect(engine.note).toBe(
+      `The Gemini cost limit was reached after ${engine.probes.length} of 10 questions.`,
+    )
+  })
+
+  it("does not count Gemini's spend against Claude's ceiling", async () => {
+    const alone = harness(standard)
+    const before = await runReport(alone.ctx, JOB({ ceilingUsdMicros: '600000' }), alone.deps)
+    const h = harness(withGemini, { geminiReady: true })
+    const result = await runReport(h.ctx, WITH_GEMINI({ ceilingUsdMicros: '600000' }), h.deps)
+    expect(result.probes).toHaveLength(before.probes.length)
+  })
+
+  it('with no Gemini key asks nothing of Gemini and says it is not set up', async () => {
+    for (const geminiReady of [false, undefined]) {
+      const h = harness(withGemini, geminiReady === undefined ? {} : { geminiReady })
+      const result = await runReport(h.ctx, WITH_GEMINI(), h.deps)
+      expect(geminiSteps(h.steps)).toEqual([])
+      expect(result.engines).toEqual([
+        { engine: 'gemini', model: GEMINI, status: 'not_set_up', note: null, probes: [] },
+      ])
+      expect(result.probes).toHaveLength(10)
+    }
+  })
+
+  it('with no price recorded for the Gemini model asks nothing of it and says why', async () => {
+    const h = harness(withGemini, { geminiReady: true })
+    const result = await runReport(h.ctx, WITH_GEMINI({ prices: { [model]: PRICE } }), h.deps)
+    expect(geminiSteps(h.steps)).toEqual([])
+    expect(result.engines[0]).toMatchObject({
+      status: 'unavailable',
+      note: 'The price of the Gemini model is not recorded, so Gemini was not asked.',
+    })
+  })
+
+  it('a job from a core that does not ask for Gemini has no engines', async () => {
+    const h = harness(withGemini, { geminiReady: true })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(geminiSteps(h.steps)).toEqual([])
+    expect(result.engines).toEqual([])
+  })
+
+  it('a cancel seen in a Gemini step still stops the job', async () => {
+    const h = harness(
+      (step, request) => {
+        if (step.startsWith('gemini-0-')) throw new JobStopped('cancelled')
+        return withGemini(step, request)
+      },
+      { geminiReady: true },
+    )
+    await expect(runReport(h.ctx, WITH_GEMINI(), h.deps)).rejects.toBeInstanceOf(JobStopped)
+  })
+
+  it('a failed report carries no engines', async () => {
+    const h = harness(withGemini, {
+      geminiReady: true,
+      crawl: crawlOf([], { failure: { code: 'unreachable', message: 'We could not reach that website.' } }),
+    })
+    const result = await runReport(h.ctx, WITH_GEMINI(), h.deps)
+    expect(result.engines).toEqual([])
   })
 })

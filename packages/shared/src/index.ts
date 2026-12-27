@@ -181,6 +181,9 @@ export {
 export { isMostlyEnglish, type LanguageSample } from './report/language.ts'
 export {
   AI_CRAWLERS,
+  ENGINE_STATUSES,
+  ENGINES,
+  engineResultSchema,
   explainOutputSchema,
   findingSchema,
   pageMeasurementSchema,
@@ -199,6 +202,7 @@ export {
   reportViewSchema,
   SEVERITIES,
   siteMeasurementsSchema,
+  type EngineResult,
   type ExplainOutput,
   type Finding,
   type PageMeasurement,

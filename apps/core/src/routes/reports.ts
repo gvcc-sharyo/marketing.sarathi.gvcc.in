@@ -97,7 +97,7 @@ export function registerReportRoutes(table: RouteTable, deps: ReportDeps & { poo
     method: 'get',
     path: '/brands/:brandId/reports/:reportId',
     access: { kind: 'permission', permission: 'view_content' },
-    summary: 'One website report; the cost is shown to the platform owner only',
+    summary: 'One website report; the cost and the Gemini answers are shown to the platform owner only',
     handlers: [
       validate({ params: reportParams }),
       async (_req, res) => {
@@ -119,7 +119,8 @@ export function registerReportRoutes(table: RouteTable, deps: ReportDeps & { poo
       validate({ params: reportParams }),
       async (_req, res) => {
         const { params } = inputOf<{ params: z.infer<typeof reportParams> }>(res)
-        // The PDF never carries the cost: it is read without it.
+        // The PDF never carries the cost or the Gemini answers: it is read as a customer would see it (a PDF is
+        // handed to the business, and Gemini is not shown to customers yet).
         const report = await readReport(deps.pool, brandContextOf(res).brandId, params.reportId, false)
         if (report.state !== 'ready')
           throw new AppError(404, 'not_found', 'There is nothing at this address.')
