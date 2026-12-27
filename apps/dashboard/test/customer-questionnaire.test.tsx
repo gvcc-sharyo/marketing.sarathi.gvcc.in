@@ -165,6 +165,16 @@ describe('the customer questionnaire screen', () => {
     await open(reply({ finished: true }))
     expect(dom.text()).toContain('You finished the questionnaire')
     expect(dom.button('Start my agents').disabled).toBe(true)
+    // No one checks the answers first: they are the confirmed facts the writing rests on.
+    expect(dom.text()).not.toContain('platform team')
+    expect(dom.text()).not.toContain('check them')
+    expect(dom.text()).toContain(
+      'Your answers are saved as your confirmed facts, and everything the agents write rests on them.',
+    )
+    expect(dom.host.querySelector(`a[href="/b/${brandId}/ideas"]`)?.textContent).toBe(
+      'Ask for ideas and pictures',
+    )
+    expect(dom.host.querySelector(`a[href="/b/${brandId}"]`)?.textContent).toBe('Go to Home')
     expect((dom.field('q-q2') as HTMLTextAreaElement).readOnly).toBe(true)
   })
 
