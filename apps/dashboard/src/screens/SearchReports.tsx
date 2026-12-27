@@ -11,8 +11,17 @@ import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
 import { AnswersForAiSearch } from './AnswersForAiSearch'
 import { ReportForm } from './CheckWebsite'
-import { formatTime, words } from './format'
-import { CHECKED_MONTHLY, NO_REPORTS, changeWords } from './report-words'
+import { words } from './format'
+import {
+  CHECKED_MONTHLY,
+  HEALTH_TAG,
+  NO_REPORTS,
+  PARTIAL_EXPLAINED,
+  SCORE_ARROW,
+  changeWords,
+  formatIst,
+  healthWord,
+} from './report-words'
 
 // A brand's website reports, newest first. The platform owner runs a new one; everyone who can read the brand
 // reads the list.
@@ -55,25 +64,51 @@ export function SearchReportsScreen({ brandId }: { brandId: string }) {
         <div className="panel">
           {customer ? <p className="muted pad">{CHECKED_MONTHLY}</p> : null}
           <ul className="list">
-            {loaded.data.reports.map((r) => (
-              <li key={r.id} className="wrap-row">
-                <div className="grow">
-                  <b>
-                    <Link href={`/b/${brandId}/search/${r.id}`}>{formatTime(r.createdAt)}</Link>
-                  </b>
-                  <div className="muted small">
-                    {r.state === 'ready' && r.score !== null ? `Score ${r.score} out of 100` : 'No score'}
-                    {changeWords(r.scoreChange) ? ` · ${changeWords(r.scoreChange)}` : ''}
+            {loaded.data.reports.map((r) => {
+              const change = changeWords(r.scoreChange)
+              const scored = r.state === 'ready' && r.score !== null ? r.score : null
+              return (
+                <li key={r.id} className="wrap-row rep-row">
+                  <div className="grow">
+                    <b>
+                      <Link href={`/b/${brandId}/search/${r.id}`}>{formatIst(r.createdAt)}</Link>
+                    </b>
+                    <div className="muted small rep-row-score">
+                      {scored === null ? (
+                        'No score'
+                      ) : (
+                        <>
+                          Score {scored} out of 100{' '}
+                          <span className={`tag plain rep-word ${HEALTH_TAG[healthWord(scored)]}`}>
+                            {healthWord(scored)}
+                          </span>
+                        </>
+                      )}
+                      {change && r.scoreChange !== null ? (
+                        <span className={`rep-move ${r.scoreChange > 0 ? 'up' : 'down'}`}>
+                          {' · '}
+                          <span aria-hidden="true">
+                            {r.scoreChange > 0 ? SCORE_ARROW.up : SCORE_ARROW.down}{' '}
+                          </span>
+                          {change}
+                        </span>
+                      ) : null}
+                    </div>
+                    {r.partial ? <div className="muted small">{PARTIAL_EXPLAINED}</div> : null}
                   </div>
-                </div>
-                {r.partial ? <span className="tag warn">Partial</span> : null}
-                <span
-                  className={`tag ${r.state === 'ready' ? 'ok' : r.state === 'failed' ? 'danger' : 'info'}`}
-                >
-                  {words(r.state)}
-                </span>
-              </li>
-            ))}
+                  {r.partial ? (
+                    <span className="tag warn" title={PARTIAL_EXPLAINED}>
+                      Partial
+                    </span>
+                  ) : null}
+                  <span
+                    className={`tag ${r.state === 'ready' ? 'ok' : r.state === 'failed' ? 'danger' : 'info'}`}
+                  >
+                    {words(r.state)}
+                  </span>
+                </li>
+              )
+            })}
           </ul>
         </div>
       )}

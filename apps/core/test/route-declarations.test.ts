@@ -86,8 +86,14 @@ describe('every route declares the access it needs (acceptance test 13, SEC-2)',
       .filter((r) => r.access.kind === 'public')
       .map((r) => `${r.method} ${r.path}`)
       .sort()
-    // Sign-up is public by nature (the visitor has no session) and is refused unless SELF_SERVE_SIGN_UP is on.
-    expect(open).toEqual(['post /invites/accept', 'post /invites/lookup', 'post /sign-up'])
+    // Sign-up is public by nature (the visitor has no session) and is refused unless SELF_SERVE_SIGN_UP is on. The
+    // support contact is read by the public refunds, terms and privacy pages and holds only what is meant to be seen.
+    expect(open).toEqual([
+      'get /support-contact',
+      'post /invites/accept',
+      'post /invites/lookup',
+      'post /sign-up',
+    ])
   })
 
   it('declares the worker routes as worker and attempt, never public', () => {

@@ -352,7 +352,7 @@ export function CustomerAgents({ brandId }: { brandId: string }) {
           <ul className="small stack">
             <li>Stops now: all agents, all posting, all ads and all AI content being made.</li>
             <li>Kept: your plan, your answers, your uploads and everything made so far.</li>
-            <li>Charged: nothing more. Services do not renew until you start them again.</li>
+            <li>Charged: nothing more. Nothing is ever charged automatically.</li>
           </ul>
         </CodeForm>
       ) : null}

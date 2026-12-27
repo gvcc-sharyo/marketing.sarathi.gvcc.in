@@ -25,8 +25,9 @@ export default function FreeCheck() {
             <p>Checked 16 Dec 2026, 14:04 · 23 pages read · AI answers from Claude with web search</p>
           </div>
           <div className="actions">
+            {/* The live check is not open yet, so there is no box to type a site into and no PDF to download. */}
             <button className="btn" type="button" disabled>
-              Download PDF
+              Available with your own report
             </button>
           </div>
         </div>

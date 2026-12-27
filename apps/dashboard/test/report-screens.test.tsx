@@ -6,7 +6,13 @@ import { CheckWebsiteScreen } from '../src/screens/CheckWebsite'
 import { SearchReportScreen } from '../src/screens/SearchReport'
 import { SearchReportsScreen } from '../src/screens/SearchReports'
 import { menuFor } from '../src/frame/SideMenu'
-import { POLL_MS } from '../src/screens/report-words'
+import {
+  HEALTH_BANDS,
+  POLL_MS,
+  healthWord,
+  shortTitle,
+  summaryWithoutRepeats,
+} from '../src/screens/report-words'
 import { Dom, brandId, sessionAs } from './dom-support'
 
 const push = vi.fn()
@@ -77,6 +83,19 @@ const report = (over: Record<string, unknown> = {}) => ({
 })
 
 let dom: Dom
+// The two headline cards: site health, and how many Claude answers name the business.
+const card = (stat: 'health' | 'ai') => dom.host.querySelector(`[data-stat="${stat}"]`)?.textContent ?? ''
+const ownerPanel = () => dom.host.querySelector<HTMLDetailsElement>('details.rep-owner')
+const removeButtons = () =>
+  [...dom.host.querySelectorAll<HTMLButtonElement>('button')].filter((b) =>
+    (b.getAttribute('aria-label') ?? '').startsWith('Remove: '),
+  )
+const removeQuestion = async (index: number) => {
+  const target = removeButtons()[index]
+  if (!target) throw new Error(`no remove button ${index}`)
+  act(() => target.click())
+  await dom.settle()
+}
 beforeEach(() => {
   push.mockClear()
   dom = new Dom()
@@ -149,6 +168,41 @@ describe('Check a website', () => {
     expect(push).toHaveBeenCalledWith(`/b/${brandId}/search/${RID}`)
   })
 
+  it('shows the two needed fields first, folds the rest, has a back link and examples for competitors', async () => {
+    await dom.mount(<CheckWebsiteScreen />, sessionAs('owner'))
+    const more = dom.host.querySelector<HTMLDetailsElement>('details.rep-more')
+    expect(more?.open).toBe(false)
+    expect(more?.querySelector('summary')?.textContent).toBe('Add more detail (optional)')
+    for (const id of ['in-others', 'in-place', 'in-comp-0', 'in-comp-1', 'in-comp-2'])
+      expect(more?.querySelector(`#${id}`)).not.toBeNull()
+    for (const id of ['in-site', 'in-name']) expect(more?.querySelector(`#${id}`)).toBeNull()
+    expect(dom.field('in-comp-0')?.getAttribute('placeholder')).toBe('example.com')
+    expect(dom.text()).toContain('A full link is fine: we keep only the domain.')
+    expect(dom.host.querySelector('.rep-form-col a[href="/brands"]')?.textContent).toBe('Back to all brands')
+  })
+
+  it('opens the folded part when the core refuses one of its fields', async () => {
+    await dom.mount(<CheckWebsiteScreen />, sessionAs('owner'))
+    dom.type('in-site', 'https://example.com')
+    dom.type('in-name', 'Example')
+    dom.replies.push(
+      { status: 201, body: { brandId } },
+      {
+        status: 400,
+        body: {
+          error: {
+            code: 'invalid_request',
+            message: 'x',
+            details: [{ path: 'competitors.1', message: 'That is not a website.' }],
+          },
+        },
+      },
+    )
+    await dom.submit('Check this website')
+    expect(dom.host.querySelector<HTMLDetailsElement>('details.rep-more')?.open).toBe(true)
+    expect(dom.host.querySelector('#in-comp-1-error')?.textContent).toBe('That is not a website.')
+  })
+
   it('a person who is not the owner gets one sentence and no form', async () => {
     await dom.mount(<CheckWebsiteScreen />, sessionAs('brand_admin'))
     expect(dom.text()).toContain('Only the platform owner can check a website.')
@@ -213,7 +267,7 @@ describe('the report screen', () => {
     expect(text).toContain('62')
     expect(text).toContain('The site works, but the fixes below will help people and search engines find it.')
     expect(text).toContain('Up 4 since the report before')
-    expect(text).toContain('You were named in 1 of 1 AI answers.')
+    expect(card('ai')).toContain('1 of 1 AI answers')
     const fixFirst = [...dom.host.querySelectorAll('.rep-finding')]
       .slice(0, 3)
       .map((li) => li.textContent ?? '')
@@ -248,10 +302,10 @@ describe('the report screen', () => {
     }
   })
 
-  it('shows the cost line to the owner only', async () => {
+  it('shows the cost line to the owner only, inside the owner panel', async () => {
     dom.replies.push({ status: 200, body: report({ costUsdMicros: '410000' }) })
     await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('owner'))
-    expect(dom.text()).toContain('Cost for us, not in the PDF: $0.410000')
+    expect(ownerPanel()?.textContent).toContain('Cost for us, not in the PDF: $0.410000')
     dom.stop()
     dom = new Dom()
     dom.start()
@@ -266,8 +320,8 @@ describe('the report screen', () => {
     dom.replies.push({ status: 200, body: report() })
     await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('owner'))
     expect(dom.button('Run again with these').disabled).toBe(false)
-    await dom.click('Remove', 1)
-    await dom.click('Remove', 0)
+    await removeQuestion(1)
+    await removeQuestion(0)
     expect(dom.button('Run again with these').disabled).toBe(true)
     expect(dom.text()).toContain('Keep at least one question to run again.')
   })
@@ -276,7 +330,7 @@ describe('the report screen', () => {
     dom.replies.push({ status: 200, body: report() })
     await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('owner'))
     dom.type('q-0', 'Which film lasts longest?')
-    await dom.click('Remove', 1)
+    await removeQuestion(1)
     dom.replies.push({ status: 201, body: { reportId: NEW_ID } })
     await dom.click('Run again with these')
     expect(dom.writes()[0]).toMatchObject({
@@ -339,7 +393,7 @@ describe('the report screen, since last month', () => {
     expect(text).not.toContain('since the report before')
   })
 
-  it('says None when nothing was fixed, and warns when the questions changed', async () => {
+  it('says in one calm line when nothing was fixed or broke, and warns when the questions changed', async () => {
     dom.replies.push({
       status: 200,
       body: report({
@@ -348,7 +402,9 @@ describe('the report screen, since last month', () => {
     })
     await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
     expect(dom.text()).toContain('The score has not changed.')
-    expect(dom.text()).toContain('None.')
+    expect(dom.text()).toContain('The same findings as last time: none fixed, none new.')
+    expect(dom.text()).not.toContain('None.')
+    expect(dom.text()).not.toContain('New problems')
     expect(dom.text()).toContain('Some questions are different from last time')
     expect(dom.text()).not.toContain('We check your website every month')
   })
@@ -382,7 +438,7 @@ describe('the report screen, since last month', () => {
       }),
     })
     await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
-    expect(dom.text()).toContain('You were named in 2 of 6 AI answers.')
+    expect(card('ai')).toContain('2 of 6 AI answers')
     expect(dom.text()).toContain('2 of 3')
     expect(dom.text()).toContain('Each question is asked three times')
   })
@@ -434,8 +490,13 @@ describe('the report screen, Gemini beside Claude (platform owner only)', () => 
     const text = dom.text()
     expect(text).toContain('Gemini, for you only')
     expect(text).toContain('Named in 2 of 6 Claude answers and 4 of 6 Gemini answers.')
-    // Claude's own sentence is unchanged: Gemini is never added to it.
-    expect(text).toContain('You were named in 2 of 6 AI answers.')
+    // Claude's own card is unchanged: Gemini is never added to it, and appears only in the owner panel.
+    expect(card('ai')).toContain('2 of 6 AI answers')
+    expect(card('ai')).not.toMatch(/gemini/i)
+    expect(ownerPanel()?.textContent).toContain('Gemini, for you only')
+    expect(ownerPanel()?.open).toBe(false)
+    const outside = dom.text().replace(ownerPanel()?.textContent ?? '', '')
+    expect(outside).not.toMatch(/gemini/i)
     expect(text).toContain('close stand-in for the Gemini app, not an exact copy')
     expect(text).toContain('Only you see this part.')
     expect(text).toContain('3 of 3')
@@ -468,7 +529,8 @@ describe('the report screen, Gemini beside Claude (platform owner only)', () => 
         }),
       })
       await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs(role))
-      expect(dom.text()).toContain('You were named in 2 of 6 AI answers.')
+      expect(card('ai')).toContain('2 of 6 AI answers')
+      expect(ownerPanel()).toBeNull()
       expect(dom.text()).not.toMatch(/gemini/i)
       expect(dom.text()).not.toContain('stand-in')
     }
@@ -564,6 +626,244 @@ describe('the Search list', () => {
     expect(dom.text()).toContain('Score 66 out of 100')
     expect(dom.text()).toContain('Up 4 since the report before')
     expect(dom.text()).toContain('Partial')
+  })
+
+  it('gives each row the score with its word, an arrow for the change, the date in India time and what Partial means', async () => {
+    dom.replies.push({
+      status: 200,
+      body: {
+        reports: [
+          { id: RID, createdAt: T, state: 'ready', score: 88, scoreChange: -3, partial: true },
+          {
+            id: NEW_ID,
+            createdAt: '2026-12-01T10:00:00.000Z',
+            state: 'ready',
+            score: 40,
+            scoreChange: null,
+            partial: false,
+          },
+        ],
+      },
+    })
+    await dom.mount(<SearchReportsScreen brandId={brandId} />, sessionAs('viewer'))
+    const rows = [...dom.host.querySelectorAll('.rep-row')].map((r) => r.textContent ?? '')
+    // 10:03 UTC is 15:33 in India.
+    expect(rows[0]).toContain('16 Dec 2026, 15:33 IST')
+    expect(rows[0]).toContain('Score 88 out of 100')
+    expect(rows[0]).toContain('Strong')
+    expect(rows[0]).toContain('▼')
+    expect(rows[0]).toContain('Down 3 since the report before')
+    expect(rows[0]).toContain('Some checks were not finished. The report says which.')
+    expect(dom.host.querySelector('.rep-row .tag.warn')?.getAttribute('title')).toBe(
+      'Some checks were not finished. The report says which.',
+    )
+    expect(rows[1]).toContain('Weak')
+    expect(rows[1]).not.toContain('▲')
+    expect(rows[1]).not.toContain('▼')
+    expect(rows[1]).not.toContain('Some checks were not finished')
+  })
+})
+
+describe('the report screen, the result first', () => {
+  it('leads with two cards: site health with its word, and Claude answers that name you, with one noise sentence', async () => {
+    dom.replies.push({
+      status: 200,
+      body: report({
+        probes: [
+          probe('Which film is best?', {
+            named: true,
+            cited: true,
+            timesAsked: 3,
+            timesNamed: 2,
+            timesCited: 1,
+          }),
+          probe('Who installs film in Pune?', { timesAsked: 3, timesNamed: 0, timesCited: 0 }),
+        ],
+      }),
+    })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    const cards = [...dom.host.querySelectorAll('.rep-stat')]
+    expect(cards.map((c) => c.getAttribute('data-stat'))).toEqual(['health', 'ai'])
+    // The cards come before the findings.
+    const fixFirst = [...dom.host.querySelectorAll('h2')].find((h) => h.textContent === 'Fix first')
+    expect(cards[0]!.compareDocumentPosition(fixFirst!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(card('health')).toContain('Site health')
+    expect(card('health')).toContain('62 out of 100')
+    expect(card('health')).toContain('Needs work')
+    expect(card('ai')).toContain('2 of 6 AI answers')
+    expect(card('ai')).toContain('Your website was cited in 1 of 6.')
+    expect(dom.text().split('AI answers vary from run to run, so take this count').length - 1).toBe(1)
+  })
+
+  it('says plainly when the AI answers or the score were not measured', async () => {
+    dom.replies.push({ status: 200, body: report({ probes: [], score: null }) })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    expect(card('health')).toContain('Not scored')
+    expect(card('ai')).toContain('Not measured')
+    expect(card('ai')).toContain('AI answers were not measured for this report.')
+  })
+
+  it('the word follows the same bands as the score sentence', () => {
+    expect(healthWord(100)).toBe('Strong')
+    expect(healthWord(HEALTH_BANDS.strong)).toBe('Strong')
+    expect(healthWord(HEALTH_BANDS.strong - 1)).toBe('Needs work')
+    expect(healthWord(HEALTH_BANDS.needsWork)).toBe('Needs work')
+    expect(healthWord(HEALTH_BANDS.needsWork - 1)).toBe('Weak')
+    expect(healthWord(0)).toBe('Weak')
+  })
+
+  it('does not print a summary sentence that repeats a headline figure, and prints the rest as written', async () => {
+    dom.replies.push({
+      status: 200,
+      body: report({
+        summary: {
+          summary:
+            'Your site scores 62 out of 100. You were named in 1 of 1 AI answers. Start with the home page title.',
+          findings: [],
+        },
+      }),
+    })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    expect(dom.text()).toContain('Start with the home page title.')
+    expect(dom.text()).not.toContain('Your site scores 62 out of 100.')
+    expect(dom.text()).not.toContain('You were named in 1 of 1 AI answers.')
+  })
+
+  it('keeps a summary that repeats nothing, and drops the paragraph when every sentence was a repeat', () => {
+    const totals = { named: 3, asked: 10 }
+    expect(summaryWithoutRepeats('We read 23 pages. Fix the title first.', 62, totals)).toBe(
+      'We read 23 pages. Fix the title first.',
+    )
+    expect(summaryWithoutRepeats('Your score is 62. AI named you in 3 of 10 answers.', 62, totals)).toBe('')
+    // A number that only looks like the score, in a sentence about something else, stays.
+    expect(summaryWithoutRepeats('We read 62 pages.', 62, totals)).toBe('We read 62 pages.')
+  })
+})
+
+describe('the report screen, findings', () => {
+  it('shows a severity chip with its word, a short bold title and one grey line, with the action folded away', async () => {
+    dom.replies.push({
+      status: 200,
+      body: report({
+        findings: [
+          finding(
+            'ai_cannot_read_pages',
+            'high',
+            'Your pages look empty to ChatGPT, Claude and Perplexity. They do not run JavaScript, so they cannot read pages that are drawn in the browser. Google can.',
+          ),
+        ],
+        summary: {
+          summary: 'x',
+          findings: [
+            {
+              id: 'ai_cannot_read_pages',
+              meaning: 'AI cannot see your words.',
+              action: 'Send the text with the page.',
+            },
+          ],
+        },
+      }),
+    })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    const summary = dom.host.querySelector('.rep-finding summary')
+    expect(summary?.querySelector('.tag')?.textContent).toContain('High')
+    expect(summary?.querySelector('.tag')?.classList.contains('sev-high')).toBe(true)
+    expect(summary?.querySelector('b')?.textContent).toBe('Your pages look empty to AI assistants')
+    expect(summary?.querySelector('.rep-meaning')?.textContent).toBe('AI cannot see your words.')
+    expect(summary?.textContent).not.toContain('Send the text with the page.')
+    const detail = dom.host.querySelector('.rep-finding .rep-detail')?.textContent ?? ''
+    expect(detail).toContain('What to do. Send the text with the page.')
+    // The full finding is still there, in the folded part.
+    expect(detail).toContain('Google can.')
+  })
+
+  it('a short title falls back to the first sentence, and a one-sentence finding is not repeated', () => {
+    expect(shortTitle({ id: 'home_title_missing', title: 'Your home page has no title.' })).toBe(
+      'Your home page has no title',
+    )
+    expect(shortTitle({ id: 'unknown_rule', title: 'First part. Second part.' })).toBe('First part')
+  })
+})
+
+describe('the report screen, the owner panel', () => {
+  it('puts the owner tools in one closed panel marked Owner only, with a lock', async () => {
+    dom.replies.push({ status: 200, body: withGemini({ costUsdMicros: '410000' }) })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('owner'))
+    const panels = dom.host.querySelectorAll('details.rep-owner')
+    expect(panels).toHaveLength(1)
+    const panel = panels[0] as HTMLDetailsElement
+    expect(panel.open).toBe(false)
+    expect(panel.querySelector('summary')?.textContent).toContain('Owner only')
+    expect(panel.querySelector('summary svg.rep-lock')?.getAttribute('aria-hidden')).toBe('true')
+    expect(panel.textContent).toContain('Cost for us, not in the PDF')
+    expect(panel.textContent).toContain('Gemini, for you only')
+    expect(panel.querySelector('#q-0')).not.toBeNull()
+    expect(panel.textContent).toContain('Run again with these')
+    // Outside the panel the owner reads what a customer reads: the plain list of questions.
+    const lists = [...dom.host.querySelectorAll('h2')].find((h) => h.textContent === 'Questions asked')
+    expect(lists?.parentElement?.querySelectorAll('li')).toHaveLength(2)
+  })
+
+  it('a customer sees no panel, no question editor and no remove button', async () => {
+    dom.replies.push({ status: 200, body: report() })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('brand_admin'))
+    expect(ownerPanel()).toBeNull()
+    expect(dom.text()).not.toContain('Owner only')
+    expect(dom.field('q-0')).toBeNull()
+    expect(removeButtons()).toHaveLength(0)
+    expect(dom.text()).toContain('Questions asked')
+    expect(dom.text()).toContain('Who installs film in Pune?')
+  })
+
+  it('each remove button names its question, and the last removal can be undone', async () => {
+    dom.replies.push({ status: 200, body: report() })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('owner'))
+    expect(removeButtons().map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Remove: Which film is best?',
+      'Remove: Who installs film in Pune?',
+    ])
+    expect(dom.buttons('Remove')).toHaveLength(0)
+    await removeQuestion(1)
+    expect(dom.text()).toContain('Removed “Who installs film in Pune?”.')
+    expect(removeButtons()).toHaveLength(1)
+    await dom.click('Undo')
+    expect(removeButtons().map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Remove: Which film is best?',
+      'Remove: Who installs film in Pune?',
+    ])
+    expect(dom.buttons('Undo')).toHaveLength(0)
+    dom.replies.push({ status: 201, body: { reportId: NEW_ID } })
+    await dom.click('Run again with these')
+    expect(dom.writes()[0]).toMatchObject({
+      body: { questions: ['Which film is best?', 'Who installs film in Pune?'] },
+    })
+  })
+})
+
+describe('the report screen, who was named instead', () => {
+  it('shows small chips, the competitors first, and a green None named when no one else was', async () => {
+    dom.replies.push({
+      status: 200,
+      body: report({
+        probes: [
+          probe('Which film is best?', {
+            competitorsNamed: ['rival.in'],
+            otherDomains: ['other.example', 'rival.in'],
+          }),
+          probe('Who installs film in Pune?', { otherDomains: [], competitorsNamed: [] }),
+        ],
+      }),
+    })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    const rows = [...dom.host.querySelectorAll('.rep-table tbody tr')]
+    const chips = [...rows[0]!.querySelectorAll('.rep-chip')]
+    expect(chips.map((c) => c.firstChild?.textContent)).toEqual(['rival.in', 'other.example'])
+    expect(chips[0]!.classList.contains('comp')).toBe(true)
+    expect(chips[0]!.textContent).toContain('(a competitor)')
+    expect(chips[1]!.classList.contains('comp')).toBe(false)
+    const none = rows[1]!.querySelector('.tag.ok')
+    expect(none?.textContent).toBe('None named')
+    expect(rows[1]!.textContent).not.toContain('—')
   })
 })
 

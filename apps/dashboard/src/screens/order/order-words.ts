@@ -133,7 +133,8 @@ export function longDay(iso: string): string {
   return m && month ? `${Number(m[3])} ${month} ${m[1]}` : iso
 }
 
-// The same day next month, in India, from now: "18 Jan 2027". Used for "your services renew on".
+// The same day next month, in India, from now: "18 Jan 2027". Used for "next payment due on" (nothing renews by
+// itself: the customer pays for each month).
 export function renewalDay(now: Date = new Date()): string {
   const india = new Date(now.getTime() + 5.5 * 3_600_000)
   const next = new Date(Date.UTC(india.getUTCFullYear(), india.getUTCMonth() + 1, 1))
