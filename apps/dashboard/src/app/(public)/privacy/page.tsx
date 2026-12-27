@@ -1,5 +1,7 @@
 import Link from 'next/link'
+import { PublicSupportContact } from '../../../frame/SupportContact'
 import { LegalPage } from '../../../screens/site/LegalPage'
+import { DATA_KEPT_DAYS } from '../../../screens/stopping-words'
 
 export const metadata = { title: 'Privacy notice' }
 
@@ -63,8 +65,8 @@ export default function Privacy() {
           body: (
             <ul className="plain-list">
               <li>
-                While you are a customer, and for 90 days after you stop your plan, answers, uploads and
-                reports stay downloadable by you.
+                While you are a customer, and for {DATA_KEPT_DAYS} days after you stop, your plan, answers,
+                uploads and reports stay downloadable by you.
               </li>
               <li>Invoices and payment records are kept for as long as tax law requires.</li>
               <li>
@@ -81,7 +83,7 @@ export default function Privacy() {
               <li>You can download what you gave us and what we made for you.</li>
               <li>You can ask us to correct or remove your data, except records we must keep by law.</li>
               <li>
-                Ask from your account, or write to the support address on your invoice. Refunds are covered in{' '}
+                Ask from your account, or reach a person: <PublicSupportContact /> Refunds are covered in{' '}
                 <Link href="/refunds">Refunds and stopping</Link>.
               </li>
             </ul>

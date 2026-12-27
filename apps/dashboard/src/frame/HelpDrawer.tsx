@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef } from 'react'
+import { SessionSupportContact } from './SupportContact'
 
 // "How this works", in plain words, from the Help button in the top bar (docs/mockups/assets/app.js addHelp).
 const TERMS: Array<[string, string]> = [
@@ -61,7 +62,7 @@ export function HelpDrawer({ open, onClose }: { open: boolean; onClose: () => vo
         </div>
         <ol className="hsteps">
           <li>
-            <b>You choose and pay</b>Pick services, see one price, pay monthly.
+            <b>You choose and pay</b>Pick services, see one price, pay for each month yourself.
           </li>
           <li>
             <b>Agents do the work</b>They read, plan, write and design. Watch each one on Agents.
@@ -83,7 +84,9 @@ export function HelpDrawer({ open, onClose }: { open: boolean; onClose: () => vo
           ))}
         </dl>
         <h3>Need a person?</h3>
-        <p className="small sub">Ask GVCC, who set up this service for you.</p>
+        <p className="small sub">
+          <SessionSupportContact />
+        </p>
       </div>
     </div>
   )

@@ -9,6 +9,7 @@ import { LoadError } from '../../frame/LoadError'
 import { useShell } from '../../frame/shell-context'
 import { formatRupees } from '../customer-words'
 import { failureWords } from '../onboarding-words'
+import { EACH_MONTH_PAID } from '../stopping-words'
 import { clearDraft, estimate, platformsWithoutChoice, selectionOf } from './order-draft'
 import { Crumbs, OrderSteps } from './OrderParts'
 import { CHECKOUT_INCLUDES, renewalDay } from './order-words'
@@ -189,10 +190,10 @@ export function Checkout({ brandId }: { brandId: string }) {
               <b>
                 Stopping and refunds (<Link href="/refunds">full rules</Link>):
               </b>{' '}
-              stop renewing at any time, with no fee. Changed your mind? Ask within 7 days of this payment and
-              the monthly fee is refunded in full. After that, days we could not deliver are refunded, and
-              unused AI credit is refunded when you close your account. Renewals above ₹15,000 ask for your OK
-              in your UPI app or bank each month (an RBI rule); we remind you 3 days before.
+              {EACH_MONTH_PAID} To stop, do not pay for the next month; there is no fee. Changed your mind?
+              Ask within 7 days of this payment and the monthly fee is refunded in full. After that, days we
+              could not deliver are refunded, and unused AI credit is refunded when you close your account. A
+              person checks and makes every refund.
             </div>
           </section>
 
@@ -229,8 +230,8 @@ export function Checkout({ brandId }: { brandId: string }) {
             <span>{total}</span>
           </div>
           <p className="small sub gap-text">
-            From {renewalDay()} your services renew at {renewal} a month including GST, until you stop. AI
-            credit is topped up only when you choose. Ad spend is not included.
+            Next payment due on {renewalDay()}: {renewal} including GST, if you want another month.{' '}
+            {EACH_MONTH_PAID} AI credit is topped up only when you choose. Ad spend is not included.
           </p>
           {error ? (
             <p className="errtext" role="alert">
