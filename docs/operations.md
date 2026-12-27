@@ -997,3 +997,20 @@ Branch `gemini-engine` (`apps/worker/src/gemini.ts`, `apps/worker/src/report/run
 - [ ] **Enter the Gemini price row** (above) and **add `GEMINI_API_KEY`** to the worker's secrets file, then recreate the worker. Staging first.
 - [ ] **Run one report on a prospect** and read the owner's view: the Gemini sentence, its answers per question, and the report's cost. Compare a few questions with the Gemini app.
 - [ ] **Rollback:** roll the core, the worker and the dashboard back together; migration 0056 comes off cleanly (the Gemini answers already stored go with it; Claude's stay). To stop Gemini without a rollback, blank `GEMINI_API_KEY` and recreate the worker.
+
+## Paying, stopping, support contact and password length (branch `launch-wording`)
+
+What the customer is told about paying, refunds and the data kept after stopping now matches what is built. There is no recurring billing: each month is a separate payment the customer makes and nothing is charged automatically, so no screen says "renew" any more; checkout shows "Next payment due on <the same day next month>" with the amount it already computed. Refunds are asked for in writing (with the invoice number) and checked and made by a person; there is no "Ask for a refund" button and nothing is refunded automatically. The refund rules themselves are the owner's ruling R192, unchanged.
+
+- **Data kept after stopping: 30 days, everywhere.** The number is one constant, `DATA_KEPT_DAYS` in `apps/dashboard/src/screens/stopping-words.ts`, used by Refunds, Privacy and Account (the Refunds and Privacy pages said 90 before). Change it there only. Nothing deletes data by itself yet: after the 30 days it is deleted by hand.
+- **Support contact: two optional settings in the core's secrets file (`core.env`).** `SUPPORT_EMAIL` (an email address) and `SUPPORT_WHATSAPP` (the full international number: a plus, the country code and the number, no spaces, for example `+91` then ten digits). Blank or unset means none. The core passes them to the dashboard the way it passes the other settings the screens need: with the session (`GET /api/v1/session` carries `support` only when one is set) for Help and Account, and through one public read, `GET /api/v1/support-contact` (`{ email, whatsapp }`, nulls when unset), for the Refunds, Terms and Privacy pages, which are read before anyone signs in. The dashboard needs no setting of its own. When set, the screens link them (`mailto:` and `https://wa.me/<number>`); when unset they say "Ask your account contact." A change needs a core restart. Put only addresses meant to be public there.
+- **Password length is guarded.** `PASSWORD_MIN_LENGTH` (4 to 128, default 12) may be below 12 only when `PUBLIC_ORIGIN` starts with `stg.`, like `SECOND_FACTOR_OFF` and `PAYMENTS_STAND_IN`; on any other address the core refuses to start (`Invalid configuration: PASSWORD_MIN_LENGTH`). Production keeps 12, as in `infra/prod/secrets.example/core.env.example`.
+- **Error and not-found pages.** `apps/dashboard/src/app/not-found.tsx`, `error.tsx` and `global-error.tsx` show plain words, a link to the home page and, after an error, Try again. They never show the error's message or code; the server log has it.
+
+### Production steps for the launch wording
+
+- [ ] **Owner:** confirm the refund wording on `/refunds` and at checkout, and the 30 days (see `docs/progress.md`, R238). Decide the support email and WhatsApp number.
+- [ ] **Check** `PASSWORD_MIN_LENGTH` in `/opt/mkt/secrets/core.env` on production is 12 or more before deploying (the core will not start otherwise). Staging may keep 4.
+- [ ] **Deploy** core and dashboard together: `infra/prod/scripts/deploy.sh <commit> core dashboard`. No migration. Staging first.
+- [ ] **Add** `SUPPORT_EMAIL` and `SUPPORT_WHATSAPP` to `core.env` when the owner has given them, then recreate the core. Check `/refunds` shows them as links.
+- [ ] **Rollback:** roll the core and the dashboard back together. The settings can stay: an older core ignores them.
