@@ -1,5 +1,6 @@
 import {
   aeoAgainstInput,
+  aeoReplyProblems,
   aeoInputSchema,
   aeoReplySchema,
   checkExplanation,
@@ -54,6 +55,11 @@ function yearAfter(today: string): string {
 // variant (paths and fixed words only, never the model's text); otherwise the general line.
 function resultProblem(agent: string, output: unknown, input: unknown): string {
   const general = 'the output is not a valid result'
+  // The answers agent: every place and rule that failed (paths and fixed words only, never the model's text).
+  if (agent === 'aeo') {
+    const problems = aeoReplyProblems(output, input)
+    return problems.length === 0 ? general : `${general}: ${problems.slice(0, 12).join('; ')}`
+  }
   if (agent !== 'copywriter') return general
   const result = copywriterResultSchema.safeParse(output)
   const given = copywriterInputSchema.safeParse(input)

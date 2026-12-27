@@ -12,7 +12,7 @@
           "shape": { "enum": ["definition", "facts_card", "steps", "comparison", "faq"] },
           "title": { "type": "string", "maxLength": 120 },
           "why": { "type": "string", "maxLength": 300 },
-          "factIds": { "type": "array", "minItems": 1, "maxItems": 6, "items": { "type": "string" } }
+          "factIds": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "string" } }
         },
         "required": ["shape", "title", "why", "factIds"]
       }
