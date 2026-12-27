@@ -2579,6 +2579,30 @@ details.fold > summary.ph:focus-visible {
 .rep-answer {
   background: var(--ground);
 }
+/* A question in the report table is a button that looks like text and opens its answers. It must not use the class of
+   the sign-in page layout (a full-screen grid), which made every row as tall as the screen. */
+.rep-q {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.rep-q:hover,
+.rep-q[aria-expanded='true'] {
+  text-decoration-style: solid;
+}
+.rep-q:focus-visible {
+  outline: 2px solid var(--focus, currentColor);
+  outline-offset: 2px;
+}
 .rep-actions {
   display: flex;
   gap: var(--space-2);

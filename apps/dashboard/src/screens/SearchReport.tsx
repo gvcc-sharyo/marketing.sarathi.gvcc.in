@@ -119,7 +119,7 @@ function ProbeTable({ probes }: { probes: Report['probes'] }) {
               <tr>
                 <td>
                   <button
-                    className="bare"
+                    className="rep-q"
                     type="button"
                     aria-expanded={shown.has(i)}
                     onClick={() =>
