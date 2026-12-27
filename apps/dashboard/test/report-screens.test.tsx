@@ -237,6 +237,17 @@ describe('the report screen', () => {
     expect(rows[0]?.textContent).toContain('Yes')
   })
 
+  it('a question button never takes the sign-in page layout class, which made every row as tall as the screen', async () => {
+    dom.replies.push({ status: 200, body: report() })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('owner'))
+    const buttons = [...dom.host.querySelectorAll('.rep-table tbody button')]
+    expect(buttons.length).toBeGreaterThan(0)
+    for (const b of buttons) {
+      expect(b.classList.contains('bare')).toBe(false)
+      expect(b.classList.contains('rep-q')).toBe(true)
+    }
+  })
+
   it('shows the cost line to the owner only', async () => {
     dom.replies.push({ status: 200, body: report({ costUsdMicros: '410000' }) })
     await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('owner'))
