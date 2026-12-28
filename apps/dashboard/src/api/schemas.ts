@@ -250,6 +250,12 @@ export const supportContactReply = z.strictObject({
   whatsapp: z.string().nullable(),
 })
 
+// Who runs the service (core SELLER_LEGAL_NAME, SELLER_ADDRESS, as on the tax invoices); unset: no name, no lines.
+export const companyReply = z.strictObject({
+  legalName: z.string().nullable(),
+  addressLines: z.array(z.string()),
+})
+
 export const sessionReply = z.strictObject({
   user: z.strictObject({ id: z.string(), email: z.string(), name: z.string() }),
   twoFactorEnabled: z.boolean(),

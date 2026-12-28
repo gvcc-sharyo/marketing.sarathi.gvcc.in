@@ -664,6 +664,7 @@ export function SiteHome({ onSignedIn }: { onSignedIn?: () => void } = {}) {
             <Link href="/refunds">Refunds and stopping</Link>
             <Link href="/terms">Service terms</Link>
             <Link href="/privacy">Privacy notice</Link>
+            <Link href="/contact">Contact us</Link>
             <Link href="/sign-in" onClick={openSignIn}>
               Sign in
             </Link>

@@ -134,6 +134,19 @@ export function createApi(
     ],
   })
 
+  // Public: who runs the service, for the terms and contact pages. Only what the tax invoices already print.
+  table.add({
+    method: 'get',
+    path: '/company',
+    access: { kind: 'public' },
+    summary: 'The legal name and address of the company that runs the service, when set',
+    handlers: [
+      (_req, res) => {
+        res.json(deps.seller ?? { legalName: null, addressLines: [] })
+      },
+    ],
+  })
+
   // Public: the refunds, terms and privacy pages are read before anyone signs in. It carries only the two contact
   // details the deployment chose to publish.
   table.add({
