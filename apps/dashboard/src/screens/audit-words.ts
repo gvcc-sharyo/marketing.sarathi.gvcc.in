@@ -149,16 +149,34 @@ export function actorLabel(
   return names.get(entry.actorId) ?? 'Someone outside this brand'
 }
 
-// The before and after, or whatever else the entry carries, as short text.
-export function detailText(detail: unknown): string {
-  if (detail === null || detail === undefined) return ''
-  if (typeof detail !== 'object') return String(detail)
+const ID = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32,})$/i
+
+// "rerunOf" and "rerun_of" both read "Rerun of".
+const label = (key: string): string => words(key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase())
+
+const shown = (value: unknown): string => {
+  if (typeof value === 'boolean') return value ? 'yes' : 'no'
+  if (Array.isArray(value) && value.every((v) => typeof v !== 'object')) return value.join(', ')
+  return typeof value === 'object' ? JSON.stringify(value) : String(value)
+}
+
+const short = (text: string): string => (text.length > 200 ? `${text.slice(0, 199)}…` : text)
+
+// What an entry's details say, in words; ids and fingerprints apart, so they can stay folded away.
+export function detailParts(detail: unknown): { text: string; ids: string } {
+  if (detail === null || detail === undefined) return { text: '', ids: '' }
+  if (typeof detail !== 'object') return { text: String(detail), ids: '' }
   const record = detail as Record<string, unknown>
-  if ('from' in record && 'to' in record) return `${String(record['from'])} → ${String(record['to'])}`
-  const text = Object.entries(record)
-    .map(
-      ([key, value]) => `${words(key)}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`,
-    )
-    .join(', ')
-  return text.length > 200 ? `${text.slice(0, 199)}…` : text
+  if ('from' in record && 'to' in record)
+    return { text: `${String(record['from'])} → ${String(record['to'])}`, ids: '' }
+  const text: string[] = []
+  const ids: string[] = []
+  for (const [key, value] of Object.entries(record)) {
+    if (value === null || value === undefined || value === '') continue
+    if (Array.isArray(value) && value.length === 0) continue
+    const one = `${label(key)}: ${shown(value)}`
+    if (/(Id|Ids|_id|_ids)$/.test(key) || (typeof value === 'string' && ID.test(value))) ids.push(one)
+    else text.push(one)
+  }
+  return { text: short(text.join(', ')), ids: ids.join(', ') }
 }
