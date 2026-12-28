@@ -1309,6 +1309,8 @@ export const monthSummaryReply = z.strictObject({
       named: z.number(),
       toFix: z.array(z.string()),
       openCount: z.number(),
+      competitors: z.array(z.strictObject({ name: z.string(), questions: z.number() })),
+      questions: z.number(),
     })
     .nullable(),
   renewsOn: z.string().nullable(),

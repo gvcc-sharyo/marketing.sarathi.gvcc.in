@@ -22,6 +22,9 @@ export interface MonthSummary {
     named: number
     toFix: string[]
     openCount: number
+    // The competitors on record that the answers named, most often first, out of this many questions answered.
+    competitors: { name: string; questions: number }[]
+    questions: number
   } | null
   renewsOn: string | null
 }
@@ -71,6 +74,11 @@ export async function monthSummary(
   if (latest) {
     const findings = [...(latest.findings ?? [])].sort((a, b) => RANK[a.severity] - RANK[b.severity])
     const answers = answerCounts(latest.probes ?? [])
+    const answered = (latest.probes ?? []).filter((p) => !p.notMeasured)
+    const seen = new Map<string, number>()
+    for (const probe of answered) {
+      for (const name of new Set(probe.competitorsNamed)) seen.set(name, (seen.get(name) ?? 0) + 1)
+    }
     website = {
       reportId: latest.id,
       checkedAt: latest.created_at.toISOString(),
@@ -80,6 +88,11 @@ export async function monthSummary(
       named: answers.named,
       toFix: findings.slice(0, 3).map((f) => f.title),
       openCount: findings.length,
+      competitors: [...seen]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .slice(0, 3)
+        .map(([name, questions]) => ({ name, questions })),
+      questions: answered.length,
     }
   }
 

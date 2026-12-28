@@ -27,6 +27,8 @@ const reply = (over: Record<string, unknown> = {}) => ({
     named: 14,
     toFix: ['Home page has no title.'],
     openCount: 5,
+    questions: 10,
+    competitors: [{ name: 'basket.example', questions: 4 }],
   },
   renewsOn: '2027-01-15',
   ...over,
@@ -52,6 +54,7 @@ describe('the monthly report', () => {
     expect(text).toContain('Home page has no title.')
     expect(text).toContain('5 things to fix in all')
     expect(text).toContain('15 Jan 2027')
+    expect(text).toContain('basket.example, named in the answers to 4 of 10 questions')
     expect(text).toContain('Visits from your posts are not measured yet')
     expect(dom.host.querySelector('a[href$="/search/7a1b2c3d-0000-4000-8000-00000000b001"]')).not.toBeNull()
     expect(dom.calls[0]!.url).toBe(`/api/v1/brands/${brandId}/month-summary?month=2026-12`)
