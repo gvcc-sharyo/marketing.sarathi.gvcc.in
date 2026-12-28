@@ -2171,6 +2171,20 @@ a.inherit {
   gap: 10px;
   min-width: 0;
 }
+.cal-month .cal-day {
+  align-content: start;
+  min-height: 96px;
+}
+.cal-month .tag {
+  margin-left: 6px;
+}
+/* Where the week no longer fits in one row, the empty days and the spacer cells are left out. */
+@media (max-width: 1180px) {
+  .cal-month .empty-day,
+  .cal-month .cal-blank {
+    display: none;
+  }
+}
 .cal-day-name {
   font-size: 14px;
   font-weight: 600;
