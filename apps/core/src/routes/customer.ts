@@ -1,3 +1,4 @@
+import { indiaDate } from '../payments/pricing.ts'
 import { withBrand, type Pool, type PoolClient } from '@mkt/db'
 import { z } from 'zod'
 import { brandContextOf } from '../access/brand-access.ts'
@@ -326,6 +327,12 @@ export function registerCustomerRoutes(table: RouteTable, deps: CustomerRouteDep
                 where x.brand_id = $1 and x.state <> 'ended' order by s.sort`,
               [b.id],
             )
+            // The next day a paid month runs out; where all have run out, the day the last one did.
+            const paid = await client.query<{ day: string | null }>(
+              `select coalesce(min(period_end) filter (where period_end >= $2::date), max(period_end))::text as day
+                 from app.brand_service where brand_id = $1 and state <> 'ended'`,
+              [b.id, indiaDate(now)],
+            )
             const seesMoney = Boolean(grantFor(actor, 'edit_profile'))
             const cost = seesMoney
               ? await client.query<{ usd: string | null; inr: string | null }>(
@@ -341,6 +348,7 @@ export function registerCustomerRoutes(table: RouteTable, deps: CustomerRouteDep
                 ? (await awaitingApproval(client, b.id)).awaitingApproval
                 : 0,
               costThisMonth: cost ? money(cost.rows[0]?.usd ?? null, cost.rows[0]?.inr ?? null) : null,
+              paidUntil: paid.rows[0]?.day ?? null,
             }
           })
           items.push({

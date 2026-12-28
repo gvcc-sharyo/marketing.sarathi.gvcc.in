@@ -21,6 +21,7 @@ const biz = (over: Record<string, unknown> = {}) => ({
   stopped: false,
   waitingForYou: 5,
   costThisMonth: { usdMicros: '40000000', inrMicros: '3321000000' },
+  paidUntil: '2099-01-16',
   ...over,
 })
 const two = [
@@ -34,6 +35,7 @@ const two = [
     waitingForYou: 0,
     role: 'approver',
     costThisMonth: null,
+    paidUntil: '2020-01-03',
   }),
 ]
 
@@ -60,6 +62,35 @@ describe('your businesses', () => {
     const links = [...dom.host.querySelectorAll('a')].map((a) => a.getAttribute('href'))
     expect(links).toContain('/b/6c77c301-7cb4-4c81-8551-1a0fbe6dce41')
     expect(links).toContain('/b/6c77c301-7cb4-4c81-8551-1a0fbe6dce41/inbox')
+  })
+
+  it('sums up every business, dates each paid month and offers to add one', async () => {
+    dom.replies.push({ status: 200, body: { items: two } })
+    await dom.mount(<Businesses single={false} />, sessionAs('brand_admin'))
+    const cards = [...dom.host.querySelectorAll('.kpi-row .panel')].map((c) => c.textContent)
+    expect(cards).toEqual([
+      'Businesses21 working, 1 stopped',
+      'Waiting for you5',
+      'Agent work this month₹3,321Included in your fee',
+      'Next paid month ends16 Jan 2099',
+    ])
+    expect(dom.text()).toContain('Paid until 16 Jan 2099')
+    expect(dom.text()).toContain('Ended on 3 Jan 2020')
+    expect(dom.text()).toContain('How it works with more than one business')
+    const link = (text: string) =>
+      [...dom.host.querySelectorAll('a')]
+        .filter((a) => a.textContent === text)
+        .map((a) => a.getAttribute('href'))
+    expect(link('Add a business')).toEqual(['/businesses/new'])
+    expect(link('Open')).toHaveLength(2)
+    expect(link('Approvals')).toContain('/b/6c77c301-7cb4-4c81-8551-1a0fbe6dce41/inbox')
+  })
+
+  it('does not offer to add a business to someone who only approves', async () => {
+    dom.replies.push({ status: 200, body: { items: [biz({ role: 'approver', costThisMonth: null })] } })
+    await dom.mount(<Businesses single={false} />, sessionAs('approver'))
+    expect(dom.text()).not.toContain('Add a business')
+    expect(dom.text()).not.toContain('Agent work this month')
   })
 
   it('says so when there is no business yet', async () => {
