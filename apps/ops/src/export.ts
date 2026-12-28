@@ -18,9 +18,10 @@ export const NOT_EXPORTED = [
   'app.outbox_action',
   'app.approval_request',
   'app.content_version_state_change',
+  // Page-by-page pieces of a document that is already copied whole.
+  'app.brand_document_part',
   'app.photo_import',
   'app.brand_image_host',
-  'app.onboarding',
   'app.cost_ledger',
   'app.model_call',
   'app.job_attempt',
@@ -30,12 +31,29 @@ export const NOT_EXPORTED = [
   'app.notification',
   'app.alert',
   'app.kill_switch',
-  'app.account_link',
-  'app.cap_suggestion',
   'app.spend_alert',
   'app.invite',
   'app.membership',
 ]
+
+// Columns a customer is not given: internal keys and errors, writers' rejected drafts, and the second AI engine's
+// answers, which are not shown to customers. A test fails when a copied table gains a column nobody has looked at.
+export const OMITTED_COLUMNS: Record<string, string[]> = {
+  'app.brand': ['shadow_mode', 'schedule_key'],
+  'app.asset': ['storage_key'],
+  'app.content_plan_slot': ['drafts', 'job_id', 'attempt'],
+  'app.estimate': ['make_error'],
+  'app.onboarding': ['research_run_id'],
+  'app.site_report': ['engines', 'run_id'],
+}
+
+// A post's record of how it was made holds the writers' other drafts and notes; only these parts are the
+// customer's. An older post carries its picture here too.
+export function trimProvenance(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== 'object' || value === null) return null
+  const kept = ['source', 'pictureSha256', 'visual_svg']
+  return Object.fromEntries(Object.entries(value).filter(([key]) => kept.includes(key)))
+}
 
 export const EXPORT_TABLES = [...ERASE_TABLES, ...KEPT_TABLES].filter((t) => !NOT_EXPORTED.includes(t))
 
@@ -46,25 +64,38 @@ export interface ExportInput {
   write: (chunk: Buffer) => Promise<void>
 }
 
-function extensionOf(bytes: Buffer): string {
-  const head = bytes.subarray(0, 12)
+const BY_TYPE: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'video/quicktime': 'mov',
+  'application/pdf': 'pdf',
+  'text/plain': 'txt',
+}
+
+// The stored type where the row names one, else what the first bytes say.
+function extensionOf(type: unknown, head: Buffer): string {
+  if (typeof type === 'string' && BY_TYPE[type]) return BY_TYPE[type]
   if (head.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') return 'png'
   if (head.subarray(0, 2).toString('hex') === 'ffd8') return 'jpg'
-  if (head.subarray(0, 4).toString() === 'RIFF' && head.subarray(8, 12).toString() === 'WEBP') return 'webp'
-  if (head.subarray(4, 8).toString() === 'ftyp') return 'mp4'
   if (head.subarray(0, 4).toString() === '%PDF') return 'pdf'
   return 'bin'
 }
 
-// One file of a tar (ustar): a 512-byte header, then the bytes padded to 512.
-async function addFile(write: ExportInput['write'], name: string, bytes: Buffer): Promise<void> {
+type Write = ExportInput['write']
+
+// One file of a tar (ustar): a 512-byte header, then the bytes padded to 512. `body` writes exactly `size` bytes.
+async function addFile(write: Write, name: string, size: number, body: () => Promise<void>): Promise<void> {
+  if (Buffer.byteLength(name) > 100) throw new Error('file name too long')
   const header = Buffer.alloc(512)
   const octal = (value: number, width: number): string => `${value.toString(8).padStart(width - 1, '0')}\0`
   header.write(name, 0, 100)
   header.write(octal(0o644, 8), 100)
   header.write(octal(0, 8), 108)
   header.write(octal(0, 8), 116)
-  header.write(octal(bytes.length, 12), 124)
+  header.write(octal(size, 12), 124)
   header.write(octal(Math.floor(Date.now() / 1000), 12), 136)
   header.write(' '.repeat(8), 148)
   header.write('0', 156)
@@ -72,12 +103,104 @@ async function addFile(write: ExportInput['write'], name: string, bytes: Buffer)
   const sum = header.reduce((total, byte) => total + byte, 0)
   header.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148)
   await write(header)
-  await write(bytes)
-  const over = bytes.length % 512
-  if (over) await write(Buffer.alloc(512 - over))
+  await body()
+  if (size % 512) await write(Buffer.alloc(512 - (size % 512)))
 }
 
-const json = (value: unknown): Buffer => Buffer.from(`${JSON.stringify(value, null, 2)}\n`)
+const addBuffer = (write: Write, name: string, bytes: Buffer): Promise<void> =>
+  addFile(write, name, bytes.length, () => write(bytes))
+
+const addJson = (write: Write, name: string, value: unknown): Promise<void> =>
+  addBuffer(write, name, Buffer.from(`${JSON.stringify(value, null, 2)}\n`))
+
+// How much of a stored file is in memory at once: a video can be 100 MB, more than this command's container holds
+// once the database has sent it as text.
+const PIECE = 2 * 1024 * 1024
+
+// Writes the stored bytes of one column of one row as a file, a piece at a time, and returns its name.
+async function addStored(
+  client: pg.Client,
+  write: Write,
+  table: string,
+  at: string,
+  column: string,
+  row: Record<string, unknown>,
+): Promise<string> {
+  const found = await client.query<{ size: number; head: Buffer }>(
+    `select octet_length("${column}") as size, substring("${column}" from 1 for 12) as head
+       from ${table} where ctid = $1::tid`,
+    [at],
+  )
+  const { size, head } = found.rows[0]!
+  const key = String(row['id'] ?? row['sha256'])
+  const name = `files/${table}/${key}-${column}.${extensionOf(row['media_type'] ?? row['mime'], head)}`
+  await addFile(write, name, size, async () => {
+    for (let from = 1; from <= size; from += PIECE) {
+      const part = await client.query<{ piece: Buffer }>(
+        `select substring("${column}" from $2::int for $3::int) as piece from ${table} where ctid = $1::tid`,
+        [at, from, PIECE],
+      )
+      await write(part.rows[0]!.piece)
+    }
+  })
+  return name
+}
+
+async function exportTable(
+  client: pg.Client,
+  write: Write,
+  table: string,
+  brandId: string,
+): Promise<{ records: number; files: number }> {
+  const column = table === 'app.brand' ? 'id' : 'brand_id'
+  const ids = await client.query<{ at: string }>(
+    `select ctid::text as at from ${table} where ${column} = $1 order by ctid`,
+    [brandId],
+  )
+  if (ids.rows.length === 0) return { records: 0, files: 0 }
+  const columns = await client.query<{ name: string; type: string }>(
+    `select column_name as name, data_type as type from information_schema.columns
+      where table_schema = 'app' and table_name = $1 order by ordinal_position`,
+    [table.slice('app.'.length)],
+  )
+  const omitted = OMITTED_COLUMNS[table] ?? []
+  const wanted = columns.rows.filter((c) => !omitted.includes(c.name))
+  const stored = wanted.filter((c) => c.type === 'bytea').map((c) => c.name)
+  const plain = wanted.filter((c) => c.type !== 'bytea').map((c) => `"${c.name}"`)
+  const out: Record<string, unknown>[] = []
+  let files = 0
+  // A row at a time: pictures and videos can be large.
+  for (const { at } of ids.rows) {
+    const one = await client.query<Record<string, unknown>>(
+      `select ${plain.join(', ')} from ${table} where ctid = $1::tid`,
+      [at],
+    )
+    const row = one.rows[0]!
+    for (const name of stored) {
+      row[name] = await addStored(client, write, table, at, name, row)
+      files += 1
+    }
+    if (table === 'app.post_picture') {
+      const name = `files/${table}/${String(row['sha256'])}-svg.svg`
+      await addBuffer(write, name, Buffer.from(String(row['svg'])))
+      row['svg'] = name
+      files += 1
+    }
+    if (table === 'app.content_version') {
+      const kept = trimProvenance(row['provenance'])
+      if (kept && typeof kept['visual_svg'] === 'string') {
+        const name = `files/${table}/${String(row['id'])}-picture.svg`
+        await addBuffer(write, name, Buffer.from(kept['visual_svg']))
+        kept['visual_svg'] = name
+        files += 1
+      }
+      row['provenance'] = kept
+    }
+    out.push(row)
+  }
+  await addJson(write, `data/${table}.json`, out)
+  return { records: out.length, files }
+}
 
 export async function exportBrand(input: ExportInput): Promise<{ records: number; files: number }> {
   const client = new pg.Client({ connectionString: input.adminUrl })
@@ -104,38 +227,16 @@ export async function exportBrand(input: ExportInput): Promise<{ records: number
     let records = 0
     let files = 0
     for (const table of ['app.brand', ...EXPORT_TABLES]) {
-      const column = table === 'app.brand' ? 'id' : 'brand_id'
-      // A row at a time: files can be large.
-      const ids = await client.query<{ at: string }>(
-        `select ctid::text as at from ${table} where ${column} = $1 order by ctid`,
-        [brand.id],
-      )
-      if (ids.rows.length === 0) continue
-      const out: Record<string, unknown>[] = []
-      for (const { at } of ids.rows) {
-        const one = await client.query<Record<string, unknown>>(
-          `select * from ${table} where ctid = $1::tid`,
-          [at],
-        )
-        const row = one.rows[0]!
-        for (const [key, value] of Object.entries(row)) {
-          if (!Buffer.isBuffer(value)) continue
-          const name = `files/${table}/${String(row['id'] ?? records)}-${key}.${extensionOf(value)}`
-          await addFile(input.write, name, value)
-          row[key] = name
-          files += 1
-        }
-        out.push(row)
-        records += 1
-      }
-      await addFile(input.write, `data/${table}.json`, json(out))
+      const done = await exportTable(client, input.write, table, brand.id)
+      records += done.records
+      files += done.files
     }
     const people = await client.query(
       `select u.name, u.email, m.role, m.created_at from app.membership m join auth."user" u on u.id = m.user_id
         where m.brand_id = $1 order by u.email`,
       [brand.id],
     )
-    await addFile(input.write, 'data/people.json', json(people.rows))
+    await addJson(input.write, 'data/people.json', people.rows)
     await input.write(Buffer.alloc(1024))
     await client.query('commit')
     await client.query(

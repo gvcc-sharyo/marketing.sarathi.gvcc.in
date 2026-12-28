@@ -1,0 +1,39 @@
+account_link: id brand_id platform handle url ad_account added_by added_at updated_at mode
+ad_cap: id brand_id platform monthly_cap_inr set_by updated_at
+aeo_batch: id brand_id month report_id state run_id result failure created_at finished_at
+agent_question: id brand_id run_id job_id question why options answer answered_by answered_at created_at suggested reminded_at source_id
+answer: id brand_id question_id value answered_by answered_at source_id
+approval: id brand_id content_version_id version_hash hash_scheme decision decided_by comment decided_at
+approval_setting: brand_id first_reminder_after reminder_gap reminder_count updated_by updated_at bulk_kinds
+asset: id brand_id sha256 byte_length mime storage_key ai_generated created_at
+brand: id name slug status shadow_mode schedule_key created_at updated_at auto_plan post_colours auto_plan_note kind self_serve site_url
+brand_document: id brand_id file_name media_type bytes size_bytes sha256 uploaded_by uploaded_at
+brand_photo: id brand_id status bytes size_bytes mime width height sha256 title alt subject source source_host source_url created_by created_at decided_at kind
+brand_service: id brand_id service_key state period_start period_end monthly_fee_inr_micros created_at
+cap_suggestion: id brand_id from_platform to_platform amount_inr reason state decided_by decided_at created_at
+check_result: id brand_id content_version_id check_name kind passed score not_applicable not_applicable_reason confidence detail definition_version_id created_at
+checkout_order: id brand_id state selection subtotal_inr_micros gst_percent gst_inr_micros total_inr_micros provider provider_order_id created_by created_at paid_at invoice_no period_start period_end customer_state_code customer_gstin customer_legal_name customer_address seller_gstin sac cgst_inr_micros sgst_inr_micros igst_inr_micros seller_name seller_address invoice_name customer_sez
+checkout_order_line: id brand_id order_id service_key label amount_inr_micros
+content_file: id brand_id kind photo_id video_sha256 title rights_confirmed_by rights_confirmed_at created_at removed_at
+content_item: id brand_id kind current_version_id created_at
+content_plan: id brand_id week_start created_by_kind created_by_id created_at
+content_plan_slot: id brand_id plan_id channel day theme topic state reason attempt drafts content_item_id job_id
+content_version: id brand_id content_item_id number payload_canonical hash hash_scheme provenance created_by_kind created_by_user created_by_run created_at
+content_version_state: content_version_id brand_id state updated_at
+estimate: id brand_id idea_id method tool title detail amount_inr_micros state asked_by decided_by decided_at created_at content_item_id content_version_id made_at make_error
+idea: id brand_id kind request place seconds source state run_id result failure saved created_at finished_at seen_at
+manual_post: id brand_id content_item_id content_version_id posted_at post_link recorded_by recorded_at undone_at undone_by
+onboarding: id brand_id step started_at completed_at intake research_run_id
+payment: id brand_id order_id provider_payment_id amount_inr_micros method created_at
+post_picture: brand_id sha256 svg created_at
+post_video: brand_id sha256 media_type byte_length bytes created_at
+profile_item: id brand_id key value status source_ids from_suggestion created_at superseded_by
+question: id brand_id questionnaire_id key position text why suggested_answer options
+questionnaire: id brand_id run_id created_at finished_at finished_by
+research_source: id brand_id run_id kind address document_id read_at result extract stated_by
+safety_rule: id brand_id kind text why active confirmed_by confirmed_at from_suggestion
+site_report: id brand_id state site_url business_name other_names place competitors rerun_of run_id progress measurements findings questions probes summary score partial partial_reasons failure created_by created_at finished_at source engines
+spend_entry: id brand_id kind source amount_inr_micros note at estimate_id
+spend_setting: brand_id ai_cap_inr overall_cap_inr alert_at_50 alert_at_80 alert_at_100 alert_early alert_low_credit alert_waiting on_limit updated_at
+suggestion: id brand_id run_id step key proposed why source_ids confidence options decision decided_value decided_reason decided_by decided_at superseded_by created_at
+verified_fact: id brand_id statement fact_hash source_ids confirmed_by confirmed_at review_date status superseded_by from_suggestion

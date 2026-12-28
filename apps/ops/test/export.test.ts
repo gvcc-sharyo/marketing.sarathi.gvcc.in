@@ -1,14 +1,22 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { requireDatabase } from '@mkt/test-support'
 import { createTestDatabase, seedBrand, type TestDatabase } from '@mkt/db/testing'
 import { ERASE_TABLES, KEPT_TABLES } from '../src/erase.ts'
-import { EXPORT_TABLES, NOT_EXPORTED, Refused, exportBrand } from '../src/export.ts'
+import { EXPORT_TABLES, NOT_EXPORTED, Refused, exportBrand, trimProvenance } from '../src/export.ts'
 
 const OWNER = 'owner@export.test'
 const mine = randomUUID()
 const other = randomUUID()
 const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('mine picture bytes')])
+
+// Over several 2 MB pieces, with the first bytes of a WebM file.
+const video = Buffer.alloc(5 * 1024 * 1024 + 7, 'frame')
+video.set([0x1a, 0x45, 0xdf, 0xa3])
+const videoSha = createHash('sha256').update(video).digest('hex')
+const svg = '<svg xmlns="http://www.w3.org/2000/svg"><title>mine</title></svg>'
+const svgSha = createHash('sha256').update(svg).digest('hex')
 
 let db: TestDatabase
 let adminUrl: string
@@ -77,6 +85,29 @@ beforeAll(async () => {
   await userId('admin@mine.test', mine)
   await userId('admin@other.test', other)
   photo = await addPhoto(mine, png)
+  await db.admin.query(
+    `insert into app.post_video (brand_id, sha256, media_type, byte_length, bytes) values ($1, $2, 'video/webm', $3, $4)`,
+    [mine, videoSha, video.length, video],
+  )
+  await db.admin.query('insert into app.post_picture (brand_id, sha256, svg) values ($1, $2, $3)', [
+    mine,
+    svgSha,
+    svg,
+  ])
+  await db.admin.query(
+    `insert into app.site_report (brand_id, state, site_url, business_name, engines)
+     values ($1, 'ready', 'https://mine.example', 'Mine', '[{"engine":"gemini","note":"not for customers"}]')`,
+    [mine],
+  )
+  await db.admin.query(
+    `insert into app.account_link (brand_id, platform, handle, added_by) values ($1, 'meta', '@mine', $2)`,
+    [mine, owner],
+  )
+  await db.admin.query(
+    `insert into app.onboarding (brand_id, intake) values ($1, '{"competitors":["Rival Co"]}')
+     on conflict (brand_id) do update set intake = excluded.intake`,
+    [mine],
+  )
   await addPhoto(other, Buffer.concat([png, Buffer.from('not yours')]))
 }, 120_000)
 afterAll(async () => db?.drop())
@@ -85,6 +116,46 @@ describe('a copy of a business’s data', () => {
   it('decides for every table that holds a business whether it goes into the copy', () => {
     for (const table of [...ERASE_TABLES, ...KEPT_TABLES])
       expect([table, EXPORT_TABLES.includes(table) !== NOT_EXPORTED.includes(table)]).toEqual([table, true])
+  })
+
+  it('has had every column of every copied table looked at', async () => {
+    // A new column goes into the copy unless export.ts says otherwise: decide there, then add it to this list.
+    const { rows } = await db.admin.query<{ line: string }>(
+      `select table_name || ': ' || string_agg(column_name, ' ' order by ordinal_position) as line
+         from information_schema.columns where table_schema = 'app' and table_name = any($1)
+        group by table_name order by table_name collate "C"`,
+      [['app.brand', ...EXPORT_TABLES].map((t) => t.slice('app.'.length))],
+    )
+    const listed = readFileSync(new URL('export-columns.txt', import.meta.url), 'utf8')
+      .trim()
+      .split('\n')
+    expect(rows.map((r) => r.line)).toEqual(listed)
+  })
+
+  it('writes videos and pictures as files, and what the customer typed in', async () => {
+    const files = await run()
+    expect(files.get(`files/app.post_video/${videoSha}-bytes.webm`)!.equals(video)).toBe(true)
+    expect(files.get(`files/app.post_picture/${svgSha}-svg.svg`)!.toString()).toBe(svg)
+    const json = (name: string) => files.get(`data/${name}.json`)!.toString()
+    expect(json('app.post_picture')).toContain(`files/app.post_picture/${svgSha}-svg.svg`)
+    expect(json('app.account_link')).toContain('@mine')
+    expect(json('app.onboarding')).toContain('Rival Co')
+  })
+
+  it('leaves out what the customer is not shown', async () => {
+    const files = await run()
+    expect(Buffer.concat([...files.values()]).includes('not for customers')).toBe(false)
+    const report = JSON.parse(files.get('data/app.site_report.json')!.toString())[0]
+    expect(Object.keys(report)).toContain('business_name')
+    expect(Object.keys(report)).not.toContain('engines')
+    expect(
+      trimProvenance({
+        source: 'copywriter',
+        alternatives: [{ notes: 'x' }],
+        scores: 3,
+        pictureSha256: 'abc',
+      }),
+    ).toEqual({ source: 'copywriter', pictureSha256: 'abc' })
   })
 
   it('is for the platform owner, for a business that exists', async () => {
