@@ -115,6 +115,29 @@ describe('the businesses of one account', () => {
     expect(mine.costThisMonth).toEqual({ usdMicros: '0', inrMicros: '0' })
   })
 
+  it('dates each paid month: the next day a service runs out, else the day the last one did', async () => {
+    const day = (offset: number): string =>
+      new Date(NOW.getTime() + 330 * 60_000 + offset * 86_400_000).toISOString().slice(0, 10)
+    const set = (seo: number, geo: number) =>
+      stack.db.admin.query(
+        `update app.brand_service set period_start = $2::date - 30,
+                period_end = case service_key when 'seo' then $2::date else $3::date end
+          where brand_id = $1`,
+        [c.brandId, day(seo), day(geo)],
+      )
+    const paidUntil = async (brandId: string): Promise<unknown> => {
+      const res = await c.admin.request('GET', '/api/v1/account/businesses')
+      return (res.json.items as Array<{ id: string; paidUntil: string | null }>).find(
+        (i) => i.id === brandId,
+      )!.paidUntil
+    }
+    await set(5, 20)
+    expect(await paidUntil(c.brandId)).toBe(day(5))
+    await set(-10, -3)
+    expect(await paidUntil(c.brandId)).toBe(day(-3))
+    expect(await paidUntil(d.brandId)).toBeNull()
+  })
+
   it('never lists a business the person does not belong to', async () => {
     const res = await d.stranger.request('GET', '/api/v1/account/businesses')
     const ids = (res.json.items as Array<{ id: string }>).map((i) => i.id)

@@ -1271,6 +1271,8 @@ export const accountBusinessesReply = z.strictObject({
       waitingForYou: z.number(),
       // Null when this person may not see money (an approver or a viewer).
       costThisMonth: money.nullable(),
+      // The next day a paid month runs out, or the day the last one did; null when nothing was paid.
+      paidUntil: z.string().nullable(),
     }),
   ),
 })
