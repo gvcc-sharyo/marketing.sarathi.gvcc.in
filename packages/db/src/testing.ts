@@ -71,6 +71,14 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       const client = new pg.Client({ connectionString: databaseUrl })
       await client.connect()
       try {
+        // A pool's end() returns before its connections have closed, and forcing the drop then would cut them
+        // off, which raises an error nothing is listening for. Give them up to 5 seconds to leave; force is
+        // still there for one that never does.
+        for (let i = 0; i < 100; i++) {
+          const open = await client.query('select 1 from pg_stat_activity where datname = $1', [name])
+          if (open.rowCount === 0) break
+          await new Promise((done) => setTimeout(done, 50))
+        }
         await client.query(`drop database if exists ${name} with (force)`)
       } finally {
         await client.end()
