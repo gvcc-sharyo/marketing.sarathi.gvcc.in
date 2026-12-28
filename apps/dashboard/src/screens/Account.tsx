@@ -8,6 +8,7 @@ import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
 import { SessionSupportContact } from '../frame/SupportContact'
+import { AccountBusiness } from './AccountBusiness'
 import { AccountInvoices } from './AccountInvoices'
 import { formatRupees } from './customer-words'
 import { longDay } from './order/order-words'
@@ -109,6 +110,8 @@ export function Account({ brandId }: { brandId: string }) {
       </section>
 
       <AccountInvoices brandId={brandId} />
+
+      <AccountBusiness brandId={brandId} />
 
       <section className="sec" aria-labelledby="h-people">
         <div className="sec-head">
