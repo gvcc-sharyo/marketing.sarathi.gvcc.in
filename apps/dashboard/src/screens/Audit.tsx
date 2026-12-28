@@ -8,7 +8,7 @@ import { useLoad } from '../api/use-load'
 import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
-import { ACTIONS, actionLabel, actorLabel, detailText } from './audit-words'
+import { ACTIONS, actionLabel, actorLabel, detailParts } from './audit-words'
 import { formatTime, words } from './format'
 
 export type AuditPage = z.infer<typeof auditReply>
@@ -34,6 +34,21 @@ function dayStart(day: string): Date | null {
 
 // The query for one page: the filters that are set, and `before` for the page after the last one read. "To" is
 // the whole of that day: the core's bound is inclusive, so it is the last millisecond before the next day.
+function Details({ detail }: { detail: unknown }) {
+  const { text, ids } = detailParts(detail)
+  return (
+    <>
+      {text}
+      {ids ? (
+        <details>
+          <summary>Ids</summary>
+          {ids}
+        </details>
+      ) : null}
+    </>
+  )
+}
+
 export function auditQuery(
   filters: AuditFilters,
   before?: number,
@@ -322,7 +337,9 @@ export function AuditScreen({ brandId }: { brandId: string }) {
                             <span className="tag danger plain">Failed</span>
                           ) : null}
                         </td>
-                        <td className="sub small">{detailText(entry.detail)}</td>
+                        <td className="sub small">
+                          <Details detail={entry.detail} />
+                        </td>
                       </tr>
                     ))}
                   </tbody>
