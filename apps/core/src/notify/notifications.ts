@@ -1,5 +1,6 @@
 import { withBrand, type Pool, type PoolClient } from '@mkt/db'
 import { halfRate } from '../payments/gst.ts'
+import { indiaDate } from '../payments/pricing.ts'
 import { rupeesWithPaise } from '../payments/invoice-pdf.ts'
 import { raiseAlert } from './alerts.ts'
 import { errorName, overBudget, withSendTimeout, type NotifyDeps } from './ports.ts'
@@ -74,12 +75,46 @@ async function receiptFacts(client: PoolClient, orderId: string | null): Promise
     .join(' ')
 }
 
+// What the reminder says: the services whose paid month ends first, and the day. Null when none is still running.
+async function periodEnding(
+  client: PoolClient,
+  today: string,
+): Promise<{ brandId: string; names: string; day: string; next: string } | null> {
+  const { rows } = await client.query<{ brand_id: string; names: string; day: string; next: string }>(
+    `select b.brand_id, string_agg(s.name, ', ' order by s.sort) as names,
+            to_char(b.period_end, 'FMDD FMMonth YYYY') as day,
+            to_char(b.period_end + 1, 'FMDD FMMonth YYYY') as next
+       from app.brand_service b join app.service s on s.key = b.service_key
+      where b.state <> 'ended' and b.period_end >= $1::date
+      group by b.brand_id, b.period_end
+      order by b.period_end
+      limit 1`,
+    [today],
+  )
+  const r = rows[0]
+  return r ? { brandId: r.brand_id, names: r.names, day: r.day, next: r.next } : null
+}
+
 // The text of a notification names the kind of thing, never its content: the person opens the application.
 async function messageFor(
   client: PoolClient,
   row: Row,
   origin: string,
+  now: Date,
 ): Promise<{ subject: string; text: string }> {
+  if (row.kind === 'period_ending') {
+    const ending = await periodEnding(client, indiaDate(now))
+    if (ending) {
+      return {
+        subject: `Your paid month ends on ${ending.day}`,
+        text: [
+          `Your paid month for ${ending.names} ends on ${ending.day}. Nothing is charged automatically.`,
+          `After that day the scheduled work stops. To carry on, order again from ${ending.next}: ${origin}/b/${ending.brandId}/order`,
+          'If you do not want to carry on, you do not need to do anything.',
+        ].join('\n\n'),
+      }
+    }
+  }
   // The one message that says what it is about: the law asks for the rules themselves, not a pointer to the app.
   if (row.kind === 'rules_reminder') {
     return {
@@ -144,7 +179,7 @@ export async function deliverPending(
       try {
         const to = await emailOf(client, row.user_id)
         if (!to) throw Object.assign(new Error('recipient'), { name: 'RecipientNotFound' })
-        const message = await messageFor(client, row, deps.publicOrigin ?? '')
+        const message = await messageFor(client, row, deps.publicOrigin ?? '', deps.clock.now())
         const receipt = await withSendTimeout(deps, () => deps.mailer.send({ to, ...message }))
         if (!receipt?.providerId)
           throw Object.assign(new Error('receipt'), { name: 'NoProviderConfirmation' })

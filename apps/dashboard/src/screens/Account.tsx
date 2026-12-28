@@ -10,7 +10,8 @@ import { useShell } from '../frame/shell-context'
 import { SessionSupportContact } from '../frame/SupportContact'
 import { AccountInvoices } from './AccountInvoices'
 import { formatRupees } from './customer-words'
-import { DATA_KEPT_DAYS } from './stopping-words'
+import { longDay } from './order/order-words'
+import { DATA_KEPT_DAYS, EACH_MONTH_PAID } from './stopping-words'
 
 // A customer's account: who is signed in, what the services cost each month, and where people, stopping and
 // their data are handled, and the tax invoices of every payment.
@@ -31,6 +32,9 @@ export function Account({ brandId }: { brandId: string }) {
   }
   const items = loaded.state === 'ready' && loaded.data ? loaded.data.items : []
   const total = items.reduce((sum, s) => sum + BigInt(s.monthlyFeeInrMicros ?? '0'), 0n)
+  // Today in India, as the paid months are counted.
+  const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)
+  const ended = (periodEnd: string | null): boolean => periodEnd !== null && periodEnd < today
   return (
     <main id="content" className="page">
       <div className="page-head">
@@ -78,6 +82,11 @@ export function Account({ brandId }: { brandId: string }) {
                   <div className="grow">
                     <b>{s.name}</b>
                     <div className="muted small">{s.plain}</div>
+                    {s.periodEnd ? (
+                      <div className="small">
+                        {ended(s.periodEnd) ? 'Ended on' : 'Paid until'} {longDay(s.periodEnd)}
+                      </div>
+                    ) : null}
                   </div>
                   <span>{s.monthlyFeeInrMicros ? formatRupees(s.monthlyFeeInrMicros) : '—'}</span>
                 </li>
@@ -85,6 +94,17 @@ export function Account({ brandId }: { brandId: string }) {
             </ul>
             {total > 0n ? <p className="small pad">Monthly total {formatRupees(total.toString())}</p> : null}
           </div>
+        ) : null}
+        {items.some((s) => s.periodEnd) ? (
+          <p className="small muted">
+            {EACH_MONTH_PAID} We email you three days before your paid month ends.
+            {items.some((s) => ended(s.periodEnd)) ? (
+              <>
+                {' '}
+                <Link href={`/b/${brandId}/order`}>Order again</Link>
+              </>
+            ) : null}
+          </p>
         ) : null}
       </section>
 
