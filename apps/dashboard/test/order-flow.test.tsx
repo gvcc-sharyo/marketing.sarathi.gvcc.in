@@ -40,6 +40,11 @@ const shopReply = (over: Record<string, unknown> = {}) => ({
   running: [],
   selfServe: true,
   gstPercent: 18,
+  sellerStateCode: '29',
+  states: [
+    { code: '27', name: 'Maharashtra' },
+    { code: '29', name: 'Karnataka' },
+  ],
   payments: 'stand_in',
   services: [
     { key: 'seo', name: 'SEO', plain: 'p', priceInrMicros: inr(6000), bought: false },
@@ -228,10 +233,17 @@ describe('checkout', () => {
     },
   })
 
+  // The pay screen with a state chosen: Maharashtra, another state than the seller's.
+  const mountCheckout = async (state = '27') => {
+    await dom.mount(<Checkout brandId={brandId} />, sessionAs('brand_admin'))
+    dom.type('bill-state', state)
+    await dom.settle()
+  }
+
   it('needs the terms ticked before it will pay, and starts unticked', async () => {
     chosen()
     dom.replies.push({ status: 200, body: shopReply() })
-    await dom.mount(<Checkout brandId={brandId} />, sessionAs('brand_admin'))
+    await mountCheckout()
     expect(dom.text()).toContain('Test payment.')
     expect(dom.button('Pay ₹12,980 (test payment)').disabled).toBe(true)
     expect(box(/I accept/).checked).toBe(false)
@@ -246,7 +258,7 @@ describe('checkout', () => {
   it('pays with the test button: sends the choices, never an amount, then goes to the receipt and forgets the draft', async () => {
     chosen()
     dom.replies.push({ status: 200, body: shopReply() }, created(), { status: 200, body: { status: 'paid' } })
-    await dom.mount(<Checkout brandId={brandId} />, sessionAs('brand_admin'))
+    await mountCheckout()
     await tick(box(/I accept/))
     await dom.click('Pay ₹12,980 (test payment)')
     const writes = dom.writes()
@@ -254,6 +266,7 @@ describe('checkout', () => {
     expect(writes[0]?.body).toEqual({
       selection: { services: ['seo', 'geo'], platforms: [], content: 'own', aiTools: [] },
       acceptedTerms: true,
+      billing: { stateCode: '27' },
     })
     expect(writes[1]?.url).toBe(`/api/v1/brands/${brandId}/orders/o1/stand-in-pay`)
     expect(pushed).toEqual([`/b/${brandId}/order/welcome?order=o1`])
@@ -263,7 +276,7 @@ describe('checkout', () => {
   it('stops before any payment when the server’s price is not the one on the screen', async () => {
     chosen()
     dom.replies.push({ status: 200, body: shopReply() }, created({ totalInrMicros: inr(13000) }))
-    await dom.mount(<Checkout brandId={brandId} />, sessionAs('brand_admin'))
+    await mountCheckout()
     await tick(box(/I accept/))
     await dom.click('Pay ₹12,980 (test payment)')
     expect(dom.text()).toContain('The price changed to ₹13,000')
@@ -283,7 +296,7 @@ describe('checkout', () => {
       razorpay_order_id: 'order_R1',
       razorpay_signature: 'sig',
     })
-    await dom.mount(<Checkout brandId={brandId} />, sessionAs('brand_admin'))
+    await mountCheckout()
     await tick(box(/I accept/))
     await dom.click('Pay ₹12,980')
     expect(razorpay).toHaveBeenCalledWith(
@@ -307,12 +320,63 @@ describe('checkout', () => {
       created({ provider: 'razorpay', keyId: 'rzp_test_abcdefgh12' }),
     )
     razorpay.mockResolvedValue(null)
-    await dom.mount(<Checkout brandId={brandId} />, sessionAs('brand_admin'))
+    await mountCheckout()
     await tick(box(/I accept/))
     await dom.click('Pay ₹12,980')
     expect(dom.text()).toContain('The payment was not completed. Nothing was charged.')
     expect(dom.writes()).toHaveLength(1)
     expect(pushed).toEqual([])
+  })
+
+  it('needs the state before it will pay, and shows CGST and SGST in the seller’s state, IGST in another', async () => {
+    chosen()
+    dom.replies.push({ status: 200, body: shopReply() })
+    await dom.mount(<Checkout brandId={brandId} />, sessionAs('brand_admin'))
+    await tick(box(/I accept/))
+    expect(dom.button('Pay ₹12,980 (test payment)').disabled).toBe(true)
+    expect(dom.text()).toContain('Choose your state first.')
+    expect(dom.text()).toContain('GST 18%')
+    const options = [...dom.host.querySelectorAll('#bill-state option')].map((o) => o.textContent)
+    expect(options).toEqual(['Choose your state', 'Maharashtra', 'Karnataka'])
+    dom.type('bill-state', '29')
+    await dom.settle()
+    expect(dom.text()).toContain('CGST 9%₹990')
+    expect(dom.text()).toContain('SGST 9%₹990')
+    expect(dom.text()).not.toContain('IGST')
+    expect(dom.button('Pay ₹12,980 (test payment)').disabled).toBe(false)
+    dom.type('bill-state', '27')
+    await dom.settle()
+    expect(dom.text()).toContain('IGST 18%₹1,980')
+    expect(dom.text()).not.toContain('CGST')
+  })
+
+  it('checks the GSTIN in plain words and sends it, the legal name and the address with the order', async () => {
+    chosen()
+    dom.replies.push({ status: 200, body: shopReply() }, created(), { status: 200, body: { status: 'paid' } })
+    await mountCheckout('27')
+    await tick(box(/I accept/))
+    dom.type('bill-gstin', '27ABCDE1234')
+    await dom.settle()
+    expect(dom.text()).toContain('This GSTIN does not look right. It has 15 letters and digits')
+    expect(dom.button('Pay ₹12,980 (test payment)').disabled).toBe(true)
+    dom.type('bill-gstin', '29abcde1234f1z5')
+    await dom.settle()
+    expect(dom.text()).toContain(
+      'This GSTIN is registered in another state. Choose Karnataka, or check the GSTIN.',
+    )
+    dom.type('bill-gstin', '27abcde1234f1z5')
+    dom.type('bill-name', ' Example Buyer LLP ')
+    dom.type('bill-address', '9 Sample Street')
+    await dom.settle()
+    await dom.click('Pay ₹12,980 (test payment)')
+    expect(dom.writes()[0]?.body).toMatchObject({
+      billing: {
+        stateCode: '27',
+        gstin: '27ABCDE1234F1Z5',
+        legalName: 'Example Buyer LLP',
+        address: '9 Sample Street',
+      },
+    })
   })
 })
 
@@ -331,11 +395,17 @@ describe('the receipt and what comes after', () => {
     selection: { services: ['seo', 'geo'], platforms: [], content: 'own', aiTools: [] },
     provider: 'stand_in',
     providerOrderId: 'order_standin_1',
-    invoiceNo: state === 'paid' ? 'INV/2026-27/0001' : null,
+    invoiceNo: state === 'paid' ? 'INV/2627/000001' : null,
     paidAt: state === 'paid' ? '2026-12-16T14:31:00.000Z' : null,
     periodStart: state === 'paid' ? '2026-12-16' : null,
     periodEnd: state === 'paid' ? '2027-01-15' : null,
     method: state === 'paid' ? 'test payment' : null,
+    billing: { state: { code: '27', name: 'Maharashtra' }, gstin: null, legalName: null, address: null },
+    tax:
+      state === 'paid'
+        ? { kind: 'igst', cgstInrMicros: '0', sgstInrMicros: '0', igstInrMicros: inr(1980) }
+        : null,
+    invoiceStatus: state === 'paid' ? 'ready' : null,
   })
 
   it('thanks the customer and shows the invoice, the period and the lines', async () => {
@@ -345,10 +415,31 @@ describe('the receipt and what comes after', () => {
     const text = dom.text()
     expect(text).toContain('Payment received. Thank you, Me.')
     expect(text).toContain('we are emailing a confirmation to')
-    expect(text).toContain('INV/2026-27/0001')
+    expect(text).toContain('INV/2627/000001')
+    expect(text).toContain('IGST 18%')
+    const link = dom.host.querySelector<HTMLAnchorElement>('a[download]')
+    expect(link?.textContent).toBe('Download invoice')
+    expect(link?.getAttribute('href')).toBe(`/api/v1/brands/${brandId}/orders/o1/invoice`)
     expect(text).toContain('16 Dec 2026 to 15 Jan 2027')
     expect(text).toContain('₹12,980')
     expect(text).toContain('Nothing to connect for the services you chose.')
+  })
+
+  it('shows CGST and SGST on the receipt, and says when the invoice is not ready yet instead of a link', async () => {
+    window.history.pushState({}, '', '/b/x/order/welcome?order=o1')
+    dom.replies.push({
+      status: 200,
+      body: {
+        ...order('paid'),
+        tax: { kind: 'cgst_sgst', cgstInrMicros: inr(990), sgstInrMicros: inr(990), igstInrMicros: '0' },
+        invoiceStatus: 'being_set_up',
+      },
+    })
+    await dom.mount(<Welcome brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('CGST 9%₹990')
+    expect(dom.text()).toContain('SGST 9%₹990')
+    expect(dom.text()).toContain('Invoice details are being set up.')
+    expect(dom.host.querySelector('a[download]')).toBeNull()
   })
 
   it('waits when the order is not yet confirmed, and does not claim it was paid', async () => {

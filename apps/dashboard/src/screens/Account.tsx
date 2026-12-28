@@ -8,11 +8,12 @@ import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
 import { SessionSupportContact } from '../frame/SupportContact'
+import { AccountInvoices } from './AccountInvoices'
 import { formatRupees } from './customer-words'
 import { DATA_KEPT_DAYS } from './stopping-words'
 
 // A customer's account: who is signed in, what the services cost each month, and where people, stopping and
-// their data are handled. Invoices, the payment method and GSTIN arrive with ordering and payment.
+// their data are handled, and the tax invoices of every payment.
 export function Account({ brandId }: { brandId: string }) {
   const { session } = useShell()
   const role = roleIn(session, brandId)
@@ -86,6 +87,8 @@ export function Account({ brandId }: { brandId: string }) {
           </div>
         ) : null}
       </section>
+
+      <AccountInvoices brandId={brandId} />
 
       <section className="sec" aria-labelledby="h-people">
         <div className="sec-head">

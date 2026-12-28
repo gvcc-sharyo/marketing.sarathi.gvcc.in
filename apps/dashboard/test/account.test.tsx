@@ -12,6 +12,10 @@ const dom = new Dom()
 beforeEach(() => dom.start())
 afterEach(() => dom.stop())
 
+// The Invoices section loads first (a child's effect runs before its parent's); its own tests are in
+// account-invoices.test.tsx.
+const noInvoices = { status: 200, body: { items: [], states: [] } }
+
 const svc = (key: string, name: string, fee: string | null) => ({
   key,
   name,
@@ -25,6 +29,7 @@ const svc = (key: string, name: string, fee: string | null) => ({
 
 describe('the account screen', () => {
   it('shows who is signed in, the services with their fees, and where people, stopping and data are handled', async () => {
+    dom.replies.push(noInvoices)
     dom.replies.push({
       status: 200,
       body: { items: [svc('seo', 'SEO', '6000000000'), svc('geo', 'GEO', '5000000000')] },
@@ -47,6 +52,7 @@ describe('the account screen', () => {
   })
 
   it('says there are no services yet instead of an empty table', async () => {
+    dom.replies.push(noInvoices)
     dom.replies.push({ status: 200, body: { items: [] } })
     await dom.mount(<Account brandId={brandId} />, sessionAs('brand_admin'))
     expect(dom.text()).toContain('No services yet.')
@@ -60,6 +66,7 @@ describe('the account screen', () => {
   })
 
   it('says how long data is kept after stopping, and where to talk to a person', async () => {
+    dom.replies.push(noInvoices)
     dom.replies.push({ status: 200, body: { items: [] } })
     const session = { ...sessionAs('brand_admin'), support: { email: 'help@example.test', whatsapp: null } }
     await dom.mount(<Account brandId={brandId} />, session)
@@ -68,6 +75,7 @@ describe('the account screen', () => {
     expect(dom.host.querySelector('a[href="mailto:help@example.test"]')).not.toBeNull()
     dom.stop()
     dom.start()
+    dom.replies.push(noInvoices)
     dom.replies.push({ status: 200, body: { items: [] } })
     await dom.mount(<Account brandId={brandId} />, sessionAs('brand_admin'))
     expect(dom.text()).toContain('Ask your account contact.')

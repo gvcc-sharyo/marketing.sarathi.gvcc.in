@@ -6,7 +6,7 @@ import { PASSWORD_MIN } from './auth/policy.ts'
 import { principalOf } from './auth/session.ts'
 import type { AttemptLimiter } from './auth/limiter.ts'
 import type { Auth } from './auth/options.ts'
-import type { SupportContact } from './config.ts'
+import type { SellerDetails, SupportContact } from './config.ts'
 import { csrfTokenFor } from './guard.ts'
 import type { ChangeHandlers } from './content/change-handlers.ts'
 import type { AuditSink, Mailer } from './ports.ts'
@@ -76,6 +76,8 @@ export interface ApiDeps {
   // Where a customer reaches a person (SUPPORT_EMAIL, SUPPORT_WHATSAPP). Unset: the screens say to ask the account
   // contact.
   support?: SupportContact
+  // The seller on GST tax invoices (SELLER_LEGAL_NAME, SELLER_ADDRESS). Unset: no tax invoice is made.
+  seller?: SellerDetails
   // Signed calls from n8n; unset, no trigger route is declared.
   triggers?: TriggerDeps
   // The daily duties behind POST /triggers/daily; unset, that route is not declared.
@@ -210,6 +212,7 @@ export function createApi(
     now,
     audit: deps.audit,
     provider: deps.payments ?? null,
+    seller: deps.seller ?? null,
     logger: deps.logger,
   })
   registerAgentReadRoutes(table, {

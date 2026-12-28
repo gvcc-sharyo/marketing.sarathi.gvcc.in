@@ -85,6 +85,8 @@ export async function createStack(
     signUp?: boolean
     // The support contact the deployment publishes (default: none).
     support?: Config['support']
+    // The seller on tax invoices (default: none, no tax invoice is made).
+    seller?: Config['seller']
     // The payment provider (default: none, payments off).
     payments?: CoreDeps['payments']
     // Install the queue schema and give the core a queue connection.
@@ -131,6 +133,7 @@ export async function createStack(
     reportCostCeilingUsd: 1,
     selfServeSignUp: options.signUp === true,
     ...(options.support ? { support: options.support } : {}),
+    ...(options.seller ? { seller: options.seller } : {}),
     publicOrigin: ORIGIN,
     n8nHeartbeatExpected: false,
     trustProxy: options.trustProxy ?? 0,

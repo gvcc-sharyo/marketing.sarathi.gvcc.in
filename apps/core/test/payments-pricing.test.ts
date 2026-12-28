@@ -77,11 +77,21 @@ describe('pricing an order', () => {
 describe('invoice numbers', () => {
   it('number by financial year, April to March', () => {
     expect(financialYear(new Date('2026-12-17T00:00:00Z'))).toBe('2026-27')
-    expect(financialYear(new Date('2027-03-31T23:59:00Z'))).toBe('2026-27')
+    // The year turns at midnight in India (18:30 UTC on 31 March), not at midnight UTC.
+    expect(financialYear(new Date('2027-03-31T18:29:00Z'))).toBe('2026-27')
+    expect(financialYear(new Date('2027-03-31T18:30:00Z'))).toBe('2027-28')
     expect(financialYear(new Date('2027-04-01T00:00:00Z'))).toBe('2027-28')
-    expect(invoiceNumber('INV', '2026-27', 42)).toBe('INV/2026-27/0042')
-    // the GST rules allow at most 16 characters
-    expect(invoiceNumber('INV', '2026-27', 9999).length).toBeLessThanOrEqual(16)
+    expect(invoiceNumber('INV', '2026-27', 42)).toBe('INV/2627/000042')
+    expect(invoiceNumber('INV', '2026-27', 1)).toBe('INV/2627/000001')
+    expect(invoiceNumber('INV', '2099-00', 7)).toBe('INV/9900/000007')
+  })
+
+  it('stays within the 16 characters the GST rules allow, in letters, digits and slashes, up to serial 999999', () => {
+    for (const n of [1, 9, 10, 99_999, 100_000, 999_999]) {
+      const no = invoiceNumber('INV', '2026-27', n)
+      expect(no.length, no).toBeLessThanOrEqual(16)
+      expect(no).toMatch(/^[A-Za-z0-9/-]+$/)
+    }
   })
 })
 

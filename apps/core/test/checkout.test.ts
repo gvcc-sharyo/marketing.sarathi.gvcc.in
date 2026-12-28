@@ -23,8 +23,11 @@ const selection = {
   content: 'both',
   aiTools: ['canva', 'runway'],
 }
+const billing = { stateCode: '27' }
 const place = (who: Cast['admin'], brandId: string, extra: object = {}) =>
-  who.request('POST', api(brandId, '/orders'), { body: { selection, acceptedTerms: true, ...extra } })
+  who.request('POST', api(brandId, '/orders'), {
+    body: { selection, acceptedTerms: true, billing, ...extra },
+  })
 
 describe('shop and checkout with Razorpay', () => {
   let stack: Stack
@@ -49,13 +52,18 @@ describe('shop and checkout with Razorpay', () => {
 
   it('prices the order on the server, whatever the browser says, and needs the terms accepted', async () => {
     const forged = await c.admin.request('POST', api(c.brandId, '/orders'), {
-      body: { selection, acceptedTerms: true, totalInrMicros: '1' },
+      body: { selection, acceptedTerms: true, billing, totalInrMicros: '1' },
     })
     expect(forged.status).toBe(400)
     const noTerms = await c.admin.request('POST', api(c.brandId, '/orders'), {
-      body: { selection, acceptedTerms: false },
+      body: { selection, acceptedTerms: false, billing },
     })
     expect(noTerms.status).toBe(400)
+    // the state is the place of supply on the invoice: no order without it
+    const noState = await c.admin.request('POST', api(c.brandId, '/orders'), {
+      body: { selection, acceptedTerms: true },
+    })
+    expect(noState.status).toBe(400)
     const made = await place(c.admin, c.brandId)
     expect(made.status).toBe(201)
     expect(made.json.totalInrMicros).toBe('28320000000')
@@ -69,7 +77,11 @@ describe('shop and checkout with Razorpay', () => {
 
   it('refuses an empty order and a business that is not self-serve', async () => {
     const empty = await c.admin.request('POST', api(c.brandId, '/orders'), {
-      body: { selection: { services: [], platforms: [], content: 'own', aiTools: [] }, acceptedTerms: true },
+      body: {
+        selection: { services: [], platforms: [], content: 'own', aiTools: [] },
+        acceptedTerms: true,
+        billing,
+      },
     })
     expect(empty.status).toBe(422)
     expect(empty.json.error.code).toBe('empty_order')
@@ -103,7 +115,7 @@ describe('shop and checkout with Razorpay', () => {
     const order = (await c.admin.request('GET', api(c.brandId, `/orders/${made.orderId}`))).json
     expect(order).toMatchObject({
       state: 'paid',
-      invoiceNo: 'INV/2026-27/0001',
+      invoiceNo: 'INV/2627/000001',
       periodStart: '2026-10-20',
       periodEnd: '2026-11-19',
       totalInrMicros: '28320000000',
@@ -202,7 +214,7 @@ describe('shop and checkout with Razorpay', () => {
     const order = (await c2.admin.request('GET', api(c2.brandId, `/orders/${made.orderId}`))).json
     expect(order.state).toBe('paid')
     expect(order.method).toBe('card')
-    expect(order.invoiceNo).toBe('INV/2026-27/0002')
+    expect(order.invoiceNo).toBe('INV/2627/000002')
   })
 
   it('refuses a webhook with a wrong signature, no signature, or an amount that is not the order', async () => {

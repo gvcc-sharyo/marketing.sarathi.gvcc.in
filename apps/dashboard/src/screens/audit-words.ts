@@ -45,6 +45,7 @@ export const ACTIONS: Record<string, string> = {
   'order.created': 'Started an order and went to pay',
   'order.paid': 'Payment received for an order',
   'order.amount_mismatch': 'A payment did not match its order and was held for checking',
+  'order.billing_added': 'Added the state for an older invoice',
   'content_file.added': 'Added a picture or video to Content',
   'content_file.removed': 'Took a video out of Content',
   'photo.added': 'Added a photo to the library',

@@ -4,10 +4,21 @@ import { brandContextOf } from '../access/brand-access.ts'
 import type { RouteTable } from '../access/routes.ts'
 import { rawBodyOf } from '../access/trigger-auth.ts'
 import { principalOf } from '../auth/session.ts'
+import type { SellerDetails } from '../config.ts'
 import { AppError } from '../errors.ts'
 import type { AuditSink } from '../ports.ts'
-import { createOrder, OrderError, readCatalogue, readOrder, settleOrder } from '../payments/orders.ts'
-import { PricingError, selectionSchema } from '../payments/pricing.ts'
+import { checkBilling, GST_STATES, sellerStateOf } from '../payments/gst.ts'
+import { invoiceStatusOf, listInvoices, readInvoice } from '../payments/invoice.ts'
+import { renderInvoicePdf } from '../payments/invoice-pdf.ts'
+import {
+  addBilling,
+  createOrder,
+  OrderError,
+  readCatalogue,
+  readOrder,
+  settleOrder,
+} from '../payments/orders.ts'
+import { indiaDate, PricingError, selectionSchema } from '../payments/pricing.ts'
 import { boughtPlatforms } from './accounts.ts'
 import type { PaymentProvider } from '../payments/provider.ts'
 import { inputOf, validate } from '../validate.ts'
@@ -18,12 +29,26 @@ export interface CheckoutRouteDeps {
   now: () => Date
   // Unset: payments are not set up, the shop shows prices and the order is refused.
   provider: PaymentProvider | null
+  // The seller on tax invoices (SELLER_LEGAL_NAME, SELLER_ADDRESS); unset, no tax invoice is made.
+  seller?: SellerDetails | null
   logger?: { warn(obj: object, msg?: string): void }
 }
 
 const brandParams = z.strictObject({ brandId: z.uuid() })
 const orderParams = z.strictObject({ brandId: z.uuid(), orderId: z.uuid() })
-const orderBody = z.strictObject({ selection: selectionSchema, acceptedTerms: z.literal(true) })
+// The customer's invoice details: the state is the place of supply; the GSTIN is optional, and so are the legal name
+// and address without one. checkBilling checks them again in plain words.
+const billingBody = z.strictObject({
+  stateCode: z.string().max(2),
+  gstin: z.string().max(30).optional(),
+  legalName: z.string().max(200).optional(),
+  address: z.string().max(500).optional(),
+})
+const orderBody = z.strictObject({
+  selection: selectionSchema,
+  acceptedTerms: z.literal(true),
+  billing: billingBody,
+})
 const confirmBody = z.strictObject({
   paymentId: z.string().min(1).max(100),
   signature: z.string().min(1).max(200),
@@ -55,8 +80,9 @@ function refuse(error: unknown): never {
 }
 
 export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDeps): void {
+  const seller = deps.seller ?? null
   const orderDeps = deps.provider
-    ? { pool: deps.pool, provider: deps.provider, audit: deps.audit, now: deps.now }
+    ? { pool: deps.pool, provider: deps.provider, audit: deps.audit, now: deps.now, seller }
     : null
 
   table.add({
@@ -77,7 +103,7 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
           const bought = await client.query<{ service_key: string }>(
             `select service_key from app.brand_service
               where brand_id = $1 and state <> 'ended' and (period_end is null or period_end >= $2::date)`,
-            [brandId, deps.now().toISOString().slice(0, 10)],
+            [brandId, indiaDate(deps.now())],
           )
           const running = await boughtPlatforms(client, brandId)
           return { cat, brand: brand.rows[0], bought: bought.rows.map((r) => r.service_key), running }
@@ -94,6 +120,9 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
           })),
           selfServe: out.brand?.self_serve ?? false,
           gstPercent: out.cat.gstPercent,
+          // The seller's state (from its GSTIN), so the pay screen can show CGST and SGST or IGST; null when unset.
+          sellerStateCode: sellerStateOf(out.cat.sellerGstin),
+          states: GST_STATES,
           payments: deps.provider ? deps.provider.mode : 'off',
           services: out.cat.services.map((s) => ({
             key: s.key,
@@ -119,7 +148,13 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
         const { brandId } = brandContextOf(res)
         const { body } = inputOf<{ body: z.infer<typeof orderBody> }>(res)
         try {
-          const made = await createOrder(orderDeps, brandId, principalOf(res).userId, body.selection)
+          const made = await createOrder(
+            orderDeps,
+            brandId,
+            principalOf(res).userId,
+            body.selection,
+            checkBilling(body.billing),
+          )
           res.status(201).json({
             orderId: made.orderId,
             provider: made.provider,
@@ -157,7 +192,116 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
           readOrder(client, brandId, params.orderId),
         )
         if (!order) throw new AppError(404, 'not_found', 'There is nothing at this address.')
-        res.json(order)
+        res.json({
+          ...order,
+          invoiceStatus:
+            order.state === 'paid'
+              ? invoiceStatusOf(
+                  { stateCode: order.billing.state?.code ?? null, split: order.tax !== null },
+                  seller,
+                )
+              : null,
+        })
+      },
+    ],
+  })
+
+  table.add({
+    method: 'get',
+    path: '/brands/:brandId/invoices',
+    access: { kind: 'permission', permission: 'edit_profile' },
+    summary: 'The tax invoices of the business, newest first, and whether each can be downloaded',
+    handlers: [
+      validate({ params: brandParams }),
+      async (_req, res) => {
+        const { brandId } = brandContextOf(res)
+        const items = await withBrand(deps.pool, brandId, (client) => listInvoices(client, brandId, seller))
+        res.json({ items, states: GST_STATES })
+      },
+    ],
+  })
+
+  table.add({
+    method: 'get',
+    path: '/brands/:brandId/orders/:orderId/invoice',
+    access: { kind: 'permission', permission: 'edit_profile' },
+    summary: 'The GST tax invoice of a paid order, as a PDF to download',
+    handlers: [
+      validate({ params: orderParams }),
+      async (_req, res) => {
+        const { brandId } = brandContextOf(res)
+        const { params } = inputOf<{ params: z.infer<typeof orderParams> }>(res)
+        const found = await withBrand(deps.pool, brandId, (client) =>
+          readInvoice(client, brandId, params.orderId, seller),
+        )
+        if (!found) throw new AppError(404, 'not_found', 'There is nothing at this address.')
+        if (found.status === 'needs_state') {
+          throw new AppError(409, 'state_needed', 'Add your state to get this invoice.')
+        }
+        if (!found.data) {
+          // The ids only: the log never carries the customer's details.
+          deps.logger?.warn(
+            { event: 'invoice_not_set_up', order: params.orderId, seller: seller !== null },
+            'tax invoice asked for before the seller details are set',
+          )
+          throw new AppError(409, 'invoice_not_set_up', 'Invoice details are being set up.')
+        }
+        const bytes = await renderInvoicePdf(found.data)
+        res.status(200)
+        res.set({
+          'content-type': 'application/pdf',
+          'content-disposition': `attachment; filename="invoice-${found.data.invoiceNo.replace(/[^A-Za-z0-9-]/g, '-')}.pdf"`,
+          'cache-control': 'private, no-store',
+          'x-content-type-options': 'nosniff',
+        })
+        res.end(Buffer.from(bytes))
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/orders/:orderId/billing',
+    access: { kind: 'permission', permission: 'edit_profile' },
+    summary:
+      'Give the state (and optionally GSTIN, legal name, address) for an order paid before checkout asked',
+    handlers: [
+      validate({ params: orderParams, body: billingBody }),
+      async (_req, res) => {
+        const { brandId } = brandContextOf(res)
+        const { params, body } = inputOf<{
+          params: z.infer<typeof orderParams>
+          body: z.infer<typeof billingBody>
+        }>(res)
+        let billing
+        try {
+          billing = checkBilling(body)
+        } catch (error) {
+          refuse(error)
+        }
+        const actor = principalOf(res).userId
+        const done = await withBrand(deps.pool, brandId, async (client) => {
+          const result = await addBilling(client, brandId, params.orderId, billing, seller)
+          if (result === 'added') {
+            await deps.audit.record(
+              {
+                action: 'order.billing_added',
+                actor,
+                brandId,
+                subject: params.orderId,
+                outcome: 'success',
+                detail: { state: billing.stateCode, gstin: billing.gstin !== null },
+              },
+              client,
+            )
+          }
+          return result
+        }).catch(refuse)
+        if (done === 'not_found') throw new AppError(404, 'not_found', 'There is nothing at this address.')
+        if (done === 'already_set') {
+          throw new AppError(409, 'billing_set', 'This invoice already has its details.')
+        }
+        res.json({ status: 'added' })
       },
     ],
   })
