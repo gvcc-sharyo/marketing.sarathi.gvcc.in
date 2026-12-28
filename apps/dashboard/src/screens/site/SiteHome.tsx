@@ -21,8 +21,8 @@ import {
 import { SignInDialog } from './SignInDialog'
 
 // The public website at the front address (docs/mockups/site.html): what the service is, a live sample of the control
-// room, a price builder, how it works, the free check and the questions people ask. Names, prices and numbers are
-// samples until the real prices are set in the admin pages; the page says so in its footer.
+// room, a price builder, how it works, the free check and the questions people ask. The control room and the report
+// shown are a made-up business, as the footer says; the prices are the ones checkout charges.
 
 function Logo() {
   return (
@@ -346,8 +346,7 @@ function PriceBuilder() {
         </Link>
         <p className="fine">
           Services are paid by the month. {EACH_MONTH_PAID} AI credit is a one-time top-up that lasts 12
-          months. Stop any time. Ad spend is not included: you set a cap and pay the platform. Prices on this
-          page are samples.
+          months. Stop any time. Ad spend is not included: you set a cap and pay the platform.
         </p>
       </aside>
     </div>
@@ -656,8 +655,8 @@ export function SiteHome({ onSignedIn }: { onSignedIn?: () => void } = {}) {
       <footer>
         <div className="wrap">
           <p>
-            Sarathi Marketing is a service of GVCC. Names, prices and numbers on this page are samples for a
-            design preview.
+            Sarathi Marketing is a service of GVCC. Greenleaf Organics, and the figures shown for it, are
+            made-up examples.
           </p>
           <nav aria-label="Footer">
             <Link href="/free-check">Free website check</Link>

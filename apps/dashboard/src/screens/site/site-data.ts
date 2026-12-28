@@ -1,5 +1,5 @@
-// The words and sample numbers of the public website (docs/mockups/site.html). The prices are samples until the real
-// ones are set on the admin pages; the order maths is real, so the receipt always adds up.
+// The words and sample numbers of the public website (docs/mockups/site.html). The prices are the ones checkout
+// charges (apps/core/test/site-prices.test.ts holds them equal); the example business and its figures are made up.
 
 export type ServiceName = 'SEO' | 'AEO' | 'GEO'
 export type Platform = 'Meta' | 'Google' | 'LinkedIn' | 'X'
