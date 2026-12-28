@@ -14,7 +14,7 @@ const SELLER = {
   legalName: 'Example Seller Private Limited',
   addressLines: ['1 Test Road', 'Test Town 560000'],
 }
-const SELLER_GSTIN = '29AAAAA0000A1Z5'
+const SELLER_GSTIN = '29AAAAA0000A1ZY'
 
 // Every string drawn on the page, in order (as the report PDF test reads them).
 async function textOf(bytes: Uint8Array): Promise<string> {
@@ -53,7 +53,7 @@ describe('the invoice document', () => {
     customer: {
       name: 'Example Buyer LLP',
       addressLines: ['9 Sample Street'],
-      gstin: '27BBBBB1111B1Z5',
+      gstin: '27BBBBB1111B1ZN',
       stateCode: '27',
       stateName: 'Maharashtra',
     },
@@ -87,7 +87,7 @@ describe('the invoice document', () => {
       'Invoice date: 28 Dec 2026',
       'Example Buyer LLP',
       '9 Sample Street',
-      'GSTIN: 27BBBBB1111B1Z5',
+      'GSTIN: 27BBBBB1111B1ZN',
       'Place of supply: Maharashtra (code 27)',
       'Tax payable on reverse charge: No',
       'SEO: monthly service, 28 Dec 2026 to 27 Jan 2027',
@@ -209,7 +209,7 @@ describe('tax invoices through checkout', () => {
     expect(bad.status).toBe(422)
     expect(bad.json.error.code).toBe('bad_gstin')
     expect(bad.json.error.message).toMatch(/15 letters and digits/)
-    const other = await order(c.admin, c.brandId, { stateCode: '27', gstin: '29BBBBB1111B1Z5' })
+    const other = await order(c.admin, c.brandId, { stateCode: '27', gstin: '29BBBBB1111B1ZJ' })
     expect(other.status).toBe(422)
     expect(other.json.error.code).toBe('gstin_other_state')
     expect(other.json.error.message).toContain('Karnataka')
@@ -222,7 +222,7 @@ describe('tax invoices through checkout', () => {
   it('splits the tax into CGST and SGST for a customer in the seller’s state, and makes the PDF', async () => {
     sameState = await pay(c.admin, c.brandId, {
       stateCode: '29',
-      gstin: '29bbbbb1111b1z5',
+      gstin: '29bbbbb1111b1zj',
       legalName: 'Example Buyer LLP',
       address: '9 Sample Street',
     })
@@ -230,7 +230,7 @@ describe('tax invoices through checkout', () => {
     expect(view.invoiceNo).toMatch(/^INV\/2627\/\d{6}$/)
     expect(view.billing).toEqual({
       state: { code: '29', name: 'Karnataka' },
-      gstin: '29BBBBB1111B1Z5',
+      gstin: '29BBBBB1111B1ZJ',
       legalName: 'Example Buyer LLP',
       address: '9 Sample Street',
       sez: false,
@@ -364,7 +364,7 @@ describe('tax invoices through checkout', () => {
       message: 'Add your state to get this invoice.',
     })
     const wrong = await c.admin.request('POST', api(c.brandId, `/orders/${oldId}/billing`), {
-      body: { stateCode: '29', gstin: '27BBBBB1111B1Z5' },
+      body: { stateCode: '29', gstin: '27BBBBB1111B1ZN' },
     })
     expect(wrong.status).toBe(422)
     const added = await c.admin.request('POST', api(c.brandId, `/orders/${oldId}/billing`), {
@@ -398,7 +398,7 @@ describe('tax invoices through checkout', () => {
   it('charges a SEZ unit in the seller’s state IGST, and says so on the invoice', async () => {
     const zone = {
       stateCode: '29',
-      gstin: '29CCCCC2222C1Z5',
+      gstin: '29CCCCC2222C1Z4',
       legalName: 'Example Zone Unit',
       address: '1 Zone Road',
       sez: true,
@@ -432,7 +432,7 @@ describe('tax invoices through checkout', () => {
     const added = await d.admin.request('POST', api(d.brandId, `/orders/${oldId}/billing`), {
       body: {
         stateCode: '29',
-        gstin: '29CCCCC2222C1Z5',
+        gstin: '29CCCCC2222C1Z4',
         legalName: 'Example Zone Unit',
         address: '1 Zone Road',
         sez: true,

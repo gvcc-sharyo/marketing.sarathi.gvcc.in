@@ -25,6 +25,18 @@ export const emptyBilling = (): BillingDraft => ({
 
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 
+// The 15th character of a GSTIN is a check digit over the other fourteen (mod 36, weights 1 and 2 in turn), so a
+// mistyped number is caught before it reaches an invoice.
+const GSTIN_DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+function gstinCheckDigit(gstin: string): string {
+  let sum = 0
+  for (let i = 0; i < 14; i++) {
+    const product = GSTIN_DIGITS.indexOf(gstin[i] ?? '0') * (i % 2 === 0 ? 1 : 2)
+    sum += Math.floor(product / 36) + (product % 36)
+  }
+  return GSTIN_DIGITS[(36 - (sum % 36)) % 36]!
+}
+
 export const normalGstin = (gstin: string): string => gstin.toUpperCase().replace(/\s+/g, '')
 
 // What is wrong with the details, in the core's words, or null when they can be sent.
@@ -32,8 +44,8 @@ export function billingProblem(billing: BillingDraft, states: GstState[]): strin
   if (!states.some((s) => s.code === billing.stateCode)) return 'Choose your state from the list.'
   const gstin = normalGstin(billing.gstin)
   if (gstin === '') return billing.sez ? 'A SEZ unit or developer has its own GSTIN. Add it.' : null
-  if (!GSTIN_PATTERN.test(gstin)) {
-    return 'This GSTIN does not look right. It has 15 letters and digits, like 29ABCDE1234F1Z5.'
+  if (!GSTIN_PATTERN.test(gstin) || gstinCheckDigit(gstin) !== gstin[14]) {
+    return 'This GSTIN does not look right. It has 15 letters and digits, like 29ABCDE1234F1ZW.'
   }
   if (gstin.slice(0, 2) !== billing.stateCode) {
     const name = states.find((s) => s.code === gstin.slice(0, 2))?.name

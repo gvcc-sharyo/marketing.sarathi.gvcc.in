@@ -5,7 +5,7 @@ const states = [{ code: '29', name: 'Karnataka' }]
 
 // The pay screen says the same as the core, before anything is sent.
 describe('the invoice details on the pay screen', () => {
-  const typed = { ...emptyBilling(), stateCode: '29', gstin: '29ABCDE1234F1Z5' }
+  const typed = { ...emptyBilling(), stateCode: '29', gstin: '29ABCDE1234F1ZW' }
 
   it('asks for the registered name and address with a GSTIN', () => {
     expect(billingProblem(typed, states)).toMatch(/name and billing address/)
@@ -25,7 +25,7 @@ describe('the invoice details on the pay screen', () => {
 describe('a SEZ unit on the pay screen', () => {
   const zone = {
     stateCode: '29',
-    gstin: '29ABCDE1234F1Z5',
+    gstin: '29ABCDE1234F1ZW',
     legalName: 'Example Zone Unit',
     address: '1 Zone Road',
     sez: true,

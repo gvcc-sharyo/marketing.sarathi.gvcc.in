@@ -359,12 +359,12 @@ describe('checkout', () => {
     await dom.settle()
     expect(dom.text()).toContain('This GSTIN does not look right. It has 15 letters and digits')
     expect(dom.button('Pay ₹12,980 (test payment)').disabled).toBe(true)
-    dom.type('bill-gstin', '29abcde1234f1z5')
+    dom.type('bill-gstin', '29abcde1234f1zw')
     await dom.settle()
     expect(dom.text()).toContain(
       'This GSTIN is registered in another state. Choose Karnataka, or check the GSTIN.',
     )
-    dom.type('bill-gstin', '27abcde1234f1z5')
+    dom.type('bill-gstin', '27abcde1234f1z0')
     dom.type('bill-name', ' Example Buyer LLP ')
     dom.type('bill-address', '9 Sample Street')
     await dom.settle()
@@ -372,7 +372,7 @@ describe('checkout', () => {
     expect(dom.writes()[0]?.body).toMatchObject({
       billing: {
         stateCode: '27',
-        gstin: '27ABCDE1234F1Z5',
+        gstin: '27ABCDE1234F1Z0',
         legalName: 'Example Buyer LLP',
         address: '9 Sample Street',
       },
