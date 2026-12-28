@@ -1,3 +1,4 @@
+import { monthSummary } from '../reports/month-summary.ts'
 import { indiaDate } from '../payments/pricing.ts'
 import { withBrand, type Pool, type PoolClient } from '@mkt/db'
 import { z } from 'zod'
@@ -362,6 +363,25 @@ export function registerCustomerRoutes(table: RouteTable, deps: CustomerRouteDep
           })
         }
         res.json({ items })
+      },
+    ],
+  })
+
+  table.add({
+    method: 'get',
+    path: '/brands/:brandId/month-summary',
+    access: { kind: 'permission', permission: 'view_content' },
+    summary: 'One month in figures: posts, decisions, the website check and the renewal date',
+    handlers: [
+      validate({ params: brandParams, query: spendingQuery }),
+      async (_req, res) => {
+        const { brandId } = brandContextOf(res)
+        const { query } = inputOf<{ query: z.infer<typeof spendingQuery> }>(res)
+        res.json(
+          await withBrand(deps.pool, brandId, (client) =>
+            monthSummary(client, brandId, query.month, deps.now()),
+          ),
+        )
       },
     ],
   })

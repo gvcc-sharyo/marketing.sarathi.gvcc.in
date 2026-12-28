@@ -1295,6 +1295,25 @@ export const servicesReply = z.strictObject({
   questionnaireFinished: z.boolean().default(false),
 })
 
+export const monthSummaryReply = z.strictObject({
+  month: z.string(),
+  posts: z.strictObject({ planned: z.number(), posted: z.number(), waiting: z.number() }),
+  decisions: z.strictObject({ approved: z.number(), changesRequested: z.number(), rejected: z.number() }),
+  website: z
+    .strictObject({
+      reportId: z.string(),
+      checkedAt: z.string(),
+      score: z.number().nullable(),
+      scoreChange: z.number().nullable(),
+      asked: z.number(),
+      named: z.number(),
+      toFix: z.array(z.string()),
+      openCount: z.number(),
+    })
+    .nullable(),
+  renewsOn: z.string().nullable(),
+})
+
 export const spendingReply = z.strictObject({
   month: z.string(),
   from: z.string(),
