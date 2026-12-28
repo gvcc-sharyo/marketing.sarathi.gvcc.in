@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { api } from '../api/client'
 import { shopReply } from '../api/schemas'
 import { useLoad } from '../api/use-load'
@@ -25,6 +26,9 @@ export function AccountBusiness({ brandId }: { brandId: string }) {
         <dt>GSTIN</dt>
         <dd>You enter it when you pay, and it is printed on that invoice.</dd>
       </dl>
+      <p>
+        <Link href="/businesses">All your businesses</Link>
+      </p>
     </section>
   )
 }

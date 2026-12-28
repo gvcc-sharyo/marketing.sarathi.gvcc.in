@@ -76,6 +76,10 @@ describe('the account screen', () => {
     expect(dom.text()).toContain('Your business')
     expect(dom.text()).toContain('Greenleaf Organics')
     expect(dom.text()).toContain('https://greenleaf.example')
+    // The way to the other businesses sits with the business, not under the person.
+    const business = dom.host.querySelector('[aria-labelledby="h-business"]')!
+    expect(business.querySelector('a[href="/businesses"]')?.textContent).toBe('All your businesses')
+    expect(dom.host.querySelectorAll('a[href="/businesses"]')).toHaveLength(1)
     expect(dom.text()).toContain('GSTIN')
     expect(dom.calls.map((c) => c.url)).toContain(`/api/v1/brands/${brandId}/shop`)
   })

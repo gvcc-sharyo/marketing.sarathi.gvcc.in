@@ -87,15 +87,49 @@ describe('the spending screen', () => {
     expect(dom.text()).toContain('No fee yet')
   })
 
+  it('lists the invoices under the spending, each with its download', async () => {
+    dom.replies.push(
+      { status: 200, body: reply() },
+      {
+        status: 200,
+        body: {
+          items: [
+            {
+              orderId: 'o1',
+              invoiceNo: 'INV/2627/000007',
+              paidAt: '2026-12-16T05:00:00.000Z',
+              totalInrMicros: '21240000000',
+              status: 'ready',
+            },
+          ],
+          states: [],
+        },
+      },
+    )
+    await dom.mount(
+      <Spending brandId={brandId} now={Date.parse('2026-12-20T10:00:00Z')} />,
+      sessionAs('brand_admin'),
+    )
+    expect(dom.text()).toContain('INV/2627/000007')
+    expect(dom.host.querySelector('a[download]')?.getAttribute('href')).toBe(
+      `/api/v1/brands/${brandId}/orders/o1/invoice`,
+    )
+  })
+
   it('reads another month when it is chosen', async () => {
-    dom.replies.push({ status: 200, body: reply() }, { status: 200, body: reply({ month: '2026-11' }) })
+    // Spending, then the invoices under it, then the month chosen.
+    dom.replies.push(
+      { status: 200, body: reply() },
+      { status: 200, body: { items: [], states: [] } },
+      { status: 200, body: reply({ month: '2026-11' }) },
+    )
     await dom.mount(
       <Spending brandId={brandId} now={Date.parse('2026-12-20T10:00:00Z')} />,
       sessionAs('brand_admin'),
     )
     dom.type('spending-month', '2026-11')
     await dom.settle()
-    expect(dom.calls.at(-1)!.url).toContain('/spending?month=2026-11')
+    expect(dom.calls.map((c) => c.url)).toContain(`/api/v1/brands/${brandId}/spending?month=2026-11`)
   })
 
   it('offers this month and the five before it', () => {
