@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from '@mkt/shared'
 import type { Pool } from '@mkt/db'
 import { z } from 'zod'
 import type { RouteTable } from '../access/routes.ts'
@@ -93,6 +94,7 @@ export function registerInviteRoutes(
                   actor: made.userId,
                   brandId: made.brandId,
                   outcome: 'success',
+                  detail: { termsVersion: TERMS_VERSION },
                 },
                 client,
               ),
@@ -132,6 +134,7 @@ export function registerInviteRoutes(
                   actor: made.userId,
                   brandId: made.brandId,
                   outcome: 'success',
+                  detail: { termsVersion: TERMS_VERSION },
                 },
                 client,
               ),

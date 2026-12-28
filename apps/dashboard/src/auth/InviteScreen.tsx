@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { signIn } from '../api/auth'
@@ -75,6 +76,13 @@ export function InviteScreen({ token }: { token: string | null }) {
           <p>
             You are signed in as {signedInAs}. This business will be added to the account you already have,
             with the same password.
+          </p>
+          <p className="muted small">
+            By adding it you agree to the{' '}
+            <Link href="/terms" target="_blank">
+              service terms
+            </Link>{' '}
+            for this business too.
           </p>
           {error ? (
             <p className="callout warn" role="alert">

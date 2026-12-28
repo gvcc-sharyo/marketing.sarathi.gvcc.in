@@ -317,3 +317,4 @@ export {
   type AeoTask,
   type AeoTaskKind,
 } from './aeo.ts'
+export { TERMS_VERSION } from './terms.ts'

@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from '@mkt/shared'
 import { createHmac } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { RazorpayProvider, StandInProvider } from '../src/payments/provider.ts'
@@ -67,6 +68,12 @@ describe('shop and checkout with Razorpay', () => {
     const made = await place(c.admin, c.brandId)
     expect(made.status).toBe(201)
     expect(made.json.totalInrMicros).toBe('28320000000')
+    // the record of the order says which wording of the terms was ticked
+    const accepted = await stack.db.admin.query(
+      `select to_jsonb(e)::text as entry from audit.log e where chain_key = $1 and action = 'order.created'`,
+      [c.brandId],
+    )
+    expect(accepted.rows.at(-1).entry).toContain(TERMS_VERSION)
     expect(made.json.amountPaise).toBe(2_832_000)
     expect(made.json.keyId).toBe(keys.keyId)
     expect(made.json.providerOrderId).toMatch(/^order_test/)
