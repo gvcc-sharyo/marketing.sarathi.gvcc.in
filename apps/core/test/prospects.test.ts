@@ -158,6 +158,7 @@ describe('prospects', () => {
     expect(item.state).toBe('closed')
     const list = (await owner.request('GET', `/api/v1/brands/${prospectId}/reports`)).json.reports
     expect(list).toHaveLength(1)
+    expect(list[0].siteUrl).toBe(INPUT.siteUrl)
     // A closed prospect starts no new report.
     const again = await owner.request('POST', `/api/v1/brands/${prospectId}/reports`, { body: INPUT })
     expect(again.status).toBe(409)

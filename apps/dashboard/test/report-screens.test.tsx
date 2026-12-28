@@ -610,10 +610,19 @@ describe('the Search list', () => {
       status: 200,
       body: {
         reports: [
-          { id: RID, createdAt: T, state: 'ready', score: 66, scoreChange: 4, partial: false },
+          {
+            id: RID,
+            createdAt: T,
+            siteUrl: 'https://www.greenleaf.example/',
+            state: 'ready',
+            score: 66,
+            scoreChange: 4,
+            partial: false,
+          },
           {
             id: NEW_ID,
             createdAt: '2026-12-01T10:00:00.000Z',
+            siteUrl: 'https://old.example/shop',
             state: 'ready',
             score: 62,
             scoreChange: null,
@@ -633,10 +642,19 @@ describe('the Search list', () => {
       status: 200,
       body: {
         reports: [
-          { id: RID, createdAt: T, state: 'ready', score: 88, scoreChange: -3, partial: true },
+          {
+            id: RID,
+            createdAt: T,
+            siteUrl: 'https://www.greenleaf.example/',
+            state: 'ready',
+            score: 88,
+            scoreChange: -3,
+            partial: true,
+          },
           {
             id: NEW_ID,
             createdAt: '2026-12-01T10:00:00.000Z',
+            siteUrl: 'https://old.example/shop',
             state: 'ready',
             score: 40,
             scoreChange: null,
@@ -650,6 +668,10 @@ describe('the Search list', () => {
     // 10:03 UTC is 15:33 in India.
     expect(rows[0]).toContain('16 Dec 2026, 15:33 IST')
     expect(rows[0]).toContain('Score 88 out of 100')
+    // The site each report is about, without the https or the www.
+    expect(rows[0]).toContain('greenleaf.example')
+    expect(rows[0]).not.toContain('https://')
+    expect(rows[1]).toContain('old.example/shop')
     expect(rows[0]).toContain('Strong')
     expect(rows[0]).toContain('▼')
     expect(rows[0]).toContain('Down 3 since the report before')
