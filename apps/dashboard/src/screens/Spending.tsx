@@ -8,6 +8,7 @@ import { useLoad } from '../api/use-load'
 import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
+import { AccountInvoices } from './AccountInvoices'
 import { customerAgent } from './customer-agent-words'
 import { formatRupees } from './customer-words'
 import { PLATFORM_SHORT } from './order/order-words'
@@ -166,6 +167,8 @@ export function Spending({ brandId, now = Date.now() }: { brandId: string; now?:
           </section>
 
           <WhereItWent data={loaded.data} />
+
+          <AccountInvoices brandId={brandId} />
         </>
       ) : null}
     </main>

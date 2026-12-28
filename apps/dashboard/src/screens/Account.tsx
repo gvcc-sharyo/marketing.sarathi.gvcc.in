@@ -57,9 +57,6 @@ export function Account({ brandId }: { brandId: string }) {
           <dt>Security</dt>
           <dd>{session.twoFactorEnabled ? 'Second sign-in step is on' : 'Second sign-in step is off'}</dd>
         </dl>
-        <p>
-          <Link href="/businesses">Your businesses</Link>
-        </p>
       </section>
 
       <section className="sec" aria-labelledby="h-services">

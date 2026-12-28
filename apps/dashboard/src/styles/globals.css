@@ -430,6 +430,11 @@ textarea {
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
 }
+/* A closing line under a list in a panel, such as a total. */
+.panel > p.pad {
+  margin: 0;
+  padding: 12px 20px;
+}
 .panel.pad {
   padding: 20px 22px;
 }
