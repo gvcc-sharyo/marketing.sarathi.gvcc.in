@@ -19,6 +19,7 @@ import { raiseAgentQuestion, remindAgentQuestions } from '../onboarding/agent-qu
 import { listJobDocuments, readJobDocument, readJobDocumentPart } from '../onboarding/documents.ts'
 import { planDue } from '../content/plan-due.ts'
 import { queueRulesReminders } from '../notify/rules-reminder.ts'
+import { queuePeriodReminders } from '../notify/period-reminder.ts'
 import { weeklyIdeasDue } from '../ideas/weekly.ts'
 import { monthlyReportsDue } from '../reports/monthly.ts'
 import { aeoBatchesDue } from '../aeo/monthly.ts'
@@ -401,11 +402,18 @@ export function registerWorkerRoutes(
             notify.logger?.error({ err: errorName(error) }, 'rules reminders not queued')
             return 0
           })
+          const ending = await queuePeriodReminders(notify.pool, notify.clock.now()).catch(
+            (error: unknown) => {
+              notify.logger?.error({ err: errorName(error) }, 'period reminders not queued')
+              return 0
+            },
+          )
           res.json({
             ...approvals,
             agentQuestionsReminded: questions.reminded,
             agentQuestionsFailedBrands: questions.failedBrands,
             ...(rules > 0 ? { rulesReminded: rules } : {}),
+            ...(ending > 0 ? { periodReminded: ending } : {}),
           })
         },
       ],

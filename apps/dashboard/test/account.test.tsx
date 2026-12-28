@@ -51,6 +51,26 @@ describe('the account screen', () => {
     expect(text).toContain('Download your data')
   })
 
+  it('says until when each service is paid, and how to carry on once it has ended', async () => {
+    dom.replies.push(noInvoices)
+    dom.replies.push({
+      status: 200,
+      body: {
+        items: [
+          { ...svc('seo', 'SEO', '6000000000'), periodEnd: '2099-01-15' },
+          { ...svc('geo', 'GEO', '5000000000'), periodEnd: '2020-01-15' },
+        ],
+      },
+    })
+    await dom.mount(<Account brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('Paid until 15 Jan 2099')
+    expect(dom.text()).toContain('Ended on 15 Jan 2020')
+    expect(dom.text()).toContain('Nothing is charged automatically.')
+    expect(dom.text()).toContain('three days before')
+    const links = [...dom.host.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+    expect(links).toContain(`/b/${brandId}/order`)
+  })
+
   it('says there are no services yet instead of an empty table', async () => {
     dom.replies.push(noInvoices)
     dom.replies.push({ status: 200, body: { items: [] } })
