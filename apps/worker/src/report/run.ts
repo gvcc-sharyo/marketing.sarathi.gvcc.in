@@ -36,7 +36,7 @@ import { JobStopped, JobWaiting, type JobContext } from '../runner.ts'
 import { CostGuard } from './budget.ts'
 import type { CrawlResult } from './crawl.ts'
 import { measureSite } from './measure.ts'
-import { fetchSpeed, SPEED_TIMEOUT_MS } from './speed.ts'
+import { fetchSpeedMiddle, SPEED_TIMEOUT_MS } from './speed.ts'
 
 export const CRAWL_DEADLINE_MS = 120_000
 // The crawl and the probes together may take this long; the explanation after them is not counted.
@@ -65,6 +65,8 @@ export interface ReportDeps {
   geminiReady?: boolean
   // How often a cancel or a hold is looked for while the speed check is still running at the end. Tests shorten it.
   speedStopCheckMs?: number
+  // The wait between speed tests; tests set it to nothing.
+  speedGapMs?: number
 }
 
 const failure = (
@@ -198,9 +200,11 @@ async function reportSteps(
       )
     }
     // fetchSpeed gives a status rather than throwing; the catch makes sure speed data never stops a report.
-    speed = fetchSpeed(crawl.home?.url ?? job.input.siteUrl, deps.pagespeedKey, deps.fetcher, {
+    speed = fetchSpeedMiddle(crawl.home?.url ?? job.input.siteUrl, deps.pagespeedKey, deps.fetcher, {
       signal: speedSignal,
       timeoutMs: speedTimeoutMs(ctx),
+      stopBy: ctx.deadline.getTime() - 60_000,
+      ...(deps.speedGapMs === undefined ? {} : { gapMs: deps.speedGapMs }),
     }).catch((): SpeedMeasurement => ({
       mobile: null,
       status: 'unavailable',

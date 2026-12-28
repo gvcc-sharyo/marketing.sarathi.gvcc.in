@@ -2581,6 +2581,14 @@ details.fold > summary.ph:focus-visible {
 .rep-owner-body {
   margin-top: var(--space-3);
 }
+/* The fold says what a click does; only one of its two words shows. */
+.rep-owner-toggle {
+  margin-left: auto;
+}
+.rep-owner:not([open]) .rep-when-open,
+.rep-owner[open] .rep-when-closed {
+  display: none;
+}
 .rep-icon-btn {
   display: inline-grid;
   place-items: center;

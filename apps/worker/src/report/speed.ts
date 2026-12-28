@@ -6,6 +6,12 @@ import type { SpeedMeasurement } from '@mkt/shared'
 export const PAGESPEED_API = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed'
 // Google takes 20 to 60 seconds for one page, now and then longer.
 export const SPEED_TIMEOUT_MS = 90_000
+// Google's score moves from test to test, so a report takes the middle of three. Google hands out the same result
+// again for about a minute, so the tests are further apart than that.
+export const SPEED_TRIES = 3
+export const SPEED_GAP_MS = 65_000
+// A test is not started with less than this left to answer in.
+const SPEED_MIN_TRY_MS = 30_000
 
 const NOTE = {
   turnedAway:
@@ -67,6 +73,53 @@ export async function fetchSpeed(
     return notMeasured('unavailable', error instanceof SyntaxError ? NOTE.unreadable : NOTE.unreachable)
   }
   return readSpeed(body)
+}
+
+export interface MiddleOptions extends SpeedOptions {
+  gapMs?: number
+  // No test may run past this time (ms since 1970).
+  stopBy?: number
+}
+
+// Waits, or returns at once when the report ends.
+const pause = (ms: number, signal: AbortSignal | undefined): Promise<void> =>
+  new Promise((resolve) => {
+    if (signal?.aborted) return resolve()
+    const done = () => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', done)
+      resolve()
+    }
+    const timer = setTimeout(done, ms)
+    signal?.addEventListener('abort', done)
+  })
+
+// The middle reading of up to SPEED_TRIES tests, whole, so its numbers belong together. The first test that gives no
+// score ends the testing: whatever refused it will most likely refuse again. With two readings the better one is
+// taken, so that one low test never raises a finding by itself.
+export async function fetchSpeedMiddle(
+  pageUrl: string,
+  apiKey: string | undefined,
+  fetcher: typeof fetch,
+  options: MiddleOptions = {},
+): Promise<SpeedMeasurement> {
+  const gapMs = options.gapMs ?? SPEED_GAP_MS
+  const stopBy = options.stopBy ?? Number.POSITIVE_INFINITY
+  const limit = options.timeoutMs ?? SPEED_TIMEOUT_MS
+  const test = (timeoutMs: number) =>
+    fetchSpeed(pageUrl, apiKey, fetcher, { ...(options.signal ? { signal: options.signal } : {}), timeoutMs })
+  const first = await test(limit)
+  if (first.mobile === null) return first
+  const readings = [first]
+  while (readings.length < SPEED_TRIES && Date.now() + gapMs + SPEED_MIN_TRY_MS <= stopBy) {
+    await pause(gapMs, options.signal)
+    if (options.signal?.aborted) break
+    const next = await test(Math.min(limit, stopBy - Date.now()))
+    if (next.mobile === null) break
+    readings.push(next)
+  }
+  readings.sort((a, b) => a.mobile! - b.mobile!)
+  return readings[Math.floor(readings.length / 2)]!
 }
 
 type Json = Record<string, unknown>

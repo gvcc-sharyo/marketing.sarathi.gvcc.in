@@ -154,6 +154,7 @@ function harness(
     fetcher: over.fetcher ?? ((async () => new Response('{}')) as typeof fetch),
     pagespeedKey: over.pagespeedKey,
     speedStopCheckMs: 20,
+    speedGapMs: 0,
     clock: over.clock ?? (() => Date.parse('2026-12-16T10:00:00Z')),
     agents,
     ...(over.geminiReady === undefined ? {} : { geminiReady: over.geminiReady }),
@@ -709,7 +710,7 @@ describe('runReport: phone speed', () => {
     const h = harness(standard, { fetcher: speed.fetcher, pagespeedKey: 'k' })
     const result = await runReport(h.ctx, JOB(), h.deps)
     expect(reportResultSchema.safeParse(result).success).toBe(true)
-    expect(speed.urls).toHaveLength(1)
+    expect(speed.urls).toHaveLength(3)
     expect(new URL(speed.urls[0]!).searchParams.get('url')).toBe('https://autoshield.example/')
     expect(result.measurements?.speed).toMatchObject({ mobile: 31, status: 'ok', lcpMs: 5234, field: null })
     const ids = result.findings.map((f) => f.id)
@@ -722,6 +723,21 @@ describe('runReport: phone speed', () => {
     // The same site without the speed findings scores 12 + 2 more.
     const plain = await runReport(harness(standard).ctx, JOB(), harness(standard).deps)
     expect(plain.score! - result.score!).toBe(14)
+  })
+
+  it('uses the middle of three tests, so one low test does not raise a finding', async () => {
+    const list = [0.82, 0.96, 0.94]
+    let n = 0
+    const reply = () => {
+      const body = structuredClone(SLOW_SPEED)
+      body.lighthouseResult.categories.performance.score = list[n++]!
+      body.lighthouseResult.audits = {} as typeof body.lighthouseResult.audits
+      return new Response(JSON.stringify(body))
+    }
+    const h = harness(standard, { fetcher: speedFetcher(reply).fetcher, pagespeedKey: 'k' })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.measurements?.speed.mobile).toBe(94)
+    expect(result.findings.some((f) => f.id.startsWith('speed_'))).toBe(false)
   })
 
   it('a speed check that fails, is refused or is malformed never stops the report or makes it partial', async () => {

@@ -41,7 +41,7 @@ export function HeadlineCards(props: {
   const { score, totals, change } = props
   const word = score === null ? null : healthWord(score)
   return (
-    <div className="grid2 gap-b rep-cards">
+    <div className="grid2 rep-cards">
       <div className="panel pad rep-stat" data-stat="health">
         <div className="small sub">Site health</div>
         {score === null || word === null ? (
