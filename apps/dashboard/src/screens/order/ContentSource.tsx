@@ -79,7 +79,10 @@ export function ContentSource({ brandId }: { brandId: string }) {
           <section className="panel pad stack-l" aria-labelledby="h-ai">
             <div className="sec-head flush">
               <h2 id="h-ai">Make it with AI tools</h2>
-              <p>Choose the tools you are happy with. Prices are estimates until the work is done.</p>
+              <p>
+                Video making is not open yet. Choose the tools you are happy with for later; prices are
+                estimates.
+              </p>
             </div>
             <div className="scroll-x">
               <table className="t">

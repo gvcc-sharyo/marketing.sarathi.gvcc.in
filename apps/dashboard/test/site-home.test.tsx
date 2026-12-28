@@ -62,11 +62,11 @@ describe('the public homepage', () => {
       'A marketing team you can watch, and stop any time.',
       'Choose what you need. The price moves as you choose.',
       'From choosing to agents at work, in one sitting.',
-      'See where you stand before you pay anything.',
+      'See what a website check shows before you pay.',
       'A named team, each with one job.',
       'Your content, or made for you. Your choice.',
       'Questions people ask before they buy.',
-      'Start with the free check.',
+      'Start with a sample report.',
     ])
     const hrefs = [...dom.host.querySelectorAll('a')].map((a) => a.getAttribute('href'))
     expect(hrefs).toContain('/sign-in')
@@ -102,14 +102,18 @@ describe('the public homepage', () => {
     expect(dom.host.querySelectorAll('[data-s=stopped]').length).toBe(0)
   })
 
-  it('asks for a website before checking, then goes to the free check', async () => {
+  it('promises only what the product does', async () => {
     await dom.mount(<SiteHome />, sessionAs('brand_admin'))
-    await dom.submit('Check my website free')
-    expect(pushed).toEqual([])
-    expect(dom.field('check-site')?.getAttribute('placeholder')).toBe('Type your website address')
-    dom.type('check-site', 'greenleaf.example')
-    await dom.submit('Check my website free')
-    expect(pushed).toEqual(['/free-check'])
+    const said = dom.text()
+    // checks are monthly, posts are posted by hand, videos and the live free check are not open yet
+    expect(said).not.toMatch(/weekly|every week|each week|this week|keyword|article|Canva|Runway|Higgsfield/i)
+    expect(said).not.toMatch(
+      /publishes it|publishing|two minutes|Check my website free|Start with the free check/i,
+    )
+    expect(said).toContain('You approve each one and post it yourself.')
+    expect(said).toContain('Video making is not open yet.')
+    expect(said).toContain('The free live check opens soon.')
+    expect(dom.field('check-site')).toBeNull()
   })
 
   it('writes no style attribute into the page the server sends', () => {

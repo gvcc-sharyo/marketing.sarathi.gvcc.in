@@ -79,7 +79,7 @@ export function Shop({ brandId }: { brandId: string }) {
               <input className="input" id="w3" value={shop.siteUrl ?? ''} placeholder="Not given" readOnly />
             </div>
             <p className="small sub">
-              Not sure how findable you are? <Link href="/free-check">Run a free check</Link> first, or{' '}
+              Not sure how findable you are? <Link href="/free-check">See a sample report</Link>, or{' '}
               <Link href={`/b/${brandId}/search`}>see your website reports</Link>.
             </p>
           </section>
@@ -185,8 +185,8 @@ export function Shop({ brandId }: { brandId: string }) {
                   Content for your posts and ads
                   <br />
                   <span className="small sub plain">
-                    Upload your own, or have AI make designs and videos with Canva, Runway and Higgsfield. AI
-                    content is paid from a credit you top up, with an estimate before every batch.
+                    Upload your own, or have AI make pictures. AI content is paid from a credit you top up,
+                    with the price shown before anything is made. Video making is not open yet.
                   </span>
                 </span>
                 <span className="price">

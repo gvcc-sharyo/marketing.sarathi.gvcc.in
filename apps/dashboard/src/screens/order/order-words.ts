@@ -3,15 +3,15 @@
 export const INCLUDES: Record<string, string[]> = {
   seo: [
     'Website audit and a fix list you can send to your developer',
-    'Keyword briefs and article drafts (you approve every one)',
-    'Weekly report, downloadable as a PDF',
+    'The same check every month, with what changed',
+    'The report downloadable as a PDF',
   ],
   aeo: [
     'Questions your buyers ask, and whether your site answers them',
     'Question-and-answer content and structured data to add',
   ],
   geo: [
-    'About ten buyer questions, checked weekly',
+    'About ten buyer questions, checked every month',
     'What to change so assistants name you',
     'Today we check Claude; other assistants are added as they become available',
   ],
@@ -24,21 +24,21 @@ export const SERVICE_LEAD: Record<string, string> = {
 }
 
 export const SERVICE_SUB: Record<string, string> = {
-  seo: 'An audit of your site, the fixes in order of effect, keyword briefs and article drafts for you to approve, and weekly tracking.',
+  seo: 'An audit of your site and the fixes in order of effect, checked again every month.',
   aeo: 'Answer boxes, “people also ask” and voice answers: pages and snippets written so a search engine can lift your answer.',
-  geo: 'We ask AI assistants the questions your buyers ask, every week, and show whether you are named and cited, and who is named instead.',
+  geo: 'We ask AI assistants the questions your buyers ask, every month, and show whether you are named and cited, and who is named instead.',
 }
 
 export const CHECKOUT_INCLUDES: Record<string, string> = {
-  seo: 'Audit, fix list, keyword briefs, article drafts, weekly report',
+  seo: 'Audit, fix list, monthly check and report',
   aeo: 'Answer-box content and structured data',
-  geo: 'About 10 buyer questions checked weekly in AI assistants',
+  geo: 'About 10 buyer questions checked every month in AI assistants',
   meta: 'Posts and ads on Instagram and Facebook',
   google: 'Search ads, and YouTube posts and ads',
   linkedin: 'Company page posts and ads',
   x: 'Posts and replies',
   content:
-    'A one-time top-up for designs and videos made by AI tools. Lasts 12 months. You see an estimate before each batch.',
+    'A one-time top-up for pictures made by AI tools. Lasts 12 months. You see the price before anything is made. Video making is not open yet.',
 }
 
 export const PLATFORMS = [
@@ -113,7 +113,7 @@ export const CONTENT_SOURCES = [
   {
     key: 'ai',
     name: 'Make it with AI',
-    text: 'Designs, images and short videos made by AI tools. You see a price estimate first.',
+    text: 'Designs and pictures made by AI tools. You see the price first. Video making is not open yet.',
   },
   { key: 'both', name: 'Both', text: 'Your own first. AI fills the gaps, so the calendar is never empty.' },
 ] as const
