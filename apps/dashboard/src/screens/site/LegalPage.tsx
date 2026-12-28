@@ -32,8 +32,8 @@ export function LegalPage({
           </section>
         ))}
         <p className="small sub">
-          See also <Link href="/refunds">Refunds and stopping</Link>, <Link href="/terms">Service terms</Link>{' '}
-          and <Link href="/privacy">Privacy notice</Link>.
+          See also <Link href="/refunds">Refunds and stopping</Link>, <Link href="/terms">Service terms</Link>
+          , <Link href="/privacy">Privacy notice</Link> and <Link href="/contact">Contact us</Link>.
         </p>
       </div>
     </main>
