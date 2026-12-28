@@ -74,6 +74,12 @@ describe('the public homepage', () => {
     expect(hrefs).toContain('/free-check')
   })
 
+  it('says which names are made up, and no longer calls its prices samples', async () => {
+    await dom.mount(<SiteHome />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('Greenleaf Organics, and the figures shown for it, are made-up examples.')
+    expect(dom.text()).not.toMatch(/design preview|prices on this page are samples|prices and numbers/i)
+  })
+
   it('moves the total as services are chosen', async () => {
     await dom.mount(<SiteHome />, sessionAs('brand_admin'))
     // SEO, GEO, 2 platforms, AI credit: 24,000 plus 4,320 tax
