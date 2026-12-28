@@ -132,15 +132,15 @@ export function SignUpForm() {
         first, as everyone does.
       </p>
       <p className="small sub">
-        We use these details to make your account. Read the{' '}
-        <Link href="/privacy" target="_blank">
-          privacy notice
-        </Link>{' '}
-        and the{' '}
+        By creating an account you agree to the{' '}
         <Link href="/terms" target="_blank">
           service terms
         </Link>{' '}
-        first; each opens in a new tab.
+        and confirm that you are 18 or older. The{' '}
+        <Link href="/privacy" target="_blank">
+          privacy notice
+        </Link>{' '}
+        says how we use these details. Each opens in a new tab.
       </p>
       <ErrorLine error={error} />
       <div className="row">

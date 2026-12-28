@@ -102,6 +102,8 @@ describe('the sign-up form', () => {
       expect(link!.target).toBe('_blank')
     }
     const text = dom.text()
+    expect(text).toContain('By creating an account you agree to the service terms')
+    expect(text).toContain('18 or older')
     expect(text.indexOf('privacy notice')).toBeGreaterThan(-1)
     expect(text.indexOf('privacy notice')).toBeLessThan(text.indexOf('Create account and choose services'))
   })

@@ -19,7 +19,21 @@ export default function Terms() {
               Sarathi is run by GVCC (GSTIN 29AAJCG5930D1ZK). We run a team of AI agents that plan and prepare
               marketing work for your business: search and AI-answer visibility, social and paid campaigns,
               and content. You choose the services, and you see what each agent is doing and what it costs.
+              The service is delivered online; nothing is shipped to you.
             </p>
+          ),
+        },
+        {
+          heading: 'Agreeing to these terms',
+          body: (
+            <ul className="plain-list">
+              <li>They apply when you create an account, use the service or pay for it.</li>
+              <li>If you act for a business, you confirm that you may agree for it.</li>
+              <li>
+                <Link href="/refunds">Refunds and stopping</Link> is part of these terms. The{' '}
+                <Link href="/privacy">Privacy notice</Link> says how we handle data.
+              </li>
+            </ul>
           ),
         },
         {
@@ -64,6 +78,10 @@ export default function Terms() {
             <ul className="plain-list">
               <li>Nothing is posted, published or spent on ads until you approve it.</li>
               <li>
+                We do not send posts to your social accounts today: you post an approved post yourself and
+                mark it as posted. If that changes, we will ask you first.
+              </li>
+              <li>
                 You can pause one agent, or press Stop all to pause every agent and all publishing at once.
               </li>
               <li>You can stop at any time, with no fee: do not pay for the next month.</li>
@@ -86,6 +104,10 @@ export default function Terms() {
                 AI tools and platforms can change or be unavailable. We will tell you if a service cannot
                 work.
               </li>
+              <li>
+                You are responsible for the claims in what you approve and publish, including the advertising
+                rules for your trade, such as for health, food, money or education.
+              </li>
             </ul>
           ),
         },
@@ -98,10 +120,74 @@ export default function Terms() {
                 The posts, designs and reports we prepare for you are yours to use once they are approved.
               </li>
               <li>
-                You must not use the service for anything unlawful, misleading or harmful, or to market what
-                you have no right to sell.
+                If your pictures, videos or documents show or name other people, you must have their
+                permission.
+              </li>
+              <li>
+                AI can make similar things for others, so we cannot promise that what we make is unique or can
+                be registered as yours.
               </li>
             </ul>
+          ),
+        },
+        {
+          heading: 'What you must not do',
+          body: (
+            <>
+              <p>Do not use the service to make, upload or publish anything that:</p>
+              <ul className="plain-list">
+                <li>is unlawful, or markets what you have no right to sell;</li>
+                <li>belongs to someone else, or breaks a copyright, trade mark or other right;</li>
+                <li>
+                  is obscene or sexual, invades someone’s privacy, harasses or insults, or stirs up hatred or
+                  violence between groups;
+                </li>
+                <li>harms a child, or promotes gambling or money laundering;</li>
+                <li>
+                  is false or misleading, or pretends to be another person or shows them saying or doing what
+                  they did not;
+                </li>
+                <li>is a false document, or concerns making or getting weapons or explosives;</li>
+                <li>
+                  threatens the security, unity or public order of India, or carries a virus or other harmful
+                  code.
+                </li>
+              </ul>
+              <p className="small">
+                Do not remove a label that says a picture or video was made or changed with AI. Do not try to
+                break into the service, overload it, or copy it.
+              </p>
+            </>
+          ),
+        },
+        {
+          heading: 'If these rules are broken',
+          body: (
+            <ul className="plain-list">
+              <li>
+                We may remove the content, and suspend or end your account at once, and we will say why unless
+                the law stops us.
+              </li>
+              <li>
+                The person responsible may be punished under the law, including the Information Technology
+                Act, the Bharatiya Nyaya Sanhita, the Protection of Children from Sexual Offences Act,
+                election law and the laws protecting women.
+              </li>
+              <li>
+                As the law allows, we may identify the person and give their details to a victim who
+                complains, and we report an offence that must be reported to the authorities.
+              </li>
+            </ul>
+          ),
+        },
+        {
+          heading: 'Other companies’ services',
+          body: (
+            <p>
+              Search engines, social networks, ad platforms and the payment service have their own rules,
+              which apply to you too. We are not responsible for their changes, outages, refusals or
+              decisions.
+            </p>
           ),
         },
         {
@@ -116,6 +202,14 @@ export default function Terms() {
               <li>
                 For a claim about a service, the most we owe is what you paid us for that service in the 12
                 months before the claim.
+              </li>
+              <li>
+                If someone claims against us because of material you gave us or a claim you approved, you will
+                meet that claim and our reasonable costs, except where we were at fault.
+              </li>
+              <li>
+                We are not responsible for delay caused by things outside our reasonable control, such as
+                power or network failures, a provider’s outage or a government order.
               </li>
               <li>
                 Nothing in these terms takes away a right that the law does not allow to be taken away,
