@@ -18,6 +18,7 @@ import {
 import { raiseAgentQuestion, remindAgentQuestions } from '../onboarding/agent-questions.ts'
 import { listJobDocuments, readJobDocument, readJobDocumentPart } from '../onboarding/documents.ts'
 import { planDue } from '../content/plan-due.ts'
+import { queueRulesReminders } from '../notify/rules-reminder.ts'
 import { weeklyIdeasDue } from '../ideas/weekly.ts'
 import { monthlyReportsDue } from '../reports/monthly.ts'
 import { aeoBatchesDue } from '../aeo/monthly.ts'
@@ -395,10 +396,16 @@ export function registerWorkerRoutes(
           // Agent questions unanswered for 72 hours ride the same timer (spec 9). The sweep never throws, so the
           // approvals counts above, already committed, are always answered.
           const questions = await remindAgentQuestions(notify.pool, notify.clock.now(), notify.logger)
+          // And the three-monthly reminder of the rules. A failure is logged and changes nothing else.
+          const rules = await queueRulesReminders(notify.pool, notify.clock.now()).catch((error: unknown) => {
+            notify.logger?.error({ err: errorName(error) }, 'rules reminders not queued')
+            return 0
+          })
           res.json({
             ...approvals,
             agentQuestionsReminded: questions.reminded,
             agentQuestionsFailedBrands: questions.failedBrands,
+            ...(rules > 0 ? { rulesReminded: rules } : {}),
           })
         },
       ],

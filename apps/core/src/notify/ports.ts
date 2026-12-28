@@ -34,6 +34,8 @@ export interface NotifyDeps {
   tickBudgetMs?: number
   // True once the daily n8n workflow is live: a heartbeat older than 26 hours then raises an alert.
   heartbeatExpected?: boolean
+  // Where people open the application; a message that must link to a page uses it.
+  publicOrigin?: string
 }
 
 export const SEND_TIMEOUT_MS = 10_000
