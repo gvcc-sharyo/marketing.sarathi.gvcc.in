@@ -1033,6 +1033,20 @@ What the customer is told about paying, refunds and the data kept after stopping
 - [ ] **Add** `SUPPORT_EMAIL` and `SUPPORT_WHATSAPP` to `core.env` when the owner has given them, then recreate the core. Check `/refunds` shows them as links.
 - [ ] **Rollback:** roll the core and the dashboard back together. The settings can stay: an older core ignores them.
 
+## A security incident or data breach
+
+The privacy notice promises to tell customers and the authorities. Whoever finds it tells the owner at once.
+
+1. **Contain it:** Stop all for the affected businesses, or take the service down; change the keys and passwords involved. Keep the logs and the server as they are for the investigation.
+2. **CERT-In, within 6 hours of noticing:** report the incident (incident@cert-in.org.in; check the current address and form on cert-in.org.in). Do not wait until everything is known.
+3. **The people affected, without delay:** in plain words, what happened, what data, since when, what we did, what they should do, and whom to write to.
+4. **The Data Protection Board of India:** once the DPDP Rules apply to breaches (May 2027), report without delay and in detail within 72 hours.
+5. **Write it down:** times, what was found and done, and what changes so it cannot happen again.
+
+## Erasing a business's data
+
+The privacy notice and Refunds say the data is deleted 30 days after a customer stops, and on request. There is no tool for this yet: it is a hand task on the database and the uploads volume, to be built before the first customer can reach day 30. Invoices, payment records and the audit log stay.
+
 ## GST tax invoices (branch `gst-invoice`)
 
 Every paid order gets a GST tax invoice as a PDF (CGST Rule 46; owner ruling R243), made on demand from what was stored when the order was paid. The customer downloads it from the receipt ("Download invoice") and from Account, Invoices; the platform owner can download any business's from the same addresses. No other business can (the same brand isolation as every order route). The invoice names the seller, the company, from the settings below, never the product.

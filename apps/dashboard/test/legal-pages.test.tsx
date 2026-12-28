@@ -11,11 +11,12 @@ beforeEach(() => dom.start())
 afterEach(() => dom.stop())
 
 describe('the service terms and the privacy notice', () => {
-  it('show every section and say plainly that the wording is a draft', async () => {
+  it('show every section, carry the date they were last changed and no draft banner', async () => {
     await dom.mount(<Terms />, sessionAs('viewer'))
     expect(dom.host.querySelector('h1')?.textContent).toBe('Service terms')
     expect(dom.host.querySelectorAll('h2').length).toBeGreaterThanOrEqual(7)
-    expect(dom.host.querySelector('[role=note]')?.textContent).toContain('Draft for review')
+    expect(dom.text()).not.toContain('Draft for review')
+    expect(dom.text()).toContain('Last updated 28 December 2026')
     expect(dom.host.textContent).toContain('GST at 18%')
     dom.stop()
     dom.start()
@@ -71,6 +72,55 @@ describe('what Indian consumer and data law ask the two pages to say', () => {
     expect(text).toContain('withdraw your consent')
     expect(text).toContain('security breach')
     expect(text).toContain('Data Protection Board of India')
+  })
+})
+
+describe('the two pages say only what the product does', () => {
+  const read = async (page: ReactElement) => {
+    await dom.mount(page, sessionAs('viewer'))
+    return dom.text()
+  }
+
+  it('says in the terms what may not be made, what happens then, and how posting and delivery work', async () => {
+    const text = await read(<Terms />)
+    for (const words of [
+      'post an approved post yourself',
+      'delivered online',
+      'pretends to be another person',
+      'harms a child',
+      'suspend or end your account',
+      'report an offence',
+      'label that says a picture or video was made or changed with AI',
+    ])
+      expect(text, words).toContain(words)
+  })
+
+  it('names who receives the data and how long it stays, and drops what is not true', async () => {
+    const text = await read(<Privacy />)
+    for (const words of [
+      'Anthropic',
+      'Gemini',
+      'Razorpay',
+      'Cloudflare',
+      'Sentry',
+      'backups for up to 12 months',
+      'ask us for a copy',
+      'never ask for the password of your social accounts',
+    ])
+      expect(text, words).toContain(words)
+    for (const words of ['Runway', 'Higgsfield', '2 years', 'stay downloadable', 'accounts you connect'])
+      expect(text, words).not.toContain(words)
+    expect(text).not.toContain('free website check reads')
+  })
+
+  it('gives content complaints the shorter times the IT rules set, on both pages', async () => {
+    for (const page of [<Terms key="t" />, <Privacy key="p" />]) {
+      dom.stop()
+      dom.start()
+      const text = await read(page)
+      expect(text).toContain('24 hours')
+      expect(text).toContain('within 7 days')
+    }
   })
 })
 

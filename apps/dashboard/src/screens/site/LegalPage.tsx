@@ -1,8 +1,9 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
-// A plain page of numbered sections for the terms and the privacy notice. The draft banner stays until the owner has
-// approved the wording (and, for anything legal, had it read by a lawyer).
+// A plain page of sections for the terms and the privacy notice (ruling R245: the owner approved this wording on
+// 28 Dec 2026; no lawyer has read it). Every statement must match what the product does. Move the date on a change.
+const LAST_UPDATED = '28 December 2026'
 export function LegalPage({
   title,
   intro,
@@ -23,10 +24,7 @@ export function LegalPage({
         </div>
         <h1>{title}</h1>
         <p className="sub top-gap readable">{intro}</p>
-        <p className="proposal small" role="note">
-          <b>Draft for review.</b> This wording is not final. It will be read and approved before the first
-          customer pays.
-        </p>
+        <p className="small sub">Last updated {LAST_UPDATED}</p>
         {sections.map((s) => (
           <section key={s.heading} className="panel pad stack">
             <h2 className="head-17">{s.heading}</h2>
