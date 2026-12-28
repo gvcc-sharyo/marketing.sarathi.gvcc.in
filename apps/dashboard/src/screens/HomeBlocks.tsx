@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import type { z } from 'zod'
 import type { homeReply } from '../api/schemas'
+import { ROLES } from './agency-roster'
 import { formatCost, formatTime, words } from './format'
 import { TodayBlock } from './Today'
 
@@ -10,6 +11,9 @@ export type Home = z.infer<typeof homeReply>
 function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
 }
+
+// The name of the team member whose work a run was; an internal agent key only when none is known.
+const agentName = (agent: string): string => ROLES.find((r) => r.agents.includes(agent))?.name ?? words(agent)
 
 export function hasProblems(problems: Home['problems']): boolean {
   return problems.deadJobs + problems.openAlerts + problems.reviewCalls > 0
@@ -80,7 +84,7 @@ export function HomeBlocks({
             <li>
               <div className="what">
                 <b>Cost</b>
-                <span>Model calls this month</span>
+                <span>AI work this month</span>
               </div>
               <div className="val">
                 {results.runsThisMonth === 0 ? (
@@ -103,7 +107,7 @@ export function HomeBlocks({
                 {results.lastRuns.map((run) => (
                   <li key={run.id}>
                     <div>
-                      <b>{words(run.agent)}</b>
+                      <b>{agentName(run.agent)}</b>
                       <div className="muted small">
                         {words(run.state)} · started {formatTime(run.startedAt)}
                       </div>
@@ -124,13 +128,13 @@ export function HomeBlocks({
             <p>Where the agents’ jobs stand</p>
           </div>
           <dl className="kv">
-            <dt>Waiting to run</dt>
+            <dt>Waiting to start</dt>
             <dd>{progress.jobs.waiting}</dd>
-            <dt>Running</dt>
+            <dt>In progress now</dt>
             <dd>{progress.jobs.running}</dd>
-            <dt>Held by the kill switch</dt>
+            <dt>On hold while work is stopped</dt>
             <dd>{progress.jobs.held}</dd>
-            <dt>Failed for good</dt>
+            <dt>Could not be finished</dt>
             <dd>{progress.jobs.dead}</dd>
             <dt>Finished</dt>
             <dd>{progress.jobs.finished}</dd>
