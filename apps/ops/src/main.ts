@@ -1,5 +1,6 @@
 import { alertFromEnv } from './alert.ts'
 import { casesFromEnv } from './cases.ts'
+import { eraseFromEnv } from './erase.ts'
 import { failureLine, prepareFromEnv } from './prepare.ts'
 import { releaseFromEnv } from './release.ts'
 
@@ -15,10 +16,12 @@ const name = process.argv[2] ?? ''
 if (name === 'release') process.exit(await releaseFromEnv(process.env, process.argv.slice(3)))
 // `cases` lists candidate evaluation cases; it maps its outcome to an exit code the same way.
 if (name === 'cases') process.exit(await casesFromEnv(process.env, process.argv.slice(3)))
+// `erase-brand` removes a closed business's data; without --confirm it only lists what would go.
+if (name === 'erase-brand') process.exit(await eraseFromEnv(process.env, process.argv.slice(3)))
 const command = commands[name]
 if (!command) {
   process.stderr.write(
-    `Unknown command "${name}". Commands: ${[...Object.keys(commands), 'release', 'cases'].join(', ')}.\n`,
+    `Unknown command "${name}". Commands: ${[...Object.keys(commands), 'release', 'cases', 'erase-brand'].join(', ')}.\n`,
   )
   process.exit(2)
 }
