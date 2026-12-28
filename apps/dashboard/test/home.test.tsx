@@ -26,6 +26,30 @@ const HomeBlocks = (props: Omit<Parameters<typeof Blocks>[0], 'canSeeDeadLetters
 const headings = (html: string) => [...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1])
 
 describe('the home screen', () => {
+  it('says where the work stands in plain words, and names who did a run', () => {
+    const run = {
+      id: brandId,
+      agent: 'report_probe',
+      state: 'succeeded' as const,
+      startedByKind: 'user' as const,
+      finishedAt: null,
+      startedAt: '2026-10-19T09:00:00.000Z',
+      cost: { usdMicros: '1000000', inrMicros: '93000000' },
+    }
+    const home = { ...full, results: { ...full.results, lastRuns: [run] } }
+    const html = renderToStaticMarkup(<HomeBlocks brandId={brandId} home={home} now={NOW} />)
+    for (const words of [
+      'SEO Specialist',
+      'Waiting to start',
+      'In progress now',
+      'On hold while work is stopped',
+      'Could not be finished',
+    ])
+      expect(html).toContain(words)
+    for (const words of ['Report probe', 'Held by the kill switch', 'Failed for good', 'Model calls'])
+      expect(html).not.toContain(words)
+  })
+
   it('shows the four blocks in order: Today first, then results, progress, problems', () => {
     const html = renderToStaticMarkup(<HomeBlocks brandId={brandId} home={full} now={NOW} />)
     expect(headings(html)).toEqual(['Today', 'Results', 'Progress', 'Problems'])
