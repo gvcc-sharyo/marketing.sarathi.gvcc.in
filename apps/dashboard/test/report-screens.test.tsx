@@ -902,6 +902,29 @@ describe('Prospects and the menu', () => {
     state,
   })
 
+  it('All brands finds a business by name', async () => {
+    const row = (n: number, name: string) => ({
+      id: `7c77c301-7cb4-4c81-8551-1a0fbe6dce4${n}`,
+      name,
+      slug: name.toLowerCase().replace(/ /g, '-'),
+      status: 'paused',
+      role: 'platform_owner',
+      selfServe: false,
+    })
+    dom.replies.push(
+      { status: 200, body: { brands: [row(1, 'Aztek'), row(2, 'Greenleaf'), row(3, 'Blue Door')] } },
+      { status: 200, body: { prospects: [] } },
+    )
+    await dom.mount(<AllBrandsScreen single={false} />, sessionAs('owner'))
+    const names = () => [...dom.host.querySelectorAll('.brandrow-name')].map((n) => n.textContent)
+    expect(names()).toEqual(['Aztek', 'Greenleaf', 'Blue Door'])
+    dom.type('brand-find', 'green')
+    expect(names()).toEqual(['Greenleaf'])
+    dom.type('brand-find', 'zzz')
+    expect(names()).toEqual([])
+    expect(dom.text()).toContain('No business matches that name.')
+  })
+
   it('All brands shows Check a website and the Prospects list, closed ones collapsed, and closing one asks the core', async () => {
     dom.replies.push(
       {
@@ -927,7 +950,9 @@ describe('Prospects and the menu', () => {
     expect(dom.text()).toContain('Check a website')
     expect(dom.text()).toContain('Prospect 1')
     expect(dom.text()).toContain('Score 71')
-    const closed = dom.host.querySelector('details')
+    const closed = [...dom.host.querySelectorAll('details')].find((d) =>
+      d.querySelector('summary')?.textContent?.startsWith('Closed'),
+    )
     expect(closed?.textContent).toContain('Closed (1)')
     expect(closed?.hasAttribute('open')).toBe(false)
     // The customer list holds only the customer.
