@@ -52,7 +52,8 @@ export async function signOut(): Promise<void> {
 // What to tell a person when a sign-in step fails; never says which half was wrong.
 export function signInMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 429) return 'Too many attempts. Sign-in is locked for up to 15 minutes, then the lock lifts by itself.'
+    if (error.status === 429)
+      return 'Too many attempts. Sign-in is locked for up to 15 minutes, then the lock lifts by itself.'
     if (error.status === 0) return 'The platform could not be reached. Try again.'
     if (error.status === 401 || error.status === 400) return 'The email or password is not right.'
     return 'Sign-in could not be completed. Reload the page and try again.'
