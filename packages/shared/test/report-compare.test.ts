@@ -153,6 +153,33 @@ describe('answers, not questions', () => {
     expect(compareReports(report('a', { probes: repeated(15) }), old).aiNamedChange).toBe('too_few')
   })
 
+  it('a phone-speed problem that is gone is fixed, and one that appears is new, by its id', () => {
+    const slow = finding('speed_slow', 'high')
+    const lcp = finding('speed_main_part_slow', 'low')
+    const jumps = finding('speed_page_jumps', 'low')
+    const c = compareReports(
+      report('a', { findings: [slow, lcp] }),
+      report('b', { findings: [finding('speed_needs_work'), lcp, jumps] }),
+    )
+    expect(c.fixed.map((f) => f.id)).toEqual(['speed_slow'])
+    expect(c.newlyBroken.map((f) => f.id)).toEqual(['speed_needs_work', 'speed_page_jumps'])
+    expect(c.stillOpen.map((f) => f.id)).toEqual(['speed_main_part_slow'])
+  })
+
+  it('a month whose speed was not measured never shows a speed problem as fixed or new', () => {
+    const slow = report('a', { findings: [finding('speed_slow', 'high'), finding('no_sitemap')] })
+    const unmeasured = report('b', { speedMeasured: false })
+    expect(compareReports(slow, unmeasured).fixed.map((f) => f.id)).toEqual(['no_sitemap'])
+    const back = compareReports(
+      report('a', { speedMeasured: false }),
+      report('b', { findings: [finding('speed_slow', 'high')] }),
+    )
+    expect(back.newlyBroken).toEqual([])
+    expect(back.stillOpen).toEqual([])
+    // An older stored report says nothing about it: it is compared as before.
+    expect(compareReports(slow, report('b')).fixed.map((f) => f.id)).toEqual(['speed_slow', 'no_sitemap'])
+  })
+
   it('leaves a retired finding out, so it never shows as fixed', () => {
     const c = compareReports(report('a', { findings: [finding('no_llms_txt', 'low')] }), report('b'))
     expect(c.fixed).toEqual([])

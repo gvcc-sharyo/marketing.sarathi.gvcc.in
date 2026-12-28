@@ -11,6 +11,7 @@ import {
   PROBE_REPEATS,
   reportResultSchema,
   templateExplanation,
+  withFixedWords,
   type EngineResult,
   type ExplainOutput,
   type Finding,
@@ -20,6 +21,7 @@ import {
   type ReportJobInput,
   type ReportResult,
   type SiteMeasurements,
+  type SpeedMeasurement,
 } from '@mkt/shared'
 import {
   buildExplainRequest,
@@ -33,7 +35,8 @@ import { attemptTimeoutMs, modelTurns } from '../model-turns.ts'
 import { JobStopped, JobWaiting, type JobContext } from '../runner.ts'
 import { CostGuard } from './budget.ts'
 import type { CrawlResult } from './crawl.ts'
-import { fetchSpeed, measureSite } from './measure.ts'
+import { measureSite } from './measure.ts'
+import { fetchSpeed, SPEED_TIMEOUT_MS } from './speed.ts'
 
 export const CRAWL_DEADLINE_MS = 120_000
 // The crawl and the probes together may take this long; the explanation after them is not counted.
@@ -41,6 +44,8 @@ export const RUN_DEADLINE_MS = 180_000
 // Google Search has no per-request cap. The Gemini cost guard assumes one answer may run this many searches (the
 // probe is told to search at most twice); what it spends is counted from the searches each reply reports.
 export const GEMINI_WORST_SEARCHES = 4
+// While Google's speed check is still running at the end, the job looks for a cancel or a hold this often.
+export const SPEED_STOP_CHECK_MS = 5_000
 
 export interface ReportAgents {
   questions: LoadedAgent
@@ -51,12 +56,15 @@ export interface ReportAgents {
 export interface ReportDeps {
   crawl(siteUrl: string, options: { maxPages: number; deadlineMs: number }): Promise<CrawlResult>
   fetcher: typeof fetch
+  // Google PageSpeed's key (PAGESPEED_API_KEY). Optional: without it the speed check is tried once without a key.
   pagespeedKey: string | undefined
   clock(): number
   agents: ReportAgents
   // True when the worker has a Gemini key (GEMINI_API_KEY). Absent or false: Gemini is not asked and the report
   // says it is not set up.
   geminiReady?: boolean
+  // How often a cancel or a hold is looked for while the speed check is still running at the end. Tests shorten it.
+  speedStopCheckMs?: number
 }
 
 const failure = (
@@ -114,6 +122,22 @@ export async function runReport(
   job: ReportJobInput,
   deps: ReportDeps,
 ): Promise<ReportResult> {
+  // Ends Google's speed check, which runs beside the questions, whenever the report ends first (a cancel, a hold, a
+  // site that could not be read, an error).
+  const speedStop = new AbortController()
+  try {
+    return await reportSteps(ctx, job, deps, speedStop.signal)
+  } finally {
+    speedStop.abort()
+  }
+}
+
+async function reportSteps(
+  ctx: JobContext,
+  job: ReportJobInput,
+  deps: ReportDeps,
+  speedSignal: AbortSignal,
+): Promise<ReportResult> {
   const startedAt = deps.clock()
   const reasons: string[] = []
   const { agents } = deps
@@ -142,10 +166,13 @@ export async function runReport(
     }
   }
 
-  // 1. Read and measure the site, or reuse a stored reading (a re-run).
+  // 1. Read and measure the site, or reuse a stored reading (a re-run). Google's speed check of the main page starts
+  // once the site is read and runs beside the questions (it takes up to a minute and a half); the findings and the
+  // score are worked out when it is back, before the explanation.
   let measurements: SiteMeasurements
-  let findings: Finding[]
-  let score: number | null
+  let findings: Finding[] = []
+  let score: number | null = null
+  let speed: Promise<SpeedMeasurement> | null = null
   if (job.reuse) {
     ;({ measurements, findings, score } = job.reuse)
   } else {
@@ -155,8 +182,7 @@ export async function runReport(
     if (crawl.timedOut) reasons.push('Reading the site ran out of time, so only some pages were measured.')
     await say('measure', 0, 1)
     const host = new URL(crawl.home?.url ?? job.input.siteUrl).hostname.replace(/^www\./, '')
-    const speed = await fetchSpeed(host, deps.pagespeedKey, deps.fetcher)
-    measurements = measureSite(crawl, host, new Date(deps.clock()).toISOString(), speed)
+    measurements = measureSite(crawl, host, new Date(deps.clock()).toISOString(), { mobile: null })
     const readable = measurements.pages.filter((p) => p.status === 200)
     if (readable.length > 0 && !isMostlyEnglish(readable.map((p) => ({ lang: p.lang, text: p.textSample }))))
       return failure('measure', 'not_english', 'This version reads English sites only.')
@@ -171,8 +197,15 @@ export async function runReport(
           : 'We could not read any page of this website.',
       )
     }
-    findings = evaluateRules(measurements)
-    score = healthScore(findings, measurements.pagesRead)
+    // fetchSpeed gives a status rather than throwing; the catch makes sure speed data never stops a report.
+    speed = fetchSpeed(crawl.home?.url ?? job.input.siteUrl, deps.pagespeedKey, deps.fetcher, {
+      signal: speedSignal,
+      timeoutMs: speedTimeoutMs(ctx),
+    }).catch((): SpeedMeasurement => ({
+      mobile: null,
+      status: 'unavailable',
+      note: "Google's speed check could not be used this time.",
+    }))
   }
 
   const names = [job.input.businessName, ...job.input.otherNames]
@@ -372,6 +405,15 @@ export async function runReport(
   if (questions.length > 0 && probes.every((p) => p.notMeasured))
     reasons.push('The AI assistant could not be asked, so AI visibility is not measured.')
 
+  if (speed) {
+    measurements = {
+      ...measurements,
+      speed: await waitForSpeed(ctx, speed, deps.speedStopCheckMs ?? SPEED_STOP_CHECK_MS),
+    }
+    findings = evaluateRules(measurements)
+    score = healthScore(findings, measurements.pagesRead)
+  }
+
   // 4. The explanation: the model writes it, code checks it, and fixed text is the fallback.
   await say('write', 0, 1)
   const counts = answerCounts(probes)
@@ -432,6 +474,7 @@ export async function runReport(
     summary = templateExplanation(findings)
     if (problems.length === 0) reasons.push('The plain-words explanation uses standard text (cost limit).')
   }
+  summary = withFixedWords(summary)
 
   const result: ReportResult = {
     measurements,
@@ -460,6 +503,29 @@ export async function runReport(
   if (!reportResultSchema.safeParse(result).success)
     return failure('write', 'internal', 'The report could not be put together. Try again.')
   return result
+}
+
+// The speed check may not outlast the attempt: it ends with a margin before the attempt's deadline.
+function speedTimeoutMs(ctx: JobContext): number {
+  return Math.max(1_000, Math.min(SPEED_TIMEOUT_MS, ctx.deadline.getTime() - Date.now() - 60_000))
+}
+
+// The speed check never fails (it gives a status instead), but waiting for it must still notice a cancel or a hold.
+async function waitForSpeed(
+  ctx: JobContext,
+  pending: Promise<SpeedMeasurement>,
+  everyMs: number,
+): Promise<SpeedMeasurement> {
+  for (;;) {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const tick = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), everyMs)
+    })
+    const done = await Promise.race([pending, tick])
+    clearTimeout(timer)
+    if (done !== null) return done
+    await ctx.checkStop()
+  }
 }
 
 const emptyUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }

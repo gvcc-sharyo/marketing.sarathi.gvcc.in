@@ -23,6 +23,7 @@ export function defaultReportDeps(): ReportDeps {
   return {
     crawl: (siteUrl, options) => crawlSite(siteUrl, crawlDeps, options),
     fetcher: fetch,
+    // The same variable the worker's config checks (config.ts); empty is unset.
     pagespeedKey: process.env['PAGESPEED_API_KEY'] || undefined,
     clock: Date.now,
     agents,

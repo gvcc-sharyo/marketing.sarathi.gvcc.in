@@ -18,6 +18,10 @@ const schema = z.object({
   // The website report's second engine (Google Gemini). Optional: unset or empty, Gemini is not asked and the report
   // says it is not set up. A credential: never logged or put in an error.
   GEMINI_API_KEY: z.string().min(1).optional(),
+  // Google PageSpeed Insights, the website report's phone-speed check (a free key). Optional: unset or empty, the
+  // check is tried once without a key and skipped if Google turns it away. A credential: never logged or put in an
+  // error or an address.
+  PAGESPEED_API_KEY: z.string().min(1).optional(),
   // The maintenance tick is the heartbeat, and the core reports the worker stale after 900 s without one:
   // at most 450 s leaves room for one missed tick.
   RECONCILE_INTERVAL_SECONDS: z.coerce.number().int().positive().max(450).default(300),
@@ -29,6 +33,7 @@ const schema = z.object({
 })
 
 const STANDIN_DELAY_MAX_MS = 60_000
+const EMPTY_IS_UNSET = new Set(['SENTRY_DSN', 'GEMINI_API_KEY', 'PAGESPEED_API_KEY'])
 
 export interface WorkerConfig {
   nodeEnv: 'development' | 'test' | 'production'
@@ -43,6 +48,7 @@ export interface WorkerConfig {
   standinDelayMs: number
   anthropicApiKey: string | null
   geminiApiKey: string | null
+  pagespeedApiKey: string | null
   reconcileIntervalSeconds: number
   superviseIntervalSeconds: number | undefined
   sentryDsn?: string
@@ -50,12 +56,12 @@ export interface WorkerConfig {
 }
 
 export function loadWorkerConfig(env: Record<string, string | undefined>): WorkerConfig {
-  // An empty SENTRY_DSN or GEMINI_API_KEY is the same as unset (the example file leaves the key empty).
+  // An empty SENTRY_DSN, GEMINI_API_KEY or PAGESPEED_API_KEY is the same as unset (the example file leaves the keys
+  // empty).
   const picked: Record<string, string> = {}
   for (const key of Object.keys(schema.shape)) {
     const value = env[key]
-    if (value !== undefined && !((key === 'SENTRY_DSN' || key === 'GEMINI_API_KEY') && value === ''))
-      picked[key] = value
+    if (value !== undefined && !(EMPTY_IS_UNSET.has(key) && value === '')) picked[key] = value
   }
   const parsed = schema.safeParse(picked)
   if (!parsed.success) {
@@ -100,6 +106,7 @@ export function loadWorkerConfig(env: Record<string, string | undefined>): Worke
     standinDelayMs,
     anthropicApiKey: c.ANTHROPIC_API_KEY ?? null,
     geminiApiKey: c.GEMINI_API_KEY ?? null,
+    pagespeedApiKey: c.PAGESPEED_API_KEY ?? null,
     reconcileIntervalSeconds: c.RECONCILE_INTERVAL_SECONDS,
     superviseIntervalSeconds: c.SUPERVISE_INTERVAL_SECONDS,
     sentryDsn: c.SENTRY_DSN,
