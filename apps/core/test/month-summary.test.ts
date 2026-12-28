@@ -48,7 +48,7 @@ const probe = (named: number) => ({
   namedSentence: null,
   cited: false,
   otherDomains: [],
-  competitorsNamed: [],
+  competitorsNamed: named === 1 ? ['old.example'] : ['greens.example'],
   notMeasured: false,
   timesAsked: 3,
   timesNamed: named,
@@ -130,6 +130,8 @@ describe('the month in summary', () => {
         named: 2,
         openCount: 2,
         toFix: ['Home page has no title.', 'Images lack words.'],
+        competitors: [{ name: 'greens.example', questions: 1 }],
+        questions: 1,
       },
       renewsOn: '2026-10-31',
     })

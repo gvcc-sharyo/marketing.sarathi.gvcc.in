@@ -140,6 +140,23 @@ function Body({ brandId, data }: { brandId: string; data: Summary }) {
         </dl>
       </section>
 
+      {website && website.competitors.length > 0 ? (
+        <section className="sec" aria-labelledby="h-rivals">
+          <div className="sec-head">
+            <h2 id="h-rivals">Competitors the AI assistant named</h2>
+          </div>
+          <ul className="list panel">
+            {website.competitors.map((c) => (
+              <li key={c.name}>
+                <span>
+                  {c.name}, named in the answers to {c.questions} of {website.questions} questions
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {website ? (
         <section className="sec" aria-labelledby="h-site">
           <div className="sec-head">
