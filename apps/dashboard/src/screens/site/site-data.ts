@@ -14,19 +14,19 @@ export const SERVICES: readonly { key: ServiceName; title: string; price: number
     key: 'SEO',
     title: 'SEO: show up on Google and Bing',
     price: 6000,
-    text: 'A full audit of your site, the fixes in order of effect, keyword briefs and article drafts you approve, and a weekly report as a PDF.',
+    text: 'A full audit of your site and the fixes in order of effect, checked again every month, with the report as a PDF.',
   },
   {
     key: 'AEO',
     title: 'AEO: be the answer people read first',
     price: 4000,
-    text: 'Pages and snippets written so a search engine can lift your answer into the answer box, “people also ask” and voice results.',
+    text: 'Answers written so a search engine can lift them into the answer box, “people also ask” and voice results. You post them on your site.',
   },
   {
     key: 'GEO',
     title: 'GEO: be named by AI assistants',
     price: 5000,
-    text: 'Every week we ask an AI assistant the questions your buyers ask, and show whether you are named, whether your site is cited, and who is named instead. Today we check Claude; others follow.',
+    text: 'Every month we ask an AI assistant the questions your buyers ask, and show whether you are named, whether your site is cited, and who is named instead. Today we check Claude; others follow.',
   },
 ]
 
@@ -81,7 +81,7 @@ export const AGENTS_AT_START = [
     tasks: [
       'Reading your website: page 14 of 23',
       'Checking page speed on 6 pages',
-      'Writing a keyword brief: organic vegetable box',
+      'Writing the fix list in plain words',
     ],
   },
   {
@@ -91,7 +91,7 @@ export const AGENTS_AT_START = [
     tasks: [
       'Asking an AI assistant question 4 of 10',
       'Comparing who is named instead of you',
-      'Saving this week’s answers',
+      'Saving this month’s answers',
     ],
   },
   {
@@ -105,7 +105,7 @@ export const AGENTS_AT_START = [
     cost: 360,
     base: 'working',
     tasks: [
-      'Making Thursday’s carousel in Canva',
+      'Making Thursday’s picture',
       'Resizing 4 photos for LinkedIn',
       'Choosing colours from your brand kit',
     ],
@@ -125,9 +125,9 @@ export const AGENTS_AT_START = [
 ] as const
 
 export const TEAM: readonly (readonly [string, string])[] = [
-  ['SEO Specialist', 'Audits your site and writes the keyword briefs.'],
-  ['Market Research', 'Asks AI assistants your buyers’ questions each week.'],
-  ['Copywriter', 'Writes captions and articles in your voice.'],
+  ['SEO Specialist', 'Audits your site and writes the fix list.'],
+  ['Market Research', 'Asks AI assistants your buyers’ questions each month.'],
+  ['Copywriter', 'Writes captions in your voice.'],
   ['Graphic Designer', 'Makes pictures and carousels from your brand kit.'],
   ['Compliance and Legal', 'Holds anything that promises a result or is not in your confirmed facts.'],
   ['Agency Head', 'Plans the week and keeps the others on your plan.'],
@@ -136,7 +136,7 @@ export const TEAM: readonly (readonly [string, string])[] = [
 export const FAQ: readonly (readonly [string, string])[] = [
   [
     'Can I stop in the middle of a month?',
-    'Yes. Pause one agent or service on Home or Agents, or stop everything with Stop all at the top of every screen. Work and publishing halt at once, nothing more is charged, and your plan, answers and uploads are kept. The refund rule is shown at checkout before you pay.',
+    'Yes. Pause one agent or service on Home or Agents, or stop everything with Stop all at the top of every screen. Work halts at once, nothing more is charged, and your plan, answers and uploads are kept. The refund rule is shown at checkout before you pay.',
   ],
   [
     'Who approves what gets posted?',

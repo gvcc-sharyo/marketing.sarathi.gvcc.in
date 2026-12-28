@@ -539,11 +539,8 @@ function WhereItWent({ data }: { data: Reply }) {
       </div>
       <div className="panel">
         <ul className="list">
-          {group(
-            'AI tools',
-            'Designs and videos made with Canva, Runway or Higgsfield, from your AI credit.',
-            ai,
-            (r) => sourceName(r.source, platformName),
+          {group('AI tools', 'Pictures and other work made by AI tools, from your AI credit.', ai, (r) =>
+            sourceName(r.source, platformName),
           )}
           {group(
             'Ads',

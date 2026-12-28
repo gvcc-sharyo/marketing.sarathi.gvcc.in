@@ -227,7 +227,7 @@ function PriceBuilder() {
               {inr(CAMPAIGN_PRICE)} <small>per platform, a month</small>
             </span>
             <span className="d">
-              Plans, writes and designs the content, then publishes it after you approve.
+              Plans, writes and designs the posts. You approve each one and post it yourself.
             </span>
           </label>
           <div className={`chips${campaigns ? '' : ' off'}`} role="group" aria-label="Platforms">
@@ -279,7 +279,7 @@ function PriceBuilder() {
               {inr(CREDIT_PRICE)} <small>credit</small>
             </span>
             <span className="d">
-              Designs and videos made with Canva, Runway and Higgsfield, paid from a credit you top up.
+              Pictures made by AI tools, paid from a credit you top up. Video making is not open yet.
             </span>
           </label>
           <label className="pick">
@@ -292,21 +292,7 @@ function PriceBuilder() {
           </label>
           {ai ? (
             <div className="est">
-              <div>
-                <span>Canva design</span>
-                <span className="num">about {inr(30)} each</span>
-              </div>
-              <div>
-                <span>Runway video clip, 10 seconds</span>
-                <span className="num">about {inr(150)} each</span>
-              </div>
-              <div>
-                <span>Higgsfield image or clip</span>
-                <span className="num">
-                  about {inr(25)} or {inr(250)}
-                </span>
-              </div>
-              <p>You see an estimate before every batch, and work stops at the limit you set.</p>
+              <p>You see the price before anything is made, and work stops at the limit you set.</p>
             </div>
           ) : null}
         </div>
@@ -360,26 +346,6 @@ export function SiteHome({ onSignedIn }: { onSignedIn?: () => void } = {}) {
     e.preventDefault()
     setSigningIn(true)
   }
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [site, setSite] = useState('')
-  const [placeholder, setPlaceholder] = useState('greenleaf.example')
-
-  const focusCheck = (e: React.MouseEvent) => {
-    e.preventDefault()
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    document.getElementById('top')?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' })
-    window.setTimeout(() => inputRef.current?.focus(), calm ? 0 : 450)
-  }
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!site.trim()) {
-      inputRef.current?.focus()
-      setPlaceholder('Type your website address')
-      return
-    }
-    router.push('/free-check')
-  }
-
   return (
     <div className="site">
       <a className="skip" href="#main">
@@ -396,16 +362,16 @@ export function SiteHome({ onSignedIn }: { onSignedIn?: () => void } = {}) {
           <nav className="nav" aria-label="Main">
             <a href="#services">Services and prices</a>
             <a href="#how">How it works</a>
-            <a href="#free-check">Free website check</a>
+            <a href="#free-check">Website check</a>
             <a href="#questions">Questions</a>
           </nav>
           <div className="end">
             <Link className="signin" href="/sign-in" onClick={openSignIn}>
               Sign in
             </Link>
-            <a className="btn primary sm" href="#check-site" onClick={focusCheck}>
-              Check my website free
-            </a>
+            <Link className="btn primary sm" href="/free-check">
+              See a sample report
+            </Link>
           </div>
         </div>
       </header>
@@ -420,29 +386,15 @@ export function SiteHome({ onSignedIn }: { onSignedIn?: () => void } = {}) {
                 one questionnaire, then see what every agent is doing and what it costs. You approve every
                 post, ad and budget.
               </p>
-              <form className="check" noValidate onSubmit={submit}>
-                <label htmlFor="check-site">Your website</label>
-                <div className="row">
-                  <input
-                    id="check-site"
-                    ref={inputRef}
-                    name="site"
-                    type="text"
-                    inputMode="url"
-                    autoComplete="url"
-                    placeholder={placeholder}
-                    value={site}
-                    onChange={(e) => setSite(e.target.value)}
-                  />
-                  <button className="btn primary" type="submit">
-                    Check my website free
-                  </button>
-                </div>
-                <p>You get a score and a fix-first list in about two minutes. No card needed.</p>
+              <div className="check">
+                <Link className="btn primary" href="/free-check">
+                  See a sample website report
+                </Link>
+                <p>The free live check opens soon.</p>
                 <p className="alt">
                   Already know what you want? <a href="#services">See services and prices</a>.
                 </p>
-              </form>
+              </div>
             </div>
             <ControlRoom />
           </div>
@@ -511,10 +463,10 @@ export function SiteHome({ onSignedIn }: { onSignedIn?: () => void } = {}) {
         <section className="sect" id="free-check">
           <div className="wrap free">
             <div>
-              <h2>See where you stand before you pay anything.</h2>
+              <h2>See what a website check shows before you pay.</h2>
               <p className="lede">
-                The free check reads your public pages and asks an AI assistant the questions your buyers ask.
-                You get a report you can keep, as a PDF.
+                A check reads your public pages and asks an AI assistant the questions your buyers ask. You
+                get a report you can keep, as a PDF. The free live check opens soon.
               </p>
               <ul className="facts">
                 <li>A site health score and the fixes in order of effect</li>
@@ -522,9 +474,6 @@ export function SiteHome({ onSignedIn }: { onSignedIn?: () => void } = {}) {
                 <li>Measured by software, then explained in plain words</li>
               </ul>
               <div className="acts">
-                <a className="btn primary" href="#check-site" onClick={focusCheck}>
-                  Run my free check
-                </a>
                 <Link className="btn" href="/free-check">
                   See a full sample report
                 </Link>
@@ -613,10 +562,9 @@ export function SiteHome({ onSignedIn }: { onSignedIn?: () => void } = {}) {
                 <div className="way">
                   <h3>Have AI tools make it</h3>
                   <p>
-                    Designs and videos made to your brand kit. Every batch shows an estimate first, and you
-                    can set a monthly cap.
+                    Pictures made in your brand’s colours. You see the price first, and you can set a monthly
+                    cap. Video making is not open yet.
                   </p>
-                  <p className="tools">Canva, Runway and Higgsfield</p>
                 </div>
               </div>
             </div>
@@ -642,12 +590,12 @@ export function SiteHome({ onSignedIn }: { onSignedIn?: () => void } = {}) {
         <section className="close">
           <div className="wrap">
             <div>
-              <h2>Start with the free check.</h2>
-              <p>Two minutes, no card. If it shows work worth doing, order it here and watch it start.</p>
+              <h2>Start with a sample report.</h2>
+              <p>See what a check shows. If it is work worth doing, order it here and watch it start.</p>
             </div>
-            <a className="btn" href="#check-site" onClick={focusCheck}>
-              Check my website free
-            </a>
+            <Link className="btn" href="/free-check">
+              See a sample report
+            </Link>
           </div>
         </section>
       </main>
@@ -659,7 +607,7 @@ export function SiteHome({ onSignedIn }: { onSignedIn?: () => void } = {}) {
             made-up examples.
           </p>
           <nav aria-label="Footer">
-            <Link href="/free-check">Free website check</Link>
+            <Link href="/free-check">Sample website report</Link>
             <Link href="/refunds">Refunds and stopping</Link>
             <Link href="/terms">Service terms</Link>
             <Link href="/privacy">Privacy notice</Link>
