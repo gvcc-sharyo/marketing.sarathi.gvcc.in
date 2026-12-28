@@ -94,6 +94,18 @@ describe('the sign-up form', () => {
     expect(dom.button('Create account and choose services').disabled).toBe(false)
   })
 
+  it('links the privacy notice and the terms before the details are sent, without losing what was typed', async () => {
+    await dom.mount(<SignUpForm />, sessionAs('brand_admin'))
+    for (const href of ['/privacy', '/terms']) {
+      const link = dom.host.querySelector<HTMLAnchorElement>(`form a[href="${href}"]`)
+      expect(link, href).not.toBeNull()
+      expect(link!.target).toBe('_blank')
+    }
+    const text = dom.text()
+    expect(text.indexOf('privacy notice')).toBeGreaterThan(-1)
+    expect(text.indexOf('privacy notice')).toBeLessThan(text.indexOf('Create account and choose services'))
+  })
+
   it('maps the other refusals', () => {
     expect(signUpMessage(new ApiError(429, 'too_many_attempts', 'x'))).toContain('Too many attempts')
     expect(signUpMessage(new ApiError(0, 'error', 'x'))).toContain('could not be reached')
