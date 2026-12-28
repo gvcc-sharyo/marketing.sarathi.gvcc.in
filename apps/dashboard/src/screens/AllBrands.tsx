@@ -167,24 +167,32 @@ export function BrandActions({
                   Make active
                 </button>
               ) : null}
-              {brand.status !== 'active' ? (
-                <button
-                  className="btn sm"
-                  type="button"
-                  aria-label={`Close ${brand.name}`}
-                  onClick={() => setMode('closing')}
-                >
-                  Close
-                </button>
-              ) : null}
-              <button
-                className="btn sm"
-                type="button"
-                aria-label={`Hand ${brand.name} to another person`}
-                onClick={() => setMode('handing')}
-              >
-                Hand over
-              </button>
+              {/* The two that take a business away sit one step further, so they are not pressed by mistake. */}
+              <details>
+                <summary className="btn ghost sm" aria-label={`More for ${brand.name}`}>
+                  More
+                </summary>
+                <div className="row wrap gap10 top-gap">
+                  {brand.status !== 'active' ? (
+                    <button
+                      className="btn sm"
+                      type="button"
+                      aria-label={`Close ${brand.name}`}
+                      onClick={() => setMode('closing')}
+                    >
+                      Close
+                    </button>
+                  ) : null}
+                  <button
+                    className="btn sm"
+                    type="button"
+                    aria-label={`Hand ${brand.name} to another person`}
+                    onClick={() => setMode('handing')}
+                  >
+                    Hand over
+                  </button>
+                </div>
+              </details>
             </>
           )}
         </div>
@@ -357,6 +365,7 @@ export function AllBrandsScreen({ single }: { single: boolean }) {
   const loaded = useLoad(loadRows, 'brands')
   const prospects = useLoad(() => loadProspects(session.platformOwner), `prospects-${session.platformOwner}`)
   const [showClosed, setShowClosed] = useState(false)
+  const [find, setFind] = useState('')
   const [closing, setClosing] = useState(false)
   const [closeError, setCloseError] = useState<string | null>(null)
   const close = async (id: string) => {
@@ -387,6 +396,12 @@ export function AllBrandsScreen({ single }: { single: boolean }) {
     )
   }
   if (loaded.state === 'loading' || only) return <p className="page muted">Loading…</p>
+  const wanted = find.trim().toLowerCase()
+  const shown = loaded.data.filter(
+    (r) =>
+      (showClosed || r.brand.status !== 'closed') &&
+      (r.brand.name.toLowerCase().includes(wanted) || r.brand.slug.includes(wanted)),
+  )
   return (
     <main id="content" className="page">
       <div className="page-head">
@@ -411,8 +426,21 @@ export function AllBrandsScreen({ single }: { single: boolean }) {
         </Empty>
       ) : (
         <>
+          {loaded.data.length > 1 ? (
+            <p className="row wrap gap10">
+              <label htmlFor="brand-find">Find a business</label>
+              <input
+                className="input"
+                id="brand-find"
+                type="search"
+                value={find}
+                onChange={(e) => setFind(e.target.value)}
+              />
+            </p>
+          ) : null}
+          {shown.length === 0 && wanted ? <p className="muted">No business matches that name.</p> : null}
           <AllBrandsList
-            rows={loaded.data.filter((r) => showClosed || r.brand.status !== 'closed')}
+            rows={shown}
             now={Date.now()}
             actions={
               session.platformOwner

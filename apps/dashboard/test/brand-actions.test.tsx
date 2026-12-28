@@ -47,6 +47,19 @@ describe('what the platform owner may do with a business', () => {
     expect(dom.buttons('Hand over')).toHaveLength(1)
   })
 
+  it('keeps Close and Hand over under More, away from Pause', async () => {
+    await dom.mount(
+      <BrandActions brand={brand('onboarding')} onChanged={async () => {}} />,
+      sessionAs('owner'),
+    )
+    const more = dom.host.querySelector('details')!
+    expect(more.querySelector('summary')?.textContent).toBe('More')
+    expect(more.hasAttribute('open')).toBe(false)
+    const inside = [...more.querySelectorAll('button')].map((b) => b.textContent)
+    expect(inside).toEqual(['Close', 'Hand over'])
+    expect(more.contains(dom.button('Pause'))).toBe(false)
+  })
+
   it('opens a closed business again with one tap', async () => {
     await dom.mount(<BrandActions brand={brand('closed')} onChanged={async () => {}} />, sessionAs('owner'))
     expect(dom.buttons('Close')).toHaveLength(0)
