@@ -26,8 +26,8 @@ describe('the GST states', () => {
   })
 
   it('reads the seller state from the first two digits of a well-formed GSTIN only', () => {
-    expect(sellerStateOf('29ABCDE1234F1Z5')).toBe('29')
-    expect(sellerStateOf('99ABCDE1234F1Z5')).toBeNull()
+    expect(sellerStateOf('29ABCDE1234F1ZW')).toBe('29')
+    expect(sellerStateOf('99ABCDE1234F1ZP')).toBeNull()
     expect(sellerStateOf('29ABCDE1234F1X5')).toBeNull()
     expect(sellerStateOf('')).toBeNull()
     expect(sellerStateOf(null)).toBeNull()
@@ -64,20 +64,20 @@ describe("the customer's invoice details", () => {
 
   it('takes a GSTIN in capitals or small letters and with spaces, and refuses a wrong form', () => {
     const named = { stateCode: '27', legalName: 'Example Traders', address: '1 Test Road' }
-    expect(checkBilling({ ...named, gstin: '27abcde1234f1z5' }).gstin).toBe('27ABCDE1234F1Z5')
-    expect(checkBilling({ ...named, gstin: '27ABCDE 1234F1Z5' }).gstin).toBe('27ABCDE1234F1Z5')
+    expect(checkBilling({ ...named, gstin: '27abcde1234f1z0' }).gstin).toBe('27ABCDE1234F1Z0')
+    expect(checkBilling({ ...named, gstin: '27ABCDE 1234F1Z0' }).gstin).toBe('27ABCDE1234F1Z0')
     expect(refusal({ stateCode: '27', gstin: '27ABCDE1234F1Z' })).toBe('bad_gstin')
     expect(refusal({ stateCode: '27', gstin: '27ABCDE1234F1Y5' })).toBe('bad_gstin')
     expect(refusal({ stateCode: '27', gstin: 'X7ABCDE1234F1Z5' })).toBe('bad_gstin')
   })
 
   it('refuses a GSTIN of another state than the one chosen, and says which state it is', () => {
-    expect(refusal({ stateCode: '27', gstin: '29ABCDE1234F1Z5' })).toBe('gstin_other_state')
-    expect(() => checkBilling({ stateCode: '27', gstin: '29ABCDE1234F1Z5' })).toThrow(/Choose Karnataka/)
+    expect(refusal({ stateCode: '27', gstin: '29ABCDE1234F1ZW' })).toBe('gstin_other_state')
+    expect(() => checkBilling({ stateCode: '27', gstin: '29ABCDE1234F1ZW' })).toThrow(/Choose Karnataka/)
   })
 
   it('asks for the registered name and address with a GSTIN, as a tax invoice to a registered buyer must show them', () => {
-    const gstin = '27ABCDE1234F1Z5'
+    const gstin = '27ABCDE1234F1Z0'
     expect(refusal({ stateCode: '27', gstin })).toBe('gstin_needs_details')
     expect(refusal({ stateCode: '27', gstin, legalName: 'Example Traders' })).toBe('gstin_needs_details')
     expect(refusal({ stateCode: '27', gstin, address: '1 Test Road' })).toBe('gstin_needs_details')
@@ -157,7 +157,7 @@ describe('the tax split', () => {
 describe('a customer in a Special Economic Zone', () => {
   const sez = {
     stateCode: '29',
-    gstin: '29ABCDE1234F1Z5',
+    gstin: '29ABCDE1234F1ZW',
     legalName: 'Example Zone Unit',
     address: '1 Zone Road',
     sez: true,

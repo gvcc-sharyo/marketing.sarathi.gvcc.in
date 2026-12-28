@@ -84,6 +84,18 @@ const ADDRESS_LINES = 6
 
 // The customer's invoice details as typed, checked: a known state; a GSTIN (when given) in the right form and of that
 // state, with the registered name and address a tax invoice must then show (Rule 46); and text the invoice can print.
+// The 15th character of a GSTIN is a check digit over the other fourteen (mod 36, weights 1 and 2 in turn), so a
+// mistyped number is caught before it reaches an invoice.
+const GSTIN_DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+export function gstinCheckDigit(gstin: string): string {
+  let sum = 0
+  for (let i = 0; i < 14; i++) {
+    const product = GSTIN_DIGITS.indexOf(gstin[i] ?? '0') * (i % 2 === 0 ? 1 : 2)
+    sum += Math.floor(product / 36) + (product % 36)
+  }
+  return GSTIN_DIGITS[(36 - (sum % 36)) % 36]!
+}
+
 // Refusals are in plain words for the customer.
 export function checkBilling(input: {
   stateCode: string
@@ -96,10 +108,10 @@ export function checkBilling(input: {
     throw new PricingError('unknown_state', 'Choose your state from the list.')
   }
   const gstin = blankToNull(input.gstin)?.toUpperCase().replace(/\s+/g, '') ?? null
-  if (gstin !== null && !GSTIN_PATTERN.test(gstin)) {
+  if (gstin !== null && (!GSTIN_PATTERN.test(gstin) || gstinCheckDigit(gstin) !== gstin[14])) {
     throw new PricingError(
       'bad_gstin',
-      'This GSTIN does not look right. It has 15 letters and digits, like 29ABCDE1234F1Z5.',
+      'This GSTIN does not look right. It has 15 letters and digits, like 29ABCDE1234F1ZW.',
     )
   }
   if (gstin !== null && gstin.slice(0, 2) !== input.stateCode) {

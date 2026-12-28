@@ -71,7 +71,7 @@ describe('the invoices on Account', () => {
     // The form is a body of the invoices box, so its text does not sit against the box's edge.
     expect(dom.host.querySelector('form[aria-label="Add your state"]')?.matches('.panel > .pb')).toBe(true)
     dom.type('old-bill-state', '29')
-    dom.type('old-bill-gstin', '27ABCDE1234F1Z5')
+    dom.type('old-bill-gstin', '27ABCDE1234F1Z0')
     await dom.settle()
     expect(dom.text()).toContain('Choose Maharashtra, or check the GSTIN.')
     expect(dom.button('Save and get the invoice').disabled).toBe(true)
