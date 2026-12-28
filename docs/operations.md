@@ -1043,6 +1043,18 @@ The privacy notice promises to tell customers and the authorities. Whoever finds
 4. **The Data Protection Board of India:** once the DPDP Rules apply to breaches (May 2027), report without delay and in detail within 72 hours.
 5. **Write it down:** times, what was found and done, and what changes so it cannot happen again.
 
+## Giving a business a copy of its data
+
+When a customer asks for a copy (the pages promise it, for 30 days after stopping and on request), run:
+
+```
+docker compose -f infra/prod/compose.yaml --env-file /opt/mkt/compose.env --profile ops run --rm -T ops export-brand --brand <address name> --by <your sign-in email> > <address name>.tar
+```
+
+Keep `-T`: without it the file is damaged. The tar holds `data/<table>.json` (their records), `data/people.json` (who has a login) and `files/` (pictures, videos and documents). The platform's own working records (jobs, costs, links and tokens, internal messages) are left out. It changes nothing but the audit record.
+
+Check it opens (`tar -tf <address name>.tar`), send it only to the person who manages the business, at their sign-in email, then delete your copy. If they also asked for deletion, do this first.
+
 ## Erasing a business's data
 
 The privacy notice and Refunds say the data is deleted 30 days after a customer stops, and on request. A person does it with the `erase-brand` command, for one **closed** customer business at a time. **It cannot be undone**: check the business and, if in doubt, take a fresh backup first.
