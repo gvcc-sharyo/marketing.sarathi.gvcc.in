@@ -54,6 +54,30 @@ const order = (c: pg.Client, brand: string, extra: Record<string, unknown> = {})
 }
 const refused = (extra: Record<string, unknown>) => inTx(A, (c) => code(() => order(c, A, extra)))
 
+describe('a supply to a Special Economic Zone on an order (0058)', () => {
+  const zone = { customer_state_code: '29', customer_gstin: '29ABCDE1234F1Z5', customer_sez: true }
+  const tax = { seller_gstin: '29AAAAA0000A1Z5' }
+
+  it('is off unless said', async () => {
+    await inTx(A, async (c) => {
+      await order(c, A)
+      const { rows } = await c.query('select customer_sez from app.checkout_order where brand_id = $1', [A])
+      expect(rows[0].customer_sez).toBe(false)
+    })
+  })
+
+  it('needs a GSTIN', async () => {
+    expect(await refused({ customer_state_code: '29', customer_sez: true })).toBe('23514')
+  })
+
+  it('is taxed as IGST only, even in the seller’s state', async () => {
+    const half = { cgst_inr_micros: 900000000, sgst_inr_micros: 900000000, igst_inr_micros: 0 }
+    expect(await refused({ ...zone, ...tax, ...half })).toBe('23514')
+    const whole = { cgst_inr_micros: 0, sgst_inr_micros: 0, igst_inr_micros: 1800000000 }
+    expect(await refused({ ...zone, ...tax, ...whole })).toBeNull()
+  })
+})
+
 describe('the invoice details on an order (0057)', () => {
   it('defaults the SAC to 998361 and leaves the state and the tax split unset, as on an older order', async () => {
     await inTx(A, async (c) => {

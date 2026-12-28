@@ -67,6 +67,7 @@ export interface Billing {
   gstin: string | null
   legalName: string | null
   address: string | null
+  sez: boolean
 }
 
 const blankToNull = (s: string | null | undefined): string | null => {
@@ -89,6 +90,7 @@ export function checkBilling(input: {
   gstin?: string | null
   legalName?: string | null
   address?: string | null
+  sez?: boolean
 }): Billing {
   if (!stateName(input.stateCode)) {
     throw new PricingError('unknown_state', 'Choose your state from the list.')
@@ -106,6 +108,10 @@ export function checkBilling(input: {
       `This GSTIN is registered in another state. Choose ${stateName(gstin.slice(0, 2)) ?? 'the state it is registered in'}, or check the GSTIN.`,
     )
   }
+  const sez = input.sez === true
+  if (sez && gstin === null) {
+    throw new PricingError('sez_needs_gstin', 'A SEZ unit or developer has its own GSTIN. Add it.')
+  }
   const legalName = blankToNull(input.legalName)
   const address = blankToNull(input.address)
   if (!printable(`${legalName ?? ''}${address ?? ''}`)) {
@@ -120,7 +126,7 @@ export function checkBilling(input: {
       'With a GSTIN, add the name and billing address registered with it.',
     )
   }
-  return { stateCode: input.stateCode, gstin, legalName, address }
+  return { stateCode: input.stateCode, gstin, legalName, address, sez }
 }
 
 export interface TaxSplit {
@@ -133,9 +139,15 @@ export interface TaxSplit {
 const PAISE = 10_000n
 
 // The tax already charged, split by the place of supply: the customer's state the same as the seller's is CGST and
-// SGST, half each (an odd paisa goes to CGST, so the two always add up to the tax charged); any other state is IGST.
-export function splitTax(gstInrMicros: bigint, sellerState: string, supplyState: string): TaxSplit {
-  if (sellerState !== supplyState) {
+// SGST, half each (an odd paisa goes to CGST, so the two always add up to the tax charged); any other state is IGST,
+// and so is a supply to a Special Economic Zone, wherever the zone is (IGST Act section 7(5)(b)).
+export function splitTax(
+  gstInrMicros: bigint,
+  sellerState: string,
+  supplyState: string,
+  sez = false,
+): TaxSplit {
+  if (sez || sellerState !== supplyState) {
     return { kind: 'igst', cgstInrMicros: 0n, sgstInrMicros: 0n, igstInrMicros: gstInrMicros }
   }
   const paise = gstInrMicros / PAISE

@@ -17,6 +17,10 @@ const RULE = rgb(0.82, 0.82, 0.85)
 
 const PAISE = 10_000n
 
+// The endorsement CGST Rule 46 asks for on a supply to a Special Economic Zone made with the tax paid.
+const SEZ_ENDORSEMENT =
+  'SUPPLY TO SEZ UNIT OR SEZ DEVELOPER FOR AUTHORISED OPERATIONS ON PAYMENT OF INTEGRATED TAX'
+
 // Rs. 12,980.00: Indian grouping, always two decimals.
 export function rupeesWithPaise(micros: bigint): string {
   const paise = micros / PAISE
@@ -151,6 +155,7 @@ export async function renderInvoicePdf(inv: InvoiceData): Promise<Uint8Array> {
   s.gap(6)
   s.text(`Place of supply: ${inv.customer.stateName} (code ${inv.customer.stateCode})`)
   s.text('Tax payable on reverse charge: No')
+  if (inv.sez) s.text(SEZ_ENDORSEMENT, { bold: true })
   s.gap(10)
 
   // The lines: every one is the monthly service, at the SAC the owner chose (R243).

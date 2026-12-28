@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountInvoices } from '../src/screens/AccountInvoices'
 import { Dom, brandId, sessionAs } from './dom-support'
@@ -104,5 +105,25 @@ describe('the invoices on Account', () => {
     await dom.settle()
     await dom.submit('Save and get the invoice')
     expect(dom.text()).toContain('This invoice already has its details.')
+  })
+})
+
+describe('the SEZ tick box', () => {
+  it('is off to begin with, and ticking it makes the GSTIN, name and address required', async () => {
+    dom.replies.push({
+      status: 200,
+      body: { items: [item('o3', 'needs_state', 'INV/2026-27/0001')], states },
+    })
+    await dom.mount(<AccountInvoices brandId={brandId} />, sessionAs('brand_admin'))
+    const open = [...dom.host.querySelectorAll('button')].find((b) => b.textContent === 'Add your state')!
+    await act(async () => open.click())
+    const box = dom.host.querySelector<HTMLInputElement>('#old-bill-sez')!
+    expect(box.checked).toBe(false)
+    expect(dom.host.querySelector<HTMLInputElement>('#old-bill-gstin')!.required).toBe(false)
+    await act(async () => box.click())
+    expect(box.checked).toBe(true)
+    for (const id of ['gstin', 'name', 'address']) {
+      expect(dom.host.querySelector<HTMLInputElement>(`#old-bill-${id}`)!.required, id).toBe(true)
+    }
   })
 })

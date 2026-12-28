@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { billingProblem, emptyBilling } from '../src/screens/order/gst'
+import { billingBody, billingProblem, emptyBilling, splitTax } from '../src/screens/order/gst'
 
 const states = [{ code: '29', name: 'Karnataka' }]
 
@@ -19,5 +19,29 @@ describe('the invoice details on the pay screen', () => {
 
   it('asks for neither without a GSTIN', () => {
     expect(billingProblem({ ...typed, gstin: '' }, states)).toBeNull()
+  })
+})
+
+describe('a SEZ unit on the pay screen', () => {
+  const zone = {
+    stateCode: '29',
+    gstin: '29ABCDE1234F1Z5',
+    legalName: 'Example Zone Unit',
+    address: '1 Zone Road',
+    sez: true,
+  }
+
+  it('asks for the GSTIN', () => {
+    expect(billingProblem({ ...zone, gstin: '' }, states)).toMatch(/SEZ.*GSTIN/)
+    expect(billingProblem(zone, states)).toBeNull()
+  })
+
+  it('tells the server only when ticked', () => {
+    expect(billingBody(zone).sez).toBe(true)
+    expect(billingBody({ ...zone, sez: false })).not.toHaveProperty('sez')
+  })
+
+  it('shows IGST even in the seller’s state', () => {
+    expect(splitTax(1_800_000_000n, '29', '29', true).kind).toBe('igst')
   })
 })

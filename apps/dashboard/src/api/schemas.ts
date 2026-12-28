@@ -1424,6 +1424,7 @@ export const orderReply = z.strictObject({
     gstin: z.string().nullable(),
     legalName: z.string().nullable(),
     address: z.string().nullable(),
+    sez: z.boolean(),
   }),
   tax: z
     .strictObject({

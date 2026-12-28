@@ -12,9 +12,16 @@ export interface BillingDraft {
   gstin: string
   legalName: string
   address: string
+  sez: boolean
 }
 
-export const emptyBilling = (): BillingDraft => ({ stateCode: '', gstin: '', legalName: '', address: '' })
+export const emptyBilling = (): BillingDraft => ({
+  stateCode: '',
+  gstin: '',
+  legalName: '',
+  address: '',
+  sez: false,
+})
 
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 
@@ -24,7 +31,7 @@ export const normalGstin = (gstin: string): string => gstin.toUpperCase().replac
 export function billingProblem(billing: BillingDraft, states: GstState[]): string | null {
   if (!states.some((s) => s.code === billing.stateCode)) return 'Choose your state from the list.'
   const gstin = normalGstin(billing.gstin)
-  if (gstin === '') return null
+  if (gstin === '') return billing.sez ? 'A SEZ unit or developer has its own GSTIN. Add it.' : null
   if (!GSTIN_PATTERN.test(gstin)) {
     return 'This GSTIN does not look right. It has 15 letters and digits, like 29ABCDE1234F1Z5.'
   }
@@ -44,6 +51,7 @@ export function billingBody(billing: BillingDraft): {
   gstin?: string
   legalName?: string
   address?: string
+  sez?: boolean
 } {
   const gstin = normalGstin(billing.gstin)
   return {
@@ -51,19 +59,21 @@ export function billingBody(billing: BillingDraft): {
     ...(gstin ? { gstin } : {}),
     ...(billing.legalName.trim() ? { legalName: billing.legalName.trim() } : {}),
     ...(billing.address.trim() ? { address: billing.address.trim() } : {}),
+    ...(billing.sez ? { sez: true } : {}),
   }
 }
 
 const PAISE = 10_000n
 
 // The tax split the server will make: CGST and SGST, half each (an odd paisa to CGST), in the seller's state; IGST
-// in any other.
+// in any other, and for a Special Economic Zone wherever it is.
 export function splitTax(
   gst: bigint,
   sellerState: string,
   supplyState: string,
+  sez = false,
 ): { kind: 'cgst_sgst' | 'igst'; cgst: bigint; sgst: bigint; igst: bigint } {
-  if (sellerState !== supplyState) return { kind: 'igst', cgst: 0n, sgst: 0n, igst: gst }
+  if (sez || sellerState !== supplyState) return { kind: 'igst', cgst: 0n, sgst: 0n, igst: gst }
   const cgst = ((gst / PAISE + 1n) / 2n) * PAISE
   return { kind: 'cgst_sgst', cgst, sgst: gst - cgst, igst: 0n }
 }

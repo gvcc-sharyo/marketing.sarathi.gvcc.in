@@ -400,7 +400,13 @@ describe('the receipt and what comes after', () => {
     periodStart: state === 'paid' ? '2026-12-16' : null,
     periodEnd: state === 'paid' ? '2027-01-15' : null,
     method: state === 'paid' ? 'test payment' : null,
-    billing: { state: { code: '27', name: 'Maharashtra' }, gstin: null, legalName: null, address: null },
+    billing: {
+      state: { code: '27', name: 'Maharashtra' },
+      gstin: null,
+      legalName: null,
+      address: null,
+      sez: false,
+    },
     tax:
       state === 'paid'
         ? { kind: 'igst', cgstInrMicros: '0', sgstInrMicros: '0', igstInrMicros: inr(1980) }

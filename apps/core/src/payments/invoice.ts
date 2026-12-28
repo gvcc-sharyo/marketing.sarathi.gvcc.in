@@ -27,6 +27,7 @@ export interface InvoiceData {
   seller: InvoiceParty
   customer: InvoiceParty
   sac: string
+  sez: boolean
   gstPercent: number
   lines: Array<{ label: string; amountInrMicros: bigint }>
   subtotalInrMicros: bigint
@@ -116,6 +117,7 @@ export async function readInvoice(
     address: string | null
     seller_gstin: string | null
     sac: string
+    sez: boolean
     cgst: string | null
     sgst: string | null
     igst: string | null
@@ -127,7 +129,7 @@ export async function readInvoice(
             to_char(o.period_end, 'YYYY-MM-DD') as pe, o.gst_percent, o.subtotal_inr_micros::text as subtotal,
             o.gst_inr_micros::text as gst, o.total_inr_micros::text as total, o.customer_state_code as state_code,
             o.customer_gstin as gstin, o.customer_address as address,
-            o.seller_gstin, o.sac, o.cgst_inr_micros::text as cgst, o.sgst_inr_micros::text as sgst,
+            o.seller_gstin, o.sac, o.customer_sez as sez, o.cgst_inr_micros::text as cgst, o.sgst_inr_micros::text as sgst,
             o.igst_inr_micros::text as igst, o.seller_name, o.seller_address, o.invoice_name
        from app.checkout_order o
       where o.brand_id = $1 and o.id = $2 and o.state = 'paid' and o.invoice_no is not null`,
@@ -184,13 +186,14 @@ export async function readInvoice(
         stateName: stateName(row.state_code) ?? row.state_code,
       },
       sac: row.sac,
+      sez: row.sez,
       gstPercent: row.gst_percent,
       lines: lines.rows.map((l) => ({ label: l.label, amountInrMicros: BigInt(l.amount) })),
       subtotalInrMicros: BigInt(row.subtotal),
       gstInrMicros: BigInt(row.gst),
       totalInrMicros: BigInt(row.total),
       tax: {
-        kind: sellerState === row.state_code ? 'cgst_sgst' : 'igst',
+        kind: !row.sez && sellerState === row.state_code ? 'cgst_sgst' : 'igst',
         cgstInrMicros: BigInt(row.cgst),
         sgstInrMicros: BigInt(row.sgst),
         igstInrMicros: BigInt(row.igst),

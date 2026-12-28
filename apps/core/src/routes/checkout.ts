@@ -43,6 +43,8 @@ const billingBody = z.strictObject({
   gstin: z.string().max(30).optional(),
   legalName: z.string().max(200).optional(),
   address: z.string().max(500).optional(),
+  // A Special Economic Zone unit or developer: taxed as IGST.
+  sez: z.boolean().optional(),
 })
 const orderBody = z.strictObject({
   selection: selectionSchema,
@@ -290,7 +292,7 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
                 brandId,
                 subject: params.orderId,
                 outcome: 'success',
-                detail: { state: billing.stateCode, gstin: billing.gstin !== null },
+                detail: { state: billing.stateCode, gstin: billing.gstin !== null, sez: billing.sez },
               },
               client,
             )
