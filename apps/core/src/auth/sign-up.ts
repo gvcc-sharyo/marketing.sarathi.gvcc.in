@@ -50,6 +50,8 @@ export async function signUp(
     password: string
     businessName: string
     siteUrl: string
+    // False where the address has to be confirmed by a link before paying.
+    emailVerified?: boolean
   },
 ): Promise<SignedUp> {
   // A bad website address is refused before any account is made.
@@ -58,6 +60,7 @@ export async function signUp(
     email: input.email,
     name: input.name,
     password: input.password,
+    emailVerified: input.emailVerified ?? true,
   })
   try {
     const brandId = await addBusiness(pool, userId, input)

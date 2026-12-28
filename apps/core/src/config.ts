@@ -70,6 +70,11 @@ const schema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  // Make a sign-up confirm its email address by a mailed link before paying. Needs mail (SMTP_URL).
+  CONFIRM_EMAIL: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   // The most one website report may spend, in US dollars (the worker stops asking when the next call could pass it).
   REPORT_COST_CEILING_USD: z.coerce.number().min(0.05).max(20).default(2),
   // The website report's second engine, Google Gemini: its own ceiling per report (never shared with Claude's) and
@@ -161,6 +166,7 @@ export interface Config {
   razorpay?: { keyId: string; keySecret: string; webhookSecret: string }
   paymentsStandIn?: boolean
   selfServeSignUp?: boolean
+  confirmEmail?: boolean
   reportCostCeilingUsd?: number
   reportGeminiCeilingUsd?: number
   reportGeminiModel?: string
@@ -247,6 +253,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (new Set(secrets).size !== secrets.length) {
     throw new Error('Invalid configuration: secrets must differ')
   }
+  if (value.CONFIRM_EMAIL && !value.SMTP_URL) throw new Error('Invalid configuration: CONFIRM_EMAIL')
   if (value.SMTP_URL && !value.MAIL_FROM) throw new Error('Invalid configuration: MAIL_FROM')
   if (value.MAIL_FROM && !value.SMTP_URL) throw new Error('Invalid configuration: SMTP_URL')
   // The audit store: all four or none. Names the missing variables and prints no value.
@@ -290,6 +297,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       : {}),
     paymentsStandIn: value.PAYMENTS_STAND_IN,
     selfServeSignUp: value.SELF_SERVE_SIGN_UP,
+    confirmEmail: value.CONFIRM_EMAIL,
     reportCostCeilingUsd: value.REPORT_COST_CEILING_USD,
     reportGeminiCeilingUsd: value.REPORT_GEMINI_CEILING_USD,
     reportGeminiModel: value.REPORT_GEMINI_MODEL,

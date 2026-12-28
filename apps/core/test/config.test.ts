@@ -155,6 +155,13 @@ describe('loadConfig', () => {
     ).toThrow('PAYMENTS_STAND_IN')
   })
 
+  it('asks customers to confirm their email only when told to, and only where mail can be sent', () => {
+    expect(loadConfig(base).confirmEmail).toBe(false)
+    const mail = { SMTP_URL: 'smtps://user:pass@mail.example.test:465', MAIL_FROM: 'no-reply@example.test' }
+    expect(loadConfig({ ...base, ...mail, CONFIRM_EMAIL: 'true' }).confirmEmail).toBe(true)
+    expect(() => loadConfig({ ...base, CONFIRM_EMAIL: 'true' })).toThrow('CONFIRM_EMAIL')
+  })
+
   it("reads the report's Gemini ceiling and model, 1.25 USD and gemini-3.5-flash-lite by default", () => {
     expect(loadConfig(base)).toMatchObject({
       reportCostCeilingUsd: 2,

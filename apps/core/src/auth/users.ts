@@ -5,7 +5,7 @@ import type { Auth } from './options.ts'
 // The caller checks the password against the policy before calling this.
 export async function createUserWithPassword(
   auth: Auth,
-  input: { email: string; name: string; password: string },
+  input: { email: string; name: string; password: string; emailVerified?: boolean },
 ): Promise<{ id: string }> {
   const context = await auth.$context
   const email = input.email.trim().toLowerCase()
@@ -16,7 +16,7 @@ export async function createUserWithPassword(
   let user: { id: string }
   try {
     user = await context.internalAdapter.createUser(
-      { email, name: input.name, emailVerified: true },
+      { email, name: input.name, emailVerified: input.emailVerified ?? true },
       // The second argument is required by the types; it is only read if a validateUserInfo hook is set.
       { method: 'admin' },
     )

@@ -73,6 +73,8 @@ export interface ApiDeps {
   payments?: PaymentProvider | null
   // Whether a visitor may make their own account (SELF_SERVE_SIGN_UP); closed by default.
   signUpOpen?: boolean
+  // Whether a sign-up confirms its email address by a link before paying (CONFIRM_EMAIL); off by default.
+  confirmEmail?: boolean
   // Where a customer reaches a person (SUPPORT_EMAIL, SUPPORT_WHATSAPP). Unset: the screens say to ask the account
   // contact.
   support?: SupportContact
@@ -175,6 +177,12 @@ export function createApi(
     audit: deps.audit,
     passwordMin: deps.passwordMin ?? PASSWORD_MIN,
     open: deps.signUpOpen === true,
+    confirm: deps.confirmEmail === true,
+    mailer: deps.mailer,
+    secret: deps.secret,
+    origin: deps.origin,
+    now: deps.now ?? (() => new Date()),
+    onMailFailure: deps.onMailFailure,
   })
   registerBrandRoutes(table, { pool: deps.pool, audit: deps.audit })
   registerUserRoutes(table, {
@@ -226,6 +234,7 @@ export function createApi(
     audit: deps.audit,
     provider: deps.payments ?? null,
     seller: deps.seller ?? null,
+    confirmEmail: deps.confirmEmail === true,
     logger: deps.logger,
   })
   registerAgentReadRoutes(table, {

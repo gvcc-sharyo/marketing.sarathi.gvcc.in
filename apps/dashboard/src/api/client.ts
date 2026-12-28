@@ -49,7 +49,15 @@ export function safeNext(raw: string | null | undefined): string {
   }
 }
 
-const AUTH_PAGES = ['/sign-in', '/enrol', '/recover', '/reset-password', '/invite', '/accept-invite']
+const AUTH_PAGES = [
+  '/sign-in',
+  '/enrol',
+  '/recover',
+  '/reset-password',
+  '/invite',
+  '/accept-invite',
+  '/confirm-email',
+]
 
 function onAuthPage(path: string): boolean {
   return AUTH_PAGES.some(
@@ -249,6 +257,31 @@ async function tokenIfSession(): Promise<string | null> {
   return csrfToken
 }
 
+// A write made with the request token only when there is a session: nobody is sent to sign in for having none,
+// and a refused token is fetched again once.
+async function sendWithSessionIfAny(verb: string, url: string, body: unknown) {
+  let reply = await send(verb, url, body, verb === 'GET' ? null : await tokenIfSession())
+  if (verb !== 'GET' && reply.status === 403 && errorOf(reply.json).code === 'bad_csrf_token') {
+    csrfToken = null
+    reply = await send(verb, url, body, await tokenIfSession())
+  }
+  return reply
+}
+
+// A core route that anyone may write to, signed in or not (confirming an email address from a mailed link).
+export async function openCall<T>(schema: z.ZodType<T>, path: string, body: unknown): Promise<T> {
+  const reply = await sendWithSessionIfAny('POST', `${API}${path}`, body)
+  if (reply.status < 200 || reply.status >= 300) {
+    const { code, message } = errorOf(reply.json)
+    throw new ApiError(reply.status, code, message)
+  }
+  const parsed = schema.safeParse(reply.json)
+  if (!parsed.success) {
+    throw new ApiError(reply.status, 'bad_reply', 'The platform sent a reply this page cannot read.')
+  }
+  return parsed.data
+}
+
 // The library's own routes under /api/auth (sign-in, second factor, recovery, sign-out). The core asks for the
 // request token on every write that comes with a session, these included, so the token is fetched the same way
 // `api` does it, and fetched again once if it is refused.
@@ -258,13 +291,7 @@ export async function authCall<T>(
   path: string,
   body?: unknown,
 ): Promise<T> {
-  const verb = method.toUpperCase()
-  const url = `/api/auth${path}`
-  let reply = await send(verb, url, body ?? {}, verb === 'GET' ? null : await tokenIfSession())
-  if (verb !== 'GET' && reply.status === 403 && errorOf(reply.json).code === 'bad_csrf_token') {
-    csrfToken = null
-    reply = await send(verb, url, body ?? {}, await tokenIfSession())
-  }
+  const reply = await sendWithSessionIfAny(method.toUpperCase(), `/api/auth${path}`, body ?? {})
   if (reply.status < 200 || reply.status >= 300) {
     const { code, message } = errorOf(reply.json)
     throw new ApiError(reply.status, code, message)

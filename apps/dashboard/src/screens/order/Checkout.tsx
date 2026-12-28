@@ -2,8 +2,8 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { api } from '../../api/client'
-import { orderCreatedReply, orderStatusReply, shopReply } from '../../api/schemas'
+import { api, ApiError } from '../../api/client'
+import { noContent, orderCreatedReply, orderStatusReply, shopReply } from '../../api/schemas'
 import { useLoad } from '../../api/use-load'
 import { LoadError } from '../../frame/LoadError'
 import { useShell } from '../../frame/shell-context'
@@ -30,6 +30,9 @@ export function Checkout({ brandId }: { brandId: string }) {
   const [billing, setBilling] = useState(emptyBilling)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The address must be confirmed first: offer the link again (only where the deployment asks for it).
+  const [unconfirmed, setUnconfirmed] = useState(false)
+  const [sent, setSent] = useState(false)
 
   if (loaded.state === 'loading' || !ready) return <p className="page muted">Loading…</p>
   if (loaded.state === 'error') {
@@ -62,6 +65,7 @@ export function Checkout({ brandId }: { brandId: string }) {
   const pay = async () => {
     setBusy(true)
     setError(null)
+    setUnconfirmed(false)
     try {
       const made = await api(orderCreatedReply, 'POST', `/brands/${brandId}/orders`, {
         selection: selectionOf(draft),
@@ -96,9 +100,20 @@ export function Checkout({ brandId }: { brandId: string }) {
       clearDraft(brandId)
       router.push(`/b/${brandId}/order/welcome?order=${made.orderId}`)
     } catch (e) {
+      setUnconfirmed(e instanceof ApiError && e.code === 'email_unconfirmed')
+      setSent(false)
       setError(failureWords(e, 'The payment could not be completed. Nothing was charged. Try again.'))
     } finally {
       setBusy(false)
+    }
+  }
+
+  const sendAgain = async () => {
+    try {
+      await api(noContent, 'POST', '/account/confirm-email/send', {})
+      setSent(true)
+    } catch (e) {
+      setError(failureWords(e, 'The link could not be sent. Try again.'))
     }
   }
 
@@ -276,6 +291,17 @@ export function Checkout({ brandId }: { brandId: string }) {
             <p className="errtext" role="alert">
               {error}
             </p>
+          ) : null}
+          {unconfirmed ? (
+            sent ? (
+              <p className="small" role="status">
+                Sent to {session.user.email}. Open the link, then press Pay again.
+              </p>
+            ) : (
+              <button className="btn" type="button" onClick={() => void sendAgain()}>
+                Send the link again
+              </button>
+            )
           ) : null}
           <button
             className="btn primary full"

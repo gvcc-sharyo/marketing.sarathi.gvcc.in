@@ -6,11 +6,12 @@ import type { RouteTable } from '../access/routes.ts'
 import { attemptKey, type AttemptLimiter } from '../auth/limiter.ts'
 import type { Auth } from '../auth/options.ts'
 import { PASSWORD_MAX } from '../auth/policy.ts'
+import { confirmEmail, emailConfirmed, sendConfirmation } from '../auth/confirm-email.ts'
 import { addBusiness, signUp } from '../auth/sign-up.ts'
 import { principalOf } from '../auth/session.ts'
 import { visibleBrands } from './brands.ts'
 import { AppError } from '../errors.ts'
-import type { AuditSink } from '../ports.ts'
+import type { AuditSink, Mailer } from '../ports.ts'
 import { inputOf, validate } from '../validate.ts'
 
 const body = (passwordMin: number) =>
@@ -42,9 +43,24 @@ export function registerSignUpRoutes(
     audit: AuditSink
     passwordMin: number
     open: boolean
+    // Set where a sign-up has to confirm its email address by a link before paying.
+    confirm: boolean
+    mailer: Mailer
+    secret: string
+    origin: string
+    now: () => Date
+    onMailFailure?: (error: unknown) => void
   },
 ): void {
   const schema = body(deps.passwordMin)
+  // A link that cannot be sent never fails the request: the payment page offers to send it again.
+  const sendLink = async (userId: string): Promise<void> => {
+    try {
+      await sendConfirmation(deps, userId)
+    } catch (error) {
+      deps.onMailFailure?.(error)
+    }
+  }
   table.add({
     method: 'post',
     path: '/sign-up',
@@ -67,7 +83,7 @@ export function registerSignUpRoutes(
           throw new AppError(429, 'too_many_attempts', 'Too many attempts. Try again later.')
         }
         deps.limiter.fail(key)
-        const made = await signUp(deps.auth, deps.pool, input)
+        const made = await signUp(deps.auth, deps.pool, { ...input, emailVerified: !deps.confirm })
         await withBrand(deps.pool, made.brandId, (client) =>
           deps.audit.record(
             {
@@ -81,7 +97,59 @@ export function registerSignUpRoutes(
             client,
           ),
         )
+        if (deps.confirm) await sendLink(made.userId)
         res.status(201).json({ brandId: made.brandId })
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/confirm-email',
+    access: { kind: 'public' },
+    summary: 'Confirm an email address with the link that was mailed to it',
+    handlers: [
+      validate({ body: z.strictObject({ token: z.string().min(20).max(300) }) }),
+      async (req, res) => {
+        const { body: input } = inputOf<{ body: { token: string } }>(res)
+        const key = attemptKey('/confirm-email', req.ip ?? 'unknown')
+        if (deps.limiter.check(key) > 0)
+          throw new AppError(429, 'too_many_attempts', 'Too many attempts. Try again later.')
+        if (!(await confirmEmail(deps.pool, deps.secret, input.token, deps.now()))) {
+          deps.limiter.fail(key)
+          throw new AppError(400, 'link_not_valid', 'This link is not valid or has expired.')
+        }
+        res.status(204).end()
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/account/confirm-email/send',
+    access: { kind: 'enrolled' },
+    summary: 'Mail the confirmation link again',
+    handlers: [
+      async (_req, res) => {
+        const { userId } = principalOf(res)
+        if (deps.confirm && !(await emailConfirmed(deps.pool, userId))) {
+          const key = attemptKey('/account/confirm-email/send', userId)
+          if (deps.limiter.check(key) > 0)
+            throw new AppError(429, 'too_many_attempts', 'Too many attempts. Try again later.')
+          // Asked for by name, so a link that did not go is said, not passed over.
+          try {
+            await sendConfirmation(deps, userId)
+          } catch (error) {
+            deps.onMailFailure?.(error)
+            throw new AppError(
+              502,
+              'mail_not_sent',
+              'The link could not be sent. Try again in a few minutes.',
+            )
+          }
+          deps.limiter.fail(key)
+        }
+        res.status(204).end()
       },
     ],
   })

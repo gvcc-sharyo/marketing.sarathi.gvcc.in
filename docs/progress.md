@@ -1268,3 +1268,4 @@ Changes from the review before the pull request (2026-12-28): the invoice date, 
 - Ruling: R251 (28 Dec) A GSTIN a customer types must pass its check digit, on the screen and on the server. Numbers already on file, and the seller's own setting, are not rechecked.
 - Ruling: R252 (28 Dec) Three days before a paid month ends the business admin is emailed which services end, on what day, and where to order again (migration 0061, approvals tick). The Account page shows each service's paid-until date.
 - Ruling: R253 (28 Dec) `export-brand` gives a business a copy of its records and files as a tar (operator command). Platform working records are not included; a test makes every new table with a brand_id choose.
+- Ruling: R254 (28 Dec) CONFIRM_EMAIL=true makes a sign-up open a mailed link (signed, 48 hours) before it can pay. Off by default; turn it on for production once mail is set up. Accounts made earlier and invited people are already confirmed.
