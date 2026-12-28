@@ -1129,6 +1129,7 @@ export const reportListReply = z.strictObject({
     z.strictObject({
       id: z.uuid(),
       createdAt: iso,
+      siteUrl: z.string(),
       state: reportState,
       score: z.number().int().nullable(),
       scoreChange: z.number().int().nullable(),

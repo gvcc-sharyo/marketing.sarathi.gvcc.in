@@ -23,6 +23,9 @@ import {
   healthWord,
 } from './report-words'
 
+// The address as a person reads it: no https, no www, no trailing slash.
+const siteName = (url: string): string => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
+
 // A brand's website reports, newest first. The platform owner runs a new one; everyone who can read the brand
 // reads the list.
 export function SearchReportsScreen({ brandId }: { brandId: string }) {
@@ -73,6 +76,7 @@ export function SearchReportsScreen({ brandId }: { brandId: string }) {
                     <b>
                       <Link href={`/b/${brandId}/search/${r.id}`}>{formatIst(r.createdAt)}</Link>
                     </b>
+                    <div className="small onb-wrap">{siteName(r.siteUrl)}</div>
                     <div className="muted small rep-row-score">
                       {scored === null ? (
                         'No score'

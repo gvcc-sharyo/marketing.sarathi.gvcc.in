@@ -38,7 +38,17 @@ describe('the reports list for a customer', () => {
 
   const T = '2026-12-16T10:03:00.000Z'
   const listed = {
-    reports: [{ id: brandId, createdAt: T, state: 'ready', score: 66, scoreChange: 4, partial: false }],
+    reports: [
+      {
+        id: brandId,
+        createdAt: T,
+        siteUrl: 'https://greenleaf.example/',
+        state: 'ready',
+        score: 66,
+        scoreChange: 4,
+        partial: false,
+      },
+    ],
   }
 
   it('tells a customer the website is checked every month', async () => {

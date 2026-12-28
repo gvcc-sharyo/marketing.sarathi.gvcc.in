@@ -205,6 +205,8 @@ export async function readReport(
 export interface ReportListItem {
   id: string
   createdAt: string
+  // Which site was checked: a business may have checked more than one.
+  siteUrl: string
   state: ReportView['state']
   score: number | null
   scoreChange: number | null
@@ -220,8 +222,9 @@ export async function listReports(pool: Pool, brandId: string): Promise<ReportLi
       state: ReportView['state']
       score: number | null
       partial: boolean
+      site_url: string
     }>(
-      `select id, created_at, state, score, partial from app.site_report
+      `select id, created_at, site_url, state, score, partial from app.site_report
         where brand_id = $1 order by created_at, id`,
       [brandId],
     )
@@ -233,6 +236,7 @@ export async function listReports(pool: Pool, brandId: string): Promise<ReportLi
       return {
         id: r.id,
         createdAt: r.created_at.toISOString(),
+        siteUrl: r.site_url,
         state: r.state,
         score: r.score,
         scoreChange: change,
