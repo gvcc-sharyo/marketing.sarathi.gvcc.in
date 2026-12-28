@@ -83,6 +83,8 @@ export async function createStack(
     extraRoutes?: CoreDeps['extraRoutes']
     // Open self-serve sign-up (default: closed, as in production).
     signUp?: boolean
+    // The support contact the deployment publishes (default: none).
+    support?: Config['support']
     // The payment provider (default: none, payments off).
     payments?: CoreDeps['payments']
     // Install the queue schema and give the core a queue connection.
@@ -128,6 +130,7 @@ export async function createStack(
     queueBacklogLimit: options.backlogLimit ?? 2000,
     reportCostCeilingUsd: 1,
     selfServeSignUp: options.signUp === true,
+    ...(options.support ? { support: options.support } : {}),
     publicOrigin: ORIGIN,
     n8nHeartbeatExpected: false,
     trustProxy: options.trustProxy ?? 0,

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PASSWORD_MIN } from './auth/policy.ts'
 
 const LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const
 
@@ -18,7 +19,8 @@ const schema = z.object({
   ATTEMPT_TOKEN_SECRET: z.string().min(32),
   TRIGGER_SECRET: z.string().min(32),
   QUEUE_BACKLOG_LIMIT: z.coerce.number().int().positive().default(2000),
-  // The shortest password accepted. 12 unless a deployment lowers it (the owner's choice for staging); never below 4.
+  // The shortest password accepted. 12 unless a deployment lowers it (the owner's choice for staging); never below 4,
+  // and below 12 only on an address that starts with stg.
   // Staging only: no second factor at sign-in and no code for sensitive actions. Refused unless the public address
   // starts with stg., so production cannot run with it on.
   SECOND_FACTOR_OFF: z
@@ -26,6 +28,13 @@ const schema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   PASSWORD_MIN_LENGTH: z.coerce.number().int().min(4).max(128).default(12),
+  // Where a customer reaches a person, shown on the help drawer, the account and the public rules pages. Both are
+  // optional: unset, the screens say to ask the account contact. The WhatsApp number is in full international form.
+  SUPPORT_EMAIL: z.email().max(200).optional(),
+  SUPPORT_WHATSAPP: z
+    .string()
+    .regex(/^\+[1-9][0-9]{7,14}$/)
+    .optional(),
   // Razorpay: all three or none. The key id starts rzp_test_ (test mode) or rzp_live_; the secrets are never logged.
   RAZORPAY_KEY_ID: z
     .string()
@@ -95,6 +104,8 @@ const BLANK_IS_UNSET = new Set([
   'SMTP_URL',
   'MAIL_FROM',
   'SENTRY_DSN',
+  'SUPPORT_EMAIL',
+  'SUPPORT_WHATSAPP',
   'AUDIT_STORE_URL',
   'AUDIT_STORE_BUCKET',
   'AUDIT_STORE_KEY_ID',
@@ -123,6 +134,8 @@ export interface Config {
   passwordMinLength?: number
   // Absent in a hand-built config: the second factor is on.
   secondFactorOff?: boolean
+  // Absent when neither SUPPORT_EMAIL nor SUPPORT_WHATSAPP is set.
+  support?: SupportContact
   // Absent: payments are off (unless the stand-in is on).
   razorpay?: { keyId: string; keySecret: string; webhookSecret: string }
   paymentsStandIn?: boolean
@@ -146,6 +159,11 @@ export interface Config {
     retentionDays: number
     objectLock: boolean
   }
+}
+
+export interface SupportContact {
+  email: string | null
+  whatsapp: string | null
 }
 
 // Reads only the variables the service knows. A failure names the variables and never prints a value.
@@ -180,6 +198,10 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   }
   if (value.PAYMENTS_STAND_IN && !new URL(value.PUBLIC_ORIGIN).hostname.startsWith('stg.')) {
     throw new Error('Invalid configuration: PAYMENTS_STAND_IN')
+  }
+  // A short password is the owner's choice for staging only (R210): any other address keeps at least 12.
+  if (value.PASSWORD_MIN_LENGTH < PASSWORD_MIN && !new URL(value.PUBLIC_ORIGIN).hostname.startsWith('stg.')) {
+    throw new Error('Invalid configuration: PASSWORD_MIN_LENGTH')
   }
   // A staging address takes test keys only: a live key there would charge real cards while people click through.
   if (
@@ -220,6 +242,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     queueBacklogLimit: value.QUEUE_BACKLOG_LIMIT,
     passwordMinLength: value.PASSWORD_MIN_LENGTH,
     secondFactorOff: value.SECOND_FACTOR_OFF,
+    ...(value.SUPPORT_EMAIL || value.SUPPORT_WHATSAPP
+      ? { support: { email: value.SUPPORT_EMAIL ?? null, whatsapp: value.SUPPORT_WHATSAPP ?? null } }
+      : {}),
     ...(value.RAZORPAY_KEY_ID && value.RAZORPAY_KEY_SECRET && value.RAZORPAY_WEBHOOK_SECRET
       ? {
           razorpay: {

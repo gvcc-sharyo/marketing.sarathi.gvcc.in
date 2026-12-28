@@ -24,6 +24,8 @@ async function checkAWebsite(page: Page, host: string) {
     'That address does not start with https:// or http://',
   )
   await page.locator('#in-site').fill(`https://${host}/`)
+  // The optional fields are folded until asked for.
+  await page.getByText('Add more detail (optional)').click()
   await page.locator('#in-place').fill('Pune')
   await page.locator('#in-comp-0').fill('rival.in')
   await page.getByRole('button', { name: 'Check this website' }).click()
@@ -32,8 +34,9 @@ async function checkAWebsite(page: Page, host: string) {
 
 async function readReport(page: Page) {
   await expect(page.getByRole('heading', { name: 'Fix first', level: 2 })).toBeVisible({ timeout: 120_000 })
-  await expect(page.getByText('You were named in 9 of 30 AI answers.')).toBeVisible()
-  await expect(page.getByText('out of 100')).toBeVisible()
+  // The two headline figures lead the report.
+  await expect(page.locator('[data-stat="ai"]')).toContainText('9 of 30 AI answers')
+  await expect(page.locator('[data-stat="health"]')).toContainText('out of 100')
   // Severity is a word beside a shape, and each finding opens to what to do.
   const first = page.locator('.rep-finding').first()
   await expect(first).toContainText(/High|Medium|Low/)
@@ -54,6 +57,8 @@ test('the platform owner checks a website, reads the report, runs it again with 
   await progress.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => undefined)
   await readReport(page)
   await expect(page.getByText('Not measured')).toHaveCount(0)
+  // The owner's own part is one closed panel.
+  await page.getByText('Owner only', { exact: true }).click()
   await expect(page.getByText('Cost for us, not in the PDF')).toBeVisible()
 
   // The PDF: a real file, three pages or more, with no cost in it.
@@ -67,7 +72,12 @@ test('the platform owner checks a website, reads the report, runs it again with 
 
   // The questions: remove one, run again with the nine, and the new report asks nine.
   await expect(page.getByLabel('Question 1', { exact: true })).toHaveValue(/Which paint protection film/)
-  await page.getByRole('button', { name: 'Remove question 10', exact: true }).click()
+  await page
+    .getByRole('button', {
+      name: 'Remove: Which paint protection film is best for a car, number 10?',
+      exact: true,
+    })
+    .click()
   await page.getByRole('button', { name: 'Run again with these' }).click()
   await expect(page).toHaveURL(/\/search\/[0-9a-f-]{36}$/)
   await expect(page.getByRole('heading', { name: 'Fix first', level: 2 })).toBeVisible({ timeout: 120_000 })

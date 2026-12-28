@@ -6,6 +6,7 @@ import { PASSWORD_MIN } from './auth/policy.ts'
 import { principalOf } from './auth/session.ts'
 import type { AttemptLimiter } from './auth/limiter.ts'
 import type { Auth } from './auth/options.ts'
+import type { SupportContact } from './config.ts'
 import { csrfTokenFor } from './guard.ts'
 import type { ChangeHandlers } from './content/change-handlers.ts'
 import type { AuditSink, Mailer } from './ports.ts'
@@ -72,6 +73,9 @@ export interface ApiDeps {
   payments?: PaymentProvider | null
   // Whether a visitor may make their own account (SELF_SERVE_SIGN_UP); closed by default.
   signUpOpen?: boolean
+  // Where a customer reaches a person (SUPPORT_EMAIL, SUPPORT_WHATSAPP). Unset: the screens say to ask the account
+  // contact.
+  support?: SupportContact
   // Signed calls from n8n; unset, no trigger route is declared.
   triggers?: TriggerDeps
   // The daily duties behind POST /triggers/daily; unset, that route is not declared.
@@ -117,11 +121,27 @@ export function createApi(
           needsSecondFactor: principal.needsSecondFactor,
           // Staging with the second factor off: the screens then ask for no code.
           secondFactorOff: deps.auth.secondFactorOff,
+          // Only when one is set, so a dashboard that does not know the field yet still reads the reply.
+          ...(deps.support ? { support: deps.support } : {}),
           enrolmentRequired: principal.needsSecondFactor && !principal.twoFactorEnabled,
           platformOwner: principal.isPlatformOwner,
           memberships: principal.memberships,
           csrfToken: csrfTokenFor(deps.secret, principal.sessionId),
         })
+      },
+    ],
+  })
+
+  // Public: the refunds, terms and privacy pages are read before anyone signs in. It carries only the two contact
+  // details the deployment chose to publish.
+  table.add({
+    method: 'get',
+    path: '/support-contact',
+    access: { kind: 'public' },
+    summary: 'Where a customer reaches a person: the support email and WhatsApp number, when set',
+    handlers: [
+      (_req, res) => {
+        res.json(deps.support ?? { email: null, whatsapp: null })
       },
     ],
   })

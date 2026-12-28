@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
+import { EACH_MONTH_PAID } from '../stopping-words'
 import {
   AGENTS_AT_START,
   CAMPAIGN_PRICE,
@@ -100,7 +101,7 @@ function ControlRoom() {
       const d = new Date()
       const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
       setNote(
-        `Everything stopped at ${time}. Nothing more is charged and nothing renews. Your plan, answers and uploads are kept.`,
+        `Everything stopped at ${time}. Nothing more is charged. Your plan, answers and uploads are kept.`,
       )
     } else {
       setNote('Agents are back at work. This is a working sample.')
@@ -344,9 +345,9 @@ function PriceBuilder() {
           Continue: create your account
         </Link>
         <p className="fine">
-          Services are monthly. AI credit is a one-time top-up that lasts 12 months. Stop any time and nothing
-          renews. Ad spend is not included: you set a cap and pay the platform. Prices on this page are
-          samples.
+          Services are paid by the month. {EACH_MONTH_PAID} AI credit is a one-time top-up that lasts 12
+          months. Stop any time. Ad spend is not included: you set a cap and pay the platform. Prices on this
+          page are samples.
         </p>
       </aside>
     </div>

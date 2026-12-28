@@ -237,7 +237,10 @@ describe('checkout', () => {
     expect(box(/I accept/).checked).toBe(false)
     await tick(box(/I accept/))
     expect(dom.button('Pay ₹12,980 (test payment)').disabled).toBe(false)
-    expect(dom.text()).toContain('renew at ₹12,980 a month including GST')
+    expect(dom.text()).toContain('Next payment due on')
+    expect(dom.text()).toContain('₹12,980 including GST, if you want another month')
+    expect(dom.text()).toContain('Nothing is charged automatically')
+    expect(dom.text()).not.toMatch(/renew/i)
   })
 
   it('pays with the test button: sends the choices, never an amount, then goes to the receipt and forgets the draft', async () => {

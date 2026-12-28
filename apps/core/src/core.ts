@@ -116,6 +116,7 @@ export function buildCore(deps: CoreDeps): {
       jobs: deps.jobs,
       payments: deps.payments ?? null,
       signUpOpen: config.selfServeSignUp === true,
+      ...(config.support ? { support: config.support } : {}),
       passwordMin: config.passwordMinLength,
       reportCostCeilingUsdMicros: BigInt(Math.round((config.reportCostCeilingUsd ?? 2) * 1_000_000)),
       reportGemini: {

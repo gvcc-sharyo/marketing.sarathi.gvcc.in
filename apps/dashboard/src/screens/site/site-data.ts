@@ -136,7 +136,7 @@ export const TEAM: readonly (readonly [string, string])[] = [
 export const FAQ: readonly (readonly [string, string])[] = [
   [
     'Can I stop in the middle of a month?',
-    'Yes. Pause one agent or service on Home or Agents, or stop everything with Stop all at the top of every screen. Work and publishing halt at once, nothing renews, and your plan, answers and uploads are kept. The refund rule is shown at checkout before you pay.',
+    'Yes. Pause one agent or service on Home or Agents, or stop everything with Stop all at the top of every screen. Work and publishing halt at once, nothing more is charged, and your plan, answers and uploads are kept. The refund rule is shown at checkout before you pay.',
   ],
   [
     'Who approves what gets posted?',
