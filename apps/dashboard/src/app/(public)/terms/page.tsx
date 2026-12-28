@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { PublicSupportContact } from '../../../frame/SupportContact'
+import { Complaints } from '../../../screens/site/Complaints'
 import { LegalPage } from '../../../screens/site/LegalPage'
 import { EACH_MONTH_PAID } from '../../../screens/stopping-words'
 
@@ -25,6 +26,7 @@ export default function Terms() {
           heading: 'Your account',
           body: (
             <ul className="plain-list">
+              <li>You must be 18 or older, and able to agree to these terms for your business.</li>
               <li>You must give true details and keep your password private.</li>
               <li>
                 You are responsible for what happens under your account, and for the people you add to it.
@@ -103,6 +105,26 @@ export default function Terms() {
           ),
         },
         {
+          heading: 'If something goes wrong',
+          body: (
+            <ul className="plain-list">
+              <li>We do the work with reasonable care and skill, and put right what we got wrong.</li>
+              <li>
+                We are not liable for lost profit or lost sales, or for loss that neither of us could
+                reasonably have expected.
+              </li>
+              <li>
+                For a claim about a service, the most we owe is what you paid us for that service in the 12
+                months before the claim.
+              </li>
+              <li>
+                Nothing in these terms takes away a right that the law does not allow to be taken away,
+                including your rights as a consumer.
+              </li>
+            </ul>
+          ),
+        },
+        {
           heading: 'Stopping and changes',
           body: (
             <ul className="plain-list">
@@ -114,13 +136,17 @@ export default function Terms() {
                 We will tell you before any change to these terms or to prices takes effect for your next
                 month.
               </li>
-              <li>These terms are governed by the laws of India.</li>
+              <li>
+                These terms are governed by the laws of India, and the courts in Karnataka decide disputes
+                about them.
+              </li>
               <li>
                 Questions about these terms: <PublicSupportContact />
               </li>
             </ul>
           ),
         },
+        { heading: 'Complaints', body: <Complaints /> },
       ]}
     />
   )

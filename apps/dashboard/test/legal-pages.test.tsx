@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import Privacy from '../src/app/(public)/privacy/page'
 import Refunds from '../src/app/(public)/refunds/page'
@@ -34,6 +35,42 @@ describe('the service terms and the privacy notice', () => {
       expect(text).not.toContain('90 days')
     }
     expect(dom.text()).toContain('30 days')
+  })
+})
+
+describe('what Indian consumer and data law ask the two pages to say', () => {
+  const read = async (page: ReactElement) => {
+    await dom.mount(page, sessionAs('viewer'))
+    return dom.text()
+  }
+
+  it('tells a customer how to complain, and by when they will hear back, on both pages', async () => {
+    for (const page of [<Terms key="t" />, <Privacy key="p" />]) {
+      dom.stop()
+      dom.start()
+      const text = await read(page)
+      expect(text).toContain('Grievance Officer')
+      expect(text).toContain('48 hours')
+      expect(text).toContain('one month')
+    }
+  })
+
+  it('says in the terms who may sign up, what we owe if something goes wrong, and which courts decide', async () => {
+    const text = await read(<Terms />)
+    expect(text).toContain('18 or older')
+    expect(text).toContain('12 months before')
+    expect(text).toContain('rights as a consumer')
+    expect(text).toContain('courts in Karnataka')
+  })
+
+  it('says in the privacy notice what is logged, who processes it abroad and how to take consent back', async () => {
+    const text = await read(<Privacy />)
+    expect(text).toContain('internet address')
+    expect(text).toContain('Gemini')
+    expect(text).toContain('outside India')
+    expect(text).toContain('withdraw your consent')
+    expect(text).toContain('security breach')
+    expect(text).toContain('Data Protection Board of India')
   })
 })
 
