@@ -16,6 +16,22 @@ afterEach(() => dom.stop())
 // account-invoices.test.tsx.
 const noInvoices = { status: 200, body: { items: [], states: [] } }
 
+// Then the business's own name and website, then the services.
+const shop = {
+  status: 200,
+  body: {
+    brandName: 'Greenleaf Organics',
+    siteUrl: 'https://greenleaf.example',
+    running: [],
+    selfServe: true,
+    gstPercent: 18,
+    sellerStateCode: null,
+    states: [],
+    payments: 'off',
+    services: [],
+  },
+}
+
 const svc = (key: string, name: string, fee: string | null) => ({
   key,
   name,
@@ -30,6 +46,7 @@ const svc = (key: string, name: string, fee: string | null) => ({
 describe('the account screen', () => {
   it('shows who is signed in, the services with their fees, and where people, stopping and data are handled', async () => {
     dom.replies.push(noInvoices)
+    dom.replies.push(shop)
     dom.replies.push({
       status: 200,
       body: { items: [svc('seo', 'SEO', '6000000000'), svc('geo', 'GEO', '5000000000')] },
@@ -51,8 +68,21 @@ describe('the account screen', () => {
     expect(text).toContain('Download your data')
   })
 
+  it('names the business and its website, and says where the GSTIN goes', async () => {
+    dom.replies.push(noInvoices)
+    dom.replies.push(shop)
+    dom.replies.push({ status: 200, body: { items: [] } })
+    await dom.mount(<Account brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('Your business')
+    expect(dom.text()).toContain('Greenleaf Organics')
+    expect(dom.text()).toContain('https://greenleaf.example')
+    expect(dom.text()).toContain('GSTIN')
+    expect(dom.calls.map((c) => c.url)).toContain(`/api/v1/brands/${brandId}/shop`)
+  })
+
   it('says until when each service is paid, and how to carry on once it has ended', async () => {
     dom.replies.push(noInvoices)
+    dom.replies.push(shop)
     dom.replies.push({
       status: 200,
       body: {
@@ -73,6 +103,7 @@ describe('the account screen', () => {
 
   it('says there are no services yet instead of an empty table', async () => {
     dom.replies.push(noInvoices)
+    dom.replies.push(shop)
     dom.replies.push({ status: 200, body: { items: [] } })
     await dom.mount(<Account brandId={brandId} />, sessionAs('brand_admin'))
     expect(dom.text()).toContain('No services yet.')
@@ -87,6 +118,7 @@ describe('the account screen', () => {
 
   it('says how long data is kept after stopping, and where to talk to a person', async () => {
     dom.replies.push(noInvoices)
+    dom.replies.push(shop)
     dom.replies.push({ status: 200, body: { items: [] } })
     const session = { ...sessionAs('brand_admin'), support: { email: 'help@example.test', whatsapp: null } }
     await dom.mount(<Account brandId={brandId} />, session)
@@ -96,6 +128,7 @@ describe('the account screen', () => {
     dom.stop()
     dom.start()
     dom.replies.push(noInvoices)
+    dom.replies.push(shop)
     dom.replies.push({ status: 200, body: { items: [] } })
     await dom.mount(<Account brandId={brandId} />, sessionAs('brand_admin'))
     expect(dom.text()).toContain('Ask your account contact.')
