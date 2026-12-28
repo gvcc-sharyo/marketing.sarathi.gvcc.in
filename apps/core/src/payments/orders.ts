@@ -454,7 +454,7 @@ export async function fixInvoiceTax(
   if (!seller) return
   await client.query(
     `update app.checkout_order o
-        set seller_name = $3, seller_address = $4, invoice_name = coalesce(o.customer_legal_name, left(b.name, 200))
+        set seller_name = $3, seller_address = $4, invoice_name = coalesce(o.customer_legal_name, o.invoice_name, left(b.name, 200))
        from app.brand b
       where b.id = o.brand_id and o.brand_id = $1 and o.state = 'paid' and o.cgst_inr_micros is not null
         and o.seller_name is null and ($2::uuid is null or o.id = $2::uuid)`,

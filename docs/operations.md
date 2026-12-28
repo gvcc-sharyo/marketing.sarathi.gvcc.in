@@ -1045,7 +1045,21 @@ The privacy notice promises to tell customers and the authorities. Whoever finds
 
 ## Erasing a business's data
 
-The privacy notice and Refunds say the data is deleted 30 days after a customer stops, and on request. There is no tool for this yet: it is a hand task on the database and the uploads volume, to be built before the first customer can reach day 30. Invoices, payment records and the audit log stay.
+The privacy notice and Refunds say the data is deleted 30 days after a customer stops, and on request. A person does it with the `erase-brand` command, for one **closed** customer business at a time. **It cannot be undone**: check the business and, if in doubt, take a fresh backup first.
+
+1. Close the business (All businesses, Close). If the customer asked for their data, send it first.
+2. See what would go. Nothing changes:
+   `docker compose -f infra/prod/compose.yaml --env-file /opt/mkt/compose.env --profile ops run --rm ops erase-brand --brand <address name> --by <owner email>`
+   Read the business, the row counts and the sign-in accounts that would be removed.
+3. Erase: the same command with `--confirm <address name>`. It refuses until 30 days after the business was closed; add `--on-request` only when the customer asked in writing, and keep that message.
+
+**Goes:** everything the business gave or we made for it (answers, documents, pictures, videos, posts, reports, research, spending records), unpaid orders, and the sign-in accounts of people who belong to no other business.
+**Stays:** paid orders with their invoices and payments (tax law); the audit log, which cannot be edited and holds some details such as comments and post links; the business row, renamed "Erased business", which the invoices point at; agent test scores.
+**Also still holding it for a while:** backups (up to 12 months) and the off-server copy of the audit log. A prospect report made about the same company is a separate business and is not touched.
+
+Run it when the platform is quiet: it gives up, changing nothing, if it cannot get its locks in 15 seconds, and refuses while a worker is on the business's work.
+
+**After restoring a backup,** businesses erased since that backup are back, and the restored audit log does not know they were erased. Search the **off-server audit copy** for `brand.erased` entries dated after the backup, find each business by the id in the entry (`select slug, status from app.brand where id = '<id>';`), close it again if it is open, and run the command with `--on-request`.
 
 ## GST tax invoices (branch `gst-invoice`)
 
