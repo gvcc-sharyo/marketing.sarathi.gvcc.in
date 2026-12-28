@@ -1051,7 +1051,7 @@ When a customer asks for a copy (the pages promise it, for 30 days after stoppin
 docker compose -f infra/prod/compose.yaml --env-file /opt/mkt/compose.env --profile ops run --rm -T ops export-brand --brand <address name> --by <your sign-in email> > <address name>.tar
 ```
 
-Keep `-T`: without it the file is damaged. The tar holds `data/<table>.json` (their records), `data/people.json` (who has a login) and `files/` (pictures, videos and documents). The platform's own working records (jobs, costs, links and tokens, internal messages) are left out. It changes nothing but the audit record.
+Keep `-T`: without it the file is damaged. The tar holds `data/<table>.json` (their records), `data/people.json` (who has a login) and `files/` (pictures, videos and documents). Left out: the platform's own working records (jobs, costs, one-time links and tokens, internal messages), the writers' unused drafts, and Gemini's answers, which customers are not shown. It changes nothing but the audit record.
 
 Check it opens (`tar -tf <address name>.tar`), send it only to the person who manages the business, at their sign-in email, then delete your copy. If they also asked for deletion, do this first.
 
