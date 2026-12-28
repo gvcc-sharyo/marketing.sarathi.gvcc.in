@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from '@mkt/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { slugOf, siteOf } from '../src/auth/sign-up.ts'
 import { addBrand, addUser, enrolledClient, createStack, type Stack } from './support.ts'
@@ -84,6 +85,13 @@ describe('self-serve sign-up, open', () => {
       [brandId],
     )
     expect(entry.rows).toEqual([{ action: 'auth.signed_up' }])
+    // who accepted which wording, and when, stays in the log that cannot be edited
+    const accepted = await stack.db.admin.query(
+      `select entry::text as entry from audit.log e, lateral (select to_jsonb(e) as entry) j
+        where chain_key = $1 and action = 'auth.signed_up'`,
+      [brandId],
+    )
+    expect(accepted.rows[0].entry).toContain(TERMS_VERSION)
     const { client } = await enrolledClient(stack, good.email, good.password)
     const shop = await client.request('GET', `/api/v1/brands/${brandId}/shop`)
     expect(shop.status).toBe(200)

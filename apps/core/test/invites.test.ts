@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from '@mkt/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Pool } from '@mkt/db'
 import { acceptInvite, createInvite } from '../src/auth/invites.ts'
@@ -65,6 +66,16 @@ describe('invites (acceptance test 11)', () => {
     const res = await stack.newClient().request('POST', '/api/v1/invites/lookup', { body: { token } })
     expect(res.status).toBe(200)
     expect(res.json).toEqual({ email: 'look@example.test', role: 'viewer', brandName: 'brand-a' })
+  })
+
+  it('records which wording of the terms an invited person accepted', async () => {
+    const { token } = await invite('terms@example.test')
+    const res = await accept(undefined, { token, name: 'Terry', password: PASSWORD })
+    expect(res.status).toBe(201)
+    const entry = stack.audit.entries.find(
+      (e) => e.action === 'auth.invite_accepted' && e.actor === res.json.userId,
+    )
+    expect(entry?.detail).toMatchObject({ termsVersion: TERMS_VERSION })
   })
 
   it('creates the account and membership on acceptance, and the person can then sign in', async () => {

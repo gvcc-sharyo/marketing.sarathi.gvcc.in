@@ -1,9 +1,12 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+import { TERMS_VERSION } from './terms-version'
 
 // A plain page of sections for the terms and the privacy notice (ruling R245: the owner approved this wording on
-// 28 Dec 2026; no lawyer has read it). Every statement must match what the product does. Move the date on a change.
-const LAST_UPDATED = '28 December 2026'
+// 28 Dec 2026; no lawyer has read it). Every statement must match what the product does. Move TERMS_VERSION on a change.
+const LAST_UPDATED = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(
+  new Date(TERMS_VERSION),
+)
 export function LegalPage({
   title,
   intro,

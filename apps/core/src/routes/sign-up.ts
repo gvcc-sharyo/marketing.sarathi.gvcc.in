@@ -1,5 +1,6 @@
 import type { Pool } from '@mkt/db'
 import { withBrand } from '@mkt/db'
+import { TERMS_VERSION } from '@mkt/shared'
 import { z } from 'zod'
 import type { RouteTable } from '../access/routes.ts'
 import { attemptKey, type AttemptLimiter } from '../auth/limiter.ts'
@@ -75,7 +76,7 @@ export function registerSignUpRoutes(
               brandId: made.brandId,
               subject: made.brandId,
               outcome: 'success',
-              detail: { selfServe: true },
+              detail: { selfServe: true, termsVersion: TERMS_VERSION },
             },
             client,
           ),

@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from '@mkt/shared'
 import { withBrand, type Pool, type PoolClient } from '@mkt/db'
 import { enqueueNotification } from '../notify/notifications.ts'
 import type { AuditSink } from '../ports.ts'
@@ -181,7 +182,12 @@ export async function createOrder(
         brandId,
         subject: id,
         outcome: 'success',
-        detail: { total: priced.totalInrMicros.toString(), provider: deps.provider.mode },
+        // The order is refused unless the terms were ticked (routes/checkout.ts).
+        detail: {
+          total: priced.totalInrMicros.toString(),
+          provider: deps.provider.mode,
+          termsVersion: TERMS_VERSION,
+        },
       },
       client,
     )

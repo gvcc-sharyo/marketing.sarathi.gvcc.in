@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useState } from 'react'
 import { ErrorLine } from './AuthShell'
 
@@ -105,6 +106,17 @@ export function InviteForm(props: {
             <li>Not your email address or name</li>
           </ul>
         </div>
+        <p className="muted small">
+          By joining you agree to the{' '}
+          <Link href="/terms" target="_blank">
+            service terms
+          </Link>{' '}
+          and confirm that you are 18 or older. The{' '}
+          <Link href="/privacy" target="_blank">
+            privacy notice
+          </Link>{' '}
+          says how we use your details.
+        </p>
         <ErrorLine error={props.error} />
         <button className="btn primary block" type="submit" disabled={props.busy || mismatch}>
           Continue to enrolment
