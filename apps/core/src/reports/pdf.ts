@@ -1,5 +1,5 @@
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib'
-import { answerCounts, type ReportView } from '@mkt/shared'
+import { answerCounts, SPEED_HEADING, speedWords, type ReportView } from '@mkt/shared'
 
 // The report as a PDF, drawn with the standard fonts (no font files, no embedded programs). Every string is
 // drawn, never interpreted; a character the standard fonts cannot show becomes '?'. The same report gives the same
@@ -327,8 +327,15 @@ export async function renderReportPdf(report: ReportView): Promise<Uint8Array> {
     }
   }
 
-  // Then every finding.
+  // Then phone speed and every finding.
   w.newPage()
+  if (report.measurements) {
+    const speed = speedWords(report.measurements.speed)
+    w.heading(SPEED_HEADING)
+    if (speed.verdict) w.text(speed.verdict, { size: 13, bold: true })
+    for (const line of speed.lines) w.text(line, { colour: MUTED })
+    w.gap(6)
+  }
   w.heading('All findings')
   if (ordered.length === 0) w.text('Nothing to fix in what we measured.')
   for (const f of ordered) {

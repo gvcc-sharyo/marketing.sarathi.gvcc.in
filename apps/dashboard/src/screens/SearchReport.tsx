@@ -10,6 +10,8 @@ import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
 import { formatTime } from './format'
 import { failureWords } from './onboarding-words'
+import { SpeedBlock } from './SpeedBlock'
+
 import { OwnerPanel } from './report-owner'
 import { FindingRow, HeadlineCards, ProbeTable, SinceLastCheck } from './report-parts'
 import {
@@ -235,6 +237,8 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
           </>
         ) : null}
       </section>
+
+      <SpeedBlock measurements={report.measurements} />
 
       <section className="panel pad stack">
         <h2>AI visibility</h2>

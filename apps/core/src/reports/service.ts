@@ -105,8 +105,10 @@ async function comparisonFor(
     findings: ReportView['findings'] | null
     probes: ReportView['probes'] | null
     engines: unknown
+    speed_score: unknown
   }>(
-    `select id, created_at, score, findings, probes, engines from app.site_report
+    `select id, created_at, score, findings, probes, engines, measurements->'speed'->'mobile' as speed_score
+       from app.site_report
       where brand_id = $1 and state = 'ready' and (created_at, id) < ($2, $3)
       order by created_at desc, id desc limit 1`,
     [brandId, row.created_at, row.id],
@@ -121,6 +123,7 @@ async function comparisonFor(
       findings: before.findings ?? [],
       probes: before.probes ?? [],
       ...(withEngines ? { engines: enginesOf(before.engines) } : {}),
+      speedMeasured: typeof before.speed_score === 'number',
     },
     {
       id: row.id,
@@ -129,6 +132,7 @@ async function comparisonFor(
       findings: row.findings ?? [],
       probes: row.probes ?? [],
       ...(withEngines ? { engines: enginesOf(row.engines) } : {}),
+      speedMeasured: typeof row.measurements?.speed.mobile === 'number',
     },
   )
 }

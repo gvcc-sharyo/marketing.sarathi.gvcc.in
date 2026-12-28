@@ -114,7 +114,14 @@ const GOOD_EXPLAIN = (ids: string[]) =>
 type Script = (step: string, request: ModelRequest) => ModelStepResult | Promise<ModelStepResult>
 function harness(
   script: Script,
-  over: { crawl?: CrawlResult; clock?: () => number; stopAt?: number; geminiReady?: boolean } = {},
+  over: {
+    crawl?: CrawlResult
+    clock?: () => number
+    stopAt?: number
+    geminiReady?: boolean
+    fetcher?: typeof fetch
+    pagespeedKey?: string
+  } = {},
 ) {
   const steps: string[] = []
   const progress: ReportProgress[] = []
@@ -144,8 +151,9 @@ function harness(
       crawls += 1
       return over.crawl ?? HEALTHY
     },
-    fetcher: (async () => new Response('{}')) as typeof fetch,
-    pagespeedKey: undefined,
+    fetcher: over.fetcher ?? ((async () => new Response('{}')) as typeof fetch),
+    pagespeedKey: over.pagespeedKey,
+    speedStopCheckMs: 20,
     clock: over.clock ?? (() => Date.parse('2026-12-16T10:00:00Z')),
     agents,
     ...(over.geminiReady === undefined ? {} : { geminiReady: over.geminiReady }),
@@ -663,5 +671,142 @@ describe('runReport with Gemini as a second engine', () => {
     })
     const result = await runReport(h.ctx, WITH_GEMINI(), h.deps)
     expect(result.engines).toEqual([])
+  })
+})
+
+// Google PageSpeed, stood in for: no test calls Google.
+const SLOW_SPEED = {
+  lighthouseResult: {
+    categories: { performance: { score: 0.31 } },
+    audits: {
+      'largest-contentful-paint': { numericValue: 5234 },
+      'cumulative-layout-shift': { numericValue: 0.02 },
+      'total-blocking-time': { numericValue: 120 },
+    },
+  },
+}
+const speedFetcher = (reply: () => Response | Promise<Response>) => {
+  const urls: string[] = []
+  const fetcher = (async (input: string | URL | Request) => {
+    urls.push(String(input))
+    return reply()
+  }) as typeof fetch
+  return { fetcher, urls }
+}
+const hanging = () => {
+  const seen: { signal: AbortSignal | null } = { signal: null }
+  const fetcher = ((_input: string | URL | Request, init?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      seen.signal = init?.signal ?? null
+      init?.signal?.addEventListener('abort', () => reject(init.signal!.reason))
+    })) as typeof fetch
+  return { fetcher, seen }
+}
+
+describe('runReport: phone speed', () => {
+  it('measures the main page on a phone, adds the speed findings with their fixed words, and scores them', async () => {
+    const speed = speedFetcher(() => new Response(JSON.stringify(SLOW_SPEED)))
+    const h = harness(standard, { fetcher: speed.fetcher, pagespeedKey: 'k' })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(reportResultSchema.safeParse(result).success).toBe(true)
+    expect(speed.urls).toHaveLength(1)
+    expect(new URL(speed.urls[0]!).searchParams.get('url')).toBe('https://autoshield.example/')
+    expect(result.measurements?.speed).toMatchObject({ mobile: 31, status: 'ok', lcpMs: 5234, field: null })
+    const ids = result.findings.map((f) => f.id)
+    expect(ids).toContain('speed_slow')
+    expect(ids).toContain('speed_main_part_slow')
+    expect(ids).not.toContain('speed_page_jumps')
+    const slow = result.summary?.findings.find((f) => f.id === 'speed_slow')
+    expect(slow?.action).toMatch(/^Ask your web developer/)
+    expect(slow?.meaning).not.toBe('It affects how easily the site is found.')
+    // The same site without the speed findings scores 12 + 2 more.
+    const plain = await runReport(harness(standard).ctx, JOB(), harness(standard).deps)
+    expect(plain.score! - result.score!).toBe(14)
+  })
+
+  it('a speed check that fails, is refused or is malformed never stops the report or makes it partial', async () => {
+    const replies: (() => Response | Promise<Response>)[] = [
+      () => Promise.reject(new TypeError('fetch failed')),
+      () => new Response('{}', { status: 429 }),
+      () => new Response('{}', { status: 403 }),
+      () => new Response('not json'),
+    ]
+    for (const reply of replies) {
+      const h = harness(standard, { fetcher: speedFetcher(reply).fetcher })
+      const result = await runReport(h.ctx, JOB(), h.deps)
+      expect(result.failure).toBeNull()
+      expect(result.partial).toBe(false)
+      expect(result.probes).toHaveLength(10)
+      expect(result.measurements?.speed.mobile).toBeNull()
+      expect(['not_set_up', 'unavailable']).toContain(result.measurements?.speed.status)
+      expect(result.findings.some((f) => f.id.startsWith('speed_'))).toBe(false)
+      expect(reportResultSchema.safeParse(result).success).toBe(true)
+    }
+  })
+
+  it('without a key, a refusal from Google is not set up', async () => {
+    const h = harness(standard, { fetcher: speedFetcher(() => new Response('{}', { status: 429 })).fetcher })
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(result.measurements?.speed).toMatchObject({ mobile: null, status: 'not_set_up' })
+  })
+
+  it('runs beside the questions: the AI answers go on while Google is still measuring', async () => {
+    let release: (r: Response) => void = () => {}
+    const late = new Promise<Response>((resolve) => {
+      release = resolve
+    })
+    let firstProbeSeen = false
+    const h = harness(
+      (step, request) => {
+        if (step.startsWith('probe-') && !firstProbeSeen) {
+          firstProbeSeen = true
+          // Google answers only once the questions are being asked: a report that waited for it first would hang.
+          release(new Response(JSON.stringify(SLOW_SPEED)))
+        }
+        return standard(step, request)
+      },
+      { fetcher: speedFetcher(() => late).fetcher, pagespeedKey: 'k' },
+    )
+    const result = await runReport(h.ctx, JOB(), h.deps)
+    expect(firstProbeSeen).toBe(true)
+    expect(result.measurements?.speed.mobile).toBe(31)
+    expect(result.findings.map((f) => f.id)).toContain('speed_slow')
+  })
+
+  it('a cancel while waiting for Google stops the job and ends the speed check', async () => {
+    const slow = hanging()
+    let stopNow = false
+    const h = harness(
+      (step, request) => {
+        if (step.startsWith('probe-9-')) stopNow = true
+        return standard(step, request)
+      },
+      { fetcher: slow.fetcher },
+    )
+    const checkStop = h.ctx.checkStop
+    h.ctx.checkStop = async (options) => {
+      if (stopNow) throw new JobStopped('cancelled')
+      return checkStop(options)
+    }
+    await expect(runReport(h.ctx, JOB(), h.deps)).rejects.toBeInstanceOf(JobStopped)
+    expect(slow.seen.signal?.aborted).toBe(true)
+  })
+
+  it('a site that cannot be read and a re-run call Google not at all', async () => {
+    const speed = speedFetcher(() => new Response(JSON.stringify(SLOW_SPEED)))
+    const unreadable = harness(standard, {
+      fetcher: speed.fetcher,
+      crawl: crawlOf([], { failure: { code: 'unreachable', message: 'We could not reach that website.' } }),
+    })
+    await runReport(unreadable.ctx, JOB(), unreadable.deps)
+    const first = await runReport(harness(standard).ctx, JOB(), harness(standard).deps)
+    const again = harness(standard, { fetcher: speed.fetcher })
+    const rerun = await runReport(
+      again.ctx,
+      JOB({ reuse: { measurements: first.measurements!, findings: first.findings, score: first.score } }),
+      again.deps,
+    )
+    expect(speed.urls).toEqual([])
+    expect(rerun.measurements?.speed).toEqual(first.measurements?.speed)
   })
 })

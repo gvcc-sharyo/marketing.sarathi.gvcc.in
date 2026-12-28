@@ -146,6 +146,35 @@ describe('the Gemini key', () => {
   })
 })
 
+describe('the PageSpeed key', () => {
+  it('is optional: unset or empty means none, and a set key is carried', () => {
+    expect(loadWorkerConfig({ ...base, ANTHROPIC_API_KEY: SECRET_KEY }).pagespeedApiKey).toBeNull()
+    expect(
+      loadWorkerConfig({ ...base, ANTHROPIC_API_KEY: SECRET_KEY, PAGESPEED_API_KEY: '' }).pagespeedApiKey,
+    ).toBeNull()
+    expect(
+      loadWorkerConfig({ ...base, ANTHROPIC_API_KEY: SECRET_KEY, PAGESPEED_API_KEY: 'p-key' })
+        .pagespeedApiKey,
+    ).toBe('p-key')
+  })
+
+  it('refuses CHANGE_ME in it in production, naming the variable and not the value', () => {
+    let message = ''
+    try {
+      loadWorkerConfig({
+        ...base,
+        NODE_ENV: 'production',
+        CORE_URL: 'https://core.test',
+        ANTHROPIC_API_KEY: SECRET_KEY,
+        PAGESPEED_API_KEY: 'CHANGE_ME',
+      })
+    } catch (e) {
+      message = (e as Error).message
+    }
+    expect(message).toBe('Invalid configuration: PAGESPEED_API_KEY')
+  })
+})
+
 describe('the maintenance interval', () => {
   // The core reports the worker stale after 900 s without a beat; 450 s leaves room for one missed tick.
   it('accepts up to 450 seconds', () => {

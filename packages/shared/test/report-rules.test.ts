@@ -88,6 +88,10 @@ describe('rules', () => {
       withPages((_, i) => (i === 5 ? { description: 'Short', descriptionLength: 5 } : {})),
     ],
     ['speed_slow', healthy({ speed: { mobile: 31 } })],
+    ['speed_needs_work', healthy({ speed: { mobile: 72, status: 'ok' } })],
+    ['speed_main_part_slow', healthy({ speed: { mobile: 90, status: 'ok', lcpMs: 4300 } })],
+    ['speed_page_jumps', healthy({ speed: { mobile: 90, status: 'ok', cls: 0.3 } })],
+    ['speed_heavy_scripts', healthy({ speed: { mobile: 90, status: 'ok', tbtMs: 900 } })],
   ])('%s fires on its trigger and the evidence names the pages or value', (id, m) => {
     expect(ids(m)).toContain(id)
     const f = evaluateRules(m).find((x) => x.id === id)
@@ -116,12 +120,84 @@ describe('rules', () => {
         'title_length',
         'description_length',
         'speed_slow',
+        'speed_needs_work',
+        'speed_main_part_slow',
+        'speed_page_jumps',
+        'speed_heavy_scripts',
       ].sort(),
     )
   })
 
   it('speed_slow is absent when speed was not measured (never a zero)', () => {
     expect(ids(healthy({ speed: { mobile: null } }))).not.toContain('speed_slow')
+  })
+
+  describe('phone speed', () => {
+    const speedIds = (speed: SiteMeasurements['speed']) =>
+      ids(healthy({ speed })).filter((id) => id.startsWith('speed_'))
+    const one = (speed: SiteMeasurements['speed'], id: string) =>
+      evaluateRules(healthy({ speed })).find((f) => f.id === id)
+
+    it('a score under 50 is high, 50 to 89 medium, 90 and over nothing; the two never fire together', () => {
+      expect(speedIds({ mobile: 49 })).toEqual(['speed_slow'])
+      expect(speedIds({ mobile: 50 })).toEqual(['speed_needs_work'])
+      expect(speedIds({ mobile: 89 })).toEqual(['speed_needs_work'])
+      expect(speedIds({ mobile: 90 })).toEqual([])
+      expect(one({ mobile: 31 }, 'speed_slow')).toMatchObject({
+        severity: 'high',
+        title: 'Your home page scores 31 out of 100 for speed on a phone.',
+        evidence: { urls: [], value: 31 },
+      })
+      expect(one({ mobile: 72 }, 'speed_needs_work')?.severity).toBe('medium')
+    })
+
+    it('the main part over 4 seconds, jumps over 0.25 and scripts over 600 ms are low, each at its line', () => {
+      const ok = { mobile: 95, status: 'ok' as const }
+      expect(speedIds({ ...ok, lcpMs: 4000, cls: 0.25, tbtMs: 600 })).toEqual([])
+      expect(speedIds({ ...ok, lcpMs: 4001, cls: 0.251, tbtMs: 601 }).sort()).toEqual([
+        'speed_heavy_scripts',
+        'speed_main_part_slow',
+        'speed_page_jumps',
+      ])
+      expect(one({ ...ok, lcpMs: 5234 }, 'speed_main_part_slow')).toMatchObject({
+        severity: 'low',
+        title: 'The main part of your home page takes 5.2 seconds to appear on a phone.',
+        evidence: { value: 5.2 },
+      })
+      expect(one({ ...ok, tbtMs: 1250 }, 'speed_heavy_scripts')).toMatchObject({
+        title: 'Scripts keep your home page busy for 1.3 seconds before it answers a tap on a phone.',
+        evidence: { value: 1.3 },
+      })
+      expect(one({ ...ok, cls: 0.4 }, 'speed_page_jumps')?.evidence.value).toBe(0.4)
+    })
+
+    it('nothing fires when speed was not measured, whatever the reason, or on an older report with no numbers', () => {
+      expect(speedIds({ mobile: null })).toEqual([])
+      expect(speedIds({ mobile: null, status: 'not_set_up', note: 'x' })).toEqual([])
+      expect(
+        speedIds({
+          mobile: null,
+          status: 'unavailable',
+          lcpMs: null,
+          cls: null,
+          tbtMs: null,
+          field: null,
+          note: 'x',
+        }),
+      ).toEqual([])
+      expect(speedIds({ mobile: 92 })).toEqual([])
+    })
+
+    it('the same problem has the same id every month, so a comparison can call it fixed', () => {
+      const may = evaluateRules(healthy({ speed: { mobile: 40, lcpMs: 6000 } })).map((f) => f.id)
+      const june = evaluateRules(healthy({ speed: { mobile: 45, lcpMs: 4900 } })).map((f) => f.id)
+      expect(june).toEqual(may)
+    })
+
+    it('a slow page costs at most the score rule and three small ones', () => {
+      const worst = evaluateRules(healthy({ speed: { mobile: 10, lcpMs: 9000, cls: 0.9, tbtMs: 3000 } }))
+      expect(healthScore(worst, 10)).toBe(100 - 12 - 2 * 3)
+    })
   })
 
   it('https_missing is absent when the check could not be made', () => {
@@ -134,7 +210,7 @@ describe('rules', () => {
       sitemap: { present: false, urls: 0 },
       speed: { mobile: 20 },
     })
-    expect(ids(m)).toEqual(['https_missing', 'no_sitemap', 'speed_slow'])
+    expect(ids(m)).toEqual(['https_missing', 'speed_slow', 'no_sitemap'])
   })
 
   it('no longer reports a missing llms.txt, and a stored finding with that id still scores as before (nothing)', () => {
