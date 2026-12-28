@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ShellContext } from '../src/frame/shell-context'
 import { AgentTable, AgentsScreen } from '../src/screens/Agents'
-import { formatMoney, formatMicros } from '../src/screens/format'
+import { formatCost, formatMoney, formatMicros } from '../src/screens/format'
 import { Dom, T, brandId, failure, sessionAs } from './dom-support'
 
 const runId = 'd0000000-0000-4000-8000-000000000001'
@@ -29,6 +29,21 @@ const run = (id: string) => ({
 })
 
 describe('cost in both currencies, from millionths', () => {
+  it('shows a cost in rupees first, to the paisa, with the dollars beside it', () => {
+    expect(formatCost({ usdMicros: '3918908', inrMicros: '366363034' })).toEqual({
+      inr: '₹366.36',
+      usd: 'US$3.92',
+    })
+    expect(formatCost({ usdMicros: '1', inrMicros: '99995000' })).toEqual({
+      inr: '₹100.00',
+      usd: 'under US$0.01',
+    })
+    expect(formatCost({ usdMicros: '0', inrMicros: '12345675000000' })).toEqual({
+      inr: '₹1,23,45,675.00',
+      usd: 'US$0.00',
+    })
+  })
+
   it('formats 1234567 micros as $1.234567 and the rupee figure digit for digit', () => {
     expect(formatMicros('1234567', 'USD')).toBe('$1.234567')
     expect(formatMoney({ usdMicros: '1234567', inrMicros: '102469061' })).toBe('$1.234567 · ₹102.469061')
