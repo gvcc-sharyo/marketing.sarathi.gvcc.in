@@ -129,7 +129,7 @@ function AddState({
   }
   return (
     <form
-      className="pad stack"
+      className="pb stack"
       aria-label="Add your state"
       noValidate
       onSubmit={(event) => {
