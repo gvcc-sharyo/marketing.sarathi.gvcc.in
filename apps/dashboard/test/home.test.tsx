@@ -29,7 +29,7 @@ describe('the home screen', () => {
   it('shows the four blocks in order: Today first, then results, progress, problems', () => {
     const html = renderToStaticMarkup(<HomeBlocks brandId={brandId} home={full} now={NOW} />)
     expect(headings(html)).toEqual(['Today', 'Results', 'Progress', 'Problems'])
-    expect(html).toContain('$1.234567')
+    expect(html).toContain('₹102.47 <small>US$1.23</small>')
     expect(html).toContain(`href="/b/${brandId}/inbox"`)
     expect(html).not.toContain('Waiting for you')
   })

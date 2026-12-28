@@ -27,6 +27,20 @@ export function formatMoney(money: { usdMicros: string; inrMicros: string }): st
   return `${formatMicros(money.usdMicros, 'USD')} · ${formatMicros(money.inrMicros, 'INR')}`
 }
 
+// A cost as the owner reads it: rupees first, to the paisa, with the dollars beside it. Each from its own stored
+// millionths, rounded half up; something too small to show is said to be, not shown as nothing.
+export function formatCost(money: { usdMicros: string; inrMicros: string }): { inr: string; usd: string } {
+  const two = (micros: string, currency: keyof typeof CURRENCY): string => {
+    const { symbol, indian } = CURRENCY[currency]
+    const exact = BigInt(micros)
+    const hundredths = (exact + 5_000n) / 10_000n
+    if (hundredths === 0n && exact > 0n) return `under ${symbol}0.01`
+    return `${symbol}${group(String(hundredths / 100n), indian)}.${String(hundredths % 100n).padStart(2, '0')}`
+  }
+  const usd = two(money.usdMicros, 'USD')
+  return { inr: two(money.inrMicros, 'INR'), usd: usd.replace('$', 'US$') }
+}
+
 // How long something has waited: hours up to two days, then days.
 export function waitedFor(since: string, now: number): string {
   const hours = Math.max(0, Math.floor((now - Date.parse(since)) / 3_600_000))

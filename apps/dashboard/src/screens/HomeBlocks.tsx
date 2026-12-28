@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import type { z } from 'zod'
 import type { homeReply } from '../api/schemas'
-import { formatMicros, formatTime, words } from './format'
+import { formatCost, formatTime, words } from './format'
 import { TodayBlock } from './Today'
 
 export type Home = z.infer<typeof homeReply>
@@ -80,11 +80,17 @@ export function HomeBlocks({
             <li>
               <div className="what">
                 <b>Cost</b>
-                <span>Model calls this month, both currencies</span>
+                <span>Model calls this month</span>
               </div>
               <div className="val">
-                {formatMicros(results.costThisMonth.usdMicros, 'USD')}{' '}
-                <small>{formatMicros(results.costThisMonth.inrMicros, 'INR')}</small>
+                {results.runsThisMonth === 0 ? (
+                  <small>No runs this month</small>
+                ) : (
+                  <>
+                    {formatCost(results.costThisMonth).inr}{' '}
+                    <small>{formatCost(results.costThisMonth).usd}</small>
+                  </>
+                )}
               </div>
             </li>
           </ul>
@@ -102,7 +108,7 @@ export function HomeBlocks({
                         {words(run.state)} · started {formatTime(run.startedAt)}
                       </div>
                     </div>
-                    <span className="sp small">{formatMicros(run.cost.usdMicros, 'USD')}</span>
+                    <span className="sp small">{formatCost(run.cost).inr}</span>
                   </li>
                 ))}
               </ul>

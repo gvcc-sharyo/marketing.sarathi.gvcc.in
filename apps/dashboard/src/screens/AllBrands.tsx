@@ -17,7 +17,7 @@ import { useLoad } from '../api/use-load'
 import { Empty } from '../frame/Empty'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
-import { formatMicros, formatTime, waitedFor, words } from './format'
+import { formatCost, formatTime, waitedFor, words } from './format'
 import { failureWords } from './onboarding-words'
 import type { Home } from './HomeBlocks'
 
@@ -34,10 +34,14 @@ export interface BrandRow {
 function figures(home: Home, now: number): string {
   const out: string[] = []
   if (home.results) {
-    out.push(`${home.results.runsThisMonth} ${home.results.runsThisMonth === 1 ? 'run' : 'runs'} this month`)
-    out.push(
-      `${formatMicros(home.results.costThisMonth.usdMicros, 'USD')} (${formatMicros(home.results.costThisMonth.inrMicros, 'INR')})`,
-    )
+    if (home.results.runsThisMonth === 0) out.push('No runs this month')
+    else {
+      const cost = formatCost(home.results.costThisMonth)
+      out.push(
+        `${home.results.runsThisMonth} ${home.results.runsThisMonth === 1 ? 'run' : 'runs'} this month`,
+      )
+      out.push(`${cost.inr} (${cost.usd})`)
+    }
   }
   if (home.waiting?.oldestWaitingSince) {
     out.push(`oldest waiting ${waitedFor(home.waiting.oldestWaitingSince, now)}`)
