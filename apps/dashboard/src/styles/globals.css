@@ -2185,6 +2185,17 @@ a.inherit {
     display: none;
   }
 }
+/* Touch targets: the view switch, a day of the month, and the small buttons of list rows on a phone. */
+.page-head .actions .seg button,
+.cal-month .btn {
+  min-height: 44px;
+}
+@media (max-width: 640px) {
+  .wrap-row .btn.sm,
+  .brandrow-actions .btn.sm {
+    min-height: 44px;
+  }
+}
 .cal-day-name {
   font-size: 14px;
   font-weight: 600;
