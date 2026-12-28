@@ -230,6 +230,24 @@ export async function askForIdeas(
     }
     await refuseIfStopped(client, brandId)
     const now = deps.now()
+    // Ruling R249, for what a customer asks for too: a business that bought services and has none left running or
+    // paid. One that never bought anything here is not affected.
+    const lapsed = await client.query<{ lapsed: boolean }>(
+      `select exists (select 1 from app.brand_service where brand_id = $1)
+          and not exists (
+            select 1 from app.brand_service
+             where brand_id = $1 and state <> 'ended'
+               and (period_end is null or period_end >= ($2::timestamptz at time zone 'Asia/Kolkata')::date)
+          ) as lapsed`,
+      [brandId, now],
+    )
+    if (lapsed.rows[0]!.lapsed) {
+      throw new AppError(
+        409,
+        'month_ended',
+        'Your paid month has ended, so nothing new can be written. Order your services again to carry on.',
+      )
+    }
     if (actor && (await usedThisMonth(client, brandId, now)) >= IDEAS_PER_MONTH) {
       throw new AppError(
         409,

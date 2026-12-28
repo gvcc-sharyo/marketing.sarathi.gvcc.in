@@ -137,6 +137,27 @@ describe('asking', () => {
     expect(bad.status).toBe(400)
   })
 
+  it('refuses once the paid month has ended, and takes it on the last day of it', async () => {
+    await clearWorking()
+    const paid = await freshBrand()
+    await addUser(stack, { email: 'paid@idea.test', password: PASSWORD, role: 'brand_admin', brandId: paid })
+    const c = (await enrolledClient(stack, 'paid@idea.test', PASSWORD)).client
+    const endsIn = (days: number) =>
+      q(
+        `insert into app.brand_service (brand_id, service_key, state, period_end)
+         values ($1, 'meta', 'working', (now() at time zone 'Asia/Kolkata')::date + $2::int)
+         on conflict (brand_id, service_key) do update set period_end = excluded.period_end`,
+        [paid, days],
+      )
+    await endsIn(-1)
+    const refused = await c.request('POST', base(paid), { body: REEL })
+    expect(refused.status).toBe(409)
+    expect(refused.json.error.code).toBe('month_ended')
+    expect(await q('select 1 from app.idea where brand_id = $1', [paid])).toHaveLength(0)
+    await endsIn(0)
+    expect((await c.request('POST', base(paid), { body: REEL })).status).toBe(201)
+  })
+
   it('refuses plainly when the business has no confirmed fact', async () => {
     const empty = await freshBrand(false)
     await addUser(stack, {
