@@ -49,7 +49,15 @@ export function safeNext(raw: string | null | undefined): string {
   }
 }
 
-const AUTH_PAGES = ['/sign-in', '/enrol', '/recover', '/reset-password', '/invite', '/accept-invite']
+const AUTH_PAGES = [
+  '/sign-in',
+  '/enrol',
+  '/recover',
+  '/reset-password',
+  '/invite',
+  '/accept-invite',
+  '/confirm-email',
+]
 
 function onAuthPage(path: string): boolean {
   return AUTH_PAGES.some(

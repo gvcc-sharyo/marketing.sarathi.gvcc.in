@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { brandContextOf } from '../access/brand-access.ts'
 import type { RouteTable } from '../access/routes.ts'
 import { rawBodyOf } from '../access/trigger-auth.ts'
+import { emailConfirmed } from '../auth/confirm-email.ts'
 import { principalOf } from '../auth/session.ts'
 import type { SellerDetails } from '../config.ts'
 import { AppError } from '../errors.ts'
@@ -32,6 +33,8 @@ export interface CheckoutRouteDeps {
   // The seller on tax invoices (SELLER_LEGAL_NAME, SELLER_ADDRESS); unset, no tax invoice is made.
   seller?: SellerDetails | null
   logger?: { warn(obj: object, msg?: string): void }
+  // Set where a sign-up has to confirm its email address before paying.
+  confirmEmail?: boolean
 }
 
 const brandParams = z.strictObject({ brandId: z.uuid() })
@@ -149,6 +152,12 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
         if (!orderDeps) throw new AppError(503, 'payments_off', 'Payments are not set up yet.')
         const { brandId } = brandContextOf(res)
         const { body } = inputOf<{ body: z.infer<typeof orderBody> }>(res)
+        if (deps.confirmEmail && !(await emailConfirmed(deps.pool, principalOf(res).userId)))
+          throw new AppError(
+            409,
+            'email_unconfirmed',
+            'Confirm your email address before you pay. Open the link we sent to it.',
+          )
         try {
           const made = await createOrder(
             orderDeps,

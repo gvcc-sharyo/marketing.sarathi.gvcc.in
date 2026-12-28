@@ -83,6 +83,8 @@ export async function createStack(
     extraRoutes?: CoreDeps['extraRoutes']
     // Open self-serve sign-up (default: closed, as in production).
     signUp?: boolean
+    // Hold payment until the email address is confirmed (default: off).
+    confirmEmail?: boolean
     // The support contact the deployment publishes (default: none).
     support?: Config['support']
     // The seller on tax invoices (default: none, no tax invoice is made).
@@ -132,6 +134,7 @@ export async function createStack(
     queueBacklogLimit: options.backlogLimit ?? 2000,
     reportCostCeilingUsd: 1,
     selfServeSignUp: options.signUp === true,
+    confirmEmail: options.confirmEmail === true,
     ...(options.support ? { support: options.support } : {}),
     ...(options.seller ? { seller: options.seller } : {}),
     publicOrigin: ORIGIN,

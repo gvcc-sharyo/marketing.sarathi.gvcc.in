@@ -117,6 +117,7 @@ export function buildCore(deps: CoreDeps): {
       jobs: deps.jobs,
       payments: deps.payments ?? null,
       signUpOpen: config.selfServeSignUp === true,
+      confirmEmail: config.confirmEmail === true,
       ...(config.support ? { support: config.support } : {}),
       ...(config.seller ? { seller: config.seller } : {}),
       passwordMin: config.passwordMinLength,

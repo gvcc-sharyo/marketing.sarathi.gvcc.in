@@ -88,10 +88,12 @@ describe('every route declares the access it needs (acceptance test 13, SEC-2)',
       .sort()
     // Sign-up is public by nature (the visitor has no session) and is refused unless SELF_SERVE_SIGN_UP is on. The
     // support contact is read by the public refunds, terms and privacy pages, and the company name and address by the
-    // terms and contact pages; both hold only what is meant to be seen.
+    // terms and contact pages; both hold only what is meant to be seen. Confirming an email address takes a signed,
+    // expiring link, which the person may open on a device where they are not signed in.
     expect(open).toEqual([
       'get /company',
       'get /support-contact',
+      'post /confirm-email',
       'post /invites/accept',
       'post /invites/lookup',
       'post /sign-up',
