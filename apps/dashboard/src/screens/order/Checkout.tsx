@@ -55,7 +55,7 @@ export function Checkout({ brandId }: { brandId: string }) {
   // Once the state is known, the tax shows as it will on the invoice: CGST and SGST in the seller's state, else IGST.
   const split =
     billing.stateCode && shop.sellerStateCode
-      ? splitTax(est.gst, shop.sellerStateCode, billing.stateCode)
+      ? splitTax(est.gst, shop.sellerStateCode, billing.stateCode, billing.sez)
       : null
   const half = shop.gstPercent / 2
 

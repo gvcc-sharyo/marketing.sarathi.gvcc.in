@@ -67,6 +67,7 @@ describe('the invoice document', () => {
     gstInrMicros: 1_980_000_000n,
     totalInrMicros: 12_980_000_000n,
     tax: { kind: 'igst', cgstInrMicros: 0n, sgstInrMicros: 0n, igstInrMicros: 1_980_000_000n },
+    sez: false,
     paymentReference: 'pay_test123',
     method: 'upi',
     ...over,
@@ -133,6 +134,14 @@ describe('the invoice document', () => {
     expect(text).toContain('Place of supply: Karnataka (code 29)')
     expect(text).not.toContain('IGST')
     expect(text.match(/GSTIN:/g)).toHaveLength(1)
+  })
+
+  it('carries the endorsement CGST Rule 46 asks for on a supply to a SEZ, and only then', async () => {
+    const words = 'SUPPLY TO SEZ UNIT OR SEZ DEVELOPER FOR AUTHORISED OPERATIONS ON PAYMENT OF INTEGRATED TAX'
+    const zone = (await textOf(await renderInvoicePdf(data({ sez: true })))).replace(/\s+/g, ' ')
+    expect(zone).toContain(words)
+    const usual = (await textOf(await renderInvoicePdf(data()))).replace(/\s+/g, ' ')
+    expect(usual).not.toContain('SEZ')
   })
 
   it('renders the same invoice to the same bytes, dated by the payment', async () => {
@@ -224,6 +233,7 @@ describe('tax invoices through checkout', () => {
       gstin: '29BBBBB1111B1Z5',
       legalName: 'Example Buyer LLP',
       address: '9 Sample Street',
+      sez: false,
     })
     expect(view.tax).toEqual({
       kind: 'cgst_sgst',
@@ -384,6 +394,55 @@ describe('tax invoices through checkout', () => {
     expect(audited.rows[0].n).toBe(1)
   })
 
+  let zoneOrder = ''
+  it('charges a SEZ unit in the seller’s state IGST, and says so on the invoice', async () => {
+    const zone = {
+      stateCode: '29',
+      gstin: '29CCCCC2222C1Z5',
+      legalName: 'Example Zone Unit',
+      address: '1 Zone Road',
+      sez: true,
+    }
+    const bare = await order(d.admin, d.brandId, { stateCode: '29', sez: true }, ['seo'])
+    expect(bare.status).toBe(422)
+    expect(bare.json.error.code).toBe('sez_needs_gstin')
+    const id = await pay(d.admin, d.brandId, zone, ['aeo'])
+    zoneOrder = id
+    const view = (await d.admin.request('GET', api(d.brandId, `/orders/${id}`))).json
+    expect(view.billing.sez).toBe(true)
+    expect(view.tax).toMatchObject({ kind: 'igst', cgstInrMicros: '0', sgstInrMicros: '0' })
+    expect(view.tax.igstInrMicros).toBe(view.gstInrMicros)
+    const text = await textOf((await d.admin.request('GET', api(d.brandId, `/orders/${id}/invoice`))).bytes)
+    expect(text).toContain('IGST at 18%')
+    expect(text).not.toContain('CGST')
+    expect(text.replace(/\s+/g, ' ')).toContain(
+      'SUPPLY TO SEZ UNIT OR SEZ DEVELOPER FOR AUTHORISED OPERATIONS ON PAYMENT OF INTEGRATED TAX',
+    )
+  })
+
+  it('charges IGST when a SEZ unit gives its details for an older order', async () => {
+    const old = await stack.db.admin.query(
+      `insert into app.checkout_order (brand_id, state, selection, subtotal_inr_micros, gst_percent, gst_inr_micros,
+         total_inr_micros, provider, provider_order_id, created_by, paid_at, invoice_no)
+       values ($1, 'paid', '{}', 4000000000, 18, 720000000, 4720000000, 'stand_in', 'order_old_sez', $2,
+               '2026-12-01T10:00:00Z', 'INV/2026-27/0100') returning id`,
+      [d.brandId, d.adminId],
+    )
+    const oldId = old.rows[0].id as string
+    const added = await d.admin.request('POST', api(d.brandId, `/orders/${oldId}/billing`), {
+      body: {
+        stateCode: '29',
+        gstin: '29CCCCC2222C1Z5',
+        legalName: 'Example Zone Unit',
+        address: '1 Zone Road',
+        sez: true,
+      },
+    })
+    expect(added.status).toBe(200)
+    const view = (await d.admin.request('GET', api(d.brandId, `/orders/${oldId}`))).json
+    expect(view.tax).toMatchObject({ kind: 'igst', igstInrMicros: '720000000' })
+  })
+
   it('puts the invoice number and the tax split in words in the receipt email', async () => {
     const mailer = new DoubleMailer()
     await deliverPending(
@@ -404,6 +463,10 @@ describe('tax invoices through checkout', () => {
       'You paid Rs. 7,080.00, which includes CGST at 9%, Rs. 540.00, and SGST at 9%, Rs. 540.00.',
     )
     expect(receipts.some((m) => m.text.includes('IGST at 18%, Rs. 900.00'))).toBe(true)
+    const zoneView = (await d.admin.request('GET', api(d.brandId, `/orders/${zoneOrder}`))).json
+    const zone = receipts.find((m) => m.text.includes(zoneView.invoiceNo))
+    expect(zone?.text).toContain('IGST at 18%')
+    expect(zone?.text).not.toContain('CGST')
   })
 })
 

@@ -51,6 +51,7 @@ describe("the customer's invoice details", () => {
       gstin: null,
       legalName: null,
       address: null,
+      sez: false,
     })
     expect(checkBilling({ stateCode: '27', gstin: ' ', legalName: '', address: '  ' })).toMatchObject({
       gstin: null,
@@ -149,5 +150,37 @@ describe('the tax split', () => {
   it('writes the half rate plainly', () => {
     expect(halfRate(18)).toBe('9')
     expect(halfRate(5)).toBe('2.5')
+  })
+})
+
+// A supply to a Special Economic Zone is between states for GST, wherever the zone is (IGST Act section 7(5)(b)).
+describe('a customer in a Special Economic Zone', () => {
+  const sez = {
+    stateCode: '29',
+    gstin: '29ABCDE1234F1Z5',
+    legalName: 'Example Zone Unit',
+    address: '1 Zone Road',
+    sez: true,
+  }
+
+  it('is kept as such, and as not SEZ when not said', () => {
+    expect(checkBilling(sez).sez).toBe(true)
+    expect(checkBilling({ stateCode: '29' }).sez).toBe(false)
+  })
+
+  it('must give its GSTIN', () => {
+    expect(() => checkBilling({ stateCode: '29', sez: true })).toThrow(
+      expect.objectContaining({ code: 'sez_needs_gstin' }),
+    )
+  })
+
+  it('is charged IGST even in the seller’s own state', () => {
+    expect(splitTax(inr(1800), '29', '29', true)).toEqual({
+      kind: 'igst',
+      cgstInrMicros: 0n,
+      sgstInrMicros: 0n,
+      igstInrMicros: inr(1800),
+    })
+    expect(splitTax(inr(1800), '29', '29').kind).toBe('cgst_sgst')
   })
 })

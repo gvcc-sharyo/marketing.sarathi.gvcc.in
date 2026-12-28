@@ -54,7 +54,7 @@ async function receiptFacts(client: PoolClient, orderId: string | null): Promise
   }>(
     `select invoice_no, total_inr_micros::text as total, gst_inr_micros::text as gst, gst_percent,
             cgst_inr_micros::text as cgst, sgst_inr_micros::text as sgst, igst_inr_micros::text as igst,
-            coalesce(left(seller_gstin, 2) = customer_state_code, false) as same_state
+            not customer_sez and coalesce(left(seller_gstin, 2) = customer_state_code, false) as same_state
        from app.checkout_order where id = $1`,
     [orderId],
   )

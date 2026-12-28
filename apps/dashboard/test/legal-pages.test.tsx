@@ -49,7 +49,7 @@ describe('what Indian consumer and data law ask the two pages to say', () => {
       dom.stop()
       dom.start()
       const text = await read(page)
-      expect(text).toContain('Grievance Officer')
+      expect(text).toContain('Grievance Officer, Yesu Babu')
       expect(text).toContain('48 hours')
       expect(text).toContain('one month')
     }

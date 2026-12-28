@@ -2,7 +2,8 @@
 import type { BillingDraft, GstState } from './gst'
 
 // What a tax invoice needs from the customer: the state (required, the place of supply) and, if they have them, the
-// GSTIN, the legal name and a billing address. Used on the pay screen and on Account for an older order.
+// GSTIN, the legal name and a billing address; a Special Economic Zone customer says so. Used on the pay screen
+// and on Account for an older order.
 export function BillingFields({
   idPrefix,
   states,
@@ -14,10 +15,10 @@ export function BillingFields({
   value: BillingDraft
   onChange: (next: BillingDraft) => void
 }) {
-  const set = (key: keyof BillingDraft) => (e: { target: { value: string } }) =>
+  const set = (key: Exclude<keyof BillingDraft, 'sez'>) => (e: { target: { value: string } }) =>
     onChange({ ...value, [key]: e.target.value })
   // A tax invoice to a GST-registered buyer must show their registered name and address.
-  const registered = value.gstin.trim() !== ''
+  const registered = value.sez || value.gstin.trim() !== ''
   return (
     <div className="grid2">
       <div className="field">
@@ -39,13 +40,14 @@ export function BillingFields({
         <span className="hint">Where your business is. It decides the GST on your invoice.</span>
       </div>
       <div className="field">
-        <label htmlFor={`${idPrefix}-gstin`}>GSTIN (optional)</label>
+        <label htmlFor={`${idPrefix}-gstin`}>GSTIN{value.sez ? '' : ' (optional)'}</label>
         <input
           id={`${idPrefix}-gstin`}
           className="input"
           value={value.gstin}
           onChange={set('gstin')}
           maxLength={20}
+          required={value.sez}
           autoComplete="off"
           spellCheck={false}
         />
@@ -75,6 +77,19 @@ export function BillingFields({
           required={registered}
           autoComplete="street-address"
         />
+      </div>
+      <div className="checks">
+        <label htmlFor={`${idPrefix}-sez`}>
+          <input
+            id={`${idPrefix}-sez`}
+            type="checkbox"
+            checked={value.sez}
+            onChange={(e) => onChange({ ...value, sez: e.target.checked })}
+          />
+          <span>
+            We are a Special Economic Zone (SEZ) unit or developer, buying this for our authorised operations.
+          </span>
+        </label>
       </div>
     </div>
   )

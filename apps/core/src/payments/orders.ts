@@ -147,8 +147,8 @@ export async function createOrder(
       `insert into app.checkout_order
          (brand_id, selection, subtotal_inr_micros, gst_percent, gst_inr_micros, total_inr_micros,
           provider, provider_order_id, created_by,
-          customer_state_code, customer_gstin, customer_legal_name, customer_address)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning id`,
+          customer_state_code, customer_gstin, customer_legal_name, customer_address, customer_sez)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id`,
       [
         brandId,
         JSON.stringify(selection),
@@ -163,6 +163,7 @@ export async function createOrder(
         billing.gstin,
         billing.legalName,
         billing.address,
+        billing.sez,
       ],
     )
     const id = inserted.rows[0]!.id
@@ -332,6 +333,7 @@ export interface OrderView {
     gstin: string | null
     legalName: string | null
     address: string | null
+    sez: boolean
   }
   // The tax charged, split by the place of supply, once the order is paid and its state is on file.
   tax: {
@@ -369,13 +371,14 @@ export async function readOrder(
     sgst: string | null
     igst: string | null
     seller_gstin: string | null
+    sez: boolean
   }>(
     `select id, state, selection, subtotal_inr_micros::text as subtotal, gst_percent, gst_inr_micros::text as gst,
             total_inr_micros::text as total, provider, provider_order_id, invoice_no, paid_at,
             to_char(period_start, 'YYYY-MM-DD') as ps, to_char(period_end, 'YYYY-MM-DD') as pe,
             customer_state_code as state_code, customer_gstin as gstin, customer_legal_name as legal_name,
             customer_address as address, cgst_inr_micros::text as cgst, sgst_inr_micros::text as sgst,
-            igst_inr_micros::text as igst, seller_gstin
+            igst_inr_micros::text as igst, seller_gstin, customer_sez as sez
        from app.checkout_order where brand_id = $1 and id = $2`,
     [brandId, orderId],
   )
@@ -412,11 +415,12 @@ export async function readOrder(
       gstin: row.gstin,
       legalName: row.legal_name,
       address: row.address,
+      sez: row.sez,
     },
     tax:
       row.cgst !== null && row.sgst !== null && row.igst !== null
         ? {
-            kind: sellerStateOf(row.seller_gstin) === row.state_code ? 'cgst_sgst' : 'igst',
+            kind: !row.sez && sellerStateOf(row.seller_gstin) === row.state_code ? 'cgst_sgst' : 'igst',
             cgstInrMicros: row.cgst,
             sgstInrMicros: row.sgst,
             igstInrMicros: row.igst,
@@ -459,15 +463,16 @@ async function fixSplit(
   sellerState: string,
   orderId: string | undefined,
 ): Promise<void> {
-  const open = await client.query<{ id: string; gst: string; state_code: string }>(
-    `select id, gst_inr_micros::text as gst, customer_state_code as state_code from app.checkout_order
+  const open = await client.query<{ id: string; gst: string; state_code: string; sez: boolean }>(
+    `select id, gst_inr_micros::text as gst, customer_state_code as state_code, customer_sez as sez
+       from app.checkout_order
       where brand_id = $1 and state = 'paid' and customer_state_code is not null and cgst_inr_micros is null
         and ($2::uuid is null or id = $2::uuid)
       for update`,
     [brandId, orderId ?? null],
   )
   for (const row of open.rows) {
-    const split = splitTax(BigInt(row.gst), sellerState, row.state_code)
+    const split = splitTax(BigInt(row.gst), sellerState, row.state_code, row.sez)
     await client.query(
       `update app.checkout_order
           set seller_gstin = $2, cgst_inr_micros = $3, sgst_inr_micros = $4, igst_inr_micros = $5
@@ -505,9 +510,10 @@ export async function addBilling(
   await checkInvoiceName(client, brandId, billing)
   await client.query(
     `update app.checkout_order
-        set customer_state_code = $2, customer_gstin = $3, customer_legal_name = $4, customer_address = $5
+        set customer_state_code = $2, customer_gstin = $3, customer_legal_name = $4, customer_address = $5,
+            customer_sez = $6
       where id = $1`,
-    [orderId, billing.stateCode, billing.gstin, billing.legalName, billing.address],
+    [orderId, billing.stateCode, billing.gstin, billing.legalName, billing.address, billing.sez],
   )
   await fixInvoiceTax(client, brandId, seller, orderId)
   return 'added'
