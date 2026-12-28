@@ -75,7 +75,24 @@ async function receiptFacts(client: PoolClient, orderId: string | null): Promise
 }
 
 // The text of a notification names the kind of thing, never its content: the person opens the application.
-async function messageFor(client: PoolClient, row: Row): Promise<{ subject: string; text: string }> {
+async function messageFor(
+  client: PoolClient,
+  row: Row,
+  origin: string,
+): Promise<{ subject: string; text: string }> {
+  // The one message that says what it is about: the law asks for the rules themselves, not a pointer to the app.
+  if (row.kind === 'rules_reminder') {
+    return {
+      subject: 'A reminder of the rules for using the service',
+      text: [
+        'This reminder is sent about every three months. You do not need to do anything.',
+        'Do not use the service to make, upload or publish anything that is unlawful, belongs to someone else, is obscene, harms a child, stirs up hatred, is false or misleading, or pretends to be another person.',
+        'If the service terms or the privacy notice are broken, we may remove the content, and suspend or end your account at once. The person responsible may be punished under the law, and we report to the authorities any offence that must be reported.',
+        `The service terms: ${origin}/terms`,
+        `The privacy notice: ${origin}/privacy`,
+      ].join('\n\n'),
+    }
+  }
   // A receipt says what happened, the invoice number and the tax charged; the invoice itself is in the application.
   if (row.kind === 'order_paid') {
     const facts = await receiptFacts(client, row.subject_kind === 'order' ? row.subject_id : null)
@@ -127,7 +144,7 @@ export async function deliverPending(
       try {
         const to = await emailOf(client, row.user_id)
         if (!to) throw Object.assign(new Error('recipient'), { name: 'RecipientNotFound' })
-        const message = await messageFor(client, row)
+        const message = await messageFor(client, row, deps.publicOrigin ?? '')
         const receipt = await withSendTimeout(deps, () => deps.mailer.send({ to, ...message }))
         if (!receipt?.providerId)
           throw Object.assign(new Error('receipt'), { name: 'NoProviderConfirmation' })

@@ -100,6 +100,7 @@ export function buildCore(deps: CoreDeps): {
     audit: deps.audit,
     logger: deps.logger,
     heartbeatExpected: config.n8nHeartbeatExpected,
+    publicOrigin: config.publicOrigin,
   }
   const clock = deps.clock ?? systemClock
   const { daily } = deps
