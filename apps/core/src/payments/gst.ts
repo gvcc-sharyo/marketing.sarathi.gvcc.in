@@ -1,3 +1,4 @@
+import { winAnsiSafe } from '../reports/pdf.ts'
 import { PricingError } from './pricing.ts'
 
 // What a GST tax invoice needs beyond the price (CGST Rule 46; owner ruling R243): the service's SAC, the states by
@@ -73,8 +74,16 @@ const blankToNull = (s: string | null | undefined): string | null => {
   return t === '' ? null : t
 }
 
-// The customer's invoice details as typed, checked: a known state, and a GSTIN (when given) in the right form and of
-// that state. Refusals are in plain words for the customer.
+// The invoice's font has Latin letters only: anything else would print as question marks, for good.
+export const printable = (text: string): boolean =>
+  [...text].every((ch) => ch === '?' || winAnsiSafe(ch) !== '?')
+
+// More lines than this would push the invoice's figures off its one page.
+const ADDRESS_LINES = 6
+
+// The customer's invoice details as typed, checked: a known state; a GSTIN (when given) in the right form and of that
+// state, with the registered name and address a tax invoice must then show (Rule 46); and text the invoice can print.
+// Refusals are in plain words for the customer.
 export function checkBilling(input: {
   stateCode: string
   gstin?: string | null
@@ -97,12 +106,21 @@ export function checkBilling(input: {
       `This GSTIN is registered in another state. Choose ${stateName(gstin.slice(0, 2)) ?? 'the state it is registered in'}, or check the GSTIN.`,
     )
   }
-  return {
-    stateCode: input.stateCode,
-    gstin,
-    legalName: blankToNull(input.legalName),
-    address: blankToNull(input.address),
+  const legalName = blankToNull(input.legalName)
+  const address = blankToNull(input.address)
+  if (!printable(`${legalName ?? ''}${address ?? ''}`)) {
+    throw new PricingError('bad_characters', 'Write the name and address for the invoice in English letters.')
   }
+  if (address && address.split('\n').length > ADDRESS_LINES) {
+    throw new PricingError('address_too_long', `Keep the billing address to ${ADDRESS_LINES} lines or fewer.`)
+  }
+  if (gstin !== null && (!legalName || !address)) {
+    throw new PricingError(
+      'gstin_needs_details',
+      'With a GSTIN, add the name and billing address registered with it.',
+    )
+  }
+  return { stateCode: input.stateCode, gstin, legalName, address }
 }
 
 export interface TaxSplit {

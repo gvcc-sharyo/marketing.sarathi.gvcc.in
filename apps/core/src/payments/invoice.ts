@@ -61,7 +61,7 @@ export async function listInvoices(
   brandId: string,
   seller: SellerDetails | null,
 ): Promise<InvoiceListItem[]> {
-  await fixInvoiceTax(client, brandId)
+  await fixInvoiceTax(client, brandId, seller)
   const { rows } = await client.query<{
     id: string
     invoice_no: string
@@ -100,7 +100,7 @@ export async function readInvoice(
   orderId: string,
   seller: SellerDetails | null,
 ): Promise<{ status: InvoiceStatus; data: InvoiceData | null } | null> {
-  await fixInvoiceTax(client, brandId, orderId)
+  await fixInvoiceTax(client, brandId, seller, orderId)
   const o = await client.query<{
     invoice_no: string
     paid_at: Date
@@ -119,15 +119,17 @@ export async function readInvoice(
     cgst: string | null
     sgst: string | null
     igst: string | null
-    brand_name: string
+    seller_name: string | null
+    seller_address: string | null
+    invoice_name: string | null
   }>(
     `select o.invoice_no, o.paid_at, to_char(o.period_start, 'YYYY-MM-DD') as ps,
             to_char(o.period_end, 'YYYY-MM-DD') as pe, o.gst_percent, o.subtotal_inr_micros::text as subtotal,
             o.gst_inr_micros::text as gst, o.total_inr_micros::text as total, o.customer_state_code as state_code,
-            o.customer_gstin as gstin, o.customer_legal_name as legal_name, o.customer_address as address,
+            o.customer_gstin as gstin, o.customer_address as address,
             o.seller_gstin, o.sac, o.cgst_inr_micros::text as cgst, o.sgst_inr_micros::text as sgst,
-            o.igst_inr_micros::text as igst, b.name as brand_name
-       from app.checkout_order o join app.brand b on b.id = o.brand_id
+            o.igst_inr_micros::text as igst, o.seller_name, o.seller_address, o.invoice_name
+       from app.checkout_order o
       where o.brand_id = $1 and o.id = $2 and o.state = 'paid' and o.invoice_no is not null`,
     [brandId, orderId],
   )
@@ -137,7 +139,9 @@ export async function readInvoice(
   const sellerState = sellerStateOf(row.seller_gstin)
   if (
     status !== 'ready' ||
-    !seller ||
+    !row.seller_name ||
+    !row.seller_address ||
+    !row.invoice_name ||
     !row.state_code ||
     !row.seller_gstin ||
     !sellerState ||
@@ -166,14 +170,14 @@ export async function readInvoice(
       periodStart: row.ps,
       periodEnd: row.pe,
       seller: {
-        name: seller.legalName,
-        addressLines: seller.addressLines,
+        name: row.seller_name,
+        addressLines: linesOf(row.seller_address),
         gstin: row.seller_gstin,
         stateCode: sellerState,
         stateName: stateName(sellerState) ?? sellerState,
       },
       customer: {
-        name: row.legal_name ?? row.brand_name,
+        name: row.invoice_name,
         addressLines: linesOf(row.address),
         gstin: row.gstin,
         stateCode: row.state_code,

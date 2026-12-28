@@ -62,8 +62,9 @@ describe("the customer's invoice details", () => {
   })
 
   it('takes a GSTIN in capitals or small letters and with spaces, and refuses a wrong form', () => {
-    expect(checkBilling({ stateCode: '27', gstin: '27abcde1234f1z5' }).gstin).toBe('27ABCDE1234F1Z5')
-    expect(checkBilling({ stateCode: '27', gstin: '27ABCDE 1234F1Z5' }).gstin).toBe('27ABCDE1234F1Z5')
+    const named = { stateCode: '27', legalName: 'Example Traders', address: '1 Test Road' }
+    expect(checkBilling({ ...named, gstin: '27abcde1234f1z5' }).gstin).toBe('27ABCDE1234F1Z5')
+    expect(checkBilling({ ...named, gstin: '27ABCDE 1234F1Z5' }).gstin).toBe('27ABCDE1234F1Z5')
     expect(refusal({ stateCode: '27', gstin: '27ABCDE1234F1Z' })).toBe('bad_gstin')
     expect(refusal({ stateCode: '27', gstin: '27ABCDE1234F1Y5' })).toBe('bad_gstin')
     expect(refusal({ stateCode: '27', gstin: 'X7ABCDE1234F1Z5' })).toBe('bad_gstin')
@@ -72,6 +73,29 @@ describe("the customer's invoice details", () => {
   it('refuses a GSTIN of another state than the one chosen, and says which state it is', () => {
     expect(refusal({ stateCode: '27', gstin: '29ABCDE1234F1Z5' })).toBe('gstin_other_state')
     expect(() => checkBilling({ stateCode: '27', gstin: '29ABCDE1234F1Z5' })).toThrow(/Choose Karnataka/)
+  })
+
+  it('asks for the registered name and address with a GSTIN, as a tax invoice to a registered buyer must show them', () => {
+    const gstin = '27ABCDE1234F1Z5'
+    expect(refusal({ stateCode: '27', gstin })).toBe('gstin_needs_details')
+    expect(refusal({ stateCode: '27', gstin, legalName: 'Example Traders' })).toBe('gstin_needs_details')
+    expect(refusal({ stateCode: '27', gstin, address: '1 Test Road' })).toBe('gstin_needs_details')
+  })
+
+  it('refuses a name or address the invoice cannot print, and keeps accented and typographic letters', () => {
+    expect(refusal({ stateCode: '29', legalName: 'शर्मा ट्रेडर्स' })).toBe('bad_characters')
+    expect(refusal({ stateCode: '29', address: 'ಬೆಂಗಳೂರು' })).toBe('bad_characters')
+    expect(
+      checkBilling({ stateCode: '29', legalName: 'Café “Sai” – Traders', address: 'Who? Road' }),
+    ).toMatchObject({
+      legalName: 'Café “Sai” – Traders',
+      address: 'Who? Road',
+    })
+  })
+
+  it('keeps the address short enough to stay on the page', () => {
+    expect(refusal({ stateCode: '29', address: 'a\nb\nc\nd\ne\nf\ng' })).toBe('address_too_long')
+    expect(checkBilling({ stateCode: '29', address: 'a\nb\nc\nd\ne\nf' }).address).toBe('a\nb\nc\nd\ne\nf')
   })
 
   it('trims the legal name and the address', () => {

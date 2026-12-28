@@ -32,6 +32,9 @@ export function billingProblem(billing: BillingDraft, states: GstState[]): strin
     const name = states.find((s) => s.code === gstin.slice(0, 2))?.name
     return `This GSTIN is registered in another state. Choose ${name ?? 'the state it is registered in'}, or check the GSTIN.`
   }
+  if (!billing.legalName.trim() || !billing.address.trim()) {
+    return 'With a GSTIN, add the name and billing address registered with it.'
+  }
   return null
 }
 

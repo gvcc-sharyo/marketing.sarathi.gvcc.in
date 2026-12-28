@@ -156,11 +156,14 @@ describe('the invoice document', () => {
 describe('tax invoices through checkout', () => {
   let stack: Stack
   let c: Cast
+  // A second business, for the tests that need services not yet bought.
+  let d: Cast
+  let clockAt = NOW
   beforeAll(async () => {
     stack = await createStack({
       realAudit: true,
       payments: new StandInProvider(),
-      clock: { now: () => NOW },
+      clock: { now: () => clockAt },
       seller: SELLER,
     })
     await stack.db.admin.query(`update app.platform_setting set value = $1 where key = 'gstin'`, [
@@ -168,6 +171,8 @@ describe('tax invoices through checkout', () => {
     ])
     c = await cast(stack, 'iv')
     await stack.db.admin.query('update app.brand set self_serve = true where id = $1', [c.brandId])
+    d = await cast(stack, 'iw')
+    await stack.db.admin.query('update app.brand set self_serve = true where id = $1', [d.brandId])
   })
   afterAll(async () => stack?.close())
 
@@ -259,6 +264,62 @@ describe('tax invoices through checkout', () => {
     expect((await c.viewer.request('GET', path)).status).toBe(403)
     expect((await c.approver.request('GET', path)).status).toBe(403)
     expect((await c.stranger.request('GET', api(c.brandId, '/invoices'))).status).toBe(404)
+  })
+
+  it('dates the service from the day in India, as the invoice date is', async () => {
+    // 20:30 UTC on 20 October is 02:00 on 21 October in India.
+    clockAt = new Date('2026-10-20T20:30:00Z')
+    try {
+      const id = await pay(d.admin, d.brandId, { stateCode: '29' }, ['seo'])
+      const view = (await d.admin.request('GET', api(d.brandId, `/orders/${id}`))).json
+      expect(view.periodStart).toBe('2026-10-21')
+      expect(view.periodEnd).toBe('2026-11-20')
+    } finally {
+      clockAt = NOW
+    }
+  })
+
+  it('keeps the seller and the buyer as they were when the invoice was made', async () => {
+    const id = await pay(d.admin, d.brandId, { stateCode: '29' }, ['geo'])
+    const stored = await stack.db.admin.query(
+      `select o.seller_name, o.seller_address, o.invoice_name, b.name
+         from app.checkout_order o join app.brand b on b.id = o.brand_id where o.id = $1`,
+      [id],
+    )
+    const was = stored.rows[0]
+    expect(was.seller_name).toBe(SELLER.legalName)
+    expect(was.seller_address).toBe(SELLER.addressLines.join('\n'))
+    expect(was.invoice_name).toBe(was.name)
+    // The company moves and the business is renamed: an issued invoice stays as it was.
+    await stack.db.admin.query(
+      `update app.checkout_order set seller_name = 'Former Seller Name' where id = $1`,
+      [id],
+    )
+    await stack.db.admin.query(`update app.brand set name = 'Renamed Business' where id = $1`, [d.brandId])
+    try {
+      const pdf = await d.admin.request('GET', api(d.brandId, `/orders/${id}/invoice`))
+      const text = await textOf(pdf.bytes)
+      expect(text).toContain('Former Seller Name')
+      expect(text).toContain(was.name)
+      expect(text).not.toContain('Renamed Business')
+    } finally {
+      await stack.db.admin.query('update app.brand set name = $2 where id = $1', [d.brandId, was.name])
+    }
+  })
+
+  it('asks for an invoice name in English letters when the business name cannot be printed', async () => {
+    const { rows } = await stack.db.admin.query('select name from app.brand where id = $1', [d.brandId])
+    await stack.db.admin.query(`update app.brand set name = 'शर्मा ट्रेडर्स' where id = $1`, [d.brandId])
+    try {
+      const refused = await order(d.admin, d.brandId, { stateCode: '29' }, ['aeo'])
+      expect(refused.status).toBe(422)
+      expect(refused.json.error.code).toBe('name_needed')
+      expect(
+        (await order(d.admin, d.brandId, { stateCode: '29', legalName: 'Sharma Traders' }, ['aeo'])).status,
+      ).toBe(201)
+    } finally {
+      await stack.db.admin.query('update app.brand set name = $2 where id = $1', [d.brandId, rows[0].name])
+    }
   })
 
   it('has no invoice for an order that is not paid', async () => {

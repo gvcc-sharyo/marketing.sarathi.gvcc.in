@@ -1,10 +1,13 @@
 import { withBrand, type Pool, type PoolClient } from '@mkt/db'
 import { enqueueNotification } from '../notify/notifications.ts'
 import type { AuditSink } from '../ports.ts'
-import { sellerStateOf, splitTax, stateName, type Billing } from './gst.ts'
+import type { SellerDetails } from '../config.ts'
+import { printable, sellerStateOf, splitTax, stateName, type Billing } from './gst.ts'
 import type { PaymentProvider } from './provider.ts'
 import {
   financialYear,
+  indiaDate,
+  PricingError,
   invoiceNumber,
   paise,
   quote,
@@ -18,6 +21,8 @@ export interface OrderDeps {
   provider: PaymentProvider
   audit: AuditSink
   now: () => Date
+  // Unset, no tax invoice is made: its name and address are stored on the order once they are.
+  seller?: SellerDetails | null
 }
 
 export interface CatalogueRow extends PricedService {
@@ -92,6 +97,15 @@ async function alreadyBought(
   return rows.map((r) => r.service_key)
 }
 
+// With no name typed, the invoice carries the business name, so that one has to be printable too.
+async function checkInvoiceName(client: PoolClient, brandId: string, billing: Billing): Promise<void> {
+  if (billing.legalName) return
+  const brand = await client.query<{ name: string }>(`select name from app.brand where id = $1`, [brandId])
+  if (brand.rows[0] && !printable(brand.rows[0].name)) {
+    throw new PricingError('name_needed', 'Enter the name for the invoice in English letters.')
+  }
+}
+
 export async function createOrder(
   deps: OrderDeps,
   brandId: string,
@@ -99,7 +113,7 @@ export async function createOrder(
   selection: Selection,
   billing: Billing,
 ): Promise<CreatedOrder> {
-  const today = deps.now().toISOString().slice(0, 10)
+  const today = indiaDate(deps.now())
   const priced = await withBrand(deps.pool, brandId, async (client) => {
     const brand = await client.query<{ self_serve: boolean }>(
       `select self_serve from app.brand where id = $1`,
@@ -108,6 +122,7 @@ export async function createOrder(
     if (!brand.rows[0]?.self_serve) {
       throw new OrderError(409, 'not_self_serve', 'This business is not set up to order services itself.')
     }
+    await checkInvoiceName(client, brandId, billing)
     const cat = await readCatalogue(client)
     const q = quote(selection, cat.services, cat.gstPercent)
     const dup = await alreadyBought(
@@ -254,14 +269,14 @@ export async function settleOrder(
        values ($1, $2, $3, $4, $5) on conflict (provider_payment_id) do nothing`,
       [brandId, order.id, input.providerPaymentId, total.toString(), input.method],
     )
-    const today = at.toISOString().slice(0, 10)
+    const today = indiaDate(at)
     await client.query(
       `update app.checkout_order set state = 'paid', paid_at = $2, invoice_no = $3,
               period_start = $4::date, period_end = ($4::date + interval '1 month' - interval '1 day')::date
         where id = $1`,
       [order.id, at, invoiceNo, today],
     )
-    await fixInvoiceTax(client, brandId, order.id)
+    await fixInvoiceTax(client, brandId, deps.seller ?? null, order.id)
     // What was bought now exists for the business: the services start "setting up" until the questionnaire is done.
     await client.query(
       `insert into app.brand_service (brand_id, service_key, state, period_start, period_end, monthly_fee_inr_micros)
@@ -410,16 +425,40 @@ export async function readOrder(
   }
 }
 
-// Fixes what a paid order's tax invoice is made from, once: the seller's GSTIN as it is now and the tax charged split
-// by the customer's state. Nothing happens for an order with no state on file (made before checkout asked for it) or
-// while the seller's GSTIN is unset or malformed; the next call tries again.
-export async function fixInvoiceTax(client: PoolClient, brandId: string, orderId?: string): Promise<void> {
+// Fixes what a paid order's tax invoice is made from, each part once, so an invoice reads the same whenever it is
+// downloaded: the seller's GSTIN and the tax charged split by the customer's state, then the seller's name and address
+// and the name the customer is billed as. Nothing happens for an order with no state on file (made before checkout
+// asked for it) or while the seller's details are unset; the next call tries again.
+export async function fixInvoiceTax(
+  client: PoolClient,
+  brandId: string,
+  seller: SellerDetails | null,
+  orderId?: string,
+): Promise<void> {
   const setting = await client.query<{ value: string }>(
     `select value from app.platform_setting where key = 'gstin'`,
   )
   const sellerGstin = setting.rows[0]?.value ?? null
   const sellerState = sellerStateOf(sellerGstin)
-  if (!sellerGstin || !sellerState) return
+  if (sellerGstin && sellerState) await fixSplit(client, brandId, sellerGstin, sellerState, orderId)
+  if (!seller) return
+  await client.query(
+    `update app.checkout_order o
+        set seller_name = $3, seller_address = $4, invoice_name = coalesce(o.customer_legal_name, left(b.name, 200))
+       from app.brand b
+      where b.id = o.brand_id and o.brand_id = $1 and o.state = 'paid' and o.cgst_inr_micros is not null
+        and o.seller_name is null and ($2::uuid is null or o.id = $2::uuid)`,
+    [brandId, orderId ?? null, seller.legalName, seller.addressLines.join('\n')],
+  )
+}
+
+async function fixSplit(
+  client: PoolClient,
+  brandId: string,
+  sellerGstin: string,
+  sellerState: string,
+  orderId: string | undefined,
+): Promise<void> {
   const open = await client.query<{ id: string; gst: string; state_code: string }>(
     `select id, gst_inr_micros::text as gst, customer_state_code as state_code from app.checkout_order
       where brand_id = $1 and state = 'paid' and customer_state_code is not null and cgst_inr_micros is null
@@ -453,6 +492,7 @@ export async function addBilling(
   brandId: string,
   orderId: string,
   billing: Billing,
+  seller: SellerDetails | null,
 ): Promise<AddBillingResult> {
   const found = await client.query<{ state: string; state_code: string | null }>(
     `select state, customer_state_code as state_code from app.checkout_order
@@ -462,13 +502,14 @@ export async function addBilling(
   const row = found.rows[0]
   if (!row || row.state !== 'paid') return 'not_found'
   if (row.state_code !== null) return 'already_set'
+  await checkInvoiceName(client, brandId, billing)
   await client.query(
     `update app.checkout_order
         set customer_state_code = $2, customer_gstin = $3, customer_legal_name = $4, customer_address = $5
       where id = $1`,
     [orderId, billing.stateCode, billing.gstin, billing.legalName, billing.address],
   )
-  await fixInvoiceTax(client, brandId, orderId)
+  await fixInvoiceTax(client, brandId, seller, orderId)
   return 'added'
 }
 

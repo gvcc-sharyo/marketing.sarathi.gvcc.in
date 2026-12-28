@@ -77,7 +77,9 @@ describe('pricing an order', () => {
 describe('invoice numbers', () => {
   it('number by financial year, April to March', () => {
     expect(financialYear(new Date('2026-12-17T00:00:00Z'))).toBe('2026-27')
-    expect(financialYear(new Date('2027-03-31T23:59:00Z'))).toBe('2026-27')
+    // The year turns at midnight in India (18:30 UTC on 31 March), not at midnight UTC.
+    expect(financialYear(new Date('2027-03-31T18:29:00Z'))).toBe('2026-27')
+    expect(financialYear(new Date('2027-03-31T18:30:00Z'))).toBe('2027-28')
     expect(financialYear(new Date('2027-04-01T00:00:00Z'))).toBe('2027-28')
     expect(invoiceNumber('INV', '2026-27', 42)).toBe('INV/2627/000042')
     expect(invoiceNumber('INV', '2026-27', 1)).toBe('INV/2627/000001')

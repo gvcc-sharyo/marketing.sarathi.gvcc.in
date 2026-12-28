@@ -18,7 +18,7 @@ import {
   readOrder,
   settleOrder,
 } from '../payments/orders.ts'
-import { PricingError, selectionSchema } from '../payments/pricing.ts'
+import { indiaDate, PricingError, selectionSchema } from '../payments/pricing.ts'
 import { boughtPlatforms } from './accounts.ts'
 import type { PaymentProvider } from '../payments/provider.ts'
 import { inputOf, validate } from '../validate.ts'
@@ -36,8 +36,8 @@ export interface CheckoutRouteDeps {
 
 const brandParams = z.strictObject({ brandId: z.uuid() })
 const orderParams = z.strictObject({ brandId: z.uuid(), orderId: z.uuid() })
-// The customer's invoice details: the state is the place of supply; the GSTIN, legal name and address are optional.
-// checkBilling checks them again in plain words.
+// The customer's invoice details: the state is the place of supply; the GSTIN is optional, and so are the legal name
+// and address without one. checkBilling checks them again in plain words.
 const billingBody = z.strictObject({
   stateCode: z.string().max(2),
   gstin: z.string().max(30).optional(),
@@ -80,10 +80,10 @@ function refuse(error: unknown): never {
 }
 
 export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDeps): void {
-  const orderDeps = deps.provider
-    ? { pool: deps.pool, provider: deps.provider, audit: deps.audit, now: deps.now }
-    : null
   const seller = deps.seller ?? null
+  const orderDeps = deps.provider
+    ? { pool: deps.pool, provider: deps.provider, audit: deps.audit, now: deps.now, seller }
+    : null
 
   table.add({
     method: 'get',
@@ -103,7 +103,7 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
           const bought = await client.query<{ service_key: string }>(
             `select service_key from app.brand_service
               where brand_id = $1 and state <> 'ended' and (period_end is null or period_end >= $2::date)`,
-            [brandId, deps.now().toISOString().slice(0, 10)],
+            [brandId, indiaDate(deps.now())],
           )
           const running = await boughtPlatforms(client, brandId)
           return { cat, brand: brand.rows[0], bought: bought.rows.map((r) => r.service_key), running }
@@ -281,7 +281,7 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
         }
         const actor = principalOf(res).userId
         const done = await withBrand(deps.pool, brandId, async (client) => {
-          const result = await addBilling(client, brandId, params.orderId, billing)
+          const result = await addBilling(client, brandId, params.orderId, billing, seller)
           if (result === 'added') {
             await deps.audit.record(
               {
@@ -296,7 +296,7 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
             )
           }
           return result
-        })
+        }).catch(refuse)
         if (done === 'not_found') throw new AppError(404, 'not_found', 'There is nothing at this address.')
         if (done === 'already_set') {
           throw new AppError(409, 'billing_set', 'This invoice already has its details.')

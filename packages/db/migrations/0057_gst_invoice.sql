@@ -5,7 +5,9 @@
 --    A GSTIN always belongs to the state on the order.
 -- 2. What the invoice is made from, fixed when the order is paid (or when an older order is given its state): the
 --    seller's GSTIN as it was then, the SAC, and the tax charged split into CGST and SGST (same state) or IGST.
---    The three parts are set together and add up to the tax charged, to the paisa.
+--    The three parts are set together and add up to the tax charged, to the paisa. With them (or once the seller
+--    is set up) the seller's name and address and the name the customer is billed as are kept too, so an invoice
+--    reads the same after a move or a rename.
 -- Additive, with defaults; the order table keeps its row policy and grants (mkt_app already updates it).
 
 alter table app.checkout_order
@@ -18,6 +20,9 @@ alter table app.checkout_order
   add column cgst_inr_micros bigint check (cgst_inr_micros >= 0),
   add column sgst_inr_micros bigint check (sgst_inr_micros >= 0),
   add column igst_inr_micros bigint check (igst_inr_micros >= 0),
+  add column seller_name text check (length(seller_name) between 1 and 200),
+  add column seller_address text check (length(seller_address) between 1 and 600),
+  add column invoice_name text check (length(invoice_name) between 1 and 200),
   add constraint checkout_order_gstin_state check (
     customer_gstin is null or (customer_state_code is not null and left(customer_gstin, 2) = customer_state_code)
   ),
@@ -32,6 +37,9 @@ alter table app.checkout_order
 alter table app.checkout_order
   drop constraint checkout_order_tax_split,
   drop constraint checkout_order_gstin_state,
+  drop column invoice_name,
+  drop column seller_address,
+  drop column seller_name,
   drop column igst_inr_micros,
   drop column sgst_inr_micros,
   drop column cgst_inr_micros,

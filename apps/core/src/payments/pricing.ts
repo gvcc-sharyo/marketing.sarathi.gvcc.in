@@ -100,10 +100,15 @@ export function quote(selection: Selection, catalogue: PricedService[], gstPerce
 
 export const paise = (micros: bigint): number => Number(micros / PAISE)
 
+// The day in India (no daylight saving: always 5:30 ahead of UTC), as "2027-04-01". The invoice date, the service
+// period and the financial year all go by it, so a payment just after midnight is not dated the day before.
+export const indiaDate = (at: Date): string =>
+  new Date(at.getTime() + 330 * 60_000).toISOString().slice(0, 10)
+
 // The financial year an invoice belongs to (April to March, as the GST rules number them): "2026-27".
 export function financialYear(at: Date): string {
-  const y = at.getUTCFullYear()
-  const start = at.getUTCMonth() >= 3 ? y : y - 1
+  const [y, m] = indiaDate(at).split('-').map(Number) as [number, number]
+  const start = m >= 4 ? y : y - 1
   return `${start}-${String((start + 1) % 100).padStart(2, '0')}`
 }
 

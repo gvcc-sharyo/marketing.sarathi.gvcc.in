@@ -16,6 +16,8 @@ export function BillingFields({
 }) {
   const set = (key: keyof BillingDraft) => (e: { target: { value: string } }) =>
     onChange({ ...value, [key]: e.target.value })
+  // A tax invoice to a GST-registered buyer must show their registered name and address.
+  const registered = value.gstin.trim() !== ''
   return (
     <div className="grid2">
       <div className="field">
@@ -50,25 +52,27 @@ export function BillingFields({
         <span className="hint">Add it to claim the GST back.</span>
       </div>
       <div className="field">
-        <label htmlFor={`${idPrefix}-name`}>Name on the invoice (optional)</label>
+        <label htmlFor={`${idPrefix}-name`}>Name on the invoice{registered ? '' : ' (optional)'}</label>
         <input
           id={`${idPrefix}-name`}
           className="input"
           value={value.legalName}
           onChange={set('legalName')}
           maxLength={200}
+          required={registered}
           autoComplete="organization"
         />
-        <span className="hint">Your registered business name. Blank uses your business name.</span>
+        <span className="hint">In English letters. Without a GSTIN, blank uses your business name.</span>
       </div>
       <div className="field">
-        <label htmlFor={`${idPrefix}-address`}>Billing address (optional)</label>
+        <label htmlFor={`${idPrefix}-address`}>Billing address{registered ? '' : ' (optional)'}</label>
         <input
           id={`${idPrefix}-address`}
           className="input"
           value={value.address}
           onChange={set('address')}
           maxLength={500}
+          required={registered}
           autoComplete="street-address"
         />
       </div>
