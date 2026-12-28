@@ -148,6 +148,8 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
   const change = changeWords(report.scoreChange)
   const summary = report.summary ? summaryWithoutRepeats(report.summary.summary, report.score, totals) : ''
 
+  const unasked = report.questions.filter((q) => !report.probes.some((p) => p.question === q))
+
   return (
     <main id="content" className="page">
       <div className="page-head">
@@ -185,101 +187,104 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
         </p>
       ) : null}
 
-      <HeadlineCards score={report.score} totals={totals} change={report.comparison ? null : change} />
+      <div className="stack-l rep-column">
+        <HeadlineCards score={report.score} totals={totals} change={report.comparison ? null : change} />
 
-      {report.partial ? (
-        <div className="callout warn" role="status">
-          <b>This report is partial.</b>
-          <ul className="bullets">
-            {report.partialReasons.map((reason) => (
-              <li key={reason}>{reason}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {summary !== '' ? (
-        <section className="panel pad stack">
-          <p>{summary}</p>
-        </section>
-      ) : null}
-
-      {report.comparison ? <SinceLastCheck comparison={report.comparison} now={report.createdAt} /> : null}
-
-      <section className="panel pad stack">
-        <h2>Fix first</h2>
-        {ordered.length === 0 ? (
-          <p>Nothing to fix in what we measured.</p>
-        ) : (
-          <ul className="rep-findings">
-            {ordered.slice(0, 3).map((f) => (
-              <FindingRow key={f.id} finding={f} note={notes.get(f.id)} />
-            ))}
-          </ul>
-        )}
-        {ordered.length > 3 ? (
-          <>
-            <button
-              className="btn onb-touch"
-              type="button"
-              aria-expanded={all}
-              onClick={() => setAll((v) => !v)}
-            >
-              {all ? 'Hide the other findings' : `Show all ${ordered.length} findings`}
-            </button>
-            {all ? (
-              <ul className="rep-findings">
-                {ordered.slice(3).map((f) => (
-                  <FindingRow key={f.id} finding={f} note={notes.get(f.id)} />
-                ))}
-              </ul>
-            ) : null}
-          </>
+        {report.partial ? (
+          <div className="callout warn" role="status">
+            <b>This report is partial.</b>
+            <ul className="bullets">
+              {report.partialReasons.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          </div>
         ) : null}
-      </section>
 
-      <SpeedBlock measurements={report.measurements} />
+        {summary !== '' ? (
+          <section className="panel pad stack">
+            <p>{summary}</p>
+          </section>
+        ) : null}
 
-      <section className="panel pad stack">
-        <h2>AI visibility</h2>
-        {report.probes.length === 0 ? (
-          <p>No questions were asked of an AI assistant for this report.</p>
-        ) : (
-          <ProbeTable probes={report.probes} />
-        )}
-      </section>
+        {report.comparison ? <SinceLastCheck comparison={report.comparison} now={report.createdAt} /> : null}
 
-      {report.questions.length > 0 ? (
         <section className="panel pad stack">
-          <h2>Questions asked</h2>
-          <ul className="bullets">
-            {report.questions.map((q) => (
-              <li key={q}>{q}</li>
-            ))}
-          </ul>
+          <h2>Fix first</h2>
+          {ordered.length === 0 ? (
+            <p>Nothing to fix in what we measured.</p>
+          ) : (
+            <ul className="rep-findings">
+              {ordered.slice(0, 3).map((f) => (
+                <FindingRow key={f.id} finding={f} note={notes.get(f.id)} />
+              ))}
+            </ul>
+          )}
+          {ordered.length > 3 ? (
+            <>
+              <button
+                className="btn onb-touch"
+                type="button"
+                aria-expanded={all}
+                onClick={() => setAll((v) => !v)}
+              >
+                {all ? 'Hide the other findings' : `Show all ${ordered.length} findings`}
+              </button>
+              {all ? (
+                <ul className="rep-findings">
+                  {ordered.slice(3).map((f) => (
+                    <FindingRow key={f.id} finding={f} note={notes.get(f.id)} />
+                  ))}
+                </ul>
+              ) : null}
+            </>
+          ) : null}
         </section>
-      ) : null}
 
-      <section className="panel pad stack">
-        <h2>How this was measured</h2>
-        <p className="muted">
-          Measured on {formatTime(report.measurements?.measuredAt ?? report.createdAt)}. {METHOD_NOTE}
-        </p>
-      </section>
+        <SpeedBlock measurements={report.measurements} />
 
-      {/* Drawn for the platform owner only; the core sends Gemini and the cost to no one else either. */}
-      {owner ? (
-        <OwnerPanel
-          report={report}
-          claude={totals}
-          questions={questions}
-          setQuestions={setQuestions}
-          busy={busy}
-          onRun={(cleaned) =>
-            void run(`/brands/${brandId}/reports/${report.id}/rerun`, { questions: cleaned })
-          }
-        />
-      ) : null}
+        <section className="panel pad stack">
+          <h2>AI visibility</h2>
+          {report.probes.length === 0 ? (
+            <p>No questions were asked of an AI assistant for this report.</p>
+          ) : (
+            <ProbeTable probes={report.probes} />
+          )}
+        </section>
+
+        {/* The table above lists what was asked: only the questions left out are listed again. */}
+        {unasked.length > 0 ? (
+          <section className="panel pad stack">
+            <h2>Questions not asked</h2>
+            <ul className="bullets">
+              {unasked.map((q) => (
+                <li key={q}>{q}</li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        <section className="panel pad stack">
+          <h2>How this was measured</h2>
+          <p className="muted">
+            Measured on {formatTime(report.measurements?.measuredAt ?? report.createdAt)}. {METHOD_NOTE}
+          </p>
+        </section>
+
+        {/* Drawn for the platform owner only; the core sends Gemini and the cost to no one else either. */}
+        {owner ? (
+          <OwnerPanel
+            report={report}
+            claude={totals}
+            questions={questions}
+            setQuestions={setQuestions}
+            busy={busy}
+            onRun={(cleaned) =>
+              void run(`/brands/${brandId}/reports/${report.id}/rerun`, { questions: cleaned })
+            }
+          />
+        ) : null}
+      </div>
     </main>
   )
 }

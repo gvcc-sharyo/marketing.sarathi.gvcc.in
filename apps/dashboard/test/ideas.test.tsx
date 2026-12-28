@@ -198,7 +198,7 @@ describe('Ideas and scripts', () => {
     await mount()
     dom.type('idea-brief', 'A reel about the gift box')
     const message =
-      'Finish your business questionnaire first: add at least one fact about your business there (what you sell, your main products, the places you serve).'
+      'Finish your business questionnaire first. What we write rests on the facts you give there: what you sell, your main products or services, the places you serve, what only you sell and any certifications. Answer at least one. The questionnaire does not ask for opening hours yet, so posts cannot state them.'
     dom.replies.push({
       status: 409,
       body: { error: { code: 'facts_needed', message, details: { questionnaire: true } } },

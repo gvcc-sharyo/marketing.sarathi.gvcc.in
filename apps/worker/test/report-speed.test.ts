@@ -1,6 +1,6 @@
 import { speedMeasurementSchema } from '@mkt/shared'
 import { describe, expect, it } from 'vitest'
-import { fetchSpeed, PAGESPEED_API, readSpeed } from '../src/report/speed.ts'
+import { fetchSpeed, fetchSpeedMiddle, PAGESPEED_API, readSpeed } from '../src/report/speed.ts'
 
 // No call ever leaves the test: every fetch is a stand-in that records what it was asked.
 const PAGE = 'https://www.example.com/'
@@ -192,6 +192,59 @@ describe('fetchSpeed', () => {
       expect(speed).toMatchObject({ mobile: null, status: 'unavailable' })
       expect(speedMeasurementSchema.safeParse(speed).success).toBe(true)
     }
+  })
+})
+
+describe('fetchSpeedMiddle', () => {
+  // A new reply for each try, with the next score; the last one repeats.
+  const scores = (...list: (number | 'fail')[]) => {
+    const at: number[] = []
+    const served = stub(() => {
+      at.push(Date.now())
+      const next = list[Math.min(at.length, list.length) - 1]!
+      return next === 'fail' ? json({}, 500) : json({ lighthouseResult: lighthouse(next / 100, LAB) })
+    })
+    return { ...served, at }
+  }
+
+  it('tests three times, a gap apart, and reports the middle score', async () => {
+    const s = scores(82, 98, 94)
+    const speed = await fetchSpeedMiddle(PAGE, 'k', s.fetcher, { gapMs: 40 })
+    expect(speed).toMatchObject({ mobile: 94, status: 'ok' })
+    expect(s.calls).toHaveLength(3)
+    expect(s.at[1]! - s.at[0]!).toBeGreaterThanOrEqual(35)
+    expect(s.at[2]! - s.at[1]!).toBeGreaterThanOrEqual(35)
+  })
+
+  it('does not try again when the first try is refused', async () => {
+    const s = scores('fail', 90)
+    const speed = await fetchSpeedMiddle(PAGE, 'k', s.fetcher, { gapMs: 0 })
+    expect(speed).toMatchObject({ mobile: null, status: 'unavailable' })
+    expect(s.calls).toHaveLength(1)
+  })
+
+  it('stops at a later failure and keeps the better of two readings', async () => {
+    const s = scores(84, 93, 'fail')
+    expect((await fetchSpeedMiddle(PAGE, 'k', s.fetcher, { gapMs: 0 })).mobile).toBe(93)
+    const one = scores(84, 'fail')
+    expect((await fetchSpeedMiddle(PAGE, 'k', one.fetcher, { gapMs: 0 })).mobile).toBe(84)
+    expect(one.calls).toHaveLength(2)
+  })
+
+  it('does not start a try there is no time left for', async () => {
+    const s = scores(82, 98, 94)
+    const speed = await fetchSpeedMiddle(PAGE, 'k', s.fetcher, { gapMs: 0, stopBy: Date.now() + 1_000 })
+    expect(speed.mobile).toBe(82)
+    expect(s.calls).toHaveLength(1)
+  })
+
+  it('stops waiting when the report ends', async () => {
+    const s = scores(82, 98, 94)
+    const stop = new AbortController()
+    const pending = fetchSpeedMiddle(PAGE, 'k', s.fetcher, { gapMs: 60_000, signal: stop.signal })
+    setTimeout(() => stop.abort(), 20)
+    expect((await pending).mobile).toBe(82)
+    expect(s.calls).toHaveLength(1)
   })
 })
 

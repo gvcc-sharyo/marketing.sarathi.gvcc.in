@@ -200,6 +200,10 @@ export function OwnerPanel(props: {
         <LockIcon />
         <b>Owner only</b>
         <span className="small sub">{OWNER_PANEL_NOTE}</span>
+        <span className="btn sm rep-owner-toggle">
+          <span className="rep-when-closed">Show</span>
+          <span className="rep-when-open">Hide</span>
+        </span>
       </summary>
       <div className="stack rep-owner-body">
         {report.costUsdMicros !== undefined ? (

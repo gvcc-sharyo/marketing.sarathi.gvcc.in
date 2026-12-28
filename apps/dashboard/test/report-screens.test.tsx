@@ -799,9 +799,34 @@ describe('the report screen, the owner panel', () => {
     expect(panel.textContent).toContain('Gemini, for you only')
     expect(panel.querySelector('#q-0')).not.toBeNull()
     expect(panel.textContent).toContain('Run again with these')
-    // Outside the panel the owner reads what a customer reads: the plain list of questions.
-    const lists = [...dom.host.querySelectorAll('h2')].find((h) => h.textContent === 'Questions asked')
-    expect(lists?.parentElement?.querySelectorAll('li')).toHaveLength(2)
+    // A fold with no arrow read as a plain note: it now says what a click does.
+    const toggle = panel.querySelector('summary .rep-owner-toggle')
+    expect(toggle?.textContent).toContain('Show')
+    expect(toggle?.textContent).toContain('Hide')
+  })
+
+  it('keeps every part of the report in one spaced column', async () => {
+    dom.replies.push({ status: 200, body: report() })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('owner'))
+    const column = dom.host.querySelector('.stack-l.rep-column')
+    expect(column).not.toBeNull()
+    const parts = [...dom.host.querySelectorAll('section.panel, details.rep-owner')]
+    expect(parts.length).toBeGreaterThan(3)
+    expect(parts.filter((part) => part.parentElement !== column)).toHaveLength(0)
+  })
+
+  it('does not list again the questions the table already shows, only any not asked', async () => {
+    const titles = () => [...dom.host.querySelectorAll('h2')].map((h) => h.textContent)
+    dom.replies.push({
+      status: 200,
+      body: report({ questions: ['Which film is best?', 'Who installs film in Pune?', 'Is film worth it?'] }),
+    })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('brand_admin'))
+    expect(titles()).not.toContain('Questions asked')
+    const left = [...dom.host.querySelectorAll('h2')].find((h) => h.textContent === 'Questions not asked')
+    expect([...(left?.parentElement?.querySelectorAll('li') ?? [])].map((li) => li.textContent)).toEqual([
+      'Is film worth it?',
+    ])
   })
 
   it('a customer sees no panel, no question editor and no remove button', async () => {
@@ -811,7 +836,7 @@ describe('the report screen, the owner panel', () => {
     expect(dom.text()).not.toContain('Owner only')
     expect(dom.field('q-0')).toBeNull()
     expect(removeButtons()).toHaveLength(0)
-    expect(dom.text()).toContain('Questions asked')
+    expect(dom.text()).not.toContain('Questions asked')
     expect(dom.text()).toContain('Who installs film in Pune?')
   })
 

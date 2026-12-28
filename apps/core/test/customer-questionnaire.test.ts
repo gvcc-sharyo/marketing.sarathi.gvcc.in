@@ -6,6 +6,7 @@ import {
   customerFactStatement,
   CUSTOMER_WHY,
 } from '../src/onboarding/customer-facts.ts'
+import { FACTS_FROM_QUESTIONNAIRE } from '../src/ideas/service.ts'
 import { factHash } from '../src/onboarding/suggestions.ts'
 import { api, cast, type Cast } from './reads-support.ts'
 import { createStack, type Stack } from './support.ts'
@@ -318,6 +319,27 @@ describe('the customer questionnaire', () => {
         confirmCustomerFacts(client, { audit: stack.audit }, { brandId: owned.brandId, now: new Date() }),
       )
       expect(none).toEqual({ confirmed: 0 })
+    })
+
+    it('tells Ideas and scripts exactly which answers become facts, and that opening hours are not asked', () => {
+      // The questions whose answer is a fact, in the words the refusal uses (the name is always answered).
+      const words: Record<string, string | null> = {
+        business_name: null,
+        what_they_sell: 'what you sell',
+        main_products: 'main products or services',
+        certifications: 'certifications',
+        places_served: 'the places you serve',
+        differentiators: 'what only you sell',
+      }
+      const factKeys = CUSTOMER_QUESTIONS.map((x) => x.key).filter(
+        (key) => customerFactStatement(key, 'Something') !== null,
+      )
+      expect(factKeys.sort()).toEqual(Object.keys(words).sort())
+      for (const word of Object.values(words)) {
+        if (word !== null) expect(FACTS_FROM_QUESTIONNAIRE).toContain(word)
+      }
+      expect(CUSTOMER_QUESTIONS.some((x) => /hours/i.test(x.text))).toBe(false)
+      expect(FACTS_FROM_QUESTIONNAIRE).toContain('does not ask for opening hours yet')
     })
 
     it('words each fact as one short plain sentence', () => {
