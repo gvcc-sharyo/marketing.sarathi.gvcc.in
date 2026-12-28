@@ -52,7 +52,7 @@ export async function signOut(): Promise<void> {
 // What to tell a person when a sign-in step fails; never says which half was wrong.
 export function signInMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 429) return 'Too many attempts. The account is locked for a while; try again later.'
+    if (error.status === 429) return 'Too many attempts. Sign-in is locked for up to 15 minutes, then the lock lifts by itself.'
     if (error.status === 0) return 'The platform could not be reached. Try again.'
     if (error.status === 401 || error.status === 400) return 'The email or password is not right.'
     return 'Sign-in could not be completed. Reload the page and try again.'
@@ -73,7 +73,7 @@ export function enrolMessage(error: unknown): string {
 export function codeMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 429)
-      return 'Too many wrong codes. Sign-in is locked for a while; the attempts are recorded.'
+      return 'Too many wrong codes. Sign-in is locked for up to 15 minutes, then the lock lifts by itself. The attempts are recorded.'
     if (error.status === 0) return 'The platform could not be reached. Try again.'
   }
   return 'That code is not right. Check the app and try again.'
