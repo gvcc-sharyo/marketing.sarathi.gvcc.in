@@ -453,3 +453,54 @@ describe('the Calendar: posted and late', () => {
     expect(dom.host.querySelector('[role="alert"]')).toBeNull()
   })
 })
+
+describe('the month, the colour key and the totals', () => {
+  const dom = new Dom()
+  beforeEach(() => dom.start())
+  afterEach(() => dom.stop())
+
+  const body = plans(
+    week(
+      '2026-12-07',
+      [
+        slot({ id: 'a', day: '2026-12-07', state: 'posted' }),
+        slot({ id: 'b', day: '2026-12-09', state: 'awaiting_approval' }),
+        slot({ id: 'c', day: '2026-12-10', state: 'stopped' }),
+      ],
+      'p2',
+    ),
+    week('2026-11-30', [
+      slot({ id: 'd', day: '2026-11-30', state: 'posted' }),
+      slot({ id: 'e', day: '2026-12-01', state: 'planned', channel: 'facebook' }),
+    ]),
+  )
+  const open = async () => {
+    dom.replies.unshift({ status: 200, body })
+    await dom.mount(<CalendarScreen brandId={brandId} today={TODAY} />, sessionAs('owner'))
+  }
+
+  it('names each colour and totals the posts of this month, leaving stopped ones out', async () => {
+    await open()
+    const key = [...dom.host.querySelectorAll('[aria-label="Colour key"] .tag')].map((t) => t.textContent)
+    expect(key).toEqual(['Planned', 'Being written', 'Waiting for you', 'Ready to post', 'Posted', 'Stopped'])
+    const cards = [...dom.host.querySelectorAll('.kpi-row .panel')].map((c) => c.textContent)
+    // December: a, b and e; c is stopped and d is November.
+    expect(cards).toEqual(['Planned3 posts', 'Posted so far1', 'Waiting for you1'])
+  })
+
+  it('shows the whole month, moves month by month, and opens a week from a day', async () => {
+    await open()
+    await dom.click('Month')
+    expect(dom.text()).toContain('December 2026')
+    expect(dom.host.querySelectorAll('[data-day]')).toHaveLength(31)
+    expect(dom.host.querySelector('[data-day="2026-12-01"]')?.textContent).toContain('Facebook')
+    expect(dom.host.querySelector('[data-day="2026-12-09"]')?.textContent).toContain('Waiting for you')
+    await dom.click('Previous month')
+    expect(dom.text()).toContain('November 2026')
+    expect(dom.host.querySelector('[data-day="2026-11-30"]')?.textContent).toContain('Posted')
+    await dom.click('Next month')
+    await dom.click('1 December')
+    expect(dom.text()).toContain('Why the film matters')
+    expect(dom.host.querySelector('[data-day="2026-11-30"]')).not.toBeNull()
+  })
+})

@@ -15,6 +15,7 @@ import { useLoad } from '../api/use-load'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
 import { LATE_NOTE } from './posting-words'
+import { ColourKey, MonthTotals, MonthView } from './CalendarMonth'
 import {
   NOTHING_THIS_DAY,
   NOTHING_THIS_WEEK,
@@ -161,6 +162,8 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
   // The week the person chose with the buttons; until then the week of today, or, when that week has no plan, the
   // next planned week (the plan is made for the coming Monday, so that is where a new plan is).
   const [chosen, setWeekStart] = useState<string | null>(null)
+  // The month on show in the month view; null while the week view is up.
+  const [month, setMonth] = useState<string | null>(null)
   const [picked, setPicked] = useState<Record<string, string>>({})
   const [confirming, setConfirming] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -239,21 +242,30 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
     (planned.includes(thisWeek) ? thisWeek : (planned.filter((w) => w > thisWeek).sort()[0] ?? thisWeek))
   const plan = loaded.state === 'ready' ? loaded.data.plans.find((p) => p.weekStart === weekStart) : undefined
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+  const allSlots = loaded.state === 'ready' ? loaded.data.plans.flatMap((p) => p.slots) : []
 
   return (
     <main id="content" className="page">
       <div className="page-head">
         <div>
           <h1>Calendar</h1>
-          <p>The posts planned for each day. Nothing goes out until you approve it.</p>
+          <p>What is planned, waiting, approved and posted. Nothing goes out until you approve it.</p>
         </div>
-        {isOwner ? (
-          <div className="actions">
+        <div className="actions">
+          <div className="seg" role="group" aria-label="View">
+            <button type="button" aria-pressed={month === null} onClick={() => setMonth(null)}>
+              Week
+            </button>
+            <button type="button" aria-pressed={month !== null} onClick={() => setMonth(now.slice(0, 7))}>
+              Month
+            </button>
+          </div>
+          {isOwner ? (
             <button className="btn primary" type="button" disabled={busy} onClick={() => void planNext()}>
               Plan next week
             </button>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
       {done ? (
         <div className="callout ok mb-4" role="status">
@@ -300,76 +312,92 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
               </p>
             )}
           </div>
-          <div className="cal-nav">
-            <button className="btn" type="button" onClick={() => setWeekStart(addDays(weekStart, -7))}>
-              Previous
-            </button>
-            <button className="btn" type="button" onClick={() => setWeekStart(thisWeek)}>
-              This week
-            </button>
-            <button className="btn" type="button" onClick={() => setWeekStart(addDays(weekStart, 7))}>
-              Next
-            </button>
-            <h2 id="cal-week-name" className="h3 cal-week-name">
-              {weekName(weekStart)}
-            </h2>
-            {isOwner && plan?.canReplan ? (
-              <button
-                className="btn primary onb-touch"
-                type="button"
-                disabled={busy}
-                aria-describedby="cal-week-name"
-                onClick={() => void planAgain(weekStart)}
-              >
-                Plan the week again
-              </button>
-            ) : null}
-          </div>
-          {plan?.planNote ? <div className="callout warn mb-4">{plan.planNote}</div> : null}
-          {!plan ? <div className="callout mb-4">{NOTHING_THIS_WEEK}</div> : null}
-          <div className="cal-week">
-            {days.map((day) => {
-              const slots = plan?.slots.filter((s) => s.day === day) ?? []
-              return (
-                <section key={day} className="panel cal-day" data-day={day} aria-labelledby={`h-${day}`}>
-                  <h3 id={`h-${day}`} className="cal-day-name">
-                    {dayName(day)}
-                  </h3>
-                  {slots.length === 0 ? (
-                    <p className="muted small">{NOTHING_THIS_DAY}</p>
-                  ) : (
-                    <ul className="cal-slots">
-                      {slots.map((slot) => {
-                        const others = days.filter((d) => d !== slot.day && d >= now)
-                        return (
-                          <SlotCard
-                            key={slot.id}
-                            brandId={brandId}
-                            slot={slot}
-                            today={now}
-                            days={others}
-                            canAct={canAct}
-                            isOwner={isOwner}
-                            busy={busy}
-                            confirming={confirming === slot.id}
-                            picked={picked[slot.id] ?? others[0] ?? ''}
-                            onPick={(d) => setPicked({ ...picked, [slot.id]: d })}
-                            onMove={() =>
-                              void act(slot.id, 'move', { day: picked[slot.id] ?? others[0] ?? '' })
-                            }
-                            onAskStop={() => setConfirming(slot.id)}
-                            onStop={() => void act(slot.id, 'stop', {})}
-                            onKeep={() => setConfirming(null)}
-                            onRestart={() => void act(slot.id, 'restart', {})}
-                          />
-                        )
-                      })}
-                    </ul>
-                  )}
-                </section>
-              )
-            })}
-          </div>
+          {month !== null ? (
+            <MonthView
+              month={month}
+              slots={allSlots}
+              onMonth={setMonth}
+              onDay={(day) => {
+                setWeekStart(mondayOf(day))
+                setMonth(null)
+              }}
+            />
+          ) : (
+            <>
+              <div className="cal-nav">
+                <button className="btn" type="button" onClick={() => setWeekStart(addDays(weekStart, -7))}>
+                  Previous
+                </button>
+                <button className="btn" type="button" onClick={() => setWeekStart(thisWeek)}>
+                  This week
+                </button>
+                <button className="btn" type="button" onClick={() => setWeekStart(addDays(weekStart, 7))}>
+                  Next
+                </button>
+                <h2 id="cal-week-name" className="h3 cal-week-name">
+                  {weekName(weekStart)}
+                </h2>
+                {isOwner && plan?.canReplan ? (
+                  <button
+                    className="btn primary onb-touch"
+                    type="button"
+                    disabled={busy}
+                    aria-describedby="cal-week-name"
+                    onClick={() => void planAgain(weekStart)}
+                  >
+                    Plan the week again
+                  </button>
+                ) : null}
+              </div>
+              {plan?.planNote ? <div className="callout warn mb-4">{plan.planNote}</div> : null}
+              {!plan ? <div className="callout mb-4">{NOTHING_THIS_WEEK}</div> : null}
+              <div className="cal-week">
+                {days.map((day) => {
+                  const slots = plan?.slots.filter((s) => s.day === day) ?? []
+                  return (
+                    <section key={day} className="panel cal-day" data-day={day} aria-labelledby={`h-${day}`}>
+                      <h3 id={`h-${day}`} className="cal-day-name">
+                        {dayName(day)}
+                      </h3>
+                      {slots.length === 0 ? (
+                        <p className="muted small">{NOTHING_THIS_DAY}</p>
+                      ) : (
+                        <ul className="cal-slots">
+                          {slots.map((slot) => {
+                            const others = days.filter((d) => d !== slot.day && d >= now)
+                            return (
+                              <SlotCard
+                                key={slot.id}
+                                brandId={brandId}
+                                slot={slot}
+                                today={now}
+                                days={others}
+                                canAct={canAct}
+                                isOwner={isOwner}
+                                busy={busy}
+                                confirming={confirming === slot.id}
+                                picked={picked[slot.id] ?? others[0] ?? ''}
+                                onPick={(d) => setPicked({ ...picked, [slot.id]: d })}
+                                onMove={() =>
+                                  void act(slot.id, 'move', { day: picked[slot.id] ?? others[0] ?? '' })
+                                }
+                                onAskStop={() => setConfirming(slot.id)}
+                                onStop={() => void act(slot.id, 'stop', {})}
+                                onKeep={() => setConfirming(null)}
+                                onRestart={() => void act(slot.id, 'restart', {})}
+                              />
+                            )
+                          })}
+                        </ul>
+                      )}
+                    </section>
+                  )
+                })}
+              </div>
+            </>
+          )}
+          <ColourKey />
+          <MonthTotals slots={allSlots} month={now.slice(0, 7)} />
           <p className="muted small mt-4">{PUBLISHING_LEGEND}</p>
         </>
       ) : null}
