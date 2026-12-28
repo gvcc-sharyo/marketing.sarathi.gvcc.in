@@ -131,6 +131,17 @@ export function SignUpForm() {
         Next you choose your services. Where a second sign-in step (an authenticator app) is on, you set it up
         first, as everyone does.
       </p>
+      <p className="small sub">
+        We use these details to make your account. Read the{' '}
+        <Link href="/privacy" target="_blank">
+          privacy notice
+        </Link>{' '}
+        and the{' '}
+        <Link href="/terms" target="_blank">
+          service terms
+        </Link>{' '}
+        first; each opens in a new tab.
+      </p>
       <ErrorLine error={error} />
       <div className="row">
         <button className="btn primary" type="submit" disabled={busy}>
