@@ -2520,6 +2520,109 @@ details.fold > summary.ph:focus-visible {
   font-weight: 700;
   line-height: 1;
 }
+/* The two headline cards copy the free check's sample look (.grid2, .score-big); one column on a phone. */
+.rep-stat .score-big {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+.rep-stat .rep-word {
+  align-self: center;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+/* A finding: the severity chip, then a short bold title over one grey line of meaning. */
+.rep-finding-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.rep-finding-head > .tag {
+  flex: none;
+  margin-top: 1px;
+}
+.rep-finding-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.rep-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.rep-chip {
+  font-size: 12.5px;
+  padding: 0 8px;
+  border-radius: 99px;
+  background: var(--muted-bg);
+  color: var(--ink-2);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+/* A competitor the owner named stands out by weight and a border as well as by tint. */
+.rep-chip.comp {
+  font-weight: 600;
+  background: var(--warn-bg);
+  color: var(--warn);
+  border: 1px solid currentColor;
+}
+.rep-owner-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+.rep-owner-body {
+  margin-top: var(--space-3);
+}
+/* The fold says what a click does; only one of its two words shows. */
+.rep-owner-toggle {
+  margin-left: auto;
+}
+.rep-owner:not([open]) .rep-when-open,
+.rep-owner[open] .rep-when-closed {
+  display: none;
+}
+.rep-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+.rep-undo {
+  flex-wrap: wrap;
+}
+.rep-move.up {
+  color: var(--ok);
+}
+.rep-move.down {
+  color: var(--danger);
+}
+.rep-row-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+/* The check-a-website form: one centred column. */
+.rep-form-col {
+  max-width: 640px;
+  margin: 0 auto;
+}
+.rep-more > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.rep-more-body {
+  margin-top: var(--space-3);
+}
 .rep-stages {
   list-style: none;
   margin: 0;
@@ -3472,6 +3575,53 @@ tr.paused td {
 }
 .bizmenu a + a {
   border-top: 0;
+}
+/* "Find a page" in the customer's top bar: page names only */
+.findpage {
+  position: relative;
+  /* shrinks before the buttons beside it do, so a phone's bar stays on one line */
+  flex: 0 1 200px;
+  min-width: 72px;
+}
+.findpage .input {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: 13.5px;
+}
+.findpage-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 80;
+  min-width: 100%;
+  max-height: 60vh;
+  overflow-y: auto;
+  margin: 0;
+  list-style: none;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+  padding: 6px;
+}
+.findpage-list li {
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.findpage-list li[aria-selected='true'] {
+  background: var(--primary-bg);
+}
+.findpage-list li.findpage-none {
+  color: var(--ink-3);
+  cursor: default;
+}
+@media (max-width: 640px) {
+  .findpage-list {
+    min-width: 200px;
+  }
 }
 @media (max-width: 980px) {
   .rail .bizwrap {

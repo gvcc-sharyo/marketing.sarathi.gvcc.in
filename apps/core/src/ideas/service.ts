@@ -73,9 +73,10 @@ const rowOf = (r: Row): IdeaRow => ({
 export const INTERNAL_MESSAGE = 'Something went wrong while writing this. Ask again.'
 const NOT_ON = 'Ideas and scripts are not switched on yet. We will tell you when they are.'
 // To a self-serve customer, whose facts come from their own questionnaire; `details.questionnaire` says so to the
-// dashboard, which links to it.
+// dashboard, which links to it. It names the questions whose answers become facts (customer-facts.ts), and says what
+// the questionnaire cannot hold yet, so a customer is not left looking for it.
 export const FACTS_FROM_QUESTIONNAIRE =
-  'Finish your business questionnaire first: add at least one fact about your business there (what you sell, your main products, the places you serve).'
+  'Finish your business questionnaire first. What we write rests on the facts you give there: what you sell, your main products or services, the places you serve, what only you sell and any certifications. Answer at least one. The questionnaire does not ask for opening hours yet, so posts cannot state them.'
 
 // The asks counted against this month's allowance: every one that did not fail (a failed one cost the customer nothing
 // and is given back).

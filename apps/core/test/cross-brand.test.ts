@@ -25,6 +25,8 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
   // Likewise a real alert in each brand, for the acknowledgement route.
   const alerts = new Map<string, string>()
   const orders = new Map<string, string>()
+  // And a paid one, for the invoice download: an order not yet paid has no invoice and answers 404.
+  const paidOrders = new Map<string, string>()
   // And a real run in each brand, for the run detail route.
   const runs = new Map<string, string>()
   // And a real suggestion in each brand, for the decision route.
@@ -106,6 +108,12 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
         [brand],
       )
       orders.set(brand, order.rows[0].id as string)
+      const paid = await stack.db.admin.query(
+        `insert into app.checkout_order (brand_id, state, selection, subtotal_inr_micros, gst_percent, gst_inr_micros, total_inr_micros, provider, provider_order_id, created_by, paid_at, invoice_no)
+         values ($1, 'paid', '{}', 1000000, 18, 180000, 1180000, 'stand_in', 'order_standin_' || gen_random_uuid(), (select id from auth."user" limit 1), now(), 'T' || substr(gen_random_uuid()::text, 1, 12)) returning id`,
+        [brand],
+      )
+      paidOrders.set(brand, paid.rows[0].id as string)
       const def = await stack.db.admin.query(
         "select id from app.agent_definition_version where agent = 'summary' and live",
       )
@@ -206,6 +214,7 @@ describe('no route under /brands/:brandId answers for a brand the person is not 
       .replace(':brandId', brand)
       .replace(':itemId', items.get(brand) ?? SOME_USER)
       .replace(':alertId', alerts.get(brand) ?? SOME_USER)
+      .replace('orders/:orderId/invoice', `orders/${paidOrders.get(brand) ?? SOME_USER}/invoice`)
       .replace(':orderId', orders.get(brand) ?? SOME_USER)
       .replace(':runId', runs.get(brand) ?? SOME_USER)
       // The ad-cap suggestions share the parameter name with the onboarding ones: name them first.

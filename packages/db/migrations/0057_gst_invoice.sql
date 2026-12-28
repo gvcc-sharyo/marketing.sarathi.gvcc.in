@@ -1,5 +1,5 @@
 -- Up Migration
--- GST tax invoices (owner ruling R240). Numbered 0058 to stay clear of the pagespeed branch, which may add 0057.
+-- GST tax invoices (owner ruling R243).
 -- 1. What the customer gives at checkout, kept on the order: the state (the place of supply; required by the
 --    checkout, null on the orders made before this), and optionally the GSTIN, a legal name and a billing address.
 --    A GSTIN always belongs to the state on the order.

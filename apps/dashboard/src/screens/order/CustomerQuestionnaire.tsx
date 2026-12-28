@@ -223,8 +223,12 @@ export function CustomerQuestionnaire({ brandId }: { brandId: string }) {
       />
       {data.finished ? (
         <div className="proposal top-gap-l" role="status">
-          You finished the questionnaire. Your answers are with the agents, and the platform team has been
-          asked to check them before work starts.{' '}
+          You finished the questionnaire. Your answers are saved as your confirmed facts, and everything the
+          agents write rests on them. Next:{' '}
+          <Link href={`/b/${brandId}/ideas`}>Ask for ideas and pictures</Link>
+          {' · '}
+          <Link href={`/b/${brandId}`}>Go to Home</Link>
+          {' · '}
           <Link href={`/b/${brandId}/order/starting`}>See what is being set up</Link>
         </div>
       ) : null}

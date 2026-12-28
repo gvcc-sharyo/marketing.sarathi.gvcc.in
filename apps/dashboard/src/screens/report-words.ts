@@ -48,6 +48,108 @@ export function scoreSentence(score: number | null): string {
   return 'The site has problems that are costing it visitors. Start with the first fixes below.'
 }
 
+// The word beside the score on the report and the list. The bands are the same as scoreSentence's, so the word and
+// the sentence never disagree: 85 and up leaves only small fixes, 60 to 84 works but loses findability, below 60 has
+// problems that cost visitors.
+export const HEALTH_BANDS = { strong: 85, needsWork: 60 } as const
+export type HealthWord = 'Strong' | 'Needs work' | 'Weak'
+export function healthWord(score: number): HealthWord {
+  if (score >= HEALTH_BANDS.strong) return 'Strong'
+  if (score >= HEALTH_BANDS.needsWork) return 'Needs work'
+  return 'Weak'
+}
+// The tag colour of each word; the word itself is always printed, so the colour only helps.
+export const HEALTH_TAG: Record<HealthWord, 'ok' | 'warn' | 'danger'> = {
+  Strong: 'ok',
+  'Needs work': 'warn',
+  Weak: 'danger',
+}
+
+// The one sentence on run-to-run noise beside the AI count.
+export const AI_NOISE_NOTE =
+  'AI answers vary from run to run, so take this count as a guide, not an exact figure.'
+
+export function citedSentence(cited: number, asked: number): string {
+  return `Your website was cited in ${cited} of ${asked}.`
+}
+
+// A short bold title for a finding. Most rule titles are already one short sentence; the few long ones get a short
+// title here, keyed by the rule id. Anything else (an unknown or an old finding) falls back to its first sentence.
+const SHORT_TITLE: Record<string, string> = {
+  ai_cannot_read_pages: 'Your pages look empty to AI assistants',
+  no_structured_data: 'Search engines cannot read your business details',
+  ai_crawlers_blocked: 'Your robots.txt blocks AI crawlers',
+}
+export function shortTitle(finding: { id: string; title: string }): string {
+  const mapped = SHORT_TITLE[finding.id]
+  if (mapped) return mapped
+  const first = finding.title.split(/(?<=[.!?])\s+/)[0] ?? finding.title
+  return first.replace(/[.!?]$/, '')
+}
+
+const sentencesOf = (text: string): string[] =>
+  text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s !== '')
+
+// The summary the report agent wrote, without the sentences that only repeat a figure the headline cards already
+// show (the score out of 100, or "named in X of N"). The other sentences are printed exactly as written.
+export function summaryWithoutRepeats(
+  summary: string,
+  score: number | null,
+  totals: { named: number; asked: number },
+): string {
+  const sayScore =
+    score === null ? null : new RegExp(`\\b${score}\\b[^.!?]*\\b100\\b|\\bscore[^.!?]*\\b${score}\\b`, 'i')
+  const sayNamed = totals.asked > 0 ? new RegExp(`\\b${totals.named} of ${totals.asked}\\b`) : null
+  return sentencesOf(summary)
+    .filter((s) => !(sayScore?.test(s) ?? false) && !(sayNamed?.test(s) ?? false))
+    .join(' ')
+}
+
+export const NOTHING_CHANGED = 'The same findings as last time: none fixed, none new.'
+
+// Who an answer named instead of the business: the competitors the owner gave first, then other sites, no repeats.
+export function namedInstead(probe: { competitorsNamed: string[]; otherDomains: string[] }): {
+  name: string
+  competitor: boolean
+}[] {
+  const seen = new Set<string>()
+  const out: { name: string; competitor: boolean }[] = []
+  for (const [list, competitor] of [
+    [probe.competitorsNamed, true],
+    [probe.otherDomains, false],
+  ] as const) {
+    for (const name of list) {
+      if (seen.has(name)) continue
+      seen.add(name)
+      out.push({ name, competitor })
+    }
+  }
+  return out.slice(0, 5)
+}
+export const NONE_NAMED = 'None named'
+
+// The report list: what "Partial" means, in one line.
+export const PARTIAL_EXPLAINED = 'Some checks were not finished. The report says which.'
+
+// Report dates are shown in India time, whatever the reader's computer is set to.
+export function formatIst(iso: string): string {
+  const at = new Date(iso).toLocaleString('en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Kolkata',
+  })
+  return `${at} IST`
+}
+
+export const SCORE_ARROW = { up: '▲', down: '▼' } as const
+
+export const OWNER_PANEL_NOTE = 'Only you see this. Customers see the report without it.'
+export const removedNotice = (question: string): string =>
+  question.trim() === '' ? 'Removed an empty question.' : `Removed “${question.trim()}”.`
+
 export function visibilitySentence(named: number, asked: number): string {
   if (asked === 0) return 'AI answers were not measured for this report.'
   return `You were named in ${named} of ${asked} AI answers.`

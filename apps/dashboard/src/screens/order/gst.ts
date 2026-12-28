@@ -1,4 +1,4 @@
-// The GST details the pay screen and the invoice list ask for (owner ruling R240). The dashboard does not depend on
+// The GST details the pay screen and the invoice list ask for (owner ruling R243). The dashboard does not depend on
 // the core (R33): this is its own copy of the GSTIN check and the tax split in apps/core/src/payments/gst.ts. Keep the
 // two in step; the core checks again and is the authority.
 

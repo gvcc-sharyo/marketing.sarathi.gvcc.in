@@ -16,7 +16,7 @@ const indiaDay = (iso: string): string =>
   longDay(new Date(new Date(iso).getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10))
 
 // The Invoices section of Account: one row per payment with its GST tax invoice to download. An order paid before
-// checkout asked for the state gets a small form to add it first (owner ruling R240). Its own component, so the
+// checkout asked for the state gets a small form to add it first (owner ruling R243). Its own component, so the
 // Account screen can be rebuilt around it.
 export function AccountInvoices({ brandId }: { brandId: string }) {
   const loaded = useLoad(

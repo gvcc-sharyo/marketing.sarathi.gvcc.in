@@ -8,7 +8,7 @@ import { StandInProvider } from '../src/payments/provider.ts'
 import { NOW, api, cast, type Cast } from './reads-support.ts'
 import { createStack, type Stack } from './support.ts'
 
-// GST tax invoices (owner ruling R240): made from what was stored when the order was paid. Every name, GSTIN and
+// GST tax invoices (owner ruling R243): made from what was stored when the order was paid. Every name, GSTIN and
 // address here is made up.
 const SELLER = {
   legalName: 'Example Seller Private Limited',
@@ -239,7 +239,7 @@ describe('tax invoices through checkout', () => {
     expect(text).toContain('Example Buyer LLP')
     expect(text).toContain('CGST at 9%')
     expect(text).toContain('Rs. 540.00')
-    expect(text).toContain('Payment reference: pay_standin_')
+    expect(text.replace(/\s+/g, ' ')).toContain('Payment reference: pay_standin_')
   })
 
   it('uses IGST for a customer in another state, and names the business when no legal name is given', async () => {

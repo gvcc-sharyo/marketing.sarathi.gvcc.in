@@ -1,6 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
+import { FindPage, type PageLink } from './FindPage'
 import { HelpDrawer } from './HelpDrawer'
 import { StopButton } from './StopButton'
 
@@ -18,6 +19,8 @@ export function TopBar(props: {
   pageTitle?: string
   // Posts waiting for this person's yes, shown on the bell.
   waiting?: number
+  // The pages of this person's menu, for "Find a page" (customers only).
+  pages?: readonly PageLink[]
   onSignOut: () => void
 }) {
   const [help, setHelp] = useState(false)
@@ -64,6 +67,7 @@ export function TopBar(props: {
         <b>{props.brandName}</b> <span>/ {props.pageTitle ?? 'Home'}</span>
       </div>
       <div className="sp" />
+      {props.pages && props.pages.length > 0 ? <FindPage pages={props.pages} /> : null}
       <StopButton brandId={props.brandId} canStop={props.canStop} selfServe />
       <button className="helpbtn" type="button" aria-haspopup="dialog" onClick={() => setHelp(true)}>
         Help

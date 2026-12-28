@@ -13,7 +13,7 @@ import { FrameContext } from './frame-context'
 import { BusinessPicker } from './BusinessPicker'
 import { rememberBrand, switcherBrands } from './gating'
 import { LoadError } from './LoadError'
-import { SideMenu } from './SideMenu'
+import { menuFor, SideMenu } from './SideMenu'
 import { useShell } from './shell-context'
 import { StatusBanner } from './StatusBanner'
 import { TopBar } from './TopBar'
@@ -206,6 +206,10 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
           selfServe={customerFrame}
           pageTitle={pageTitleFor(pathname)}
           waiting={live.awaitingApproval ?? 0}
+          pages={menuFor(role, brand.kind, brand.selfServe, asCustomer).map((entry) => ({
+            label: entry.label,
+            href: entry.path(brandId),
+          }))}
           onSignOut={() =>
             void signOut().then(
               () => router.push('/sign-in'),

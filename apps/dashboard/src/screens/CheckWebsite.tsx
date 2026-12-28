@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { ApiError, api } from '../api/client'
@@ -18,6 +19,13 @@ interface Fields {
 export const EMPTY_FIELDS: Fields = { site: '', name: '', others: '', place: '', comps: ['', '', ''] }
 
 const ADDRESS = /^https?:\/\/[^\s/]+/i
+
+// The fields under "Add more detail (optional)"; competitors are in-comp-0 to in-comp-2.
+const OPTIONAL_IDS = new Set(['in-others', 'in-place'])
+const hasDetail = (f: Fields): boolean =>
+  f.others.trim() !== '' || f.place.trim() !== '' || f.comps.some((c) => c.trim() !== '')
+const COMPETITOR_EXAMPLES = ['example.com', 'example.in', 'www.example.co.in'] as const
+const COMPETITOR_HINT = 'Just the website. A full link is fine: we keep only the domain.'
 
 // What is sent to the core: blanks left out, names split at commas, competitors cut down to a bare domain.
 function bodyOf(f: Fields) {
@@ -97,6 +105,7 @@ export function ReportForm(props: {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [more, setMore] = useState(() => hasDetail(props.initial ?? EMPTY_FIELDS))
   const set = (patch: Partial<Fields>) => setF((now) => ({ ...now, ...patch }))
 
   const submit = async (event: React.FormEvent) => {
@@ -150,13 +159,17 @@ export function ReportForm(props: {
     }
   }
 
+  // The optional fields stay folded unless one is filled in or the core refused one of them.
+  const optionalError = Object.keys(errors).some((id) => OPTIONAL_IDS.has(id) || id.startsWith('in-comp-'))
+  const showMore = more || optionalError
+
   return (
     <form className="panel pad stack" onSubmit={(event) => void submit(event)} noValidate>
       <Field
         id="in-site"
         label="Website address"
         type="url"
-        placeholder="https://"
+        placeholder="https://example.com"
         value={f.site}
         error={errors['in-site']}
         onChange={(site) => set({ site })}
@@ -168,35 +181,46 @@ export function ReportForm(props: {
         error={errors['in-name']}
         onChange={(name) => set({ name })}
       />
-      <Field
-        id="in-others"
-        label="Other names it uses (optional)"
-        hint="Put a comma between names."
-        value={f.others}
-        error={errors['in-others']}
-        onChange={(others) => set({ others })}
-      />
-      <Field
-        id="in-place"
-        label="Place (optional)"
-        placeholder="Pune"
-        value={f.place}
-        error={errors['in-place']}
-        onChange={(place) => set({ place })}
-      />
-      {[0, 1, 2].map((i) => (
-        <Field
-          key={i}
-          id={`in-comp-${i}`}
-          label={`Competitor ${i + 1} (optional)`}
-          placeholder="example.com"
-          value={f.comps[i] ?? ''}
-          error={errors[`in-comp-${i}`]}
-          onChange={(value) =>
-            set({ comps: f.comps.map((c, at) => (at === i ? value : c)) as Fields['comps'] })
-          }
-        />
-      ))}
+      <details
+        className="rep-more"
+        open={showMore}
+        onToggle={(event) => setMore((event.currentTarget as HTMLDetailsElement).open)}
+      >
+        <summary>Add more detail (optional)</summary>
+        <div className="stack rep-more-body">
+          <Field
+            id="in-others"
+            label="Other names it uses (optional)"
+            hint="Put a comma between names."
+            placeholder="Example Traders, Ex Co"
+            value={f.others}
+            error={errors['in-others']}
+            onChange={(others) => set({ others })}
+          />
+          <Field
+            id="in-place"
+            label="Place (optional)"
+            placeholder="Pune"
+            value={f.place}
+            error={errors['in-place']}
+            onChange={(place) => set({ place })}
+          />
+          {[0, 1, 2].map((i) => (
+            <Field
+              key={i}
+              id={`in-comp-${i}`}
+              label={`Competitor ${i + 1} (optional)`}
+              placeholder={COMPETITOR_EXAMPLES[i]}
+              hint={i === 0 ? COMPETITOR_HINT : undefined}
+              value={f.comps[i] ?? ''}
+              error={errors[`in-comp-${i}`]}
+              onChange={(value) =>
+                set({ comps: f.comps.map((c, at) => (at === i ? value : c)) as Fields['comps'] })
+              }
+            />
+          ))}
+        </div>
+      </details>
       {formError ? (
         <p className="errtext" role="alert">
           {formError}
@@ -226,16 +250,21 @@ export function CheckWebsiteScreen() {
   }
   return (
     <main id="content" className="page narrow">
-      <div className="page-head">
-        <div>
-          <h1>Check a website</h1>
-          <p>We read the public pages of the site and ask an AI assistant the questions its buyers ask.</p>
+      <div className="rep-form-col">
+        <p className="small">
+          <Link href="/brands">Back to all brands</Link>
+        </p>
+        <div className="page-head">
+          <div>
+            <h1>Check a website</h1>
+            <p>We read the public pages of the site and ask an AI assistant the questions its buyers ask.</p>
+          </div>
         </div>
+        <ReportForm
+          brandId={null}
+          onStarted={(brandId, reportId) => router.push(`/b/${brandId}/search/${reportId}`)}
+        />
       </div>
-      <ReportForm
-        brandId={null}
-        onStarted={(brandId, reportId) => router.push(`/b/${brandId}/search/${reportId}`)}
-      />
     </main>
   )
 }

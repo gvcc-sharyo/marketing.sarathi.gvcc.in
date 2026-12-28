@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { requireDatabase } from '@mkt/test-support'
 import { createTestDatabase, seedBrand, rollBackTo, type TestDatabase } from '../src/testing.ts'
 
-// The GST invoice details on an order (0058): checked by the database as well as the core.
+// The GST invoice details on an order (0057): checked by the database as well as the core.
 const A = '11111111-1111-4111-8111-111111111111'
 const B = '22222222-2222-4222-8222-222222222222'
 const USER = '33333333-3333-4333-8333-333333333333'
@@ -54,7 +54,7 @@ const order = (c: pg.Client, brand: string, extra: Record<string, unknown> = {})
 }
 const refused = (extra: Record<string, unknown>) => inTx(A, (c) => code(() => order(c, A, extra)))
 
-describe('the invoice details on an order (0058)', () => {
+describe('the invoice details on an order (0057)', () => {
   it('defaults the SAC to 998361 and leaves the state and the tax split unset, as on an older order', async () => {
     await inTx(A, async (c) => {
       const row = await order(c, A)

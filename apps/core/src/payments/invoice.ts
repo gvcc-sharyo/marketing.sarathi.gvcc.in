@@ -3,7 +3,7 @@ import type { SellerDetails } from '../config.ts'
 import { fixInvoiceTax } from './orders.ts'
 import { sellerStateOf, stateName } from './gst.ts'
 
-// A paid order's GST tax invoice (CGST Rule 46; owner ruling R240), read from what was stored when it was paid. The
+// A paid order's GST tax invoice (CGST Rule 46; owner ruling R243), read from what was stored when it was paid. The
 // seller's legal name and address are the deployment's settings; without them, or without the customer's state, no
 // tax invoice is made.
 

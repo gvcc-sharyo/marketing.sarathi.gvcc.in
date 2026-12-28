@@ -153,7 +153,7 @@ export async function renderInvoicePdf(inv: InvoiceData): Promise<Uint8Array> {
   s.text('Tax payable on reverse charge: No')
   s.gap(10)
 
-  // The lines: every one is the monthly service, at the SAC the owner chose (R240).
+  // The lines: every one is the monthly service, at the SAC the owner chose (R243).
   const cols = {
     n: { x: MARGIN, width: 20 },
     what: { x: MARGIN + 24, width: 270 },

@@ -80,6 +80,36 @@ export type PageMeasurement = z.infer<typeof pageMeasurementSchema>
 
 export const AI_CRAWLERS = ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended'] as const
 
+// Google PageSpeed for the main page on a phone. `mobile` is Lighthouse's performance score out of 100 (its name is
+// kept from the first reports, which stored only that). Everything after it is absent on a report made before the
+// fuller speed check: such a report reads as before, with its score or "not measured".
+// `status`: 'ok' (Google measured it), 'not_set_up' (no key, and Google turned the free request away), 'unavailable'
+// (Google gave an error, a reply that could not be read, or took too long). `field` is what real Chrome visitors saw
+// over the last 28 days (Google's CrUX data); null when Google has too little of it, as for most small sites.
+export const SPEED_STATUSES = ['ok', 'not_set_up', 'unavailable'] as const
+export const SPEED_CATEGORIES = ['fast', 'average', 'slow'] as const
+const speedCategory = z.enum(SPEED_CATEGORIES).nullable()
+export const speedMeasurementSchema = z.strictObject({
+  mobile: z.number().min(0).max(100).nullable(),
+  status: z.enum(SPEED_STATUSES).optional(),
+  lcpMs: z.number().int().min(0).max(600_000).nullable().optional(),
+  cls: z.number().min(0).max(100).nullable().optional(),
+  tbtMs: z.number().int().min(0).max(600_000).nullable().optional(),
+  field: z
+    .strictObject({
+      overall: speedCategory,
+      lcp: speedCategory,
+      inp: speedCategory,
+      cls: speedCategory,
+      // True when Google had too little data for the page itself and gave the whole site's instead.
+      wholeSite: z.boolean(),
+    })
+    .nullable()
+    .optional(),
+  note: text(300).nullable().optional(),
+})
+export type SpeedMeasurement = z.infer<typeof speedMeasurementSchema>
+
 export const siteMeasurementsSchema = z.strictObject({
   measuredAt: z.iso.datetime(),
   host: text(253),
@@ -96,7 +126,7 @@ export const siteMeasurementsSchema = z.strictObject({
   foreignRedirect: text(253).nullable(),
   duplicateTitleUrls: z.array(text(2000)).max(100),
   brokenLinks: z.array(z.strictObject({ from: text(2000), to: text(2000) })).max(200),
-  speed: z.strictObject({ mobile: z.number().min(0).max(100).nullable() }),
+  speed: speedMeasurementSchema,
 })
 export type SiteMeasurements = z.infer<typeof siteMeasurementsSchema>
 

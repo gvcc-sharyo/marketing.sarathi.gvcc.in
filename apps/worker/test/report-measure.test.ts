@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { CrawlResult, Page } from '../src/report/crawl.ts'
 import { pageMeasurementSchema } from '@mkt/shared'
 import { parseRobots } from '../src/report/robots.ts'
-import { fetchSpeed, measurePage, measureSite } from '../src/report/measure.ts'
+import { measurePage, measureSite } from '../src/report/measure.ts'
 
 const page = (url: string, body: string, over: Partial<Page> = {}): Page => ({
   url,
@@ -132,7 +132,7 @@ describe('measureSite', () => {
       ]),
       'example.com',
       at,
-      null,
+      { mobile: null },
     )
     expect(m.pagesRead).toBe(3)
     expect(m.duplicateTitleUrls.sort()).toEqual(['https://example.com/', 'https://example.com/a'])
@@ -150,7 +150,7 @@ describe('measureSite', () => {
       ]),
       'example.com',
       at,
-      null,
+      { mobile: null },
     )
     expect(m.brokenLinks).toEqual([{ from: 'https://example.com/', to: 'https://example.com/gone' }])
   })
@@ -167,7 +167,7 @@ describe('measureSite', () => {
       }),
       'example.com',
       at,
-      72,
+      { mobile: 72, status: 'ok' },
     )
     expect(m.robots).toEqual({ present: true, blocksSite: false, blocksAiCrawlers: ['GPTBot'] })
     expect(m.sitemap).toEqual({ present: true, urls: 2 })
@@ -179,35 +179,8 @@ describe('measureSite', () => {
   })
 })
 
-describe('fetchSpeed', () => {
-  it('is null with no key, without calling out', async () => {
-    let called = false
-    const f = (async () => {
-      called = true
-      return new Response('{}')
-    }) as typeof fetch
-    expect(await fetchSpeed('example.com', undefined, f)).toBeNull()
-    expect(called).toBe(false)
-  })
-
-  it('is null when the call fails or the answer has no score', async () => {
-    expect(
-      await fetchSpeed('example.com', 'k', (async () => Promise.reject(new Error('down'))) as typeof fetch),
-    ).toBeNull()
-    expect(await fetchSpeed('example.com', 'k', (async () => new Response('{}')) as typeof fetch)).toBeNull()
-    expect(
-      await fetchSpeed('example.com', 'k', (async () => new Response('x', { status: 500 })) as typeof fetch),
-    ).toBeNull()
-  })
-
-  it('returns the mobile performance score out of 100', async () => {
-    const f = (async () =>
-      new Response(
-        JSON.stringify({ lighthouseResult: { categories: { performance: { score: 0.724 } } } }),
-      )) as typeof fetch
-    expect(await fetchSpeed('example.com', 'k', f)).toBe(72)
-  })
-
+// The speed check itself is tested in report-speed.test.ts.
+describe('measurePage limits', () => {
   it('reads a page of unclosed tags in linear time', () => {
     const started = Date.now()
     const hostile = page('https://example.com/', `<html><body>${'<'.repeat(200_000)}`)

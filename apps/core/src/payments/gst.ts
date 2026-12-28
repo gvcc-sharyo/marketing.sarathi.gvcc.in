@@ -1,9 +1,9 @@
 import { PricingError } from './pricing.ts'
 
-// What a GST tax invoice needs beyond the price (CGST Rule 46; owner ruling R240): the service's SAC, the states by
+// What a GST tax invoice needs beyond the price (CGST Rule 46; owner ruling R243): the service's SAC, the states by
 // their GST code, the customer's GSTIN checked, and the tax split into CGST and SGST (same state) or IGST.
 
-// Advertising services (owner, R240). The ad budget is paid by the customer to the platform and is not invoiced.
+// Advertising services (owner, R243). The ad budget is paid by the customer to the platform and is not invoiced.
 export const SAC = '998361'
 
 // Every state and union territory by its GST state code. 25 (Daman and Diu) was merged into 26 in 2020 and 28 is

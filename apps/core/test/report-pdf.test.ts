@@ -166,6 +166,74 @@ describe('renderReportPdf', () => {
   })
 })
 
+describe('the phone-speed block', () => {
+  const measurements = (speed: NonNullable<ReportView['measurements']>['speed']) => ({
+    measuredAt: '2026-12-16T10:01:00.000Z',
+    host: 'example.com',
+    pagesRead: 1,
+    pages: [],
+    robots: { present: true, blocksSite: false, blocksAiCrawlers: [] },
+    sitemap: { present: true, urls: 1 },
+    llmsTxt: false,
+    https: { redirects: true },
+    foreignRedirect: null,
+    duplicateTitleUrls: [],
+    brokenLinks: [],
+    speed,
+  })
+
+  it('shows the score with its word, the three numbers in plain words and the real-visitor sentence', async () => {
+    const { text } = await textOf(
+      await renderReportPdf(
+        view({
+          measurements: measurements({
+            mobile: 42,
+            status: 'ok',
+            lcpMs: 5230,
+            cls: 0.31,
+            tbtMs: 840,
+            field: null,
+            note: null,
+          }),
+        }),
+      ),
+    )
+    expect(text).toContain('How fast it loads on a phone')
+    expect(text).toContain('42 out of 100: Slow')
+    expect(text).toContain('The main part of the page appears after 5.2 seconds.')
+    expect(text).toContain('The page jumps about while it loads.')
+    expect(text).toContain('Google has too little data from real visitors')
+  })
+
+  it('says plainly when speed could not be measured, and leaves the block out with no measurements', async () => {
+    const { text } = await textOf(
+      await renderReportPdf(
+        view({
+          measurements: measurements({
+            mobile: null,
+            status: 'unavailable',
+            note: "Google's speed check took too long to answer.",
+          }),
+        }),
+      ),
+    )
+    expect(text).toContain('Phone speed could not be measured this time.')
+    expect(text).toContain("Google's speed check took too long to answer.")
+    const none = await textOf(await renderReportPdf(view()))
+    expect(none.text).not.toContain('How fast it loads on a phone')
+  })
+
+  it('reads a report from before the fuller check: score only, or not measured', async () => {
+    const scored = await textOf(await renderReportPdf(view({ measurements: measurements({ mobile: 93 }) })))
+    expect(scored.text).toContain('93 out of 100: Fast')
+    expect(scored.text).not.toContain('real visitors')
+    const unmeasured = await textOf(
+      await renderReportPdf(view({ measurements: measurements({ mobile: null }) })),
+    )
+    expect(unmeasured.text).toContain('Phone speed was not measured for this report.')
+  })
+})
+
 describe('text wrapping', () => {
   it('never lets a line pass the width, even for an address with no spaces', async () => {
     const doc = await PDFDocument.create()
