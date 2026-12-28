@@ -570,8 +570,10 @@ hr.rule {
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* Fields that sit side by side stay top-aligned: a hint under one never stretches its neighbour's box. */
 .field {
   display: grid;
+  align-content: start;
   gap: 5px;
 }
 .field > label,
