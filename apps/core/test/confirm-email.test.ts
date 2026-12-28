@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { confirmToken } from '../src/auth/confirm-email.ts'
 import { StandInProvider } from '../src/payments/provider.ts'
-import type { MemoryMailer } from '../src/testing.ts'
+import { ThrowingMailer, type MemoryMailer } from '../src/testing.ts'
 import { api } from './reads-support.ts'
 import { createStack, enrolledClient, type Stack, type TestClient } from './support.ts'
 
@@ -82,6 +82,26 @@ describe('confirming the email address, switched on', () => {
       expect([token.slice(0, 8), res.status]).toEqual([token.slice(0, 8), 400])
     }
     expect(await verified(stack, email)).toBe(false)
+  })
+})
+
+describe('confirming the email address while mail cannot be sent', () => {
+  let stack: Stack
+  beforeAll(async () => {
+    stack = await createStack({
+      signUp: true,
+      confirmEmail: true,
+      payments: new StandInProvider(),
+      mailer: new ThrowingMailer(),
+    })
+  })
+  afterAll(async () => stack?.close())
+
+  it('still makes the account, and says so when the link cannot be sent again', async () => {
+    const { client } = await customer(stack, 'nomail@confirm.example')
+    const again = await client.request('POST', '/api/v1/account/confirm-email/send', { body: {} })
+    expect(again.status).toBe(502)
+    expect(again.json.error.code).toBe('mail_not_sent')
   })
 })
 

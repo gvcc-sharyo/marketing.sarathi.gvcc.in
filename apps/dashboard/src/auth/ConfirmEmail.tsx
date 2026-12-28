@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { useState } from 'react'
-import { api } from '../api/client'
+import { openCall } from '../api/client'
 import { noContent } from '../api/schemas'
 import { failureWords } from '../screens/onboarding-words'
 import { AuthShell } from './AuthShell'
@@ -17,7 +17,7 @@ export function ConfirmEmail({ token }: { token: string | null }) {
     setBusy(true)
     setError(null)
     try {
-      await api(noContent, 'POST', '/confirm-email', { token })
+      await openCall(noContent, '/confirm-email', { token })
       setDone(true)
     } catch (e) {
       setError(failureWords(e, 'Your address could not be confirmed. Try again.'))

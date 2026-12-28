@@ -136,8 +136,18 @@ export function registerSignUpRoutes(
           const key = attemptKey('/account/confirm-email/send', userId)
           if (deps.limiter.check(key) > 0)
             throw new AppError(429, 'too_many_attempts', 'Too many attempts. Try again later.')
+          // Asked for by name, so a link that did not go is said, not passed over.
+          try {
+            await sendConfirmation(deps, userId)
+          } catch (error) {
+            deps.onMailFailure?.(error)
+            throw new AppError(
+              502,
+              'mail_not_sent',
+              'The link could not be sent. Try again in a few minutes.',
+            )
+          }
           deps.limiter.fail(key)
-          await sendLink(userId)
         }
         res.status(204).end()
       },
