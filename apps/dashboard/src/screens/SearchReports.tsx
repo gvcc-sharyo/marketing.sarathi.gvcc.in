@@ -55,6 +55,9 @@ export function SearchReportsScreen({ brandId }: { brandId: string }) {
           onStarted={(_b, reportId) => router.push(`/b/${brandId}/search/${reportId}`)}
         />
       ) : null}
+      <p>
+        <Link href={`/b/${brandId}/search/month`}>Monthly report: this month in plain figures</Link>
+      </p>
       {loaded.state === 'error' ? (
         <LoadError what="the reports" error={loaded.error} onRetry={loaded.retry} />
       ) : loaded.state === 'loading' ? (
