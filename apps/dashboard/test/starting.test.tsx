@@ -104,6 +104,12 @@ describe('where things stand, after paying', () => {
     ])
   })
 
+  it('says a check could not finish, rather than that none was run', async () => {
+    dom.replies.push(services(true, 'seo'), reports({ state: 'failed', score: null }), plan())
+    await dom.mount(<Starting brandId={brandId} />, sessionAs('brand_admin'))
+    expect(steps()[1]).toBe('NextA check of your websiteThe last check could not finish.')
+  })
+
   it('counts posts that went out', async () => {
     dom.replies.push(services(true, 'content'), reports(), plan('posted', 'approved'))
     await dom.mount(<Starting brandId={brandId} />, sessionAs('brand_admin'))

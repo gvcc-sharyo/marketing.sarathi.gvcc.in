@@ -53,7 +53,8 @@ function Card({ label, value, note }: { label: string; value: string; note?: str
 // One month as a page: what went out, what was decided, what the website check found and when the services renew.
 // Money is on Spending; visits and reach are not measured, and the page says so instead of guessing.
 export function MonthlyReport({ brandId, now = Date.now() }: { brandId: string; now?: number }) {
-  const months = lastMonths(now)
+  // The report's months are India's (Spending's are the ledger's, which are UTC).
+  const months = lastMonths(now + 330 * 60_000)
   const [month, setMonth] = useState(months[0]!)
   const loaded = useLoad(
     () => api(monthSummaryReply, 'GET', `/brands/${brandId}/month-summary?month=${month}`),

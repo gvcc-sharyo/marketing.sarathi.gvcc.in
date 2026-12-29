@@ -62,7 +62,7 @@ export function viewOf(row: SlotRow): { state: SlotView; reason: string | null }
   }
   // A job born held by a kill switch (or held by one set since) waits; the screen says why.
   if (row.state === 'in_production' && row.held === true) {
-    return { state: 'held', reason: 'Stopped by the kill switch.' }
+    return { state: 'held', reason: 'Held while work is stopped.' }
   }
   return { state: row.state as SlotView, reason: row.reason }
 }

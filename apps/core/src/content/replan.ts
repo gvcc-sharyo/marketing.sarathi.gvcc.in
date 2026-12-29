@@ -13,7 +13,7 @@ import {
   CREATIVE_DIRECTOR_AGENT,
   type ContentDeps,
 } from './plan.ts'
-import { SLOT_VIEW_SQL, isReplannable, type SlotRow } from './slot-view.ts'
+import { SLOT_VIEW_SQL, isReplannable, viewOf, type SlotRow } from './slot-view.ts'
 
 // Planning a week again (R95 to R101): the week has a plan and every slot of it is stopped (or has no live writer or
 // post). New slots are asked of the planner from the approved brief, skipping every topic the week already tried; the
@@ -125,6 +125,12 @@ async function replanWithin(
     started += 1
   }
   if (started === 0) throw new AppError(409, 'no_new_topics', 'No new post could be planned for this week.')
+  // The posts these replace stop here, so that no count of the week includes both.
+  await client.query(
+    `update app.content_plan_slot set state = 'stopped', reason = 'Replaced when the week was planned again.'
+      where brand_id = $1 and id = any($2::uuid[])`,
+    [brandId, slots.rows.filter((slot) => viewOf(slot).state === 'needs_decision').map((slot) => slot.id)],
+  )
   await deps.audit.record(
     {
       action: 'content.week_replanned',

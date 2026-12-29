@@ -37,9 +37,13 @@ export function Account({ brandId }: { brandId: string }) {
   // Today in India, as the paid months are counted.
   const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)
   const ended = (periodEnd: string | null): boolean => periodEnd !== null && periodEnd < today
-  const nextRenewal = items
-    .flatMap((s) => (s.periodEnd && !ended(s.periodEnd) ? [s.periodEnd] : []))
+  // A paid month runs up to and including periodEnd: the next payment is due the day after, as Checkout says.
+  const lastPaidDay = items
+    .flatMap((s) => (s.state !== 'ended' && s.periodEnd && !ended(s.periodEnd) ? [s.periodEnd] : []))
     .sort()[0]
+  const nextDue = lastPaidDay
+    ? new Date(Date.parse(`${lastPaidDay}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+    : null
   return (
     <main id="content" className="page">
       <div className="page-head">
@@ -100,7 +104,7 @@ export function Account({ brandId }: { brandId: string }) {
         ) : null}
         {items.length > 0 ? (
           <p className="top-gap">
-            {nextRenewal ? `Your next renewal is on ${longDay(nextRenewal)}. ` : null}
+            {nextDue ? `Your next payment is due on ${longDay(nextDue)}. ` : null}
             <Link href={`/b/${brandId}/order`}>Change services</Link>
           </p>
         ) : null}

@@ -344,7 +344,7 @@ describe('the Calendar screen, driven', () => {
     await open(
       plans(
         week('2026-12-07', [
-          slot({ id: 's1', state: 'held', reason: 'Stopped by the kill switch.' }),
+          slot({ id: 's1', state: 'held', reason: 'Held while work is stopped.' }),
           slot({ id: 's2', state: 'stopped', topic: 'Really stopped' }),
         ]),
       ),

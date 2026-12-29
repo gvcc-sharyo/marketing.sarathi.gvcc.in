@@ -1288,3 +1288,4 @@ Changes from the review before the pull request (2026-12-28): the invoice date, 
 - Ruling: R271 (29 Dec) Phone: a short page no longer stretches the menu strip, and list rows keep their words at a readable width. A person other than the platform owner is not told to press Plan next week.
 - Ruling: R272 (29 Dec) The breadcrumb names pages under Settings, Reports and the questionnaire; the menu lights the entry a page sits under. Approval settings is as wide as the other settings pages.
 - Ruling: R273 (29 Dec) A held post or run reads "Held while stopped": customers see this label and do not know the word kill switch.
+- Ruling: R274 (30 Dec) Account says the next payment is due the day after the paid month ends, and leaves out ended services. Planning a week again stops the posts it replaces. Starting says a failed website check could not finish. The monthly report opens on India's month. The monthly PDF leaves out a business name it cannot print.

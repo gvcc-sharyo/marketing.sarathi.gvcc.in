@@ -55,6 +55,17 @@ describe('plan the week again', () => {
     expect(audited[0].detail).toMatchObject({ replan: true, slots: 3 })
   })
 
+  it('marks a post it replaces as stopped, so no count includes it twice', async () => {
+    const { brandId } = await plannedAndStopped()
+    const [first] = await w.slots(brandId)
+    await w.q(`update app.content_plan_slot set state = 'needs_decision', reason = 'x' where id = $1`, [
+      first!.id,
+    ])
+    expect((await replan(brandId)).status).toBe(200)
+    const [old] = await w.q('select state, reason from app.content_plan_slot where id = $1', [first!.id])
+    expect(old).toEqual({ state: 'stopped', reason: 'Replaced when the week was planned again.' })
+  })
+
   it('starts the writers on the facts in force now', async () => {
     const { brandId } = await plannedAndStopped()
     await w.addFact(brandId, 'Every car gets a free check after a week.')

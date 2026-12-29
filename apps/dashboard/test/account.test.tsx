@@ -110,6 +110,8 @@ describe('the account screen', () => {
         items: [
           { ...svc('seo', 'SEO', '6000000000'), periodEnd: '2099-01-15' },
           { ...svc('geo', 'GEO', '5000000000'), periodEnd: '2020-01-15' },
+          // Ended early: its date is still ahead, and nothing is due on it.
+          { ...svc('meta', 'Meta', '5000000000'), state: 'ended', periodEnd: '2099-01-10' },
         ],
       },
     })
@@ -120,8 +122,8 @@ describe('the account screen', () => {
     expect(dom.text()).toContain('three days before')
     const links = [...dom.host.querySelectorAll('a')].map((a) => a.getAttribute('href'))
     expect(links).toContain(`/b/${brandId}/order`)
-    // The next date to pay again, and a way to choose services for it.
-    expect(dom.text()).toContain('Your next renewal is on 15 Jan 2099.')
+    // The next date to pay again (the day after the last paid day), and a way to choose services for it.
+    expect(dom.text()).toContain('Your next payment is due on 16 Jan 2099.')
     const change = [...dom.host.querySelectorAll('a')].find((a) => a.textContent === 'Change services')
     expect(change?.getAttribute('href')).toBe(`/b/${brandId}/order`)
   })
