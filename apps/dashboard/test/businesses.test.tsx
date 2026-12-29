@@ -86,6 +86,22 @@ describe('your businesses', () => {
     expect(link('Approvals')).toContain('/b/6c77c301-7cb4-4c81-8551-1a0fbe6dce41/inbox')
   })
 
+  it('shows what is used of the monthly limit on a card, where the person may see money', async () => {
+    dom.replies.push({
+      status: 200,
+      body: {
+        items: [
+          biz({ limitUsed: { usedInrMicros: '150000000', limitInr: 6000 } }),
+          biz({ id: '7d88d412-8cb5-4d92-9662-1fa0acf1dd52', limitUsed: null }),
+        ],
+      },
+    })
+    await dom.mount(<Businesses single={false} />, sessionAs('brand_admin'))
+    expect(dom.text().match(/Used .*? limit this month/g)).toEqual([
+      'Used ₹150 of your ₹6,000 limit this month',
+    ])
+  })
+
   it('does not offer to add a business to someone who only approves', async () => {
     dom.replies.push({ status: 200, body: { items: [biz({ role: 'approver', costThisMonth: null })] } })
     await dom.mount(<Businesses single={false} />, sessionAs('approver'))

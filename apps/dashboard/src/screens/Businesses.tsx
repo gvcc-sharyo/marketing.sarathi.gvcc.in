@@ -75,6 +75,12 @@ export function BusinessCard({ business }: { business: Business }) {
             ? ` · Agent work this month ${formatRupees(business.costThisMonth.inrMicros)}, included in your fee`
             : ''}
         </div>
+        {business.limitUsed ? (
+          <div className="muted small">
+            Used {formatRupees(business.limitUsed.usedInrMicros)} of your{' '}
+            {formatRupees(String(BigInt(business.limitUsed.limitInr) * 1_000_000n))} limit this month
+          </div>
+        ) : null}
         {business.paidUntil ? (
           <div className="muted small">
             {business.paidUntil >= todayInIndia() ? 'Paid until' : 'Ended on'} {longDay(business.paidUntil)}

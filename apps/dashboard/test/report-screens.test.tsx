@@ -763,6 +763,7 @@ describe('the report screen, the result first', () => {
     await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
     const cards = [...dom.host.querySelectorAll('.rep-stat')]
     expect(cards.map((c) => c.getAttribute('data-stat'))).toEqual(['health', 'ai'])
+    expect(dom.text()).toContain('The next check shows what you fixed.')
     // The cards come before the findings.
     const fixFirst = [...dom.host.querySelectorAll('h2')].find((h) => h.textContent === 'Fix first')
     expect(cards[0]!.compareDocumentPosition(fixFirst!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

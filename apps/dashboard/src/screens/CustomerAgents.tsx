@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, api, apiPoll } from '../api/client'
 import { agentsReply, killSwitchReply, runsReply, switchReleasedReply, switchSetReply } from '../api/schemas'
@@ -96,6 +97,35 @@ function failureText(error: unknown): string {
   if (error instanceof ApiError && error.status === 403)
     return 'Only the person who manages this business can do this.'
   return 'That did not work. Try again.'
+}
+
+// The calendar day and the clock time in India, for "today".
+const istDay = (iso: string): string =>
+  new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+const istClock = (iso: string): string =>
+  new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+
+function Feed<T extends { id: string; who: string; did: string; when: string }>({
+  label,
+  items,
+}: {
+  label: string
+  items: T[]
+}) {
+  return (
+    <div className="panel">
+      <ul className="list" aria-label={label}>
+        {items.map((item) => (
+          <li key={item.id}>
+            <div>
+              <b>{item.who}</b> {item.did}
+              <div className="muted small">{item.when}</div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 const NowLine = ({ text }: { text: string | null }) =>
@@ -199,10 +229,19 @@ export function CustomerAgents({ brandId }: { brandId: string }) {
       ...(target === null ? {} : { target }),
       code,
     })
-  const recent = data.runs
-    .map((r) => ({ run: r, known: customerAgent(r.agent) }))
-    .filter((r) => r.known !== null)
+  const named = data.runs.flatMap((r) => {
+    const known = customerAgent(r.agent)
+    return known ? [{ run: r, id: r.id, who: known.name, did: RUN_WORDS[r.state] ?? r.state }] : []
+  })
+  const todays = istDay(new Date().toISOString())
+  const today = named
+    .filter((r) => istDay(r.run.startedAt) === todays)
     .slice(0, 8)
+    .map((r) => ({ ...r, when: istClock(r.run.startedAt) }))
+  const earlier = named
+    .filter((r) => istDay(r.run.startedAt) !== todays)
+    .slice(0, Math.max(0, 8 - today.length))
+    .map((r) => ({ ...r, when: formatTime(r.run.startedAt) }))
   const total = groups.reduce((sum, g) => sum + g.inrMicros, 0n)
   const counts = rosterCounts()
 
@@ -429,23 +468,27 @@ export function CustomerAgents({ brandId }: { brandId: string }) {
       <div className="cols" style={{ marginTop: 26 }}>
         <section aria-labelledby="h-recent">
           <div className="sec-head">
-            <h2 id="h-recent">What happened recently</h2>
-            <p>Newest first.</p>
+            <h2 id="h-recent">What happened today</h2>
+            <p>
+              Newest first. Posts that need your yes wait in{' '}
+              <Link href={`/b/${brandId}/inbox`}>Approvals</Link>.
+            </p>
           </div>
-          {recent.length === 0 ? (
+          {named.length === 0 ? (
             <Empty title="Nothing yet.">Your agents’ work appears here as it happens.</Empty>
           ) : (
-            <div className="panel">
-              <ul className="list">
-                {recent.map(({ run: r, known }) => (
-                  <li key={r.id}>
-                    <div>
-                      <b>{known?.name}</b> {RUN_WORDS[r.state] ?? r.state}
-                      <div className="muted small">{formatTime(r.startedAt)}</div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+            <div className="stack">
+              {today.length > 0 ? (
+                <Feed label="Today" items={today} />
+              ) : (
+                <p className="muted">Nothing yet today.</p>
+              )}
+              {earlier.length > 0 ? (
+                <>
+                  <h3 className="h3">Earlier</h3>
+                  <Feed label="Earlier" items={earlier} />
+                </>
+              ) : null}
             </div>
           )}
         </section>
@@ -457,17 +500,21 @@ export function CustomerAgents({ brandId }: { brandId: string }) {
             <ul className="list" style={{ margin: '-6px 0' }}>
               <li>
                 <span>
-                  <b>Without asking:</b> read your website, plan, research, write drafts, and check
-                  everything.
+                  <b>Without asking:</b> read your website, plan, research, write drafts and scripts, and
+                  check everything.
                 </span>
               </li>
               <li>
                 <span>
-                  <b>Only after your yes:</b> every post. Nothing goes out without your approval.
+                  <b>Only after your yes:</b> every post, and every picture or video made with AI, after you
+                  see its price.
                 </span>
               </li>
             </ul>
-            <p className="small sub">This cannot be turned off.</p>
+            <p className="small sub">
+              Nothing is published and nothing is spent on AI content without your yes. This cannot be turned
+              off.
+            </p>
           </div>
         </aside>
       </div>

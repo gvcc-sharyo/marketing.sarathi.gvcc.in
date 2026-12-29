@@ -118,3 +118,49 @@ export async function monthSummary(
     renewsOn: renews.rows[0]?.day ?? null,
   }
 }
+
+export interface WeekSummary {
+  weekStart: string
+  planned: number
+  posted: number
+  approved: number
+}
+
+const WEEKS_SHOWN = 6
+const addDays = (day: string, days: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+const mondayOf = (day: string): string => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7))
+
+// The last weeks in figures, newest first; a week with nothing planned and nothing approved is left out.
+export async function weekSummaries(client: PoolClient, brandId: string, now: Date): Promise<WeekSummary[]> {
+  const thisWeek = mondayOf(new Date(now.getTime() + IST_MS).toISOString().slice(0, 10))
+  const first = addDays(thisWeek, -7 * (WEEKS_SHOWN - 1))
+  const end = addDays(thisWeek, 7)
+
+  const slots = await client.query<SlotRow>(
+    `${SLOT_VIEW_SQL} where s.brand_id = $1 and s.day >= $2::date and s.day < $3::date`,
+    [brandId, first, end],
+  )
+  const approvals = await client.query<{ day: string }>(
+    `select (decided_at at time zone 'Asia/Kolkata')::date::text as day from app.approval
+      where brand_id = $1 and decision = 'approved' and decided_at >= $2`,
+    [brandId, new Date(Date.parse(`${first}T00:00:00Z`) - IST_MS)],
+  )
+
+  const weeks = new Map<string, WeekSummary>()
+  const weekOf = (day: string): WeekSummary => {
+    const weekStart = mondayOf(day)
+    const found = weeks.get(weekStart) ?? { weekStart, planned: 0, posted: 0, approved: 0 }
+    weeks.set(weekStart, found)
+    return found
+  }
+  for (const row of slots.rows) {
+    const { state } = viewOf(row)
+    if (state === 'stopped' || state === 'rejected') continue
+    const week = weekOf(row.day)
+    week.planned += 1
+    if (state === 'posted') week.posted += 1
+  }
+  for (const row of approvals.rows) if (row.day < end) weekOf(row.day).approved += 1
+  return [...weeks.values()].sort((a, b) => b.weekStart.localeCompare(a.weekStart))
+}

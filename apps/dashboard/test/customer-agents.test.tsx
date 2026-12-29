@@ -109,7 +109,7 @@ describe('the customer agents screen', () => {
     // the three website agents are added up: 10 + 20 + 5
     expect(text).toContain('₹35')
     expect(text).toContain('Included in your fee')
-    expect(text).toContain('What happened recently')
+    expect(text).toContain('What happened today')
   })
 
   it('shows the whole agency: AI agents, what the platform does itself, and what is not built yet', async () => {
@@ -293,5 +293,51 @@ describe('the agents screen, what each one is doing now', () => {
     await tick()
     Reflect.deleteProperty(document, 'visibilityState')
     expect(dom.calls).toHaveLength(0)
+  })
+})
+
+describe('the agents screen, what happened and what is asked first', () => {
+  const at = (n: number, iso: string) => ({
+    ...runs.items[0]!,
+    id: `9e000000-0000-4000-8000-00000000000${n}`,
+    startedAt: iso,
+  })
+  const mount = async (items: unknown[]) => {
+    for (const r of [agentsReply(), { items, nextCursor: null }, switches()])
+      dom.replies.push({ status: 200, body: r })
+    await dom.mount(<CustomerAgents brandId={brandId} />, sessionAs('brand_admin'))
+  }
+  const feed = (label: string) =>
+    [...dom.host.querySelectorAll(`ul[aria-label="${label}"] li`)].map((li) => li.textContent)
+
+  it('lists today’s work by its time in India, keeps older work apart, and points to Approvals', async () => {
+    const now = new Date()
+    const clock = now.toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Asia/Kolkata',
+    })
+    await mount([at(1, now.toISOString()), at(2, '2026-01-05T04:30:00.000Z')])
+    expect(feed('Today')).toEqual([`Copywriter finished${clock}`])
+    expect(feed('Earlier')).toEqual([`Copywriter finished${formatTime('2026-01-05T04:30:00.000Z')}`])
+    expect(dom.text()).toContain('Posts that need your yes wait in Approvals.')
+    expect(dom.host.querySelector(`a[href="/b/${brandId}/inbox"]`)?.textContent).toBe('Approvals')
+  })
+
+  it('says when nothing has happened today', async () => {
+    await mount([at(2, '2026-01-05T04:30:00.000Z')])
+    expect(dom.text()).toContain('Nothing yet today.')
+    expect(feed('Earlier')).toHaveLength(1)
+  })
+
+  it('says exactly what is done without asking and what waits for a yes', async () => {
+    await mount([])
+    expect(dom.text()).toContain(
+      'Without asking: read your website, plan, research, write drafts and scripts, and check everything.',
+    )
+    expect(dom.text()).toContain(
+      'Only after your yes: every post, and every picture or video made with AI, after you see its price.',
+    )
+    expect(dom.text()).toContain('Nothing is published and nothing is spent on AI content without your yes.')
   })
 })

@@ -1,4 +1,4 @@
-import { monthSummary } from '../reports/month-summary.ts'
+import { monthSummary, weekSummaries } from '../reports/month-summary.ts'
 import { renderMonthPdf } from '../reports/pdf.ts'
 import { indiaDate } from '../payments/pricing.ts'
 import { withBrand, type Pool, type PoolClient } from '@mkt/db'
@@ -11,7 +11,7 @@ import { principalOf } from '../auth/session.ts'
 import { AppError } from '../errors.ts'
 import type { AuditSink } from '../ports.ts'
 import { inputOf, validate } from '../validate.ts'
-import { alertsOfMonth, monthKey } from '../spending/ledger.ts'
+import { alertsOfMonth, limitRows, monthBounds, monthKey } from '../spending/ledger.ts'
 import {
   adsTotal,
   expectedByEnd,
@@ -26,6 +26,19 @@ import { visibleBrands } from './brands.ts'
 
 // What a self-serve customer sees of their businesses: the services bought, the businesses of the account
 // and what the agents' work cost (R204 to R207).
+
+// What this month has used of the overall limit; null when nothing with a limit was bought.
+async function limitUsedOf(
+  client: PoolClient,
+  brandId: string,
+  now: Date,
+): Promise<{ usedInrMicros: string; limitInr: number } | null> {
+  const limits = await limitsFor(client, brandId)
+  if (!limits?.overall) return null
+  const { from, to } = monthBounds(now)
+  const overall = limitRows(limits, await usedIn(client, brandId, from, to)).find((r) => r.key === 'overall')
+  return overall ? { usedInrMicros: overall.usedInrMicros.toString(), limitInr: overall.limitInr } : null
+}
 
 export interface CustomerRouteDeps {
   pool: Pool
@@ -351,6 +364,7 @@ export function registerCustomerRoutes(table: RouteTable, deps: CustomerRouteDep
                 : 0,
               costThisMonth: cost ? money(cost.rows[0]?.usd ?? null, cost.rows[0]?.inr ?? null) : null,
               paidUntil: paid.rows[0]?.day ?? null,
+              limitUsed: seesMoney ? await limitUsedOf(client, b.id, now) : null,
             }
           })
           items.push({
@@ -413,6 +427,22 @@ export function registerCustomerRoutes(table: RouteTable, deps: CustomerRouteDep
           'x-content-type-options': 'nosniff',
         })
         res.end(Buffer.from(bytes))
+      },
+    ],
+  })
+
+  table.add({
+    method: 'get',
+    path: '/brands/:brandId/week-summaries',
+    access: { kind: 'permission', permission: 'view_content' },
+    summary: 'The last six weeks in figures: posts planned and published, and approvals',
+    handlers: [
+      validate({ params: brandParams }),
+      async (_req, res) => {
+        const { brandId } = brandContextOf(res)
+        res.json({
+          weeks: await withBrand(deps.pool, brandId, (client) => weekSummaries(client, brandId, deps.now())),
+        })
       },
     ],
   })

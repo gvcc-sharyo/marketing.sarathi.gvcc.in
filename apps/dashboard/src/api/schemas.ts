@@ -1128,6 +1128,17 @@ export const prospectsReply = z.strictObject({
   ),
 })
 
+export const weekSummariesReply = z.strictObject({
+  weeks: z.array(
+    z.strictObject({
+      weekStart: z.string(),
+      planned: z.number().int(),
+      posted: z.number().int(),
+      approved: z.number().int(),
+    }),
+  ),
+})
+
 export const reportListReply = z.strictObject({
   reports: z.array(
     z.strictObject({
@@ -1278,6 +1289,8 @@ export const accountBusinessesReply = z.strictObject({
       costThisMonth: money.nullable(),
       // The next day a paid month runs out, or the day the last one did; null when nothing was paid.
       paidUntil: z.string().nullable(),
+      // What this month has used of the overall limit; null with nothing bought or for a person without money.
+      limitUsed: z.strictObject({ usedInrMicros: z.string(), limitInr: z.number() }).nullable().default(null),
     }),
   ),
 })
