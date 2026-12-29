@@ -1279,3 +1279,4 @@ Changes from the review before the pull request (2026-12-28): the invoice date, 
 - Ruling: R262 (29 Dec) On the customer's Agents screen each working agent says what it is doing and since when, and each idle one when it last finished, from the runs already recorded; the screen reads again every 15 seconds while in sight and shows "Updating live" only while that works.
 - Ruling: R263 (29 Dec) The platform owner's Agents screen shows costs to the paisa, rupees first (a run's own page keeps the millionths), and counts its roles from the roster.
 - Ruling: R264 (29 Dec) The people screen says "business" to a customer, never "brand"; their roles read Approver and Admin. Staff keep the brand wording.
+- Ruling: R265 (29 Dec) The monthly report downloads as a PDF with the same figures and words as the screen. Emailing it waits until mail from our own domain is confirmed.

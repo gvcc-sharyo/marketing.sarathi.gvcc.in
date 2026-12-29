@@ -1,4 +1,5 @@
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib'
+import type { MonthSummary } from './month-summary.ts'
 import { answerCounts, SPEED_HEADING, speedWords, type ReportView } from '@mkt/shared'
 
 // The report as a PDF, drawn with the standard fonts (no font files, no embedded programs). Every string is
@@ -193,6 +194,8 @@ class Writer {
   }
 }
 
+export type MonthPdfInput = MonthSummary & { businessName: string }
+
 const NAMED_CHANGE_WORDS = {
   more: 'More answers name you than last time, by more than chance explains.',
   fewer: 'Fewer answers name you than last time, by more than chance explains.',
@@ -356,6 +359,87 @@ export async function renderReportPdf(report: ReportView): Promise<Uint8Array> {
     `Measured on ${measuredOn}. Search results change: this is a snapshot, not a promise. The score counts only what we could see on the pages we read.`,
     { colour: MUTED },
   )
+
+  w.footers()
+  return doc.save()
+}
+
+const longDate = (day: string): string =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+
+const monthWords = (month: string): string =>
+  new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+
+// The monthly report as a page to keep or send: the same figures, in the same words, as the screen. A figure that
+// is not there is not mentioned.
+export async function renderMonthPdf(input: MonthPdfInput, now: Date): Promise<Uint8Array> {
+  const { businessName, month, posts, decisions, website, renewsOn } = input
+  const title = `Monthly report: ${monthWords(month)}`
+  const doc = await PDFDocument.create({ updateMetadata: false })
+  doc.setTitle(winAnsiSafe(`${title}, ${businessName}`))
+  doc.setAuthor('Marketing Sarathi')
+  doc.setCreator('Marketing Sarathi')
+  doc.setProducer('Marketing Sarathi')
+  doc.setCreationDate(now)
+  doc.setModificationDate(now)
+  const w = new Writer(
+    doc,
+    await doc.embedFont(StandardFonts.Helvetica),
+    await doc.embedFont(StandardFonts.HelveticaBold),
+  )
+  w.text(title, { size: 22, bold: true, lead: 28 })
+  w.text(businessName, { size: 13, colour: MUTED })
+
+  w.heading('The month in short')
+  w.text(
+    posts.planned === 0
+      ? 'No posts were planned this month.'
+      : `${posts.posted} of ${posts.planned} planned posts went out.`,
+  )
+  if (!website) w.text('No website check was made this month.')
+  else {
+    if (website.score !== null) {
+      const by = website.scoreChange
+      const change =
+        by === null ? '' : by === 0 ? ', unchanged' : `, ${by > 0 ? 'up' : 'down'} ${Math.abs(by)}`
+      w.text(`Your website scored ${website.score} out of 100${change}.`)
+    }
+    if (website.asked > 0) w.text(`AI assistants named you in ${website.named} of ${website.asked} answers.`)
+  }
+  if (posts.waiting > 0) w.text(`${posts.waiting} waiting for you.`)
+
+  w.heading('How approvals went')
+  w.text(`Approved: ${decisions.approved}`)
+  w.text(`Sent back for changes: ${decisions.changesRequested}`)
+  w.text(`Turned down: ${decisions.rejected}`)
+
+  if (website && website.competitors.length > 0) {
+    w.heading('Competitors the AI assistant named')
+    for (const c of website.competitors)
+      w.text(`${c.name}, named in the answers to ${c.questions} of ${website.questions} questions`)
+  }
+  if (website) {
+    w.heading('What to fix on your website')
+    if (website.toFix.length === 0) w.text('The check found nothing to fix.')
+    else for (const fix of website.toFix) w.text(fix)
+    if (website.openCount > 0)
+      w.text(`${website.openCount} ${website.openCount === 1 ? 'thing' : 'things'} to fix in all.`, {
+        colour: MUTED,
+      })
+  }
+
+  w.heading('Next')
+  if (renewsOn) w.text(`Your services are paid until ${longDate(renewsOn)}.`)
+  w.text('Visits from your posts are not measured yet, so none are shown.', { colour: MUTED })
 
   w.footers()
   return doc.save()

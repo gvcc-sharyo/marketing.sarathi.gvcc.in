@@ -1,4 +1,12 @@
-import { PDFDocument, PDFName, StandardFonts } from 'pdf-lib'
+import {
+  decodePDFRawStream,
+  PDFArray,
+  PDFDocument,
+  PDFName,
+  PDFRawStream,
+  PDFRef,
+  StandardFonts,
+} from 'pdf-lib'
 
 // PDFs generated in memory, so no large fixture file is committed.
 // Each page can carry a ballast stream of the given size: the page's size on disk, as a brochure's images are.
@@ -63,3 +71,22 @@ export const ENCRYPTED_PDF = Buffer.from(
     '%%EOF',
   ].join('\n'),
 )
+
+// Every string drawn on every page, in order: the content streams are decoded and the hex strings read as Latin-1.
+export async function textOf(bytes: Uint8Array): Promise<{ text: string; pages: number }> {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false })
+  let text = ''
+  for (const page of doc.getPages()) {
+    const contents = page.node.Contents()
+    const streams = contents instanceof PDFArray ? contents.asArray() : [contents]
+    for (const ref of streams) {
+      const stream = ref instanceof PDFRef ? doc.context.lookup(ref) : ref
+      if (!(stream instanceof PDFRawStream)) continue
+      const source = Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1')
+      for (const match of source.matchAll(/<([0-9a-fA-F]+)>\s*Tj/g)) {
+        text += `${Buffer.from(match[1]!, 'hex').toString('latin1')}\n`
+      }
+    }
+  }
+  return { text, pages: doc.getPageCount() }
+}

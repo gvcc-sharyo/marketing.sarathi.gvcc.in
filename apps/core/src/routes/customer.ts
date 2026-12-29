@@ -1,4 +1,5 @@
 import { monthSummary } from '../reports/month-summary.ts'
+import { renderMonthPdf } from '../reports/pdf.ts'
 import { indiaDate } from '../payments/pricing.ts'
 import { withBrand, type Pool, type PoolClient } from '@mkt/db'
 import { z } from 'zod'
@@ -382,6 +383,36 @@ export function registerCustomerRoutes(table: RouteTable, deps: CustomerRouteDep
             monthSummary(client, brandId, query.month, deps.now()),
           ),
         )
+      },
+    ],
+  })
+
+  table.add({
+    method: 'get',
+    path: '/brands/:brandId/month-summary/pdf',
+    access: { kind: 'permission', permission: 'view_content' },
+    summary: 'The month in figures as a PDF to download',
+    handlers: [
+      validate({ params: brandParams, query: spendingQuery }),
+      async (_req, res) => {
+        const { brandId } = brandContextOf(res)
+        const { query } = inputOf<{ query: z.infer<typeof spendingQuery> }>(res)
+        const input = await withBrand(deps.pool, brandId, async (client) => {
+          const summary = await monthSummary(client, brandId, query.month, deps.now())
+          const { rows } = await client.query<{ name: string }>('select name from app.brand where id = $1', [
+            brandId,
+          ])
+          return { ...summary, businessName: rows[0]?.name ?? '' }
+        })
+        const bytes = await renderMonthPdf(input, deps.now())
+        res.status(200)
+        res.set({
+          'content-type': 'application/pdf',
+          'content-disposition': `attachment; filename="monthly-report-${input.month}.pdf"`,
+          'cache-control': 'private, no-store',
+          'x-content-type-options': 'nosniff',
+        })
+        res.end(Buffer.from(bytes))
       },
     ],
   })

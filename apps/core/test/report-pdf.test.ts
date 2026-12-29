@@ -1,27 +1,9 @@
-import { decodePDFRawStream, PDFArray, PDFDocument, PDFRawStream, PDFRef, StandardFonts } from 'pdf-lib'
+import { PDFDocument, StandardFonts } from 'pdf-lib'
 import type { ReportView } from '@mkt/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { renderReportPdf, winAnsiSafe, wrapText } from '../src/reports/pdf.ts'
+import { textOf } from './pdf-fixtures.ts'
 import { addBrand, addUser, createStack, enrolledClient, type Stack, type TestClient } from './support.ts'
-
-// Every string drawn on every page, in order: the content streams are decoded and the hex strings read as Latin-1.
-async function textOf(bytes: Uint8Array): Promise<{ text: string; pages: number }> {
-  const doc = await PDFDocument.load(bytes, { updateMetadata: false })
-  let text = ''
-  for (const page of doc.getPages()) {
-    const contents = page.node.Contents()
-    const streams = contents instanceof PDFArray ? contents.asArray() : [contents]
-    for (const ref of streams) {
-      const stream = ref instanceof PDFRef ? doc.context.lookup(ref) : ref
-      if (!(stream instanceof PDFRawStream)) continue
-      const source = Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1')
-      for (const match of source.matchAll(/<([0-9a-fA-F]+)>\s*Tj/g)) {
-        text += `${Buffer.from(match[1]!, 'hex').toString('latin1')}\n`
-      }
-    }
-  }
-  return { text, pages: doc.getPageCount() }
-}
 
 const ID = '11111111-1111-4111-8111-111111111111'
 const finding = (i: number, severity: 'high' | 'medium' | 'low' = 'medium') => ({
