@@ -350,7 +350,7 @@ describe('the Calendar screen, driven', () => {
       ),
       'owner',
     )
-    expect(dom.text()).toContain('Held by the kill switch')
+    expect(dom.text()).toContain('Held while stopped')
     expect(dom.text()).not.toMatch(/\bheld\b/)
     // One button only: for the slot the owner stopped.
     expect(dom.buttons('Write it again')).toHaveLength(1)

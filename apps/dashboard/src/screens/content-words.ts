@@ -11,7 +11,7 @@ export const SLOT_STATES: Record<string, { label: string; tone: string }> = {
   posted: { label: 'Posted', tone: 'ok' },
   needs_decision: { label: 'Needs your decision', tone: 'danger' },
   stopped: { label: 'Stopped', tone: 'danger' },
-  held: { label: 'Held by the kill switch', tone: 'danger' },
+  held: { label: 'Held while stopped', tone: 'danger' },
   rejected: { label: 'Not approved', tone: 'danger' },
 }
 
