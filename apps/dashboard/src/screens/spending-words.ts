@@ -42,8 +42,10 @@ export const ON_LIMIT_ROWS = [
   },
 ] as const
 
-export const LIMIT_NOTE =
-  'A limit is a cap you set. Raising or lowering it costs nothing. The ad limit is what you allow to be paid to the ad platform; you pay the platform yourself.'
+export const LIMIT_NOTE = 'A limit is a cap you set. Raising or lowering it costs nothing.'
+// Only for a business that has an ad limit: paid ads are not on sale.
+export const AD_LIMIT_NOTE =
+  'The ad limit is what you allow to be paid to the ad platform; you pay the platform yourself.'
 export const AD_FOOTNOTE =
   'Ad spend is paid by you to the ad platform. It is shown here so you see everything in one place.'
 export const NOT_USED_YET = 'Not used yet'

@@ -1,5 +1,13 @@
-import { expect, test, type Page } from '@playwright/test'
-import { makeCustomerBrand, makeItem, makePictureIdea, makeUser, signIn, unique } from './control.ts'
+import { expect, test, type Page, type Locator } from '@playwright/test'
+import {
+  makeCustomerBrand,
+  makeItem,
+  makePictureIdea,
+  makeUser,
+  signIn,
+  unique,
+  makePaidOrder,
+} from './control.ts'
 
 // Every screen a visitor or a customer can reach is no wider than a phone. Long names and addresses are used, as a
 // real business has them. The other phone specs walk journeys; this one only opens each screen and measures it.
@@ -156,4 +164,38 @@ test('a short page keeps the menu strip small, and a card keeps its words togeth
   await page.waitForLoadState('networkidle')
   const words = await page.locator('.wrap-row .grow').first().boundingBox()
   expect(words!.width).toBeGreaterThan(200)
+})
+
+// A table wider than a phone scrolls sideways inside its box, so the width check passes while the button of a row
+// sits off the screen. And questions must not run into each other.
+test('a row’s button is on the screen, and each question stands apart', async ({ page }) => {
+  const email = `${unique('rows')}@e2e.test`
+  const customer = await makeUser({ email, enrolled: true })
+  const brandId = await makeCustomerBrand({
+    slug: unique('rows'),
+    name: 'Greenleaf Organics',
+    services: ['seo', 'meta'],
+    adminEmail: email,
+  })
+  await makePaidOrder(brandId, email)
+  await makePictureIdea(brandId, email)
+  await signIn(page, customer)
+  const onScreen = async (button: Locator) => {
+    await expect(button).toBeVisible()
+    const box = (await button.boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  }
+
+  await page.goto(`/b/${brandId}/campaigns`)
+  await onScreen(page.getByRole('link', { name: 'Connect', exact: true }))
+
+  await page.goto(`/b/${brandId}/ideas`)
+  await onScreen(page.getByRole('button', { name: /^Read: / }))
+
+  await page.goto(`/b/${brandId}/order/questionnaire`)
+  const questions = page.locator('.q')
+  await expect(questions.nth(1)).toBeVisible()
+  const first = (await questions.nth(0).locator('.why').boundingBox())!
+  const second = (await questions.nth(1).locator('label').first().boundingBox())!
+  expect(second.y - (first.y + first.height)).toBeGreaterThanOrEqual(12)
 })

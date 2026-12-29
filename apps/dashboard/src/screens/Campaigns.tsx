@@ -118,7 +118,7 @@ export function Campaigns({ brandId }: { brandId: string }) {
             </div>
           ) : null}
           <div className="scroll-x">
-            <table className="t">
+            <table className="t stack-sm">
               <thead>
                 <tr>
                   <th>Platform</th>
@@ -145,28 +145,30 @@ export function Campaigns({ brandId }: { brandId: string }) {
                           </div>
                         ) : null}
                       </td>
-                      <td>
+                      <td data-label="What runs">
                         {[p.organic ? 'Posts' : null, p.paid ? 'ads' : null]
                           .filter(Boolean)
                           .join(' and ')
                           .replace(/^ads$/, 'Ads')}
                       </td>
-                      <td>
+                      <td data-label="State">
                         <span className={`tag ${STATE_TAG[state]}`}>{STATE_WORDS[state]}</span>
                       </td>
-                      <td className="num">
+                      <td className="num" data-label="Ad cap a month">
                         {p.paid && p.adCapInr !== null
                           ? formatRupees(String(p.adCapInr * 1_000_000))
                           : NO_ADS}
                       </td>
-                      <td className="num">
+                      <td className="num" data-label="Spent">
                         {p.paid ? (
                           (spent ?? <span title={MONEY_HIDDEN}>—</span>)
                         ) : (
                           <span className="sub">—</span>
                         )}
                       </td>
-                      <td className="sub">{state === 'working' ? NO_RESULTS : NOT_STARTED}</td>
+                      <td className="sub" data-label="Results this month">
+                        {state === 'working' ? NO_RESULTS : NOT_STARTED}
+                      </td>
                       <td>
                         {state === 'connect' ? (
                           <Link className="btn sm" href={`/b/${brandId}/accounts`}>

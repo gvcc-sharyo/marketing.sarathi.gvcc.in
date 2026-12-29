@@ -4369,3 +4369,38 @@ table.t tfoot td {
   display: grid;
   gap: 4px;
 }
+
+/* On a phone a table with a button becomes one card per row, so the button is never off the side. */
+@media (max-width: 620px) {
+  .t.stack-sm thead {
+    display: none;
+  }
+  .t.stack-sm tr {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  table.t.stack-sm td {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .t.stack-sm td[data-label]::before {
+    content: attr(data-label) ': ';
+    color: var(--ink-3);
+  }
+}
+
+/* Questionnaire: each question stands apart from the next, and the reason reads as a note under it. */
+.q + .q {
+  margin-top: 20px;
+}
+.q .why {
+  margin: 5px 0 0;
+  color: var(--ink-3);
+  font-size: 13.5px;
+}
