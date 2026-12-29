@@ -86,7 +86,7 @@ test('the platform owner checks a website, reads the report, runs it again with 
   // The Search list has both reports, newest first, with the same site.
   await page.getByRole('link', { name: 'Search', exact: true }).first().click()
   await expect(page.getByRole('heading', { name: 'Search', level: 1 })).toBeVisible()
-  await expect(page.locator('ul.list li')).toHaveCount(2)
+  await expect(page.getByRole('list', { name: 'Website reports' }).locator('li')).toHaveCount(2)
 })
 
 test('the prospect is listed on All brands, a prospect’s menu has only Search and Settings, and closing it moves it away', async ({
