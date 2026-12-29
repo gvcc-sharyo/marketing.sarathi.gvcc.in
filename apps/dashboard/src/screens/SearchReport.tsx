@@ -13,7 +13,7 @@ import { failureWords } from './onboarding-words'
 import { SpeedBlock } from './SpeedBlock'
 
 import { OwnerPanel } from './report-owner'
-import { FindingRow, HeadlineCards, ProbeTable, SinceLastCheck } from './report-parts'
+import { FindingRow, HeadlineCards, ProbeTable, Rivals, SinceLastCheck } from './report-parts'
 import {
   LEAVE_NOTE,
   METHOD_NOTE,
@@ -248,7 +248,10 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
           {report.probes.length === 0 ? (
             <p>No questions were asked of an AI assistant for this report.</p>
           ) : (
-            <ProbeTable probes={report.probes} />
+            <>
+              <Rivals probes={report.probes} />
+              <ProbeTable probes={report.probes} />
+            </>
           )}
         </section>
 

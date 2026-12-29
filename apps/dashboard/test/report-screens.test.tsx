@@ -686,6 +686,63 @@ describe('the Search list', () => {
   })
 })
 
+const listed = (over: Record<string, unknown>) => ({
+  id: RID,
+  createdAt: T,
+  siteUrl: 'https://greenleaf.example/',
+  state: 'ready',
+  score: 66,
+  scoreChange: null,
+  partial: false,
+  ...over,
+})
+
+describe('the Reports list, to read and take away', () => {
+  it('gives each finished report its PDF, and none to one still being made', async () => {
+    dom.replies.push({
+      status: 200,
+      body: { reports: [listed({}), listed({ id: NEW_ID, state: 'running', score: null })] },
+    })
+    await dom.mount(<SearchReportsScreen brandId={brandId} />, sessionAs('viewer'))
+    const links = [...dom.host.querySelectorAll<HTMLAnchorElement>('.rep-row a[download]')]
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([`/api/v1/brands/${brandId}/reports/${RID}/pdf`])
+    expect(links[0]!.getAttribute('aria-label')).toBe('Download PDF of the report of 16 Dec 2026, 15:33 IST')
+  })
+
+  it('shows the score over time, oldest first, for the site of the newest report only', async () => {
+    dom.replies.push({
+      status: 200,
+      body: {
+        reports: [
+          listed({ score: 72 }),
+          listed({
+            id: NEW_ID,
+            createdAt: '2026-11-16T10:00:00.000Z',
+            siteUrl: 'https://www.greenleaf.example',
+            score: 66,
+          }),
+          listed({
+            id: brandId,
+            createdAt: '2026-11-01T10:00:00.000Z',
+            siteUrl: 'https://old.example',
+            score: 40,
+          }),
+        ],
+      },
+    })
+    await dom.mount(<SearchReportsScreen brandId={brandId} />, sessionAs('viewer'))
+    const points = [...dom.host.querySelectorAll('.rep-trend li')].map((li) => li.textContent)
+    expect(points).toEqual(['16 Nov66 out of 100', '16 Dec72 out of 100'])
+    expect(dom.text()).toContain('Score over time: greenleaf.example')
+  })
+
+  it('draws no line from a single score', async () => {
+    dom.replies.push({ status: 200, body: { reports: [listed({})] } })
+    await dom.mount(<SearchReportsScreen brandId={brandId} />, sessionAs('viewer'))
+    expect(dom.host.querySelector('.rep-trend')).toBeNull()
+  })
+})
+
 describe('the report screen, the result first', () => {
   it('leads with two cards: site health with its word, and Claude answers that name you, with one noise sentence', async () => {
     dom.replies.push({
@@ -911,6 +968,30 @@ describe('the report screen, who was named instead', () => {
     const none = rows[1]!.querySelector('.tag.ok')
     expect(none?.textContent).toBe('None named')
     expect(rows[1]!.textContent).not.toContain('—')
+  })
+
+  it('adds up how often each competitor was named, most first, over the questions that were answered', async () => {
+    dom.replies.push({
+      status: 200,
+      body: report({
+        probes: [
+          probe('Which film is best?', { competitorsNamed: ['rival.in', 'other.in'] }),
+          probe('Who installs film in Pune?', { competitorsNamed: ['other.in'] }),
+          probe('What does film cost?', { notMeasured: true, answer: '' }),
+        ],
+      }),
+    })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    expect([...dom.host.querySelectorAll('.rep-rivals li')].map((li) => li.textContent)).toEqual([
+      'other.in: named in the answers to 2 of 2 questions',
+      'rival.in: named in the answers to 1 of 2 questions',
+    ])
+  })
+
+  it('leaves the sum out when no competitor was named', async () => {
+    dom.replies.push({ status: 200, body: report({}) })
+    await dom.mount(<SearchReportScreen brandId={brandId} reportId={RID} />, sessionAs('viewer'))
+    expect(dom.host.querySelector('.rep-rivals')).toBeNull()
   })
 })
 

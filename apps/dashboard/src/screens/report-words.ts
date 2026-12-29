@@ -144,6 +144,10 @@ export function formatIst(iso: string): string {
   return `${at} IST`
 }
 
+// "16 Nov", by the day in India.
+export const dayMonth = (iso: string): string =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
+
 export const SCORE_ARROW = { up: '▲', down: '▼' } as const
 
 export const OWNER_PANEL_NOTE = 'Only you see this. Customers see the report without it.'
