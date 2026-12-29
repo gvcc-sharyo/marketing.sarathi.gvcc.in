@@ -185,7 +185,7 @@ export function SearchReportsScreen({ brandId }: { brandId: string }) {
           <ScoreOverTime reports={loaded.data.reports} />
           <div className="panel">
             {customer ? <p className="muted pad">{CHECKED_MONTHLY}</p> : null}
-            <ul className="list">
+            <ul className="list" aria-label="Website reports">
               {loaded.data.reports.map((r) => {
                 const change = changeWords(r.scoreChange)
                 const scored = r.state === 'ready' && r.score !== null ? r.score : null
