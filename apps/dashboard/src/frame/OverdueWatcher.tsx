@@ -1,7 +1,7 @@
 'use client'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api } from '../api/client'
+import { api, apiPoll } from '../api/client'
 import { keepIfSame } from '../api/same-data'
 import { overdueAckReply, overdueAllReply } from '../api/schemas'
 import { popupKeyAction, popupTarget, type OverdueAll } from './gating'
@@ -16,7 +16,7 @@ export function useOverdueAll(enabled: boolean) {
   const reload = useCallback(async () => {
     if (!enabled) return
     try {
-      const next = await api(overdueAllReply, 'GET', '/overdue')
+      const next = await apiPoll(overdueAllReply, '/overdue')
       setOverdue((now) => keepIfSame(now, next))
     } catch {
       // A failed poll keeps what is shown; the next poll tries again.

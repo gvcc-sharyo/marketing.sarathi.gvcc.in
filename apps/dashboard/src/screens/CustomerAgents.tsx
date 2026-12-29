@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError, api } from '../api/client'
+import { ApiError, api, apiPoll } from '../api/client'
 import { agentsReply, killSwitchReply, runsReply, switchReleasedReply, switchSetReply } from '../api/schemas'
 import { roleIn } from '../api/session'
 import { useLoad } from '../api/use-load'
@@ -9,6 +9,7 @@ import { useFrame } from '../frame/frame-context'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
 import { afterWrite, readAfterWrite } from './after-write'
+import { nowLine } from './agent-now'
 import { CodeForm, codeFailure } from './CodeForm'
 import { ROLES, rosterCounts, type Role } from './agency-roster'
 import { customerAgent } from './customer-agent-words'
@@ -27,11 +28,16 @@ export interface Group {
   inrMicros: bigint
 }
 
-const load = async (brandId: string) => {
+const POLL_MS = 15_000
+
+// `own` is the screen checking by itself, which must not count as the person being active.
+const load = async (brandId: string, own = false) => {
+  const get = <T,>(schema: Parameters<typeof apiPoll<T>>[0], path: string): Promise<T> =>
+    own ? apiPoll(schema, path) : api(schema, 'GET', path)
   const [agents, runs, switches] = await Promise.all([
-    api(agentsReply, 'GET', `/brands/${brandId}/agents`),
-    api(runsReply, 'GET', `/brands/${brandId}/runs`),
-    api(killSwitchReply, 'GET', `/brands/${brandId}/kill-switch`),
+    get(agentsReply, `/brands/${brandId}/agents`),
+    get(runsReply, `/brands/${brandId}/runs`),
+    get(killSwitchReply, `/brands/${brandId}/kill-switch`),
   ])
   return { agents: agents.items, runs: runs.items, switches: switches.switches }
 }
@@ -92,6 +98,9 @@ function failureText(error: unknown): string {
   return 'That did not work. Try again.'
 }
 
+const NowLine = ({ text }: { text: string | null }) =>
+  text === null ? null : <div className="muted small">{text}</div>
+
 export function CustomerAgents({ brandId }: { brandId: string }) {
   const { session } = useShell()
   const { refreshStatus } = useFrame()
@@ -108,6 +117,30 @@ export function CustomerAgents({ brandId }: { brandId: string }) {
   useEffect(() => {
     if (loaded.state === 'ready' && loaded.data) setData(loaded.data)
   }, [loaded.state, loaded.data])
+
+  // The screen reads again by itself while it is in sight, and says so only while that works.
+  const [live, setLive] = useState(true)
+  useEffect(() => {
+    if (!mayUse) return
+    let here = true
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'hidden') return
+      load(brandId, true).then(
+        (fresh) => {
+          if (!here) return
+          setData(fresh)
+          setLive(true)
+        },
+        () => {
+          if (here) setLive(false)
+        },
+      )
+    }, POLL_MS)
+    return () => {
+      here = false
+      clearInterval(timer)
+    }
+  }, [brandId, mayUse])
 
   // The #stop link of the top bar opens the stop question at once.
   useEffect(() => {
@@ -183,15 +216,26 @@ export function CustomerAgents({ brandId }: { brandId: string }) {
             your fee. Pause one, or stop everything at once.
           </p>
         </div>
-        {stopped ? (
-          <button className="btn primary" type="button" onClick={() => setAction({ kind: 'start' })}>
-            Start again
-          </button>
-        ) : (
-          <button className="btn danger" type="button" onClick={() => setAction({ kind: 'stop' })}>
-            Stop everything
-          </button>
-        )}
+        <div className="row">
+          <span className="small sub" role="status">
+            {live ? (
+              <>
+                <span className="dot on" /> Updating live
+              </>
+            ) : (
+              'Not updating just now'
+            )}
+          </span>
+          {stopped ? (
+            <button className="btn primary" type="button" onClick={() => setAction({ kind: 'start' })}>
+              Start again
+            </button>
+          ) : (
+            <button className="btn danger" type="button" onClick={() => setAction({ kind: 'stop' })}>
+              Stop everything
+            </button>
+          )}
+        </div>
       </div>
       {stopped ? (
         <div className="callout warn" role="status">
@@ -242,7 +286,14 @@ export function CustomerAgents({ brandId }: { brandId: string }) {
                         <td>
                           <b>{group.name}</b>
                         </td>
-                        <td>{group.does}</td>
+                        <td>
+                          {group.does}
+                          {group.kind === 'live' ? (
+                            <NowLine
+                              text={nowLine(group.targets, data.runs, group.running, stopped || group.paused)}
+                            />
+                          ) : null}
+                        </td>
                         <td>
                           {group.kind === 'live' ? (
                             <span className="st">

@@ -102,8 +102,14 @@ function errorOf(json: unknown): { code: string; message: string; details: unkno
   }
 }
 
-async function send(method: string, url: string, body: unknown, token: string | null): Promise<RawReply> {
-  const headers: Record<string, string> = { accept: 'application/json' }
+async function send(
+  method: string,
+  url: string,
+  body: unknown,
+  token: string | null,
+  extra: Record<string, string> = {},
+): Promise<RawReply> {
+  const headers: Record<string, string> = { accept: 'application/json', ...extra }
   if (body !== undefined) headers['content-type'] = 'application/json'
   if (token) headers['x-csrf-token'] = token
   let res: Response
@@ -152,6 +158,16 @@ export async function api<T>(schema: z.ZodType<T>, method: string, path: string,
     csrfToken = null
     reply = await send(verb, `${API}${path}`, body, await tokenForWrite())
   }
+  return read(schema, reply)
+}
+
+// A screen's own check for news. It is marked so that it does not count as the person being active: a tab left
+// open still reaches the idle sign-out.
+export async function apiPoll<T>(schema: z.ZodType<T>, path: string): Promise<T> {
+  return read(schema, await send('GET', `${API}${path}`, undefined, null, { 'x-background': '1' }))
+}
+
+function read<T>(schema: z.ZodType<T>, reply: RawReply): T {
   if (reply.status === 401) {
     const { code, message } = errorOf(reply.json)
     navigate(signInAddress())

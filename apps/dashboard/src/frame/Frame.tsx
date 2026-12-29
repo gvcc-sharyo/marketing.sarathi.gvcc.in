@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { z } from 'zod'
 import { signOut } from '../api/auth'
-import { api } from '../api/client'
+import { api, apiPoll } from '../api/client'
 import { brandReply, brandsReply, statusReply } from '../api/schemas'
 import { roleIn } from '../api/session'
 import { keepIfSame } from '../api/same-data'
@@ -96,7 +96,7 @@ export function Frame({ brandId, children }: { brandId: string; children: React.
     if (loaded.state !== 'ready') return
     setStatus(loaded.data.status)
     const timer = setInterval(() => {
-      api(statusReply, 'GET', `/brands/${brandId}/status`).then(
+      apiPoll(statusReply, `/brands/${brandId}/status`).then(
         (next) => setStatus((now) => keepIfSame(now, next)),
         () => {},
       )

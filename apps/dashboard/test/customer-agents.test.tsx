@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
+import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { customerAgent } from '../src/screens/customer-agent-words'
 import { CustomerAgents } from '../src/screens/CustomerAgents'
+import { formatTime } from '../src/screens/format'
 import { Dom, ME, T, brandId, sessionAs } from './dom-support'
 
 vi.mock('next/navigation', () => ({
@@ -206,6 +208,90 @@ describe('the customer agents screen', () => {
   it('is for the person who manages the business only', async () => {
     await dom.mount(<CustomerAgents brandId={brandId} />, sessionAs('approver'))
     expect(dom.text()).toContain('Only the person who manages this business can see the agents.')
+    expect(dom.calls).toHaveLength(0)
+  })
+})
+
+describe('the agents screen, what each one is doing now', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }))
+  afterEach(() => vi.useRealTimers())
+
+  const run = (n: number, name: string, state: string, at: string) => ({
+    id: `9d000000-0000-4000-8000-00000000000${n}`,
+    agent: name,
+    state,
+    startedByKind: 'system',
+    startedAt: at,
+    finishedAt: state === 'running' ? null : at,
+    cost: cost('0'),
+  })
+  const LATER = '2026-10-21T09:30:00.000Z'
+  const rowOf = (name: string) =>
+    [...dom.host.querySelectorAll('tbody tr')].find((r) => r.querySelector('b')?.textContent === name)
+  const mount = async (list: unknown[], agents = agentsReply(), held = switches()) => {
+    for (const r of [agents, { items: list, nextCursor: null }, held])
+      dom.replies.push({ status: 200, body: r })
+    await dom.mount(<CustomerAgents brandId={brandId} />, sessionAs('brand_admin'))
+  }
+  const tick = async () => {
+    act(() => {
+      vi.advanceTimersByTime(15_000)
+    })
+    await dom.settle()
+  }
+
+  it('says what a working agent is doing and since when, and when an idle one last worked', async () => {
+    await mount([
+      run(1, 'research_merge', 'running', LATER),
+      run(2, 'copywriter', 'succeeded', LATER),
+      run(3, 'copywriter', 'succeeded', T),
+      run(4, 'report_probe', 'failed', T),
+    ])
+    expect(rowOf('Market Research')?.textContent).toContain(
+      `Now: putting the research together, since ${formatTime(LATER)}`,
+    )
+    expect(rowOf('Copywriter')?.textContent).toContain(`Last finished ${formatTime(LATER)}`)
+    expect(rowOf('SEO Specialist')?.textContent).toContain(`Last try did not finish, ${formatTime(T)}`)
+  })
+
+  it('does not say a paused agent is doing anything now', async () => {
+    await mount(
+      [run(1, 'research_merge', 'running', LATER)],
+      agentsReply(),
+      switches([{ scope: 'brand', target: null }]),
+    )
+    expect(rowOf('Market Research')?.textContent).not.toContain('Now:')
+  })
+
+  it('reads again by itself, marked as a background check, and says it is live', async () => {
+    await mount([])
+    expect(dom.text()).toContain('Updating live')
+    dom.calls.length = 0
+    dom.replies.push(
+      { status: 200, body: agentsReply({ copywriter: 'running' }) },
+      { status: 200, body: { items: [run(1, 'copywriter', 'running', LATER)], nextCursor: null } },
+      { status: 200, body: switches() },
+    )
+    await tick()
+    expect(dom.calls).toHaveLength(3)
+    expect(dom.calls.every((c) => c.background)).toBe(true)
+    expect(rowOf('Copywriter')?.textContent).toContain('Now: writing your posts')
+  })
+
+  it('stops saying it is live when a check fails, and keeps what it showed', async () => {
+    await mount([])
+    await tick()
+    expect(dom.text()).not.toContain('Updating live')
+    expect(dom.text()).toContain('Not updating just now')
+    expect(rowOf('Copywriter')).toBeDefined()
+  })
+
+  it('does not check while the tab is out of sight', async () => {
+    await mount([])
+    dom.calls.length = 0
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    await tick()
+    Reflect.deleteProperty(document, 'visibilityState')
     expect(dom.calls).toHaveLength(0)
   })
 })

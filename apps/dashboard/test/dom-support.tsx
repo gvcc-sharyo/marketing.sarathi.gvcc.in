@@ -32,6 +32,8 @@ export interface Call {
   method: string
   body: unknown
   headers?: Record<string, string>
+  // The screen's own check for news, which must not count as the person being active.
+  background?: true
 }
 
 export class Dom {
@@ -66,6 +68,7 @@ export class Dom {
             method: init.method,
             body,
             ...(init.body && typeof init.body !== 'string' ? { headers: init.headers } : {}),
+            ...(init.headers?.['x-background'] ? { background: true as const } : {}),
           })
           const next = this.replies.shift() ?? failure
           // A 204 has no body at all.
