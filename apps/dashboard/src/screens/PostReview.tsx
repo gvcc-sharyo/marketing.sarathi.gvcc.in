@@ -131,7 +131,7 @@ export function PostBody({
         post={payload}
         src={origin?.picture ? `${versionAddress(brandId, itemId, version.id)}/picture` : null}
         alt={alt}
-        badge={edited ? undefined : 'Chosen'}
+        badge={edited || madeForYou(version) ? undefined : 'Chosen'}
         writtenBy={edited ? EDITED : AI_WRITER}
         colours={colours}
         photo={
