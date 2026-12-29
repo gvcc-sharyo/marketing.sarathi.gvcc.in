@@ -6,7 +6,7 @@ import { Dom, brandId, sessionAs } from './dom-support'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => {}, replace: () => {} }),
-  usePathname: () => '/b/x/search/month',
+  usePathname: () => '/b/x/reports/month',
 }))
 
 const dom = new Dom()
@@ -56,7 +56,7 @@ describe('the monthly report', () => {
     expect(text).toContain('15 Jan 2027')
     expect(text).toContain('basket.example, named in the answers to 4 of 10 questions')
     expect(text).toContain('Visits from your posts are not measured yet')
-    expect(dom.host.querySelector('a[href$="/search/7a1b2c3d-0000-4000-8000-00000000b001"]')).not.toBeNull()
+    expect(dom.host.querySelector('a[href$="/reports/7a1b2c3d-0000-4000-8000-00000000b001"]')).not.toBeNull()
     expect(dom.calls[0]!.url).toBe(`/api/v1/brands/${brandId}/month-summary?month=2026-12`)
     const pdf = dom.host.querySelector<HTMLAnchorElement>('a[download]')
     expect(pdf?.textContent).toBe('Download PDF')

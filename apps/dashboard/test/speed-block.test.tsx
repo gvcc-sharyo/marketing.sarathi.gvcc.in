@@ -7,7 +7,7 @@ import { Dom, brandId, sessionAs } from './dom-support'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => {}, replace: () => {} }),
-  usePathname: () => '/b/x/search',
+  usePathname: () => '/b/x/reports',
 }))
 
 const RID = '7a1b2c3d-0000-4000-8000-0000000000a1'

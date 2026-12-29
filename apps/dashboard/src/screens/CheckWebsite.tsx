@@ -262,7 +262,7 @@ export function CheckWebsiteScreen() {
         </div>
         <ReportForm
           brandId={null}
-          onStarted={(brandId, reportId) => router.push(`/b/${brandId}/search/${reportId}`)}
+          onStarted={(brandId, reportId) => router.push(`/b/${brandId}/reports/${reportId}`)}
         />
       </div>
     </main>

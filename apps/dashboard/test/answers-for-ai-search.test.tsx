@@ -6,7 +6,7 @@ import { Dom, brandId, sessionAs } from './dom-support'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => {}, replace: () => {} }),
-  usePathname: () => '/b/x/search',
+  usePathname: () => '/b/x/reports',
 }))
 
 const dom = new Dom()

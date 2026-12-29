@@ -284,7 +284,7 @@ function ProspectRow({ p, onClose, busy }: { p: Prospect; onClose?: () => void; 
     <li className="wrap-row">
       <div className="grow">
         <b>
-          <Link href={`/b/${p.brandId}/search`}>{p.name}</Link>
+          <Link href={`/b/${p.brandId}/reports`}>{p.name}</Link>
         </b>
         <div className="muted small onb-wrap">
           {p.siteUrl ?? 'No report yet'}

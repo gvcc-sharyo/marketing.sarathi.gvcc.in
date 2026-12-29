@@ -85,7 +85,7 @@ function MonthBlock({ brandId }: { brandId: string }) {
               <b>{words}</b>
               <div className="small sub">The month in plain figures: posts, approvals and your website.</div>
             </div>
-            <Link className="btn sm primary" href={`/b/${brandId}/search/month`}>
+            <Link className="btn sm primary" href={`/b/${brandId}/reports/month`}>
               Open
             </Link>
             <a
@@ -168,7 +168,7 @@ export function SearchReportsScreen({ brandId }: { brandId: string }) {
       {form ? (
         <ReportForm
           brandId={brandId}
-          onStarted={(_b, reportId) => router.push(`/b/${brandId}/search/${reportId}`)}
+          onStarted={(_b, reportId) => router.push(`/b/${brandId}/reports/${reportId}`)}
         />
       ) : null}
       <MonthBlock brandId={brandId} />
@@ -193,7 +193,7 @@ export function SearchReportsScreen({ brandId }: { brandId: string }) {
                   <li key={r.id} className="wrap-row rep-row">
                     <div className="grow">
                       <b>
-                        <Link href={`/b/${brandId}/search/${r.id}`}>{formatIst(r.createdAt)}</Link>
+                        <Link href={`/b/${brandId}/reports/${r.id}`}>{formatIst(r.createdAt)}</Link>
                       </b>
                       <div className="small onb-wrap">{siteName(r.siteUrl)}</div>
                       <div className="muted small rep-row-score">

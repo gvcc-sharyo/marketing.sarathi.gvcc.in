@@ -68,7 +68,7 @@ export function MonthlyReport({ brandId, now = Date.now() }: { brandId: string; 
           <h1>Monthly report: {monthName(month)}</h1>
           <p>
             What went out, what you decided and what the website check found.{' '}
-            <Link href={`/b/${brandId}/search`}>All reports</Link>
+            <Link href={`/b/${brandId}/reports`}>All reports</Link>
           </p>
         </div>
         <label className="field">
@@ -189,7 +189,7 @@ function Body({ brandId, data }: { brandId: string; data: Summary }) {
             {website.openCount > 0
               ? `${website.openCount} ${website.openCount === 1 ? 'thing' : 'things'} to fix in all. `
               : ''}
-            <Link href={`/b/${brandId}/search/${website.reportId}`}>Open the full check</Link>
+            <Link href={`/b/${brandId}/reports/${website.reportId}`}>Open the full check</Link>
           </p>
         </section>
       ) : null}

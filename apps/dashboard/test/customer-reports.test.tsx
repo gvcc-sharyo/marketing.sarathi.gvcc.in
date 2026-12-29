@@ -6,7 +6,7 @@ import { Dom, brandId, sessionAs } from './dom-support'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => {}, replace: () => {} }),
-  usePathname: () => '/b/x/search',
+  usePathname: () => '/b/x/reports',
 }))
 
 const dom = new Dom()
@@ -82,7 +82,7 @@ describe('the reports hub', () => {
       },
     })
     await dom.mount(inFrame(true), sessionAs('brand_admin'))
-    expect(link(`/b/${brandId}/search/month`)?.textContent).toBe('Open')
+    expect(link(`/b/${brandId}/reports/month`)?.textContent).toBe('Open')
     expect(link(`/api/v1/brands/${brandId}/month-summary/pdf?month=${month}`)?.textContent).toBe('PDF')
     const weeks = [...dom.host.querySelectorAll('ul[aria-label="Weekly summaries"] li')].map(
       (l) => l.textContent,

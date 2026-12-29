@@ -21,7 +21,7 @@ describe('the customer menu', () => {
       ['Connected accounts', '/b/b1/accounts'],
       ['Agents', '/b/b1/agents'],
       ['Spending', '/b/b1/spending'],
-      ['Reports', '/b/b1/search'],
+      ['Reports', '/b/b1/reports'],
       ['Account', '/b/b1/account'],
     ])
   })
