@@ -211,6 +211,7 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
 
         <section className="panel pad stack">
           <h2>Fix first</h2>
+          {ordered.length > 0 ? <p className="small sub">The next check shows what you fixed.</p> : null}
           {ordered.length === 0 ? (
             <p>Nothing to fix in what we measured.</p>
           ) : (

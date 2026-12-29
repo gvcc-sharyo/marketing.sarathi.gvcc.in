@@ -1,4 +1,4 @@
-import { monthSummary } from '../reports/month-summary.ts'
+import { monthSummary, weekSummaries } from '../reports/month-summary.ts'
 import { renderMonthPdf } from '../reports/pdf.ts'
 import { indiaDate } from '../payments/pricing.ts'
 import { withBrand, type Pool, type PoolClient } from '@mkt/db'
@@ -427,6 +427,22 @@ export function registerCustomerRoutes(table: RouteTable, deps: CustomerRouteDep
           'x-content-type-options': 'nosniff',
         })
         res.end(Buffer.from(bytes))
+      },
+    ],
+  })
+
+  table.add({
+    method: 'get',
+    path: '/brands/:brandId/week-summaries',
+    access: { kind: 'permission', permission: 'view_content' },
+    summary: 'The last six weeks in figures: posts planned and published, and approvals',
+    handlers: [
+      validate({ params: brandParams }),
+      async (_req, res) => {
+        const { brandId } = brandContextOf(res)
+        res.json({
+          weeks: await withBrand(deps.pool, brandId, (client) => weekSummaries(client, brandId, deps.now())),
+        })
       },
     ],
   })

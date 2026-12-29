@@ -199,3 +199,22 @@ describe('the month as a PDF', () => {
     expect((await pdf(other.viewer, '2026-10')).status).toBe(404)
   })
 })
+
+describe('the last weeks in figures', () => {
+  const weeks = (who: Cast['viewer'], brandId: string) => who.request('GET', api(brandId, '/week-summaries'))
+
+  it('counts each India week’s planned and published posts and approvals, newest first', async () => {
+    const res = await weeks(c.viewer, c.brandId)
+    expect(res.status).toBe(200)
+    expect(res.json.weeks).toEqual([
+      { weekStart: '2026-10-05', planned: 3, posted: 1, approved: 1 },
+      // The approval of 30 September 20:00 UTC is Thursday 1 October in India.
+      { weekStart: '2026-09-28', planned: 1, posted: 0, approved: 1 },
+    ])
+  })
+
+  it('has no week for a business with nothing recorded, and refuses a person of another', async () => {
+    expect((await weeks(other.viewer, other.brandId)).json.weeks).toEqual([])
+    expect((await weeks(other.viewer, c.brandId)).status).toBe(404)
+  })
+})

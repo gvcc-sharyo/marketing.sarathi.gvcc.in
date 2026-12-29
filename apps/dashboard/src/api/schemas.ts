@@ -1128,6 +1128,17 @@ export const prospectsReply = z.strictObject({
   ),
 })
 
+export const weekSummariesReply = z.strictObject({
+  weeks: z.array(
+    z.strictObject({
+      weekStart: z.string(),
+      planned: z.number().int(),
+      posted: z.number().int(),
+      approved: z.number().int(),
+    }),
+  ),
+})
+
 export const reportListReply = z.strictObject({
   reports: z.array(
     z.strictObject({
