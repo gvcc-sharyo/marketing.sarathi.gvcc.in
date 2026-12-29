@@ -5,6 +5,7 @@ import { TopBar } from '../src/frame/TopBar'
 import { AppBar } from '../src/frame/AppBar'
 import { landingBrand } from '../src/frame/gating'
 import { pageTitleFor } from '../src/frame/page-title'
+import { SideMenu } from '../src/frame/SideMenu'
 import { Dom, sessionAs } from './dom-support'
 
 const dom = new Dom()
@@ -20,6 +21,14 @@ describe('the page name after the business', () => {
     expect(pageTitleFor('/b/b1/inbox/abc')).toBe('Approvals / Review')
     expect(pageTitleFor('/b/b1/spending/top-up')).toBe('Spending / Top up AI credit')
     expect(pageTitleFor('/b/b1/something-new')).toBe('Something new')
+    expect(pageTitleFor('/b/b1/settings')).toBe('Settings')
+    expect(pageTitleFor('/b/b1/settings/safety')).toBe('Settings / Kill switch and shadow mode')
+    expect(pageTitleFor('/b/b1/settings/audit')).toBe('Settings / Audit log')
+    expect(pageTitleFor('/b/b1/settings/approvals')).toBe('Settings / Approval settings')
+    expect(pageTitleFor('/b/b1/settings/users')).toBe('Users and roles')
+    expect(pageTitleFor('/b/b1/order/questionnaire')).toBe('Questionnaire')
+    expect(pageTitleFor('/b/b1/search/month')).toBe('Reports / Monthly report')
+    expect(pageTitleFor('/b/b1/search/7a1b')).toBe('Reports / Website report')
   })
 })
 
@@ -112,5 +121,22 @@ describe('closed businesses', () => {
     expect(landingBrand(brands, null)).toBe('b')
     expect(landingBrand(brands, 'a')).toBe('b')
     expect(landingBrand([{ id: 'a', status: 'closed' }], null)).toBeNull()
+  })
+})
+
+describe('the menu shows where you are', () => {
+  const lit = async (current: string) => {
+    await dom.mount(<SideMenu brandId="b1" role="owner" current={current} />, sessionAs('owner'))
+    const found = [...dom.host.querySelectorAll('[aria-current="page"]')].map((a) => a.getAttribute('href'))
+    dom.stop()
+    dom.start()
+    return found
+  }
+
+  it('lights the entry a page sits under, and Home only on Home', async () => {
+    expect(await lit('/b/b1')).toEqual(['/b/b1'])
+    expect(await lit('/b/b1/settings/audit')).toEqual(['/b/b1/settings'])
+    expect(await lit('/b/b1/inbox/some-post')).toEqual(['/b/b1/inbox'])
+    expect(await lit('/b/b1/nowhere')).toEqual([])
   })
 })

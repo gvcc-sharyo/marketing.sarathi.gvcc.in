@@ -229,6 +229,13 @@ export function SideMenu(props: {
   // Something under the name at the foot (the owner's switch between the customer's view and the staff view).
   footExtra?: ReactNode
 }) {
+  const entries = menuFor(props.role, props.kind, props.selfServe, props.asCustomer)
+  // The entry the page is, or sits under: the longest address that fits. Home is above every page, so only itself.
+  const home = `/b/${props.brandId}`
+  const here = entries
+    .map((entry) => entry.path(props.brandId))
+    .filter((href) => props.current === href || (href !== home && props.current?.startsWith(`${href}/`)))
+    .sort((a, b) => b.length - a.length)[0]
   return (
     <nav className="rail" aria-label="Main">
       <Link className="logo" href={`/b/${props.brandId}`} aria-label="Sarathi, back to Home">
@@ -249,9 +256,9 @@ export function SideMenu(props: {
       </Link>
       {props.picker}
       <div className="railnav">
-        {menuFor(props.role, props.kind, props.selfServe, props.asCustomer).map((entry) => {
+        {entries.map((entry) => {
           const href = entry.path(props.brandId)
-          const active = props.current === href
+          const active = href === here
           return (
             <Fragment key={entry.id}>
               {entry.group ? <div className="grp">{entry.group}</div> : null}

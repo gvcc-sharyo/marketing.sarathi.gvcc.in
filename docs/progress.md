@@ -1286,3 +1286,4 @@ Changes from the review before the pull request (2026-12-28): the invoice date, 
 - Ruling: R269 (29 Dec) Account names the next renewal date with Change services; each business card shows what this month used of its overall limit, only to a person who may see money.
 - Ruling: R270 (29 Dec) Reports: the hub has the month's report (Open and PDF) and weekly summaries (last six weeks, posts and approvals, no money, nothing when empty). The website report says the next check shows what was fixed. The address stays /search.
 - Ruling: R271 (29 Dec) Phone: a short page no longer stretches the menu strip, and list rows keep their words at a readable width. A person other than the platform owner is not told to press Plan next week.
+- Ruling: R272 (29 Dec) The breadcrumb names pages under Settings, Reports and the questionnaire; the menu lights the entry a page sits under. Approval settings is as wide as the other settings pages.
