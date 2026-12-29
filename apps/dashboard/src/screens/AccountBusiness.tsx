@@ -26,7 +26,7 @@ export function AccountBusiness({ brandId }: { brandId: string }) {
         <dt>GSTIN</dt>
         <dd>You enter it when you pay, and it is printed on that invoice.</dd>
       </dl>
-      <p>
+      <p className="top-gap">
         <Link href="/businesses">All your businesses</Link>
       </p>
     </section>

@@ -99,7 +99,7 @@ export function Account({ brandId }: { brandId: string }) {
           </div>
         ) : null}
         {items.length > 0 ? (
-          <p>
+          <p className="top-gap">
             {nextRenewal ? `Your next renewal is on ${longDay(nextRenewal)}. ` : null}
             <Link href={`/b/${brandId}/order`}>Change services</Link>
           </p>

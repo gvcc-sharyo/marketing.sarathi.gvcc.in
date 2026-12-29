@@ -111,6 +111,8 @@ export function switchProblem(error: unknown): string {
 
 export const NOTHING_THIS_WEEK =
   'Nothing is planned for this week. Press Plan next week, or switch on planning by itself.'
+// The buttons are the platform owner's: nobody else is told to press one.
+export const NOTHING_THIS_WEEK_VIEWER = 'Nothing is planned for this week yet.'
 export const NOTHING_THIS_DAY = 'Nothing planned.'
 export const PUBLISHING_LEGEND =
   'Posts are posted by hand for now: open a post that is ready to post, then press "I posted it". It shows here as Posted.'

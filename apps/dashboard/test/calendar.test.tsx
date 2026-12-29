@@ -167,7 +167,7 @@ describe('the Calendar screen, driven', () => {
   })
 
   it('says what is missing and what causes it when the week is empty', async () => {
-    await open(plans(week('2026-11-30', [slot({ day: '2026-11-30' })])))
+    await open(plans(week('2026-11-30', [slot({ day: '2026-11-30' })])), 'owner')
     expect(dom.text()).toContain('Week of 7 December 2026')
     expect(dom.text()).toContain(
       'Nothing is planned for this week. Press Plan next week, or switch on planning by itself.',
@@ -175,14 +175,20 @@ describe('the Calendar screen, driven', () => {
     expect(dom.text()).toContain('Plan next week')
   })
 
+  it('does not tell a customer to press a button only the platform owner has', async () => {
+    await open(plans(week('2026-11-30', [slot({ day: '2026-11-30' })])), 'brand_admin')
+    expect(dom.text()).toContain('Nothing is planned for this week yet.')
+    expect(dom.text()).not.toContain('Press Plan next week')
+  })
+
   it('opens on the coming week when only that week is planned (Plan the week plans the coming Monday)', async () => {
     await open(plans(week('2026-12-14', [slot({ id: 'n', day: '2026-12-15', topic: 'Coming week post' })])))
     expect(dom.text()).toContain('Week of 14 December 2026')
     expect(dom.text()).toContain('Coming week post')
-    expect(dom.text()).not.toContain('Nothing is planned for this week.')
+    expect(dom.text()).not.toContain('Nothing is planned for this week')
     await dom.click('This week')
     expect(dom.text()).toContain('Week of 7 December 2026')
-    expect(dom.text()).toContain('Nothing is planned for this week.')
+    expect(dom.text()).toContain('Nothing is planned for this week')
   })
 
   it('moves between weeks with Previous, This week and Next', async () => {
@@ -201,7 +207,7 @@ describe('the Calendar screen, driven', () => {
     expect(dom.text()).toContain('This week post')
     await dom.click('Previous')
     expect(dom.text()).toContain('Week of 30 November 2026')
-    expect(dom.text()).toContain('Nothing is planned for this week.')
+    expect(dom.text()).toContain('Nothing is planned for this week')
   })
 
   it('moves a slot with a day picker and shows it under the new day', async () => {

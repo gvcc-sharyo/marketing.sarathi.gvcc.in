@@ -19,6 +19,7 @@ import { ColourKey, MonthTotals, MonthView } from './CalendarMonth'
 import {
   NOTHING_THIS_DAY,
   NOTHING_THIS_WEEK,
+  NOTHING_THIS_WEEK_VIEWER,
   PUBLISHING_LEGEND,
   SLOT_STATES,
   channelName,
@@ -350,7 +351,9 @@ export function CalendarScreen({ brandId, today }: { brandId: string; today?: st
                 ) : null}
               </div>
               {plan?.planNote ? <div className="callout warn mb-4">{plan.planNote}</div> : null}
-              {!plan ? <div className="callout mb-4">{NOTHING_THIS_WEEK}</div> : null}
+              {!plan ? (
+                <div className="callout mb-4">{isOwner ? NOTHING_THIS_WEEK : NOTHING_THIS_WEEK_VIEWER}</div>
+              ) : null}
               <div className="cal-week">
                 {days.map((day) => {
                   const slots = plan?.slots.filter((s) => s.day === day) ?? []

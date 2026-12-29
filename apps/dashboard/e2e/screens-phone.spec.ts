@@ -134,3 +134,26 @@ test('every screen fits a phone', async ({ page }) => {
 
   expect(found).toEqual([])
 })
+
+// Nothing sticks out on these, and yet they could not be read: the width check does not see that.
+test('a short page keeps the menu strip small, and a card keeps its words together', async ({ page }) => {
+  const email = `${unique('short')}@e2e.test`
+  const customer = await makeUser({ email, enrolled: true })
+  const brandId = await makeCustomerBrand({
+    slug: unique('short'),
+    name: 'Greenleaf Organics',
+    services: ['seo', 'geo'],
+    adminEmail: email,
+  })
+  await signIn(page, customer)
+
+  await page.goto(`/b/${brandId}/search`)
+  await page.waitForLoadState('networkidle')
+  const rail = await page.locator('.rail').boundingBox()
+  expect(rail!.height).toBeLessThan(130)
+
+  await page.goto('/businesses')
+  await page.waitForLoadState('networkidle')
+  const words = await page.locator('.wrap-row .grow').first().boundingBox()
+  expect(words!.width).toBeGreaterThan(200)
+})
