@@ -1280,3 +1280,4 @@ Changes from the review before the pull request (2026-12-28): the invoice date, 
 - Ruling: R263 (29 Dec) The platform owner's Agents screen shows costs to the paisa, rupees first (a run's own page keeps the millionths), and counts its roles from the roster.
 - Ruling: R264 (29 Dec) The people screen says "business" to a customer, never "brand"; their roles read Approver and Admin. Staff keep the brand wording.
 - Ruling: R265 (29 Dec) The monthly report downloads as a PDF with the same figures and words as the screen. Emailing it waits until mail from our own domain is confirmed.
+- Ruling: R266 (29 Dec) The Starting screen lists Done, Now and Next from what is recorded (questionnaire, website check, weekly plan, posts). A step that cannot be read is left out; a service without posts has no post steps.
