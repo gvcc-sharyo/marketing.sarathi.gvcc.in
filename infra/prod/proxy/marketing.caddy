@@ -59,9 +59,15 @@ __MKT_HOST__ {
 	header {
 		defer
 		Strict-Transport-Security "max-age=31536000"
-		Cross-Origin-Opener-Policy "same-origin"
 		-Server
 	}
+
+	# COOP: the pay screen, and only it, keeps its link to windows it opens itself, because Razorpay's bank page is a
+	# pop-up and "same-origin" cuts it off. Every other page keeps "same-origin".
+	@payScreen path_regexp ^/b/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/order/pay/?$
+	@otherPages not path_regexp ^/b/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/order/pay/?$
+	header @payScreen >Cross-Origin-Opener-Policy "same-origin-allow-popups"
+	header @otherPages >Cross-Origin-Opener-Policy "same-origin"
 
 	encode zstd gzip
 
