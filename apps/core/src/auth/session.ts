@@ -37,9 +37,13 @@ export function loadPrincipal(auth: Auth, pool: Pool, secondFactorOff = false): 
   return async (req, res, next) => {
     // Once the session is older than the refresh age the library extends it and sends a renewed cookie;
     // that cookie is passed on, or the browser's copy would still end 30 minutes after sign-in.
+    // A screen's own check for news (a read marked x-background) does not count as the person being active,
+    // or a tab left open would never reach the idle timeout.
+    const background = req.method === 'GET' && req.headers['x-background'] !== undefined
     const { headers, response: session } = await auth.api.getSession({
       headers: fromNodeHeaders(req.headers),
       returnHeaders: true,
+      ...(background ? { query: { disableRefresh: true } } : {}),
     })
     for (const cookie of headers?.getSetCookie() ?? []) res.append('set-cookie', cookie)
     if (!session) throw new AppError(401, 'not_signed_in', 'Sign in to continue.')

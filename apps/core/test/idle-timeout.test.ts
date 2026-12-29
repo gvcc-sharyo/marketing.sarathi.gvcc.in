@@ -57,6 +57,33 @@ describe('the idle timeout slides with activity on the service routes', () => {
     await expectSlid(reply, id)
   })
 
+  // The screens check for news on their own every minute. If that counted, an open tab would never sign out.
+  it('a check the screen made on its own renews neither the cookie nor the stored expiry', async () => {
+    const { client, id } = await staleSession()
+    const left = async () => {
+      const row = await stack.db.admin.query(
+        'select extract(epoch from "expiresAt") as at from auth.session where id = $1',
+        [id],
+      )
+      return String(row.rows[0].at)
+    }
+    const before = await left()
+    const reply = await client.request('GET', '/api/v1/session', { headers: { 'x-background': '1' } })
+    expect(reply.status).toBe(200)
+    expect(reply.setCookies.filter((line) => /session_token/.test(line))).toEqual([])
+    expect(await left()).toBe(before)
+  })
+
+  it('a write still renews them, however it is marked', async () => {
+    const { client, id } = await staleSession()
+    const reply = await client.request('POST', '/api/v1/test-touch', {
+      body: {},
+      headers: { 'x-background': '1' },
+    })
+    expect(reply.status).toBe(200)
+    await expectSlid(reply, id)
+  })
+
   it('a fresh session is not re-issued on every request', async () => {
     const client = stack.newClient()
     await client.signIn('viewer@example.test', PASSWORD)
