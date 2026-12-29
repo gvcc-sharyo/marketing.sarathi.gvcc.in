@@ -120,9 +120,10 @@ export async function usePlatformPicture(
         layout: _layout,
         video: _video,
         videoSha256: _videoSha,
+        aiPhoto: _aiPhoto,
         ...kept
       } = before
-      void [_finished, _finishedId, _finishedKept, _asked, _background, _layout, _video, _videoSha]
+      void [_finished, _finishedId, _finishedKept, _asked, _background, _layout, _video, _videoSha, _aiPhoto]
       const provenance: Record<string, unknown> = {
         ...(await compactProvenance(client, brandId, current.provenance)),
         source: 'copywriter',

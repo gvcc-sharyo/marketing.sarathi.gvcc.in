@@ -43,7 +43,7 @@ import { registerHomeRoutes } from './routes/home.ts'
 import { registerReportRoutes, registerReportWorkerRoutes } from './routes/reports.ts'
 import { DEFAULT_REPORT_GEMINI, type ReportGemini } from './reports/service.ts'
 import { registerCampaignDetailRoutes } from './routes/campaign-detail.ts'
-import { registerEstimateRoutes } from './routes/estimates.ts'
+import { registerAiPhotoWorkerRoutes, registerEstimateRoutes } from './routes/estimates.ts'
 import { registerIdeaRoutes } from './routes/ideas.ts'
 import { registerAeoRoutes } from './routes/aeo.ts'
 import { registerStatusRoutes } from './routes/status.ts'
@@ -75,6 +75,8 @@ export interface ApiDeps {
   signUpOpen?: boolean
   // Whether a sign-up confirms its email address by a link before paying (CONFIRM_EMAIL); off by default.
   confirmEmail?: boolean
+  // Offer picture posts on a photo made with AI (AI_PHOTOS); off by default.
+  aiPhotos?: boolean
   // Sell paid ads. Unset in every deployment: the platform cannot run them yet (owner, 29 Dec 2026).
   paidAds?: boolean
   // Where a customer reaches a person (SUPPORT_EMAIL, SUPPORT_WHATSAPP). Unset: the screens say to ask the account
@@ -275,9 +277,17 @@ export function createApi(
       backlogLimit: deps.jobs.backlogLimit,
       audit: deps.audit,
       now: deps.jobs.now,
+      aiPhotos: deps.aiPhotos === true,
     })
     registerAeoRoutes(table, { pool: deps.pool })
-    registerEstimateRoutes(table, { pool: deps.pool, audit: deps.audit, now: deps.jobs.now })
+    const estimateDeps = {
+      pool: deps.pool,
+      audit: deps.audit,
+      now: deps.jobs.now,
+      aiPhotos: deps.aiPhotos === true,
+    }
+    registerEstimateRoutes(table, estimateDeps)
+    registerAiPhotoWorkerRoutes(table, estimateDeps)
     registerCampaignDetailRoutes(table, { pool: deps.pool, now: deps.jobs.now })
   }
 

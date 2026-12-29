@@ -197,9 +197,10 @@ async function useOwnVideo(
         finishedId: _f,
         finishedKept: _k,
         asked: _a,
+        aiPhoto: _ai,
         ...kept
       } = before as Record<string, unknown>
-      void [_w, _p, _h, _s, _f, _k, _a]
+      void [_w, _p, _h, _s, _f, _k, _a, _ai]
       const { pictureSha256: _gone, ...rest } = await compactProvenance(client, brandId, current.provenance)
       void _gone
       const provenance: Record<string, unknown> = {

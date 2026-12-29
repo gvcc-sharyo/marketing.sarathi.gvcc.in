@@ -87,6 +87,8 @@ export async function createStack(
     paidAds?: boolean
     // Hold payment until the email address is confirmed (default: off).
     confirmEmail?: boolean
+    // Offer photos made with AI (default: off).
+    aiPhotos?: boolean
     // The support contact the deployment publishes (default: none).
     support?: Config['support']
     // The seller on tax invoices (default: none, no tax invoice is made).
@@ -137,6 +139,7 @@ export async function createStack(
     reportCostCeilingUsd: 1,
     selfServeSignUp: options.signUp === true,
     confirmEmail: options.confirmEmail === true,
+    aiPhotos: options.aiPhotos === true,
     ...(options.support ? { support: options.support } : {}),
     ...(options.seller ? { seller: options.seller } : {}),
     publicOrigin: ORIGIN,

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IdeasAndScripts } from '../src/screens/IdeasAndScripts'
 import { Dom, brandId, sessionAs } from './dom-support'
@@ -376,6 +377,60 @@ describe('Ideas and scripts', () => {
     expect(dom.writes().at(-1)?.url).toContain(`/ideas/${ID1}/make`)
     expect(dom.text()).toContain('The price, ₹450, is waiting for a yes in Approvals.')
     expect(dom.buttons('Make it: see the price').every((b) => (b as HTMLButtonElement).disabled)).toBe(true)
+  })
+
+  it('says an approved AI photo is being made, and reads again until the post is there', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const picture = {
+        kind: 'picture_post',
+        found: ['Gift boxes sell well.'],
+        angle: 'Homemade.',
+        title: 'Gift box picture',
+        picture: 'A gift box on a table.',
+        headline: 'Made at home',
+        caption: 'Order today.',
+        hashtags: [],
+        sources,
+        searches: 1,
+      }
+      const photo = [
+        { method: 'photo', priceInr: 10, title: 'A photo made with AI', text: 'A realistic photo.' },
+        { method: 'canva', priceInr: 10, title: 'A designed picture', text: 'In your colours.' },
+      ]
+      const row = (over: Record<string, unknown>) => ({
+        ...estimate({ method: 'photo', tool: 'platform', amountInrMicros: '10000000', ...over }),
+        postState: null,
+      })
+      const being = {
+        ...item(ID1, { kind: 'picture_post' }),
+        result: picture,
+        make: photo,
+        estimate: row({ state: 'approved' }),
+      }
+      const made = {
+        ...being,
+        estimate: { ...row({ state: 'made', contentItemId: ID2 }), postState: 'pending_approval' },
+      }
+      dom.replies = [
+        { status: 200, body: list([item(ID1, { kind: 'picture_post' })]) },
+        { status: 200, body: being },
+        { status: 200, body: made },
+      ]
+      await mount(true, ID1)
+      expect(dom.text()).toContain('Your photo is being made')
+      // The photo cannot be bought twice while it is being made; the designed picture stays open as a way out.
+      const offered = [...dom.host.querySelectorAll<HTMLButtonElement>('button')].filter(
+        (b) => b.textContent === 'Make it: see the price',
+      )
+      expect(offered.map((b) => b.disabled)).toEqual([true, false])
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000)
+      })
+      expect(dom.text()).toContain('Made for ₹10')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('says where an approved price stands and that nothing is charged before it is made', async () => {

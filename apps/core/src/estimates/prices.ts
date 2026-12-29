@@ -8,12 +8,14 @@ export const RUNWAY_CLIP_INR = 150
 export const CANVA_POST_INR = 10
 // The slideshow of a script's own photos keeps its working price until it is made (step 2).
 export const SLIDESHOW_INR = 30
+// A picture post on a photo made with AI: the same price as the designed one (owner, 29 Dec 2026).
+export const PHOTO_PRICE_INR = 10
 
 // The call to action of a post the picture maker makes: a trend picture post has none of its own, and a post needs
 // exactly one.
 export const MADE_POST_CTA = 'Message us to know more'
 
-export type MakeMethod = 'ai_video' | 'canva'
+export type MakeMethod = 'ai_video' | 'canva' | 'photo'
 
 export interface MakeOption {
   method: MakeMethod | 'film'
@@ -26,7 +28,7 @@ export interface MakeOption {
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`
 
 // The ways a ready script can be made and what each costs. Ideas and ad words are not made into anything.
-export function makeOptionsOf(result: TrendResult | null): MakeOption[] {
+export function makeOptionsOf(result: TrendResult | null, aiPhotos = false): MakeOption[] {
   if (!result) return []
   if (result.kind === 'video_script') {
     const seconds = Math.max(...result.scenes.map((s) => s.to))
@@ -55,7 +57,18 @@ export function makeOptionsOf(result: TrendResult | null): MakeOption[] {
     ]
   }
   if (result.kind === 'picture_post') {
+    const photo: MakeOption[] = aiPhotos
+      ? [
+          {
+            method: 'photo',
+            priceInr: PHOTO_PRICE_INR,
+            title: 'A photo made with AI',
+            text: `A realistic photo made for this post, with the headline on it and marked AI-generated, about ${rupees(PHOTO_PRICE_INR)}. Usually ready in a minute.`,
+          },
+        ]
+      : []
     return [
+      ...photo,
       {
         method: 'canva',
         priceInr: CANVA_POST_INR,
@@ -73,6 +86,11 @@ export function makeOptionsOf(result: TrendResult | null): MakeOption[] {
   return []
 }
 
-// What each way is charged as on the ledger. A picture (and for now the slideshow) is made by the platform's own code.
+// What each way is charged as on the ledger. A picture (and for now the slideshow) is made by the platform's own code;
+// an AI photo is charged as the platform's too, since the customer buys a finished picture, not a tool.
 export type MakeTool = 'runway' | 'canva' | 'higgsfield' | 'platform'
-export const TOOL_OF: Record<MakeMethod, MakeTool> = { ai_video: 'runway', canva: 'platform' }
+export const TOOL_OF: Record<MakeMethod, MakeTool> = {
+  ai_video: 'runway',
+  canva: 'platform',
+  photo: 'platform',
+}

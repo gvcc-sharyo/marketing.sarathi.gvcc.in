@@ -83,7 +83,8 @@ export default function Privacy() {
               </li>
               <li>
                 <b>Google</b>: Gemini gets questions about your business when we check how AI answers describe
-                it, and the PageSpeed test gets the address of a public page when we measure its speed.
+                it, and the PageSpeed test gets the address of a public page when we measure its speed. For a
+                photo made with AI, it gets a short description of the scene to show.
               </li>
               <li>
                 <b>Razorpay</b> takes your payment and gets the amount, your name, email address and business

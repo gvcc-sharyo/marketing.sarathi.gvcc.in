@@ -146,6 +146,7 @@ export async function readIdea(
   pool: Pool,
   brandId: string,
   ideaId: string,
+  aiPhotos = false,
 ): Promise<
   IdeaRow & {
     result: TrendResult | null
@@ -171,7 +172,7 @@ export async function readIdea(
     return {
       ...rowOf(row),
       result,
-      make: makeOptionsOf(result),
+      make: makeOptionsOf(result, aiPhotos),
       estimate: await withPostState(client, brandId, await latestForIdea(client, brandId, ideaId)),
     }
   })

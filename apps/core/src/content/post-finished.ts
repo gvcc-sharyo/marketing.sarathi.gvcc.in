@@ -83,9 +83,10 @@ export async function useFinishedPicture(
         photoSubject: _photoSubject,
         video: _video,
         videoSha256: _videoSha,
+        aiPhoto: _aiPhoto,
         ...kept
       } = before as Record<string, unknown>
-      void [_warning, _photoId, _photoHow, _photoSubject, _video, _videoSha]
+      void [_warning, _photoId, _photoHow, _photoSubject, _video, _videoSha, _aiPhoto]
       const provenance: Record<string, unknown> = {
         ...(await compactProvenance(client, brandId, current.provenance)),
         source: 'copywriter',

@@ -142,6 +142,42 @@ describe('the ways a script can be made, with their prices', () => {
   })
 })
 
+describe('the photo made with AI, where it is switched off', () => {
+  it('is neither offered nor accepted', async () => {
+    const pic = await readyIdea(brandA, PICTURE)
+    const read = await admin.request('GET', url(brandA, `/ideas/${pic}`))
+    expect(JSON.stringify(read.json.make)).not.toContain('"photo"')
+    const refused = await admin.request('POST', url(brandA, `/ideas/${pic}/make`), {
+      body: { method: 'photo' },
+    })
+    expect(refused.status).toBe(409)
+    expect(refused.json.error.code).toBe('cannot_make')
+  })
+
+  it('ends a request still waiting when it was switched off, so it is not made later', async () => {
+    const pic = await readyIdea(brandA, PICTURE)
+    const [row] = await q(
+      `insert into app.estimate (brand_id, idea_id, method, tool, title, detail, amount_inr_micros, state,
+         asked_by, decided_by, decided_at)
+       values ($1, $2, 'photo', 'platform', 'A photo', 'd', 10000000, 'approved', $3, $3, now()) returning id`,
+      [brandA, pic, adminId],
+    )
+    const claimed = await fetch(`${stack.server.url}/api/v1/worker/ai-pictures/claim`, {
+      method: 'POST',
+      headers: {
+        authorization: `Worker ${'worker-secret-'.padEnd(48, 'w')}`,
+        'content-type': 'application/json',
+      },
+      body: '{}',
+    })
+    expect(await claimed.json()).toEqual({ picture: null })
+    const [after] = await q('select make_error from app.estimate where id = $1', [row.id])
+    expect(after.make_error).toContain('not switched on')
+    // Nothing of this stays behind for the tests that follow.
+    await q('delete from app.estimate where id = $1', [row.id])
+  })
+})
+
 describe('making a price, and deciding it', () => {
   let ideaId: string
   let estimateId: string

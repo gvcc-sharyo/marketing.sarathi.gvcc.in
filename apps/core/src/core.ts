@@ -121,6 +121,7 @@ export function buildCore(deps: CoreDeps): {
       paidAds: deps.paidAds === true,
       signUpOpen: config.selfServeSignUp === true,
       confirmEmail: config.confirmEmail === true,
+      aiPhotos: config.aiPhotos === true,
       ...(config.support ? { support: config.support } : {}),
       ...(config.seller ? { seller: config.seller } : {}),
       passwordMin: config.passwordMinLength,

@@ -13,7 +13,10 @@ const savedBody = z.strictObject({ saved: z.boolean() })
 
 // Ideas and scripts. Anyone who may read a business's content reads what was asked for and written; those who may
 // approve content ask (a viewer reads only) and save.
-export function registerIdeaRoutes(table: RouteTable, deps: IdeaDeps & { pool: Pool }): void {
+export function registerIdeaRoutes(
+  table: RouteTable,
+  deps: IdeaDeps & { pool: Pool; aiPhotos?: boolean },
+): void {
   table.add({
     method: 'get',
     path: '/brands/:brandId/ideas',
@@ -36,7 +39,9 @@ export function registerIdeaRoutes(table: RouteTable, deps: IdeaDeps & { pool: P
       validate({ params: ideaParams }),
       async (_req, res) => {
         const { params } = inputOf<{ params: z.infer<typeof ideaParams> }>(res)
-        res.json(await readIdea(deps.pool, brandContextOf(res).brandId, params.ideaId))
+        res.json(
+          await readIdea(deps.pool, brandContextOf(res).brandId, params.ideaId, deps.aiPhotos === true),
+        )
       },
     ],
   })

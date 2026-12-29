@@ -35,5 +35,8 @@ export const MONTHLY_COST_INR: Readonly<Record<string, number>> = {
   x: PLATFORM_MONTH_INR,
 }
 
+// One photo made with AI (Google's Nano Banana 3, US$0.0336 a picture and a little for its thinking).
+export const PHOTO_COST_INR = 4
+
 // One 10-second Runway clip, at about US$0.50.
 export const CLIP_COST_INR = 48

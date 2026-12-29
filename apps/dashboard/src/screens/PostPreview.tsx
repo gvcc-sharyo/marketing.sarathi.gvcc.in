@@ -26,7 +26,8 @@ export function PostPreview(props: {
   // Whether the picture used the brand's own colours; a post made before the colour setting used the standard ones.
   colours?: 'brand' | 'default'
   // The picture is the brand's own photo (the product it shows), and the warning when no photo could be used.
-  photo?: { subject: string | null } | null
+  // ai: the photo was made with AI for this post, and is not the brand's own.
+  photo?: { subject: string | null; ai?: boolean } | null
   photoWarning?: string | null
   // The picture is a finished picture of the owner's: its words are in it and the platform did not check them.
   finished?: boolean
@@ -83,9 +84,11 @@ export function PostPreview(props: {
         </>
       ) : src && props.photo ? (
         <p className="phone-origin muted tiny" data-picture="photo">
-          {props.photo.subject
-            ? `Your own photo: ${props.photo.subject}. The words are added by code: no AI image`
-            : 'Your own photo. The words are added by code: no AI image'}
+          {props.photo.ai
+            ? 'A photo made with AI, marked AI-generated. The words are added by code.'
+            : props.photo.subject
+              ? `Your own photo: ${props.photo.subject}. The words are added by code: no AI image`
+              : 'Your own photo. The words are added by code: no AI image'}
         </p>
       ) : src ? (
         <p className="phone-origin muted tiny">

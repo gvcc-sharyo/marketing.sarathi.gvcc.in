@@ -24,6 +24,13 @@ import { AEO_DIR, aeoHandler } from './agents/aeo.ts'
 import { CREATIVE_DIRECTOR_DIR, creativeDirectorHandler } from './agents/creative-director.ts'
 import { QUESTIONNAIRE_DIR, questionnaireHandler } from './agents/questionnaire.ts'
 import { SUMMARY_DIR, summaryHandler } from './agents/summary.ts'
+import {
+  geminiPhoto,
+  httpAiPictureClient,
+  startAiPictures,
+  type AiPictureClient,
+  type MakePhoto,
+} from './ai-pictures.ts'
 import { httpPhotoImportClient, startPhotoImports, type PhotoImportClient } from './photo-import.ts'
 
 export interface WorkerOptions {
@@ -40,6 +47,8 @@ export interface WorkerOptions {
   maxWaitSeconds?: Record<JobClass, number>
   // "Add from my website": when given, the worker also polls for photo imports (production only).
   photoImports?: PhotoImportClient
+  // Photos made with AI; make is null when the worker has no key, so a request is answered rather than left waiting.
+  aiPictures?: { client: AiPictureClient; make: MakePhoto | null }
   log?: (line: Record<string, unknown>) => void
 }
 
@@ -85,10 +94,12 @@ export async function startWorker(
     log,
   })
   const imports = options.photoImports ? startPhotoImports({ client: options.photoImports, log }) : null
+  const pictures = options.aiPictures ? startAiPictures({ ...options.aiPictures, log }) : null
   return {
     stop: async (stopOptions) => {
       maintenance.stop()
       imports?.stop()
+      pictures?.stop()
       await queue.stop(stopOptions)
     },
   }
@@ -185,6 +196,10 @@ if (import.meta.main) {
   const worker = await startWorker({
     core: httpCoreClient(config.coreUrl, config.workerSecret),
     photoImports: httpPhotoImportClient(config.coreUrl, config.workerSecret),
+    aiPictures: {
+      client: httpAiPictureClient(config.coreUrl, config.workerSecret),
+      make: config.geminiApiKey ? geminiPhoto(config.geminiApiKey) : null,
+    },
     model,
     handlers,
     queueUrl: config.queueUrl,
