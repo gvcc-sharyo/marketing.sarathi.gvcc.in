@@ -973,6 +973,8 @@ export const postProvenance = z.looseObject({
         .optional(),
     })
     .optional(),
+  // Set on a post the platform's picture maker built (kept by later edits, which also set `edited`).
+  made: z.looseObject({ by: z.string().optional() }).optional(),
   // Set on a version the person edited, and on the one an undo made.
   edited: z.looseObject({ fromVersionId: z.string().optional(), at: z.string().optional() }).optional(),
   undoneFrom: z.string().optional(),

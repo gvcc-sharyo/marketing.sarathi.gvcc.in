@@ -1221,6 +1221,18 @@ svg.spark {
   margin: 24px -32px -72px;
 }
 
+/* A post's bar holds up to nine buttons: they wrap as whole buttons, the words about them above. */
+.actionbar.post-actions {
+  flex-wrap: wrap;
+}
+.post-actions > span.row {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.post-actions .btn {
+  white-space: nowrap;
+}
+
 /* ---------- kanban / pipeline ---------- */
 .board {
   display: grid;
