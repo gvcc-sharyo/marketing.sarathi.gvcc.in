@@ -260,6 +260,11 @@ describe('the labels on a post review', () => {
     expect(fresh).toContain('made for you')
     expect(fresh).not.toContain('Edited by you')
     expect(fresh).not.toContain('edited by a person')
+    // One picture was made, so there is nothing it was chosen from.
+    const alone = review(
+      postVersion({ createdBy, provenance: colouredProvenance({ made, alternatives: [] }) }),
+    )
+    expect(alone).not.toContain('Chosen')
 
     const changed = review(
       postVersion({
