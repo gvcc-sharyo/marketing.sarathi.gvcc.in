@@ -66,6 +66,19 @@ describe('the Content library, driven', () => {
   const mp4 = (size = 1000, name = 'farm-morning.mp4') =>
     new File([new Uint8Array(size)], name, { type: 'video/mp4' })
 
+  it('offers Continue to the Starting screen only in the first-time setup walk', async () => {
+    const next = () => dom.host.querySelector(`a[href="/b/${brandId}/order/starting"]`)
+    window.history.pushState({}, '', `/b/${brandId}/content`)
+    await open(library([]))
+    expect(next()).toBeNull()
+    dom.stop()
+    dom.start()
+    window.history.pushState({}, '', `/b/${brandId}/content?setup=1`)
+    await open(library([]))
+    expect(next()?.textContent).toBe('Continue')
+    window.history.pushState({}, '', '/')
+  })
+
   it('says what it is for, with the three tabs and the number of uploads', async () => {
     await open(library([file(), video()]))
     expect(dom.host.querySelector('h1')?.textContent).toBe('Content')

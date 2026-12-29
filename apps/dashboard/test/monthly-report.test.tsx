@@ -58,6 +58,9 @@ describe('the monthly report', () => {
     expect(text).toContain('Visits from your posts are not measured yet')
     expect(dom.host.querySelector('a[href$="/search/7a1b2c3d-0000-4000-8000-00000000b001"]')).not.toBeNull()
     expect(dom.calls[0]!.url).toBe(`/api/v1/brands/${brandId}/month-summary?month=2026-12`)
+    const pdf = dom.host.querySelector<HTMLAnchorElement>('a[download]')
+    expect(pdf?.textContent).toBe('Download PDF')
+    expect(pdf?.getAttribute('href')).toBe(`/api/v1/brands/${brandId}/month-summary/pdf?month=2026-12`)
   })
 
   it('invents nothing for a month with no check and no posts, and reads another month when chosen', async () => {

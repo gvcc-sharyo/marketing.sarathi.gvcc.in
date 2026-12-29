@@ -86,6 +86,17 @@ export function MonthlyReport({ brandId, now = Date.now() }: { brandId: string; 
           </select>
         </label>
       </div>
+      {data ? (
+        <p className="mb-4">
+          <a
+            className="btn onb-touch"
+            href={`/api/v1/brands/${brandId}/month-summary/pdf?month=${month}`}
+            download
+          >
+            Download PDF
+          </a>
+        </p>
+      ) : null}
       {loaded.state === 'error' ? (
         <LoadError what="the monthly report" error={loaded.error} onRetry={loaded.retry} />
       ) : data === null ? (

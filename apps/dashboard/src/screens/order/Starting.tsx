@@ -3,10 +3,11 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { signOut } from '../../api/auth'
 import { api } from '../../api/client'
-import { servicesReply, spendingReply } from '../../api/schemas'
+import { contentPlanReply, reportListReply, servicesReply, spendingReply } from '../../api/schemas'
 import { useLoad } from '../../api/use-load'
 import { LoadError } from '../../frame/LoadError'
 import { formatRupees } from '../customer-words'
+import { dayMonth } from '../report-words'
 import { limitsSentence } from '../spending-words'
 import { PLATFORM_SHORT } from './order-words'
 
@@ -20,6 +21,129 @@ const STATE = {
   paused: { tag: 'warn', word: 'Paused', text: 'Paused. Nothing is running or charged.' },
   ended: { tag: 'plain', word: 'Ended', text: 'This service has ended.' },
 } as const
+
+// The services whose work includes posts.
+const WITH_POSTS = new Set(['meta', 'google', 'linkedin', 'x', 'content'])
+
+const MARK = { done: ['ok', 'Done'], now: ['info', 'Now'], next: ['plain', 'Next'] } as const
+interface Step {
+  title: string
+  mark: keyof typeof MARK
+  text: string
+  link?: { to: string; words: string }
+}
+
+// Done, now and next, each read from what is recorded. A step that could not be read is left out rather than
+// shown as not started.
+function WhereThingsStand({
+  brandId,
+  finished,
+  posts,
+}: {
+  brandId: string
+  finished: boolean
+  posts: boolean
+}) {
+  const reports = useLoad(
+    () => api(reportListReply, 'GET', `/brands/${brandId}/reports`),
+    `starting-reports-${brandId}`,
+  )
+  const plans = useLoad(
+    () => api(contentPlanReply, 'GET', `/brands/${brandId}/content/plan`),
+    `starting-plan-${brandId}`,
+  )
+  const steps: Step[] = [
+    finished
+      ? {
+          title: 'Your questionnaire',
+          mark: 'done',
+          text: 'Your answers are saved as your confirmed facts.',
+        }
+      : {
+          title: 'Your questionnaire',
+          mark: 'now',
+          text: 'Answer the questions about your business.',
+          link: { to: '/order/questionnaire', words: 'Answer them' },
+        },
+  ]
+
+  if (reports.state === 'ready') {
+    const list = reports.data.reports
+    const ready = list.find((r) => r.state === 'ready')
+    const title = 'A check of your website'
+    if (ready) {
+      const score = ready.score === null ? '' : ` Score ${ready.score} out of 100.`
+      steps.push({
+        title,
+        mark: 'done',
+        text: `Checked on ${dayMonth(ready.createdAt)}.${score}`,
+        link: { to: `/search/${ready.id}`, words: 'Read it' },
+      })
+    } else if (list.some((r) => r.state === 'queued' || r.state === 'running')) {
+      steps.push({ title, mark: 'now', text: 'Running now.' })
+    } else steps.push({ title, mark: 'next', text: 'Not run yet.' })
+  }
+
+  if (plans.state === 'ready') {
+    const states = plans.data.plans
+      .flatMap((p) => p.slots.map((s) => s.state))
+      .filter((s) => s !== 'stopped' && s !== 'rejected')
+    const count = (state: string) => states.filter((s) => s === state).length
+    if (posts || states.length > 0) {
+      steps.push(
+        states.length > 0
+          ? {
+              title: 'Planning your posts',
+              mark: 'done',
+              text: `${states.length} ${states.length === 1 ? 'post' : 'posts'} planned.`,
+            }
+          : { title: 'Planning your posts', mark: 'next', text: 'Not planned yet.' },
+      )
+      const title = 'Your first posts'
+      if (count('posted') > 0) steps.push({ title, mark: 'done', text: `${count('posted')} posted.` })
+      else if (count('awaiting_approval') > 0)
+        steps.push({
+          title,
+          mark: 'now',
+          text: `${count('awaiting_approval')} waiting for your approval.`,
+          link: { to: '/inbox', words: 'Look at them' },
+        })
+      else if (count('approved') > 0)
+        steps.push({ title, mark: 'now', text: `${count('approved')} approved, ready to post.` })
+      else if (count('in_production') > 0) steps.push({ title, mark: 'now', text: 'Being written.' })
+      else
+        steps.push({
+          title,
+          mark: 'next',
+          text: 'They come to you for approval before anything is published.',
+        })
+    }
+  }
+
+  return (
+    <section className="panel" aria-label="Where things stand">
+      <ul className="list">
+        {steps.map((step) => (
+          <li key={step.title}>
+            <span className={`tag ${MARK[step.mark][0]} plain`}>{MARK[step.mark][1]}</span>
+            <div className="grow">
+              <b>{step.title}</b>
+              <div className="small sub">
+                {step.text}
+                {step.link ? (
+                  <>
+                    {' '}
+                    <Link href={`/b/${brandId}${step.link.to}`}>{step.link.words}</Link>
+                  </>
+                ) : null}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
 // The limits already set, in words: what was chosen when ordering. If they cannot be read (this person may not see
 // spending, or the platform did not answer) it says the general thing instead of leaving a gap.
@@ -110,6 +234,13 @@ export function Starting({ brandId }: { brandId: string }) {
               </ul>
             )}
           </section>
+          {items.length > 0 ? (
+            <WhereThingsStand
+              brandId={brandId}
+              finished={finished === true}
+              posts={items.some((s) => WITH_POSTS.has(s.key))}
+            />
+          ) : null}
           {finished ? (
             <div className="callout">
               Your questionnaire is done. Your answers are saved as your confirmed facts. Ask for ideas and

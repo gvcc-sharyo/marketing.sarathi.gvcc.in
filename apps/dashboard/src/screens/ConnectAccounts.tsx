@@ -399,7 +399,7 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
           </p>
         </div>
         <div className="actions">
-          <Link className="btn primary" href={`/b/${brandId}/content`}>
+          <Link className="btn primary" href={`/b/${brandId}/content?setup=1`}>
             Continue
           </Link>
           <span className="phase">Self-serve</span>

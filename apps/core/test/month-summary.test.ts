@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { textOf } from './pdf-fixtures.ts'
 import { api, cast, readsStack, seedAwaiting, type Cast } from './reads-support.ts'
 import type { Stack } from './support.ts'
 
@@ -149,5 +150,52 @@ describe('the month in summary', () => {
   it('refuses a month that is not one, and a person of another business', async () => {
     expect((await summary(c.viewer, c.brandId, '2026-13')).status).toBe(400)
     expect((await summary(other.viewer, c.brandId)).status).toBe(404)
+  })
+})
+
+describe('the month as a PDF', () => {
+  const pdf = (who: Cast['viewer'], month: string) =>
+    who.request('GET', api(c.brandId, `/month-summary/pdf?month=${month}`))
+  // Wrapped lines are joined, so a sentence reads whole.
+  const words = async (bytes: Buffer) => (await textOf(bytes)).text.replace(/\n/g, ' ')
+
+  it('downloads with the same figures as the screen, in words', async () => {
+    const res = await pdf(c.viewer, '2026-10')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('application/pdf')
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename="monthly-report-2026-10.pdf"')
+    expect(res.headers.get('cache-control')).toBe('private, no-store')
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+    const name = (await q('select name from app.brand where id = $1', [c.brandId]))[0].name as string
+    const text = await words(res.bytes)
+    for (const line of [
+      'Monthly report: October 2026',
+      name,
+      '1 of 3 planned posts went out.',
+      'Your website scored 71 out of 100, up 9.',
+      'AI assistants named you in 2 of 3 answers.',
+      'Approved: 2',
+      'Sent back for changes: 1',
+      'Turned down: 0',
+      'greens.example, named in the answers to 1 of 1 questions',
+      'Home page has no title.',
+      '2 things to fix in all.',
+      'Your services are paid until 31 October 2026.',
+      'Visits from your posts are not measured yet, so none are shown.',
+    ])
+      expect(text).toContain(line)
+  })
+
+  it('leaves out what a month did not have', async () => {
+    const text = await words((await pdf(c.viewer, '2026-08')).bytes)
+    expect(text).toContain('No posts were planned this month.')
+    expect(text).toContain('No website check was made this month.')
+    expect(text).not.toContain('What to fix')
+    expect(text).not.toContain('Competitors')
+  })
+
+  it('refuses a month that is not one, and a person of another business', async () => {
+    expect((await pdf(c.viewer, '2026-13')).status).toBe(400)
+    expect((await pdf(other.viewer, '2026-10')).status).toBe(404)
   })
 })

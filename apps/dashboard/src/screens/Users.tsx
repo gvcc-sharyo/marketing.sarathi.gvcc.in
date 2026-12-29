@@ -6,6 +6,7 @@ import { inviteCreatedReply, noContent, roleChangedReply, usersReply } from '../
 import { roleIn } from '../api/session'
 import { useLoad } from '../api/use-load'
 import { Empty } from '../frame/Empty'
+import { useFrame } from '../frame/frame-context'
 import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
 import { afterWrite, readAfterWrite } from './after-write'
@@ -39,12 +40,25 @@ const ROLE_PHRASE: Record<Role, string> = {
   viewer: 'a viewer',
 }
 
+// A customer has a business, not a brand: the same screen says so to them.
+const WORDS = {
+  staff: { noun: 'brand', label: ROLE_LABEL, phrase: ROLE_PHRASE },
+  customer: {
+    noun: 'business',
+    label: { ...ROLE_LABEL, approver: 'Approver', brand_admin: 'Admin' },
+    phrase: { ...ROLE_PHRASE, approver: 'an approver', brand_admin: 'an admin' },
+  },
+}
+type Words = (typeof WORDS)['staff']
+
 type Action = { kind: 'role' | 'remove' | 'reset'; member: Member }
 
-const ACTION_TEXT: Record<
+const actionText = (
+  noun: string,
+): Record<
   Action['kind'],
   { label: string; title: (name: string) => string; explain: (name: string) => string }
-> = {
+> => ({
   role: {
     label: 'Change role',
     title: (name) => `Change ${name}’s role`,
@@ -52,9 +66,9 @@ const ACTION_TEXT: Record<
   },
   remove: {
     label: 'Remove',
-    title: (name) => `Remove ${name} from this brand`,
+    title: (name) => `Remove ${name} from this ${noun}`,
     explain: (name) =>
-      `${name} loses access to this brand. If it was their only brand, they are signed out everywhere.`,
+      `${name} loses access to this ${noun}. If it was their only ${noun}, they are signed out everywhere.`,
   },
   reset: {
     label: 'Reset second factor',
@@ -62,34 +76,34 @@ const ACTION_TEXT: Record<
     explain: (name) =>
       `${name} is signed out everywhere and sets up a new authenticator at their next sign-in. They are told by email.`,
   },
-}
+})
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-function actionFailure(error: unknown): string {
+function actionFailure(error: unknown, noun: string): string {
   const code = codeFailure(error)
   if (code) return code
   if (error instanceof ApiError) {
     if (error.code === 'last_admin')
-      return 'A brand needs at least one admin. Make someone else an admin first.'
+      return `A ${noun} needs at least one admin. Make someone else an admin first.`
     if (error.code === 'cannot_change_own_membership')
       return 'You cannot change or remove your own membership here.'
     if (error.code === 'cannot_reset_own_second_factor')
       return 'Your own second factor is reset by the documented server-side procedure.'
-    if (error.status === 404) return 'This person is no longer in the brand. Reload the page.'
+    if (error.status === 404) return `This person is no longer in the ${noun}. Reload the page.`
     if (error.status === 403) return 'You may not do that for this person.'
   }
   return 'That did not work. Try again.'
 }
 
-function inviteFailure(error: unknown): string {
+function inviteFailure(error: unknown, noun: string): string {
   if (error instanceof ApiError) {
     if (error.status === 0) return 'The platform could not be reached. Try again.'
     if (error.code === 'invalid_request')
       return 'Enter an email address, such as name@example.com, and pick a role.'
     if (error.code === 'mail_not_sent')
       return 'The invite email could not be sent, so no invite was made. Try again.'
-    if (error.status === 403) return 'You may not invite people into this brand.'
+    if (error.status === 403) return `You may not invite people into this ${noun}.`
   }
   return 'The invite could not be sent. Try again.'
 }
@@ -100,6 +114,7 @@ function MemberRows(props: {
   canReset: boolean
   disabled: boolean
   onAction: (action: Action) => void
+  label: Words['label']
 }) {
   return (
     <>
@@ -110,7 +125,7 @@ function MemberRows(props: {
             <div className="tiny muted">{m.email}</div>
           </td>
           <td>
-            <span className="tag plain">{ROLE_LABEL[m.role]}</span>
+            <span className="tag plain">{props.label[m.role]}</span>
           </td>
           <td>
             {m.twoFactorEnabled ? (
@@ -166,6 +181,8 @@ function MemberRows(props: {
 
 export function UsersScreen({ brandId }: { brandId: string }) {
   const { session } = useShell()
+  const customer = useFrame().brand?.selfServe === true && !session.platformOwner
+  const { noun, label, phrase } = WORDS[customer ? 'customer' : 'staff']
   const role = roleIn(session, brandId)
   const mayManage = role === 'owner' || role === 'brand_admin'
   const read = () => api(usersReply, 'GET', `/brands/${brandId}/users`)
@@ -209,17 +226,17 @@ export function UsersScreen({ brandId }: { brandId: string }) {
           code,
         })
         done = changed.changed
-          ? `${m.name} is now ${ROLE_PHRASE[changed.role]}.`
-          : `Nothing changed: ${m.name} is already ${ROLE_PHRASE[changed.role]}.`
+          ? `${m.name} is now ${phrase[changed.role]}.`
+          : `Nothing changed: ${m.name} is already ${phrase[changed.role]}.`
       } else if (kind === 'remove') {
         await api(noContent, 'DELETE', `/brands/${brandId}/users/${m.userId}`, { code })
-        done = `${m.name} was removed from this brand.`
+        done = `${m.name} was removed from this ${noun}.`
       } else {
         await api(noContent, 'POST', `/users/${m.userId}/second-factor/reset`, { code })
         done = `${m.name}’s second factor was reset. They set up a new one at their next sign-in.`
       }
     } catch (e) {
-      setError(actionFailure(e))
+      setError(actionFailure(e, noun))
       setBusy(false)
       return
     }
@@ -243,7 +260,7 @@ export function UsersScreen({ brandId }: { brandId: string }) {
         role: inviteRole,
       })
     } catch (e) {
-      setInviteError(inviteFailure(e))
+      setInviteError(inviteFailure(e, noun))
       setInviting(false)
       return
     }
@@ -256,19 +273,19 @@ export function UsersScreen({ brandId }: { brandId: string }) {
     return (
       <main id="content" className="page">
         <div className="callout warn" role="alert">
-          Only the platform owner and the brand admin can manage users.
+          Only the platform owner and the {noun} admin can manage users.
         </div>
       </main>
     )
   }
 
-  const text = action ? ACTION_TEXT[action.kind] : null
+  const text = action ? actionText(noun)[action.kind] : null
   return (
     <main id="content" className="page">
       <div className="page-head">
         <div>
           <h1>Users and roles</h1>
-          <p>Who can sign in to this brand, and what each person can do.</p>
+          <p>Who can sign in to this {noun}, and what each person can do.</p>
         </div>
       </div>
       <div className="callout">
@@ -289,7 +306,7 @@ export function UsersScreen({ brandId }: { brandId: string }) {
           ) : null}
         </div>
         {loaded.state === 'error' && !users ? (
-          <LoadError what="the people of this brand" error={loaded.error} onRetry={loaded.retry} />
+          <LoadError what={`the people of this ${noun}`} error={loaded.error} onRetry={loaded.retry} />
         ) : users ? (
           <>
             <div className="panel scroll-x">
@@ -306,6 +323,7 @@ export function UsersScreen({ brandId }: { brandId: string }) {
                 <tbody>
                   <MemberRows
                     members={users.members}
+                    label={label}
                     me={session.user.id}
                     canReset={session.platformOwner}
                     disabled={busy || outdated}
@@ -323,7 +341,7 @@ export function UsersScreen({ brandId }: { brandId: string }) {
                         <div className="tiny muted">{invite.email}</div>
                       </td>
                       <td>
-                        <span className="tag plain">{ROLE_LABEL[invite.role]}</span>
+                        <span className="tag plain">{label[invite.role]}</span>
                       </td>
                       <td className="muted">Not set up</td>
                       <td colSpan={2}>
@@ -341,7 +359,7 @@ export function UsersScreen({ brandId }: { brandId: string }) {
               </table>
             </div>
             {users.members.length === 0 && users.pendingInvites.length === 0 ? (
-              <Empty title="No one is in this brand yet">
+              <Empty title={`No one is in this ${noun} yet`}>
                 <p>Invite people below; each shows here once they accept.</p>
               </Empty>
             ) : null}
@@ -378,7 +396,7 @@ export function UsersScreen({ brandId }: { brandId: string }) {
                       >
                         {INVITE_ROLES.map((r) => (
                           <option key={r.value} value={r.value}>
-                            {r.label}
+                            {label[r.value]}
                           </option>
                         ))}
                       </select>
@@ -433,7 +451,7 @@ export function UsersScreen({ brandId }: { brandId: string }) {
               >
                 {INVITE_ROLES.map((r) => (
                   <option key={r.value} value={r.value}>
-                    {r.label}
+                    {label[r.value]}
                   </option>
                 ))}
               </select>
