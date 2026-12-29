@@ -531,12 +531,11 @@ export function ConnectAccounts({ brandId }: { brandId: string }) {
           <h2 className="head-17">What we can and cannot do</h2>
           <ul className="stack aside-list">
             <li>
-              <span className="tag ok plain">Can</span> Prepare posts and ads for the accounts you choose
-              here, and publish only after you approve that exact version.
+              <span className="tag ok plain">Can</span> Prepare posts for the accounts you choose here, and
+              publish only after you approve that exact version.
             </li>
             <li>
-              <span className="tag ok plain">Can</span> Read how your posts and ads performed, to report on
-              them.
+              <span className="tag ok plain">Can</span> Read how your posts performed, to report on them.
             </li>
             <li>
               <span className="tag danger plain">Cannot</span> Change your account settings, followers or

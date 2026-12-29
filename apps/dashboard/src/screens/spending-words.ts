@@ -3,12 +3,12 @@ import { ApiError } from '../api/client'
 // The words on the Spending screen (docs/mockups/spending.html).
 
 export const SPENDING_INTRO =
-  'Your monthly fee is paid up front. It covers all your agents’ work. Your spending limit covers only what costs extra: AI content and ads.'
+  'Your monthly fee is paid up front. It covers all your agents’ work. Your spending limit covers only what costs extra, such as AI content.'
 export const LIMITS_HELP =
   'The bar is what is used this month. It starts again from nothing when the month turns.'
 export const NOTHING_SPENT = 'Nothing has been spent against your limits yet.'
 export const NO_LIMITS =
-  'You have no limit to set yet. It appears here once you order a service that costs extra: AI content or paid ads.'
+  'You have no limit to set yet. It appears here once you order something that costs extra, such as AI content.'
 export const ALERTS_HELP =
   'You are told here, in the app. Email comes once email sending is set up. Each alert is sent once per month.'
 export const ALERT_ROWS = [
@@ -38,7 +38,7 @@ export const ON_LIMIT_ROWS = [
   {
     key: 'keep_posting',
     label: 'Keep posting what is approved, make nothing new',
-    help: 'No new AI content and no new ads until you raise the limit.',
+    help: 'Nothing new that costs extra until you raise the limit.',
   },
 ] as const
 
@@ -53,8 +53,8 @@ export const LIMIT_NAMES = {
   overall: 'Overall limit',
 } as const
 export const LIMIT_SUB = {
-  ai: 'Designs and videos made for you',
-  overall: 'AI content and ads together',
+  ai: 'Pictures made for you',
+  overall: 'Everything that costs extra',
 } as const
 
 export function adName(platformName: string): string {

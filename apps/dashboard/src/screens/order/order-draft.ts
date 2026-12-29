@@ -83,6 +83,20 @@ export function onSale(draft: Draft, paidAds: boolean): Draft {
   return { ...draft, platforms }
 }
 
+// What is already running is never bought again, whatever an older choice in this tab says: the server refuses the
+// whole order for it, and its box can no longer be unticked. Campaigns go off if that leaves no platform.
+export function notRunning(draft: Draft, services: { key: string; bought: boolean }[]): Draft {
+  const running = new Set(services.filter((s) => s.bought).map((s) => s.key))
+  const platforms = draft.platforms.filter((p) => !running.has(p.key))
+  const emptied = draft.platforms.length > 0 && platforms.length === 0
+  return {
+    ...draft,
+    services: draft.services.filter((k) => !running.has(k)),
+    platforms,
+    campaigns: draft.campaigns && !emptied,
+  }
+}
+
 // The words the server takes: platforms only when campaigns are on; the AI settings only when AI makes content.
 export function selectionOf(draft: Draft): Selection {
   const ai = draft.content !== 'own'

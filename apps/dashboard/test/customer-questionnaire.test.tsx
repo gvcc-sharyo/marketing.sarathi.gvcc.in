@@ -190,7 +190,7 @@ describe('the customer questionnaire screen', () => {
       id: 6,
       kind: 'accounts',
       title: 'Connect accounts',
-      blurb: 'Where your posts and ads go',
+      blurb: 'Where your posts go',
       needed: true,
       done: false,
       answered: 0,

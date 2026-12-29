@@ -25,9 +25,9 @@ import { PLATFORMS, PLATFORM_SHORT } from './order/order-words'
 
 const SUBS: Record<string, string> = {
   meta: 'Instagram and Facebook',
-  google: 'Search ads and YouTube',
+  google: 'YouTube',
   linkedin: 'Company page',
-  x: 'Posts and ads on X',
+  x: 'Posts on X',
 }
 
 // Campaigns (docs/mockups/c-campaigns.html): each platform bought, its state, its ad cap and what has been spent,
@@ -97,7 +97,7 @@ export function Campaigns({ brandId }: { brandId: string }) {
       <div className="page-head">
         <div>
           <h1>Campaigns</h1>
-          <p>Each platform you bought: its posts and ads, its budget cap, and what it has brought.</p>
+          <p>Each platform you bought: what runs on it, its state, and what it has brought.</p>
         </div>
         <div className="actions">
           <Link className="btn" href={`/b/${brandId}/order/platforms`}>
@@ -122,7 +122,7 @@ export function Campaigns({ brandId }: { brandId: string }) {
               <thead>
                 <tr>
                   <th>Platform</th>
-                  <th>Posts and ads</th>
+                  <th>What runs</th>
                   <th>State</th>
                   <th className="num">Ad cap a month</th>
                   <th className="num">Spent</th>

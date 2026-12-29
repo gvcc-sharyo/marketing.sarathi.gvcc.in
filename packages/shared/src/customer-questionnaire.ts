@@ -28,7 +28,7 @@ export interface CustomerPart {
 export const ACCOUNTS_PART = {
   id: 6,
   title: 'Connect accounts',
-  blurb: 'Where your posts and ads go',
+  blurb: 'Where your posts go',
 } as const
 
 export const CUSTOMER_PARTS: readonly CustomerPart[] = [

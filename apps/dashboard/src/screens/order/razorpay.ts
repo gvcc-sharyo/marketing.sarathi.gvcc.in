@@ -55,11 +55,13 @@ export interface PayInput {
   payerEmail: string
 }
 
-// Opens the form. Resolves with what Razorpay returns on success, null if the person closed it, and rejects with
-// the bank's words if the payment failed.
+// Opens the form. Resolves with what Razorpay returns on success, or null if the person closed it without trying.
+// Rejects with the bank's words if they closed it after a failed try.
 export async function payWithRazorpay(input: PayInput): Promise<RazorpayResponse | null> {
   const Razorpay = await loadRazorpay()
   return new Promise((resolve, reject) => {
+    // The window stays open after a failed try and offers another, so a failure ends nothing until it is closed.
+    let failure: string | null = null
     const form = new Razorpay({
       key: input.keyId,
       amount: input.amountPaise,
@@ -70,11 +72,11 @@ export async function payWithRazorpay(input: PayInput): Promise<RazorpayResponse
       prefill: { name: input.payerName, email: input.payerEmail },
       theme: { color: '#1268a6' },
       handler: (response) => resolve(response),
-      modal: { ondismiss: () => resolve(null) },
+      modal: { ondismiss: () => (failure === null ? resolve(null) : reject(new Error(failure))) },
     })
-    form.on('payment.failed', (response) =>
-      reject(new Error(response.error?.description ?? 'The payment failed.')),
-    )
+    form.on('payment.failed', (response) => {
+      failure = response.error?.description ?? 'The payment failed.'
+    })
     form.open()
   })
 }

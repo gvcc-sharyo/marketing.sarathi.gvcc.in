@@ -71,7 +71,7 @@ export function HelpDrawer({ open, onClose }: { open: boolean; onClose: () => vo
             <b>You approve</b>Nothing is posted, bought or made with AI money until you say yes on Approvals.
           </li>
           <li>
-            <b>You see results</b>Reports show what your posts and ads brought. Spending shows every rupee.
+            <b>You see results</b>Reports show what your posts brought. Spending shows every rupee.
           </li>
         </ol>
         <h3>Words we use</h3>

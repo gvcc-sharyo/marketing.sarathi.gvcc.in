@@ -12,7 +12,7 @@ import { failureWords } from '../onboarding-words'
 import { EACH_MONTH_PAID } from '../stopping-words'
 import { BillingFields } from './BillingFields'
 import { billingBody, billingProblem, emptyBilling, splitTax } from './gst'
-import { clearDraft, estimate, onSale, platformsWithoutChoice, selectionOf } from './order-draft'
+import { clearDraft, estimate, onSale, platformsWithoutChoice, selectionOf, notRunning } from './order-draft'
 import { Crumbs, OrderSteps } from './OrderParts'
 import { CHECKOUT_INCLUDES, POSTS_ONLY, renewalDay } from './order-words'
 import { payWithRazorpay } from './razorpay'
@@ -43,7 +43,7 @@ export function Checkout({ brandId }: { brandId: string }) {
     )
   }
   const shop = loaded.data
-  const draft = onSale(stored, shop.paidAds)
+  const draft = notRunning(onSale(stored, shop.paidAds), shop.services)
   const est = estimate(draft, shop.services, shop.gstPercent)
   const empty = est.lines.length === 0 || platformsWithoutChoice(draft)
   const stand = shop.payments === 'stand_in'

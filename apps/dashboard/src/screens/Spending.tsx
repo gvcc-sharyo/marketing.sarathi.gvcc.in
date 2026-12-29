@@ -51,6 +51,7 @@ export function lastMonths(now: number): string[] {
 
 const SHORT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 const day = (iso: string) => SHORT.format(new Date(`${iso}T00:00:00Z`))
+const LONG_MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 // What the agents' work cost, by the names a customer knows them by. The agents' work is included in the monthly
 // fee; AI tools and ads, which cost extra, arrive with the slices that sell them.
@@ -105,7 +106,7 @@ export function Spending({ brandId, now = Date.now() }: { brandId: string; now?:
           >
             {months.map((m) => (
               <option key={m} value={m}>
-                {m}
+                {LONG_MONTH.format(new Date(`${m}-01T00:00:00Z`))}
               </option>
             ))}
           </select>
@@ -517,6 +518,8 @@ function WhereItWent({ data }: { data: Reply }) {
   const ads = data.spent.filter((r) => r.kind === 'ads')
   const sum = (rows: typeof ai) => rows.reduce((total, r) => total + BigInt(r.usedInrMicros), 0n)
   const counted = sum(ai) + sum(ads)
+  // Ads are mentioned only to a business that has some: they are not on sale.
+  const hasAds = ads.length > 0 || (data.limits?.ads.length ?? 0) > 0
   const group = (title: string, note: string, rows: typeof ai, label: (r: (typeof ai)[number]) => string) => (
     <>
       <li className="wrap-row sp-group">
@@ -545,12 +548,14 @@ function WhereItWent({ data }: { data: Reply }) {
           {group('AI tools', 'Pictures and other work made by AI tools, from your AI credit.', ai, (r) =>
             sourceName(r.source, platformName),
           )}
-          {group(
-            'Ads',
-            'Paid by you to the ad platform.',
-            ads,
-            (r) => `${sourceName(r.source, platformName)} ads`,
-          )}
+          {hasAds
+            ? group(
+                'Ads',
+                'Paid by you to the ad platform.',
+                ads,
+                (r) => `${sourceName(r.source, platformName)} ads`,
+              )
+            : null}
         </ul>
         {counted > 0n ? (
           <p className="sp-note">
@@ -558,7 +563,7 @@ function WhereItWent({ data }: { data: Reply }) {
           </p>
         ) : null}
       </div>
-      <p className="muted small">{AD_FOOTNOTE}</p>
+      {hasAds ? <p className="muted small">{AD_FOOTNOTE}</p> : null}
     </section>
   )
 }
