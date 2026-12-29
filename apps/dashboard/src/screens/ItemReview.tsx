@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { EditForm } from './EditForm'
 import { formatTime, postStateLabel, stateLabel, words } from './format'
 import { ItemCompare } from './ItemCompare'
-import { PostBody, PostFacts, provenanceOf, versionAddress } from './PostReview'
+import { madeForYou, PostBody, PostFacts, provenanceOf, versionAddress } from './PostReview'
 import { PostEditForm } from './PostEditForm'
 import { FinishedPicture } from './FinishedPicture'
 import { ReadyToPost } from './ReadyToPost'
@@ -71,6 +71,7 @@ function stateTone(state: string): string {
 }
 
 function author(version: Version): string {
+  if (madeForYou(version)) return 'made for you'
   if (version.createdBy.kind === 'agent') return 'made by an agent'
   if (version.createdBy.kind === 'user') return 'edited by a person'
   return `made by the ${version.createdBy.kind === 'n8n' ? 'workflow runner' : 'platform'}`

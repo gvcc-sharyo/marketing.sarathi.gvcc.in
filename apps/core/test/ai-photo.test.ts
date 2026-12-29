@@ -109,11 +109,15 @@ describe('a photo made with AI', () => {
       o.method,
       o.priceInr,
     ])
+    // The drawn card is not offered beside it, nor taken if asked for by name.
     expect(offered).toEqual([
       ['photo', 10],
-      ['canva', 10],
       ['film', null],
     ])
+    const drawn = await admin.request('POST', url(brandId, `/ideas/${ideaId}/make`), {
+      body: { method: 'canva' },
+    })
+    expect(drawn.status).toBeGreaterThanOrEqual(400)
     expect(PHOTO_PRICE_INR).toBeGreaterThanOrEqual(floorPriceInr(PHOTO_COST_INR))
   })
 
@@ -213,6 +217,8 @@ describe('a photo made with AI', () => {
       expect((await estimate(estimateId)).make_error).toContain(
         attempt < 3 ? 'No photo could be made' : 'tried three times',
       )
+      // The other way on offer beside an AI photo is the customer's own.
+      expect((await estimate(estimateId)).make_error).toContain('your own photo')
       if (attempt < 3) {
         const again = await admin.request('POST', url(brandId, `/estimates/${estimateId}/make`))
         expect(again.json).toMatchObject({ state: 'approved', makeError: null })

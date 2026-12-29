@@ -57,24 +57,22 @@ export function makeOptionsOf(result: TrendResult | null, aiPhotos = false): Mak
     ]
   }
   if (result.kind === 'picture_post') {
-    const photo: MakeOption[] = aiPhotos
-      ? [
-          {
-            method: 'photo',
-            priceInr: PHOTO_PRICE_INR,
-            title: 'A photo made with AI',
-            text: `A realistic photo made for this post, with the headline on it and marked AI-generated, about ${rupees(PHOTO_PRICE_INR)}. Usually ready in a minute.`,
-          },
-        ]
-      : []
+    // One made picture is on offer: an AI photo where it is switched on, the card drawn by code where it is not.
+    const made: MakeOption = aiPhotos
+      ? {
+          method: 'photo',
+          priceInr: PHOTO_PRICE_INR,
+          title: 'A photo made with AI',
+          text: `A realistic photo made for this post, with the headline on it and marked AI-generated, about ${rupees(PHOTO_PRICE_INR)}. Usually ready in a minute.`,
+        }
+      : {
+          method: 'canva',
+          priceInr: CANVA_POST_INR,
+          title: 'A designed picture in your colours',
+          text: `A picture post in your colours with this headline, about ${rupees(CANVA_POST_INR)}.`,
+        }
     return [
-      ...photo,
-      {
-        method: 'canva',
-        priceInr: CANVA_POST_INR,
-        title: 'A designed picture in your colours',
-        text: `A picture post in your colours with this headline, about ${rupees(CANVA_POST_INR)}.`,
-      },
+      made,
       {
         method: 'film',
         priceInr: null,

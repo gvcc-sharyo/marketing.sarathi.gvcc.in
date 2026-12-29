@@ -36,8 +36,16 @@ export function provenanceOf(version: Version) {
   return parsed.success ? parsed.data : null
 }
 
+// True for a post the platform made on a person's yes and nobody has changed since: it is saved under that person,
+// but its words are the writer's.
+export function madeForYou(version: Version): boolean {
+  const origin = provenanceOf(version)
+  return Boolean(origin?.made) && !origin?.edited
+}
+
 // True when a person, not a writer, made these words (an edit): the label then says so.
 export function editedByPerson(version: Version): boolean {
+  if (madeForYou(version)) return false
   return version.createdBy.kind === 'user' || Boolean(provenanceOf(version)?.edited)
 }
 

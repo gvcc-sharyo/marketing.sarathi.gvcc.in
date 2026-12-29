@@ -1,7 +1,7 @@
 'use client'
 import { formatTime, stateLabel } from './format'
 import { PostPreview } from './PostPreview'
-import { provenanceOf, versionAddress } from './PostReview'
+import { editedByPerson, madeForYou, provenanceOf, versionAddress } from './PostReview'
 import { diffWords, type Piece } from './word-diff'
 import type { Version } from './item-actions'
 
@@ -15,8 +15,10 @@ function Marked({ pieces }: { pieces: Piece[] }) {
   )
 }
 
-const who = (v: Version): string =>
-  v.createdBy.kind === 'agent' ? 'the writer' : v.createdBy.kind === 'user' ? 'a person' : 'the platform'
+const who = (v: Version): string => {
+  if (v.createdBy.kind === 'agent') return 'the writer'
+  return v.createdBy.kind === 'user' && !madeForYou(v) ? 'a person' : 'the platform'
+}
 
 const sentence = (v: Version): string => v.payload.caption ?? ''
 const hashtags = (v: Version): string => (v.payload.hashtags ?? []).join(' ')
@@ -46,7 +48,7 @@ export function ItemCompare(props: {
           post={v.payload}
           src={origin?.picture ? `${versionAddress(props.brandId, props.itemId, v.id)}/picture` : null}
           alt={alt}
-          writtenBy={v.createdBy.kind === 'user' ? 'Edited by you' : 'Written by an AI writer'}
+          writtenBy={editedByPerson(v) ? 'Edited by you' : 'Written by an AI writer'}
           colours={origin?.visual?.colours === 'brand' ? 'brand' : 'default'}
           photo={
             origin?.visual?.photo

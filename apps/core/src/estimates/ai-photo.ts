@@ -17,15 +17,15 @@ export const PHOTO_TRIES = 3
 const STALE_MS = 3 * 60_000
 // A yes is for a picture now: one still unmade after this long (the worker was away) is not made and charged later.
 const WAIT_LIMIT_MS = 60 * 60_000
-const WAITED = 'The photo could not be made in time. Try again, or choose the designed picture.'
+const WAITED = 'The photo could not be made in time. Try again, or use your own photo.'
 
 export const PHOTO_FAILURES = {
-  not_set_up: 'Photos made with AI are not switched on yet. Choose the designed picture instead.',
-  no_picture: 'No photo could be made for this scene. Try again, or choose the designed picture.',
+  not_set_up: 'Photos made with AI are not switched on yet. Use your own photo instead.',
+  no_picture: 'No photo could be made for this scene. Try again, or use your own photo.',
   error: 'The photo could not be made just now. Try again in a moment.',
 } as const
 export type PhotoFailure = keyof typeof PHOTO_FAILURES
-const USED_UP = 'We tried three times and could not make this photo. Choose the designed picture instead.'
+const USED_UP = 'We tried three times and could not make this photo. Use your own photo instead.'
 
 // What goes to the provider: the scene and nothing else (not the headline, the caption or the business's name). The
 // platform draws the words itself, so the photo must hold none.

@@ -252,6 +252,28 @@ describe('the labels on a post review', () => {
     expect(html).not.toContain('Written by an AI writer')
   })
 
+  it('says a post the platform made was made for you, until a person edits it', () => {
+    const made = { estimateId: 'e0000000-0000-4000-8000-000000000001', by: 'picture_maker' }
+    const createdBy = { kind: 'user' as const, userId: 'c0000000-0000-4000-8000-000000000009', runId: null }
+    const fresh = review(postVersion({ createdBy, provenance: colouredProvenance({ made }) }))
+    expect(fresh).toContain('Written by an AI writer')
+    expect(fresh).toContain('made for you')
+    expect(fresh).not.toContain('Edited by you')
+    expect(fresh).not.toContain('edited by a person')
+
+    const changed = review(
+      postVersion({
+        createdBy,
+        provenance: colouredProvenance({
+          made,
+          edited: { fromVersionId: 'b0000000-0000-4000-8000-000000000001', at: '2026-12-07T11:00:00.000Z' },
+        }),
+      }),
+    )
+    expect(changed).toContain('Edited by you')
+    expect(changed).not.toContain('made for you')
+  })
+
   it('shows where each fact comes from, and still shows a fact that has no source recorded', () => {
     const html = review(
       postVersion({
