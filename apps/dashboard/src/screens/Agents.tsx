@@ -11,7 +11,7 @@ import { LoadError } from '../frame/LoadError'
 import { useShell } from '../frame/shell-context'
 import { afterWrite } from './after-write'
 import { GROUPS, ROLES, rosterCounts, rosterRows, type RowState } from './agency-roster'
-import { formatMoney, formatTime, words } from './format'
+import { formatCost, formatTime, words } from './format'
 
 export type Agent = z.infer<typeof agentsReply>['items'][number]
 export type RunPage = z.infer<typeof runsReply>
@@ -30,6 +30,17 @@ const REVIEW_REASON: Record<ReviewCall['reason'], string> = {
   unknown: 'Outcome unknown',
   possible_duplicate: 'Possible duplicate',
   no_cost: 'No cost recorded',
+}
+
+// Rupees to the paisa with the dollars small beside them, as Home shows a cost. The run's own page keeps the
+// full millionths.
+function Cost({ money }: { money: Parameters<typeof formatCost>[0] }) {
+  const { inr, usd } = formatCost(money)
+  return (
+    <>
+      {inr} <small className="muted">{usd}</small>
+    </>
+  )
 }
 
 export function AgentTable({ agents }: { agents: Agent[] }) {
@@ -65,7 +76,9 @@ export function AgentTable({ agents }: { agents: Agent[] }) {
                   {AGENT_STATE[agent.state].label}
                 </span>
               </td>
-              <td className="num nowrap">{formatMoney(agent.costThisMonth)}</td>
+              <td className="num nowrap">
+                <Cost money={agent.costThisMonth} />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -83,7 +96,7 @@ const ROW_STATE: Record<RowState, { tone: string; label: string }> = {
   not_built: { tone: 'plain', label: 'Not built yet' },
 }
 
-// All 23 roles of the agency (PRD section 7), in the PRD's groups: which are AI agents with a live version, which
+// Every role of the agency (PRD section 7), in the PRD's groups: which are AI agents with a live version, which
 // the platform does in code, which nobody has built. The table below it is the live versions, agent by agent.
 export function RosterTable({ agents }: { agents: Agent[] }) {
   const rows = rosterRows(agents)
@@ -126,12 +139,14 @@ export function RosterTable({ agents }: { agents: Agent[] }) {
                       <span className={`tag ${ROW_STATE[row.state].tone}`}>{ROW_STATE[row.state].label}</span>
                     </td>
                     <td className="num nowrap">
-                      {row.role.status === 'ai'
-                        ? formatMoney({
+                      {row.role.status === 'ai' ? (
+                        <Cost
+                          money={{
                             usdMicros: row.costUsdMicros.toString(),
                             inrMicros: row.costInrMicros.toString(),
-                          })
-                        : ''}
+                          }}
+                        />
+                      ) : null}
                     </td>
                   </tr>
                 ))}
@@ -165,7 +180,9 @@ export function RunList({ brandId, runs }: { brandId: string; runs: RunPage['ite
                 <time dateTime={run.startedAt}>{formatTime(run.startedAt)}</time>
               </div>
             </div>
-            <span className="small nowrap">{formatMoney(run.cost)}</span>
+            <span className="small nowrap">
+              <Cost money={run.cost} />
+            </span>
           </li>
         ))}
       </ul>
@@ -376,8 +393,8 @@ export function AgentsScreen({ brandId }: { brandId: string }) {
         <div>
           <h1>Agents</h1>
           <p>
-            The 23 roles of the agency and what is behind each one today, then which version of each agent is
-            live and what it costs this month.
+            The {ROLES.length} roles of the agency and what is behind each one today, then which version of
+            each agent is live and what it costs this month.
           </p>
         </div>
       </div>

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ShellContext } from '../src/frame/shell-context'
 import { AgentTable, AgentsScreen } from '../src/screens/Agents'
+import { ROLES } from '../src/screens/agency-roster'
 import { formatCost, formatMoney, formatMicros } from '../src/screens/format'
 import { Dom, T, brandId, failure, sessionAs } from './dom-support'
 
@@ -53,7 +54,7 @@ describe('cost in both currencies, from millionths', () => {
     )
   })
 
-  it('lists each agent with its live version, state and this month’s cost in both currencies', () => {
+  it('lists each agent with its live version, state and this month’s cost, rupees first to the paisa', () => {
     const html = renderToStaticMarkup(
       <AgentTable agents={[summary, { ...summary, agent: 'helper', state: 'blocked' }]} />,
     )
@@ -61,8 +62,9 @@ describe('cost in both currencies, from millionths', () => {
     expect(html).toContain('v3')
     expect(html).toContain('Idle')
     expect(html).toContain('Blocked')
-    expect(html).toContain('$1.234567')
-    expect(html).toContain('₹102.469061')
+    expect(html).toContain('₹102.47')
+    expect(html).toContain('US$1.23')
+    expect(html).not.toContain('102.469061')
     expect(html).not.toMatch(/\sstyle=/)
   })
 })
@@ -105,7 +107,9 @@ describe('the agents screen, driven', () => {
     firstLoad()
     dom.replies.push({ status: 201, body: { runId, jobId } }, failure)
     await dom.mount(<AgentsScreen brandId={brandId} />, sessionAs('owner'))
-    expect(dom.text()).toContain('$1.234567')
+    // The runs list too: the run's cost to the paisa, not to the millionth.
+    expect(dom.text()).toContain('₹102.47')
+    expect(dom.text()).not.toContain('1.234567')
     expect(dom.button('Start').disabled).toBe(true)
     dom.type('brief', 'Write about film for studios.')
     expect(dom.text()).toContain('29 / 2000')
@@ -133,6 +137,12 @@ describe('the agents screen, driven', () => {
     expect(dom.button('Start').disabled).toBe(true)
     await dom.submit('Start')
     expect(dom.writes()).toHaveLength(0)
+  })
+
+  it('counts the roles in its heading from the roster, so the two counts cannot differ', async () => {
+    firstLoad()
+    await dom.mount(<AgentsScreen brandId={brandId} />, sessionAs('owner'))
+    expect(dom.text()).toContain(`The ${ROLES.length} roles of the agency`)
   })
 
   it('shows a brand admin the agents and runs with no start form', async () => {
