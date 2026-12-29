@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { FrameContext } from '../src/frame/frame-context'
 import { CodeForm } from '../src/screens/CodeForm'
 import { INVITE_ROLES, UsersScreen } from '../src/screens/Users'
 import { Dom, ME, T, brandId, failure, sessionAs } from './dom-support'
@@ -194,5 +195,41 @@ describe('the users screen, driven', () => {
     ])
     expect(dom.text()).toContain('Invite sent to new@example.test')
     expect(dom.text()).toContain('new@example.test')
+  })
+})
+
+describe('the users screen for a customer', () => {
+  const dom = new Dom()
+  beforeEach(() => dom.start())
+  afterEach(() => dom.stop())
+
+  const asCustomer = async () => {
+    dom.replies.push({ status: 200, body: users })
+    await dom.mount(
+      <FrameContext value={{ refreshStatus: async () => {}, brand: { name: 'Greenleaf', selfServe: true } }}>
+        <UsersScreen brandId={brandId} />
+      </FrameContext>,
+      sessionAs('brand_admin'),
+    )
+  }
+
+  it('says business and never brand, in the list, the roles and the questions it asks', async () => {
+    await asCustomer()
+    expect(dom.text()).toContain('Who can sign in to this business')
+    expect(dom.text()).toContain('Approver')
+    expect(dom.text()).not.toMatch(/brand/i)
+    await dom.click('Remove', 0)
+    expect(dom.text()).toContain('Remove Meera from this business')
+    expect(dom.text()).not.toMatch(/brand/i)
+  })
+
+  it('says it of a refusal too', async () => {
+    await asCustomer()
+    await dom.click('Remove', 0)
+    dom.type('act-code', '123456')
+    dom.replies.push({ status: 409, body: { error: { code: 'last_admin', message: 'x' } } })
+    await dom.submit('Remove', 2)
+    expect(dom.text()).toContain('A business needs at least one admin.')
+    expect(dom.text()).not.toMatch(/brand/i)
   })
 })
