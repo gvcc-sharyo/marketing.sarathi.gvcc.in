@@ -19,9 +19,9 @@ export default function Terms() {
             <>
               <p>
                 Sarathi is run by GVCC (GSTIN 29AAJCG5930D1ZK). We run a team of AI agents that plan and
-                prepare marketing work for your business: search and AI-answer visibility, social and paid
-                campaigns, and content. You choose the services, and you see what each agent is doing and what
-                it costs. The service is delivered online; nothing is shipped to you.
+                prepare marketing work for your business: search and AI-answer visibility, social media posts,
+                and content. You choose the services, and you see what each agent is doing and what it costs.
+                The service is delivered online; nothing is shipped to you.
               </p>
               <CompanyDetails />
               <p className="small">

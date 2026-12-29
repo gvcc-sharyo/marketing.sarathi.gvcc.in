@@ -213,3 +213,16 @@ describe('signing in from the homepage', () => {
     void failure
   })
 })
+
+describe('what the public site sells', () => {
+  it('offers posts on social platforms, and no paid ads while they are not on sale', () => {
+    // It may say ads are not sold yet, and answer the question about them; nothing else offers them.
+    const html = renderToStaticMarkup(<SiteHome />)
+      .replaceAll('Paid ads are not on sale yet.', '')
+      .replaceAll('Can you run paid ads for me?', '')
+      .replaceAll('Paid ads will be sold once the platform can run them.', '')
+    expect(html).toContain('Posts on social platforms')
+    expect(html).not.toMatch(/paid campaigns|paid ads|ad cap|ad spend|and ads\b|ads, or both|Ads, paid/i)
+    expect(html).not.toContain('Search and YouTube')
+  })
+})

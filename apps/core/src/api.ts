@@ -75,6 +75,8 @@ export interface ApiDeps {
   signUpOpen?: boolean
   // Whether a sign-up confirms its email address by a link before paying (CONFIRM_EMAIL); off by default.
   confirmEmail?: boolean
+  // Sell paid ads. Unset in every deployment: the platform cannot run them yet (owner, 29 Dec 2026).
+  paidAds?: boolean
   // Where a customer reaches a person (SUPPORT_EMAIL, SUPPORT_WHATSAPP). Unset: the screens say to ask the account
   // contact.
   support?: SupportContact
@@ -235,6 +237,7 @@ export function createApi(
     provider: deps.payments ?? null,
     seller: deps.seller ?? null,
     confirmEmail: deps.confirmEmail === true,
+    paidAds: deps.paidAds === true,
     logger: deps.logger,
   })
   registerAgentReadRoutes(table, {

@@ -126,7 +126,7 @@ function ControlRoom() {
       <div className="spend">
         <div className="big">
           <span className="amt num">{inr(fixed)}</span>
-          <span className="of">used of your {inr(limit)} limit for AI content and ads</span>
+          <span className="of">used of your {inr(limit)} limit for AI content</span>
         </div>
         <div className="meter" role="img" aria-label="Share of your monthly limit used">
           <span ref={barRef} />
@@ -137,9 +137,6 @@ function ControlRoom() {
           </span>
           <span>
             AI tools <b>{inr(655)}</b>
-          </span>
-          <span>
-            Ads, paid by you <b>{inr(4010)}</b>
           </span>
         </div>
       </div>
@@ -216,13 +213,10 @@ function PriceBuilder() {
 
         <div className="group">
           <h3>Run campaigns</h3>
-          <p>
-            Posts, ads, or both, on the platforms you pick. You set a monthly ad cap and pay the platform
-            yourself.
-          </p>
+          <p>Posts on social platforms you pick. Paid ads are not on sale yet.</p>
           <label className="pick">
             <input type="checkbox" checked={campaigns} onChange={(e) => setCampaigns(e.target.checked)} />
-            <span className="t">Campaigns on social and ad platforms</span>
+            <span className="t">Campaigns on social platforms</span>
             <span className="p num">
               {inr(CAMPAIGN_PRICE)} <small>per platform, a month</small>
             </span>
@@ -332,7 +326,7 @@ function PriceBuilder() {
         </Link>
         <p className="fine">
           Services are paid by the month. {EACH_MONTH_PAID} AI credit is a one-time top-up that lasts 12
-          months. Stop any time. Ad spend is not included: you set a cap and pay the platform.
+          months. Stop any time.
         </p>
       </aside>
     </div>
@@ -382,9 +376,8 @@ export function SiteHome({ onSignedIn }: { onSignedIn?: () => void } = {}) {
             <div>
               <h1>A marketing team you can watch, and stop any time.</h1>
               <p className="lede">
-                Choose search, AI-assistant visibility or social and paid campaigns. Pay by the month, answer
-                one questionnaire, then see what every agent is doing and what it costs. You approve every
-                post, ad and budget.
+                Choose search, AI-assistant visibility or social media posts. Pay by the month, answer one
+                questionnaire, then see what every agent is doing and what it costs. You approve every post.
               </p>
               <div className="check">
                 <Link className="btn primary" href="/free-check">
@@ -403,15 +396,15 @@ export function SiteHome({ onSignedIn }: { onSignedIn?: () => void } = {}) {
         <section className="promise" aria-label="Our promises">
           <div className="wrap">
             <p>
-              <b>You approve first.</b>Posts, ads and budgets wait for your yes. Nothing goes out without it.
+              <b>You approve first.</b>Posts wait for your yes. Nothing goes out without it.
             </p>
             <p>
               <b>You can stop.</b>One agent, one service, or everything. Stopping takes effect before the next
               step.
             </p>
             <p>
-              <b>You see the cost.</b>One monthly fee for the agents’ work. AI tools and ads, as they happen,
-              against limits you set.
+              <b>You see the cost.</b>One monthly fee for the agents’ work. AI tools, as they happen, against
+              limits you set.
             </p>
           </div>
         </section>
@@ -454,7 +447,7 @@ export function SiteHome({ onSignedIn }: { onSignedIn?: () => void } = {}) {
               </li>
               <li>
                 <b>You watch, approve and stop</b>
-                <span>See every agent and its cost live. Approve posts and ads. Stop any time.</span>
+                <span>See every agent and its cost live. Approve posts. Stop any time.</span>
               </li>
             </ol>
           </div>

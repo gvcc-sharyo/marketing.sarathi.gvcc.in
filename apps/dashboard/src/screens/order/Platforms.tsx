@@ -5,9 +5,9 @@ import { shopReply } from '../../api/schemas'
 import { useLoad } from '../../api/use-load'
 import { LoadError } from '../../frame/LoadError'
 import { formatRupees } from '../customer-words'
-import { estimate, GOALS, type PlatformChoice, type PlatformKey } from './order-draft'
+import { estimate, GOALS, onSale, type PlatformChoice, type PlatformKey } from './order-draft'
 import { Crumbs, OrderSteps } from './OrderParts'
-import { PLATFORMS } from './order-words'
+import { PLATFORMS, POSTS_ONLY } from './order-words'
 import { useDraft } from './use-draft'
 
 // Where to run campaigns (docs/mockups/campaign-setup.html): the platforms, posts or ads or both on each, a goal and
@@ -15,7 +15,7 @@ import { useDraft } from './use-draft'
 export function Platforms({ brandId }: { brandId: string }) {
   const router = useRouter()
   const loaded = useLoad(() => api(shopReply, 'GET', `/brands/${brandId}/shop`), `shop-${brandId}`)
-  const { draft, ready, change } = useDraft(brandId)
+  const { draft: stored, ready, change } = useDraft(brandId)
   if (loaded.state === 'loading' || !ready) return <p className="page muted">Loading…</p>
   if (loaded.state === 'error') {
     return (
@@ -25,6 +25,8 @@ export function Platforms({ brandId }: { brandId: string }) {
     )
   }
   const shop = loaded.data
+  const ads = shop.paidAds
+  const draft = onSale(stored, ads)
   const chosen = (key: PlatformKey) => draft.platforms.find((p) => p.key === key)
   const priceOf = (key: string) => shop.services.find((s) => s.key === key)
   const set = (key: PlatformKey, next: Partial<PlatformChoice> | null) => {
@@ -59,7 +61,10 @@ export function Platforms({ brandId }: { brandId: string }) {
         <div>
           <h1>Where do you want to run campaigns?</h1>
           <p>
-            Choose every platform you want. For each one you decide whether to post, run paid ads, or both.
+            Choose every platform you want.{' '}
+            {ads
+              ? 'For each one you decide whether to post, run paid ads, or both. '
+              : 'We plan and write your posts, and you approve each one. Paid ads are not on sale yet. '}
             You connect your accounts after you have paid.
           </p>
         </div>
@@ -75,6 +80,7 @@ export function Platforms({ brandId }: { brandId: string }) {
               const c = chosen(p.key)
               const s = priceOf(p.key)
               const unpriced = !s || s.priceInrMicros === null
+              const posts = ads ? undefined : POSTS_ONLY[p.key]
               return (
                 <div key={p.key} className="opt" aria-disabled={unpriced}>
                   <label>
@@ -85,9 +91,9 @@ export function Platforms({ brandId }: { brandId: string }) {
                       onChange={(e) => set(p.key, e.target.checked ? {} : null)}
                     />
                     <span>
-                      {p.name}
+                      {posts?.name ?? p.name}
                       <br />
-                      <span className="small sub plain">{p.sub}</span>
+                      <span className="small sub plain">{posts?.sub ?? p.sub}</span>
                     </span>
                     <span className="price">
                       {s?.bought
@@ -103,7 +109,8 @@ export function Platforms({ brandId }: { brandId: string }) {
                       to.
                     </p>
                   ) : null}
-                  {c ? (
+                  {c && !ads && p.note ? <p className="small sub indent">{p.note}</p> : null}
+                  {c && ads ? (
                     <>
                       <div className="row wrap indent">
                         <label className="small">
@@ -140,7 +147,11 @@ export function Platforms({ brandId }: { brandId: string }) {
                     {name} <span className="tag info plain">Coming later</span>
                     <br />
                     <span className="small sub plain">
-                      {name === 'TikTok' ? 'Short video posts and ads.' : 'Pins for shops and recipes.'}
+                      {name === 'TikTok'
+                        ? ads
+                          ? 'Short video posts and ads.'
+                          : 'Short video posts.'
+                        : 'Pins for shops and recipes.'}
                     </span>
                   </span>
                 </label>
@@ -150,7 +161,7 @@ export function Platforms({ brandId }: { brandId: string }) {
 
           <section className="panel pad stack-l" aria-labelledby="h-goal">
             <h2 id="h-goal" className="head-18">
-              Goal and budget
+              {ads ? 'Goal and budget' : 'Your goal'}
             </h2>
             <div className="field">
               <label htmlFor="g1">What matters most?</label>
@@ -197,7 +208,10 @@ export function Platforms({ brandId }: { brandId: string }) {
                   to the platform.
                 </p>
               ))}
-            {paidOnes.length === 0 && draft.platforms.length > 0 && !shop.running.some((r) => r.paid) ? (
+            {ads &&
+            paidOnes.length === 0 &&
+            draft.platforms.length > 0 &&
+            !shop.running.some((r) => r.paid) ? (
               <p className="small sub">You chose posts only, so there is no ad budget to set.</p>
             ) : null}
             <div className="field">
@@ -205,8 +219,9 @@ export function Platforms({ brandId }: { brandId: string }) {
               <input className="input" id="g4" value="After the questionnaire is done" readOnly />
             </div>
             <div className="callout">
-              You approve every post, every ad and every budget before it runs. Ad spend is paid from your own
-              ad account to the platform; we never hold your ad money.
+              {ads
+                ? 'You approve every post, every ad and every budget before it runs. Ad spend is paid from your own ad account to the platform; we never hold your ad money.'
+                : 'You approve every post before it goes out.'}
             </div>
           </section>
         </div>
@@ -246,7 +261,9 @@ export function Platforms({ brandId }: { brandId: string }) {
               ))}
             </div>
           ) : null}
-          <p className="small sub gap-text">Management fee only. Ad spend is separate.</p>
+          <p className="small sub gap-text">
+            {ads ? 'Management fee only. Ad spend is separate.' : 'A monthly fee for each platform.'}
+          </p>
           <button
             className="btn primary full"
             type="button"

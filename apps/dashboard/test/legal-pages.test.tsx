@@ -16,7 +16,7 @@ describe('the service terms and the privacy notice', () => {
     expect(dom.host.querySelector('h1')?.textContent).toBe('Service terms')
     expect(dom.host.querySelectorAll('h2').length).toBeGreaterThanOrEqual(7)
     expect(dom.text()).not.toContain('Draft for review')
-    expect(dom.text()).toContain('Last updated 28 December 2026')
+    expect(dom.text()).toContain('Last updated 29 December 2026')
     expect(dom.host.textContent).toContain('GST at 18%')
     dom.stop()
     dom.start()

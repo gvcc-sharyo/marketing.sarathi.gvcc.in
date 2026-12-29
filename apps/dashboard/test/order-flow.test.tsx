@@ -39,6 +39,7 @@ const shopReply = (over: Record<string, unknown> = {}) => ({
   siteUrl: 'https://greenleaf.example',
   running: [],
   selfServe: true,
+  paidAds: true,
   gstPercent: 18,
   sellerStateCode: '29',
   states: [
@@ -601,5 +602,43 @@ describe('the receipt and what comes after', () => {
     await dom.click('Done for today: sign out and come back later')
     expect(signedOut).toHaveBeenCalledTimes(1)
     expect(pushed).toEqual(['/sign-in'])
+  })
+})
+
+describe('while paid ads are not on sale', () => {
+  const off = () => shopReply({ paidAds: false })
+  // The page may say once that ads are not sold yet; nothing else about them.
+  const words = () => dom.text().replaceAll('Paid ads are not on sale yet.', '')
+  const keep = (platforms: unknown[]) =>
+    window.sessionStorage.setItem(
+      `order-draft:${brandId}`,
+      JSON.stringify({ ...emptyDraft(), campaigns: true, platforms }),
+    )
+
+  it('offers posts only on each platform: no ads box and no ad budget', async () => {
+    keep([])
+    dom.replies.push({ status: 200, body: off() })
+    await dom.mount(<Platforms brandId={brandId} />, sessionAs('brand_admin'))
+    await tick(box(/Meta/))
+    expect(saved().platforms).toEqual([{ key: 'meta', organic: true, paid: false, adCapInr: 0 }])
+    expect(dom.text()).toContain('Google: YouTube')
+    expect(words()).not.toMatch(/paid ads|ad budget|ad spend|Meta ads|LinkedIn ads/i)
+  })
+
+  it('says nothing of ads in the shop', async () => {
+    keep([{ key: 'meta', organic: true, paid: false, adCapInr: 0 }])
+    dom.replies.push({ status: 200, body: off() })
+    await dom.mount(<Shop brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('Social media posts')
+    expect(dom.text()).toContain('Selected: Meta.')
+    expect(words()).not.toMatch(/paid campaigns|ads\b|ad spend/i)
+  })
+
+  it('pays for posts only, even when ads were chosen in this tab before they came off sale', async () => {
+    keep([{ key: 'meta', organic: false, paid: true, adCapInr: 20000 }])
+    dom.replies.push({ status: 200, body: off() })
+    await dom.mount(<Checkout brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('Posts on Instagram and Facebook')
+    expect(dom.text()).not.toMatch(/ad budget|ads\b/i)
   })
 })

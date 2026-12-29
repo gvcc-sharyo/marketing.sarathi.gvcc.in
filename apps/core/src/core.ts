@@ -35,6 +35,8 @@ export interface CoreDeps {
   changeHandlers?: ChangeHandlers
   // Razorpay, or on a test site the stand-in; unset, payments are off and the shop only shows prices.
   payments?: PaymentProvider | null
+  // Sell paid ads. No deployment sets it: the platform cannot run them yet (owner, 29 Dec 2026).
+  paidAds?: boolean
   // The second alert channel; unset, alerts go by email only (owner ruling R29, 2026-11-19).
   alertChannel?: AlertChannel
   // Unset: the system clock.
@@ -116,6 +118,7 @@ export function buildCore(deps: CoreDeps): {
       onMailFailure: (error) => deps.logger.error({ err: errorName(error) }, 'mail not sent'),
       jobs: deps.jobs,
       payments: deps.payments ?? null,
+      paidAds: deps.paidAds === true,
       signUpOpen: config.selfServeSignUp === true,
       confirmEmail: config.confirmEmail === true,
       ...(config.support ? { support: config.support } : {}),

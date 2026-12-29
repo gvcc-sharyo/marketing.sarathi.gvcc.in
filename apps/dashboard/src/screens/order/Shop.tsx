@@ -29,6 +29,7 @@ export function Shop({ brandId }: { brandId: string }) {
     )
   }
   const shop = loaded.data
+  const ads = shop.paidAds
   const price = (key: string) => shop.services.find((s) => s.key === key)
   const est = estimate(draft, shop.services, shop.gstPercent)
   const needPlatforms = platformsWithoutChoice(draft)
@@ -129,7 +130,7 @@ export function Shop({ brandId }: { brandId: string }) {
 
           <section aria-labelledby="h-camp">
             <div className="sec-head">
-              <h2 id="h-camp">Social and paid campaigns</h2>
+              <h2 id="h-camp">{ads ? 'Social and paid campaigns' : 'Social media posts'}</h2>
               <p>You choose the platforms next.</p>
             </div>
             <div className="opt">
@@ -140,11 +141,12 @@ export function Shop({ brandId }: { brandId: string }) {
                   onChange={(e) => toggleCampaigns(e.target.checked)}
                 />
                 <span>
-                  Run campaigns on social and ad platforms
+                  {ads ? 'Run campaigns on social and ad platforms' : 'Run campaigns on social platforms'}
                   <br />
                   <span className="small sub plain">
-                    Posts and ads for the platforms you choose. You approve every post, every ad and every
-                    budget.
+                    {ads
+                      ? 'Posts and ads for the platforms you choose. You approve every post, every ad and every budget.'
+                      : 'Posts for the platforms you choose. You approve every post. Paid ads are not on sale yet.'}
                   </span>
                 </span>
                 <span className="price">
@@ -160,7 +162,7 @@ export function Shop({ brandId }: { brandId: string }) {
                   </Link>
                   <span className="small sub">
                     {draft.platforms.length > 0
-                      ? `Selected: ${draft.platforms.map((p) => PLATFORM_SHORT[p.key]).join(', ')}. Ad spend is separate and set by you.`
+                      ? `Selected: ${draft.platforms.map((p) => PLATFORM_SHORT[p.key]).join(', ')}.${ads ? ' Ad spend is separate and set by you.' : ''}`
                       : 'Choose at least one platform.'}
                   </span>
                 </div>
@@ -182,7 +184,7 @@ export function Shop({ brandId }: { brandId: string }) {
                   onChange={(e) => change({ content: e.target.checked ? 'both' : 'own' })}
                 />
                 <span>
-                  Content for your posts and ads
+                  {ads ? 'Content for your posts and ads' : 'Content for your posts'}
                   <br />
                   <span className="small sub plain">
                     Upload your own, or have AI make pictures. AI content is paid from a credit you top up,
@@ -210,7 +212,8 @@ export function Shop({ brandId }: { brandId: string }) {
           <Totals est={est} gstPercent={shop.gstPercent} totalLabel="Total today" />
           <p className="small sub gap-text">
             Services are paid by the month. {EACH_MONTH_PAID} AI credit is a one-time top-up that lasts 12
-            months. Stop any time. Ad spend is not included: you set it and pay the ad platform.
+            months. Stop any time.
+            {ads ? ' Ad spend is not included: you set it and pay the ad platform.' : null}
           </p>
           <button
             className="btn primary full"
