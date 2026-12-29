@@ -5,6 +5,7 @@ import type { AuditSink } from '../ports.ts'
 import type { SellerDetails } from '../config.ts'
 import { printable, sellerStateOf, splitTax, stateName, type Billing } from './gst.ts'
 import type { PaymentProvider } from './provider.ts'
+import { floorPriceInr, MONTHLY_COST_INR } from './margin.ts'
 import {
   financialYear,
   indiaDate,
@@ -48,13 +49,20 @@ export async function readCatalogue(client: PoolClient): Promise<{
     `select key, value from app.platform_setting where key in ('gst_percent', 'invoice_prefix', 'gstin')`,
   )
   const setting = (k: string, fallback: string) => settings.rows.find((r) => r.key === k)?.value ?? fallback
+  // A price under the floor for what the service costs is treated as no price: it is shown as to follow and
+  // cannot be ordered.
+  const sellable = (key: string, price: string | null): bigint | null => {
+    if (price === null) return null
+    const micros = BigInt(price)
+    return micros < BigInt(floorPriceInr(MONTHLY_COST_INR[key] ?? 0)) * 1_000_000n ? null : micros
+  }
   return {
     services: services.rows.map((r) => ({
       key: r.key,
       name: r.name,
       plain: r.plain,
       sort: r.sort,
-      priceInrMicros: r.price === null ? null : BigInt(r.price),
+      priceInrMicros: sellable(r.key, r.price),
     })),
     gstPercent: Number(setting('gst_percent', '18')),
     invoicePrefix: setting('invoice_prefix', 'INV'),
