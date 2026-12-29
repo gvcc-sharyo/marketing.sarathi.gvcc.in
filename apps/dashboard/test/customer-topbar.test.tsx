@@ -16,7 +16,7 @@ describe('the page name after the business', () => {
   it('uses the menu’s words, and a more exact name for a post and for top-up', () => {
     expect(pageTitleFor('/b/b1')).toBe('Home')
     expect(pageTitleFor('/b/b1/inbox')).toBe('Approvals')
-    expect(pageTitleFor('/b/b1/search')).toBe('Reports')
+    expect(pageTitleFor('/b/b1/reports')).toBe('Reports')
     expect(pageTitleFor('/b/b1/accounts')).toBe('Connected accounts')
     expect(pageTitleFor('/b/b1/inbox/abc')).toBe('Approvals / Review')
     expect(pageTitleFor('/b/b1/spending/top-up')).toBe('Spending / Top up AI credit')
@@ -27,8 +27,8 @@ describe('the page name after the business', () => {
     expect(pageTitleFor('/b/b1/settings/approvals')).toBe('Settings / Approval settings')
     expect(pageTitleFor('/b/b1/settings/users')).toBe('Users and roles')
     expect(pageTitleFor('/b/b1/order/questionnaire')).toBe('Questionnaire')
-    expect(pageTitleFor('/b/b1/search/month')).toBe('Reports / Monthly report')
-    expect(pageTitleFor('/b/b1/search/7a1b')).toBe('Reports / Website report')
+    expect(pageTitleFor('/b/b1/reports/month')).toBe('Reports / Monthly report')
+    expect(pageTitleFor('/b/b1/reports/7a1b')).toBe('Reports / Website report')
   })
 })
 

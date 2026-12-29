@@ -79,7 +79,7 @@ describe('where things stand, after paying', () => {
       'DonePlanning your posts3 posts planned.',
       'NowYour first posts2 waiting for your approval. Look at them',
     ])
-    expect(link(`/search/${REPORT}`)).not.toBeNull()
+    expect(link(`/reports/${REPORT}`)).not.toBeNull()
     expect(link('/inbox')).not.toBeNull()
   })
 

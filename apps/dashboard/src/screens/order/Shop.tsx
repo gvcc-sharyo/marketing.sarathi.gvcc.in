@@ -86,7 +86,7 @@ export function Shop({ brandId }: { brandId: string }) {
             </div>
             <p className="small sub">
               Not sure how findable you are? <Link href="/free-check">See a sample report</Link>, or{' '}
-              <Link href={`/b/${brandId}/search`}>see your website reports</Link>.
+              <Link href={`/b/${brandId}/reports`}>see your website reports</Link>.
             </p>
           </section>
 

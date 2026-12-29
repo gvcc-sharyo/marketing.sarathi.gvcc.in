@@ -12,7 +12,7 @@ const TITLES: Record<string, string> = {
   accounts: 'Connected accounts',
   agents: 'Agents',
   spending: 'Spending',
-  search: 'Reports',
+  reports: 'Reports',
   account: 'Account',
   settings: 'Settings',
   today: 'Today',
@@ -26,7 +26,7 @@ const BELOW: Record<string, string> = {
   // Also reached from a customer's Account, where there is no Settings to be under.
   'settings/users': 'Users and roles',
   'order/questionnaire': 'Questionnaire',
-  'search/month': 'Reports / Monthly report',
+  'reports/month': 'Reports / Monthly report',
 }
 
 export function pageTitleFor(pathname: string): string {
@@ -40,7 +40,7 @@ export function pageTitleFor(pathname: string): string {
     return first ? first.charAt(0).toUpperCase() + first.slice(1).replace(/-/g, ' ') : 'Home'
   const below = parts[1] ? BELOW[`${first}/${parts[1]}`] : undefined
   if (below) return below
-  if (first === 'search' && parts[1]) return 'Reports / Website report'
+  if (first === 'reports' && parts[1]) return 'Reports / Website report'
   if (first === 'inbox' && parts[1]) return 'Approvals / Review'
   if (first === 'spending' && parts[1] === 'top-up') return 'Spending / Top up AI credit'
   return base

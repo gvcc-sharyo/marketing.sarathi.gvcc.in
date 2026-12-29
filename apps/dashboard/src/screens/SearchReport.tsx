@@ -82,7 +82,7 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
   if (loaded.state === 'loading') return <p className="page muted">Loading…</p>
   const report = loaded.data
   const owner = session.platformOwner
-  const toReport = (id: string) => router.push(`/b/${brandId}/search/${id}`)
+  const toReport = (id: string) => router.push(`/b/${brandId}/reports/${id}`)
   const inputOf = () => ({
     siteUrl: report.siteUrl,
     businessName: report.businessName,
@@ -134,7 +134,7 @@ export function SearchReportScreen({ brandId, reportId }: { brandId: string; rep
               Try again
             </button>
           ) : null}
-          <Link className="btn" href={`/b/${brandId}/search`}>
+          <Link className="btn" href={`/b/${brandId}/reports`}>
             All reports
           </Link>
         </div>

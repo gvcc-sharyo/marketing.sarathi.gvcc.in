@@ -77,7 +77,7 @@ function WhereThingsStand({
         title,
         mark: 'done',
         text: `Checked on ${dayMonth(ready.createdAt)}.${score}`,
-        link: { to: `/search/${ready.id}`, words: 'Read it' },
+        link: { to: `/reports/${ready.id}`, words: 'Read it' },
       })
     } else if (list.some((r) => r.state === 'queued' || r.state === 'running')) {
       steps.push({ title, mark: 'now', text: 'Running now.' })

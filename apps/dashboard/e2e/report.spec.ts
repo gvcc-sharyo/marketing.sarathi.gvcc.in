@@ -29,7 +29,7 @@ async function checkAWebsite(page: Page, host: string) {
   await page.locator('#in-place').fill('Pune')
   await page.locator('#in-comp-0').fill('rival.in')
   await page.getByRole('button', { name: 'Check this website' }).click()
-  await expect(page).toHaveURL(/\/b\/[0-9a-f-]{36}\/search\/[0-9a-f-]{36}$/)
+  await expect(page).toHaveURL(/\/b\/[0-9a-f-]{36}\/reports\/[0-9a-f-]{36}$/)
 }
 
 async function readReport(page: Page) {
@@ -79,7 +79,7 @@ test('the platform owner checks a website, reads the report, runs it again with 
     })
     .click()
   await page.getByRole('button', { name: 'Run again with these' }).click()
-  await expect(page).toHaveURL(/\/search\/[0-9a-f-]{36}$/)
+  await expect(page).toHaveURL(/\/reports\/[0-9a-f-]{36}$/)
   await expect(page.getByRole('heading', { name: 'Fix first', level: 2 })).toBeVisible({ timeout: 120_000 })
   await expect(page.locator('.rep-table tbody tr')).toHaveCount(9)
 
@@ -127,4 +127,16 @@ test.describe('on a phone', () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(overflow).toBeLessThanOrEqual(0)
   })
+})
+
+test('an old /search address still arrives at the report it named', async ({ page }) => {
+  test.setTimeout(240_000)
+  await ownerSignedIn(page)
+  await checkAWebsite(page, `${unique('moved')}.example`)
+  await expect(page).toHaveURL(/\/reports\/[0-9a-f-]{36}$/)
+  const at = new URL(page.url()).pathname
+  await page.goto(at.replace('/reports/', '/search/'))
+  await expect(page).toHaveURL(new RegExp(`${at}$`))
+  await page.goto(at.replace(/\/reports\/.*$/, '/search'))
+  await expect(page).toHaveURL(/\/reports$/)
 })

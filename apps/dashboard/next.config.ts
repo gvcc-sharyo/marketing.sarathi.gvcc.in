@@ -33,6 +33,12 @@ export default function config(phase: string): NextConfig {
     async rewrites() {
       return core ? [{ source: '/api/:path*', destination: `${core}/api/:path*` }] : []
     },
+    // The reports pages were at /search: old links and saved addresses still arrive.
+    async redirects() {
+      return [
+        { source: '/b/:brand/search/:rest*', destination: '/b/:brand/reports/:rest*', permanent: false },
+      ]
+    },
     async headers() {
       return [
         { source: '/:path*', headers: securityHeaders },

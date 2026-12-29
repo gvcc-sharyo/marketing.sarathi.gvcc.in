@@ -103,8 +103,8 @@ test('every screen fits a phone', async ({ page }) => {
       at('/order/questionnaire'),
       at('/order/starting'),
       at('/photos'),
-      at('/search'),
-      at('/search/month'),
+      at('/reports'),
+      at('/reports/month'),
       at('/spending'),
       at('/settings'),
       at('/settings/approvals'),
@@ -147,7 +147,7 @@ test('a short page keeps the menu strip small, and a card keeps its words togeth
   })
   await signIn(page, customer)
 
-  await page.goto(`/b/${brandId}/search`)
+  await page.goto(`/b/${brandId}/reports`)
   await page.waitForLoadState('networkidle')
   const rail = await page.locator('.rail').boundingBox()
   expect(rail!.height).toBeLessThan(130)

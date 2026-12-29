@@ -18,7 +18,7 @@ import { Dom, brandId, sessionAs } from './dom-support'
 const push = vi.fn()
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace: () => {} }),
-  usePathname: () => '/b/x/search',
+  usePathname: () => '/b/x/reports',
 }))
 
 const RID = '7a1b2c3d-0000-4000-8000-0000000000a1'
@@ -143,7 +143,7 @@ describe('Check a website', () => {
         competitors: ['rival.in', 'juvilit.com', 'dyrect.co'],
       },
     })
-    expect(push).toHaveBeenCalledWith(`/b/${brandId}/search/${RID}`)
+    expect(push).toHaveBeenCalledWith(`/b/${brandId}/reports/${RID}`)
   })
 
   it('uses the prospect that already exists for the site', async () => {
@@ -165,7 +165,7 @@ describe('Check a website', () => {
     )
     await dom.submit('Check this website')
     expect(dom.writes()[1]?.url).toBe(`/api/v1/brands/${brandId}/reports`)
-    expect(push).toHaveBeenCalledWith(`/b/${brandId}/search/${RID}`)
+    expect(push).toHaveBeenCalledWith(`/b/${brandId}/reports/${RID}`)
   })
 
   it('shows the two needed fields first, folds the rest, has a back link and examples for competitors', async () => {
@@ -257,7 +257,7 @@ describe('the report screen', () => {
     dom.replies.push({ status: 201, body: { reportId: NEW_ID } })
     await dom.click('Try again')
     expect(dom.writes()[0]).toMatchObject({ url: `/api/v1/brands/${brandId}/reports`, method: 'POST' })
-    expect(push).toHaveBeenCalledWith(`/b/${brandId}/search/${NEW_ID}`)
+    expect(push).toHaveBeenCalledWith(`/b/${brandId}/reports/${NEW_ID}`)
   })
 
   it('a ready report has the score with its sentence, three Fix first rows worst first, and severity words', async () => {
