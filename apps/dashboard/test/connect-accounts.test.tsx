@@ -183,5 +183,8 @@ describe('the connect accounts screen', () => {
     expect(dom.text()).toContain('Not in your plan')
     const add = [...dom.host.querySelectorAll('a')].find((a) => a.textContent === 'Add')
     expect(add?.getAttribute('href')).toBe(`/b/${brandId}/order`)
+    // Continue is the next step of the setup walk.
+    const next = [...dom.host.querySelectorAll('a')].find((a) => a.textContent === 'Continue')
+    expect(next?.getAttribute('href')).toBe(`/b/${brandId}/content?setup=1`)
   })
 })

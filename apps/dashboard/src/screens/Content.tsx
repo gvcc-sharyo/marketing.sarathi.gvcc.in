@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { z } from 'zod'
 import { api, apiBytes } from '../api/client'
 import { roleIn } from '../api/session'
@@ -468,6 +468,9 @@ export function ContentScreen({ brandId }: { brandId: string }) {
     estimates.state === 'ready' && estimates.data
       ? estimates.data.items.filter((e) => e.state !== 'made')
       : []
+  // Reached from Connect accounts while setting up: there is a next step to go on to.
+  const [inSetup, setInSetup] = useState(false)
+  useEffect(() => setInSetup(new URLSearchParams(window.location.search).get('setup') === '1'), [])
   const [tab, setTab] = useState<Tab>('uploads')
   const [showAll, setShowAll] = useState(false)
   const [confirming, setConfirming] = useState<string | null>(null)
@@ -504,6 +507,13 @@ export function ContentScreen({ brandId }: { brandId: string }) {
           <h1>{TITLE}</h1>
           <p>{INTRO}</p>
         </div>
+        {inSetup ? (
+          <div className="actions">
+            <Link className="btn primary" href={`/b/${brandId}/order/starting`}>
+              Continue
+            </Link>
+          </div>
+        ) : null}
       </div>
       <div className="tablist" role="tablist" aria-label="Kinds of content">
         {tabs.map((t) => (
