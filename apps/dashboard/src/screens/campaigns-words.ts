@@ -22,8 +22,7 @@ export const NO_ADS = 'No ads'
 export const NOT_STARTED = 'Not started'
 export const NO_RESULTS = 'Nothing yet'
 export const MONEY_HIDDEN = 'Only the owner and brand admins see money.'
-export const FOOTNOTE =
-  'Reach, site visits and cost per visit, an ad’s own page, and suggestions to move money between ads appear here once your posts and ads are running. Nothing changes until you approve it.'
+export const FOOTNOTE = 'Reach and site visits appear here once your posts are running.'
 
 export const pauseAsk = (platformName: string) =>
   `Pause ${platformName}? No new posts are planned for it until you start it again. What is already made or approved stays as it is.`

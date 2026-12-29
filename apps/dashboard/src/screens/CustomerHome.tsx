@@ -81,7 +81,7 @@ export function CustomerHome({ brandId }: { brandId: string }) {
           <h1>Home</h1>
           <p>
             {greeting}, {firstName(session.user.name)}. Here is what needs you, what the agents are doing, and
-            what AI content and ads have cost so far.
+            what extras such as AI content have cost so far.
           </p>
         </div>
         {roleIn(session, brandId) === 'brand_admin' ? (
@@ -108,8 +108,8 @@ export function CustomerHome({ brandId }: { brandId: string }) {
                 </div>
                 <div className="small sub">
                   {loaded.data.home.customer.limit
-                    ? `of ${formatRupees(`${BigInt(loaded.data.home.customer.limit.limitInr) * 1_000_000n}`)}, for AI content and ads. `
-                    : 'You have not ordered AI content or ads, so nothing is charged beyond your fee. '}
+                    ? `of ${formatRupees(`${BigInt(loaded.data.home.customer.limit.limitInr) * 1_000_000n}`)}, for what costs extra. `
+                    : 'You have not ordered AI content, so nothing is charged beyond your fee. '}
                   <Link href={`/b/${brandId}/spending`}>See spending</Link>
                 </div>
               </div>

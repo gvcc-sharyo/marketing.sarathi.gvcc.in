@@ -85,6 +85,22 @@ describe('the account screen', () => {
     expect(dom.calls.map((c) => c.url)).toContain(`/api/v1/brands/${brandId}/shop`)
   })
 
+  it('describes a platform as posts only, while paid ads are not on sale', async () => {
+    dom.replies.push(noInvoices)
+    dom.replies.push(shop)
+    dom.replies.push({
+      status: 200,
+      body: {
+        items: [
+          { ...svc('meta', 'Meta campaigns', '3500000000'), plain: 'Facebook and Instagram posts and ads.' },
+        ],
+      },
+    })
+    await dom.mount(<Account brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).toContain('Posts on Instagram and Facebook')
+    expect(dom.text()).not.toContain('posts and ads')
+  })
+
   it('says until when each service is paid, and how to carry on once it has ended', async () => {
     dom.replies.push(noInvoices)
     dom.replies.push(shop)

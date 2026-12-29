@@ -69,6 +69,12 @@ const tick = async (input: HTMLInputElement) => {
   await dom.settle()
 }
 
+const metaRunning = () =>
+  shopReply({
+    running: [{ key: 'meta', organic: true, paid: false, adCapInr: 0 }],
+    services: shopReply().services.map((x) => (x.key === 'meta' ? { ...x, bought: true } : x)),
+  })
+
 describe('the sums of an order', () => {
   it('match the server: services, platforms when campaigns are on, AI credit when AI makes content, then tax', () => {
     const shop = shopReply().services
@@ -120,8 +126,18 @@ describe('the shop', () => {
     expect(dom.text()).toContain('₹12,980')
     expect(dom.button('Continue to payment').disabled).toBe(false)
     expect(saved().services).toEqual(['seo', 'geo'])
+  })
+
+  it('loads the pay screen as a page of its own, the only kind Razorpay’s form is allowed on', async () => {
+    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+    dom.replies.push({ status: 200, body: shopReply() })
+    await dom.mount(<Shop brandId={brandId} />, sessionAs('brand_admin'))
+    await tick(box(/SEO: show up/))
     await dom.click('Continue to payment')
-    expect(pushed).toEqual([`/b/${brandId}/order/pay`])
+    // a move inside the app would keep this page's security policy, which blocks the payment form
+    expect(assign).toHaveBeenCalledWith(`/b/${brandId}/order/pay`)
+    expect(pushed).toEqual([])
+    assign.mockRestore()
   })
 
   it('opens campaigns with Meta, shows the platforms chosen, and adds the AI credit when AI makes content', async () => {
@@ -134,6 +150,17 @@ describe('the shop', () => {
     expect(saved().content).toBe('both')
     expect(dom.text()).toContain('AI content credit')
     expect(dom.text()).toContain('₹11,210')
+  })
+
+  it('never adds a platform that is already running, so another one can still be bought', async () => {
+    const running = metaRunning()
+    dom.replies.push({ status: 200, body: running })
+    await dom.mount(<Shop brandId={brandId} />, sessionAs('brand_admin'))
+    await tick(box(/Run campaigns/))
+    expect(saved().platforms).toEqual([])
+    expect(dom.text()).toContain('Choose at least one platform.')
+    expect(dom.text()).not.toContain('Selected: Meta.')
+    expect(dom.text()).toContain('Nothing chosen yet.')
   })
 
   it('says payments are not set up when they are off, and still shows prices', async () => {
@@ -188,6 +215,25 @@ describe('platforms and content', () => {
     expect(dom.text()).toContain('is already running with paid ads, up to ₹20,000 a month')
     expect(dom.text()).not.toContain('You chose posts only')
     expect(dom.text()).toContain('Already running')
+  })
+
+  it('adds a second platform without charging again for the one already running', async () => {
+    window.sessionStorage.setItem(
+      `order-draft:${brandId}`,
+      JSON.stringify({
+        ...emptyDraft(),
+        campaigns: true,
+        platforms: [{ key: 'meta', organic: true, paid: false, adCapInr: 0 }],
+      }),
+    )
+    dom.replies.push({ status: 200, body: metaRunning() })
+    await dom.mount(<Platforms brandId={brandId} />, sessionAs('brand_admin'))
+    expect(dom.text()).not.toContain('Meta campaigns₹3,500')
+    await tick(box(/LinkedIn/))
+    expect(saved().platforms.map((p: { key: string }) => p.key)).toEqual(['linkedin'])
+    expect(dom.text()).not.toContain('₹7,000')
+    expect(box(/Meta:/).checked).toBe(true)
+    expect(box(/Meta:/).disabled).toBe(true)
   })
 
   it('points to Photos for the customer’s own files and says they must have the right to use them', async () => {
@@ -272,6 +318,26 @@ describe('checkout', () => {
     expect(writes[1]?.url).toBe(`/api/v1/brands/${brandId}/orders/o1/stand-in-pay`)
     expect(pushed).toEqual([`/b/${brandId}/order/welcome?order=o1`])
     expect(window.sessionStorage.getItem(`order-draft:${brandId}`)).toBeNull()
+  })
+
+  it('leaves out of the order what is already running, whatever an older choice in this tab says', async () => {
+    window.sessionStorage.setItem(
+      `order-draft:${brandId}`,
+      JSON.stringify({
+        ...emptyDraft(),
+        services: ['seo', 'aeo'],
+        campaigns: true,
+        platforms: [{ key: 'meta', organic: true, paid: false, adCapInr: 0 }],
+      }),
+    )
+    dom.replies.push({ status: 200, body: metaRunning() }, created({ totalInrMicros: inr(7080) }), {
+      status: 200,
+      body: { status: 'paid' },
+    })
+    await mountCheckout()
+    await tick(box(/I accept/))
+    await dom.click('Pay ₹7,080 (test payment)')
+    expect(dom.writes()[0]?.body).toMatchObject({ selection: { services: ['seo'], platforms: [] } })
   })
 
   it('stops before any payment when the server’s price is not the one on the screen', async () => {

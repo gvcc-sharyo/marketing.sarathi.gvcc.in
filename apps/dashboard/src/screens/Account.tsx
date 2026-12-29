@@ -13,6 +13,7 @@ import { AccountInvoices } from './AccountInvoices'
 import { formatRupees } from './customer-words'
 import { longDay } from './order/order-words'
 import { DATA_KEPT_DAYS, EACH_MONTH_PAID } from './stopping-words'
+import { POSTS_ONLY } from './order/order-words'
 
 // A customer's account: who is signed in, what the services cost each month, and where people, stopping and
 // their data are handled, and the tax invoices of every payment.
@@ -79,7 +80,8 @@ export function Account({ brandId }: { brandId: string }) {
                 <li key={s.key} className="wrap-row">
                   <div className="grow">
                     <b>{s.name}</b>
-                    <div className="muted small">{s.plain}</div>
+                    {/* Paid ads are not on sale: a platform is described as the posts it buys. */}
+                    <div className="muted small">{POSTS_ONLY[s.key]?.includes ?? s.plain}</div>
                     {s.periodEnd ? (
                       <div className="small">
                         {ended(s.periodEnd) ? 'Ended on' : 'Paid until'} {longDay(s.periodEnd)}

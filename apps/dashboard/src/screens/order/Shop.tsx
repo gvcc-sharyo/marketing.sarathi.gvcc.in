@@ -1,13 +1,18 @@
 'use client'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { api } from '../../api/client'
 import { shopReply } from '../../api/schemas'
 import { useLoad } from '../../api/use-load'
 import { LoadError } from '../../frame/LoadError'
 import { formatRupees } from '../customer-words'
 import { EACH_MONTH_PAID } from '../stopping-words'
-import { estimate, platformsWithoutChoice, type PlatformChoice, type ServiceKey } from './order-draft'
+import {
+  estimate,
+  platformsWithoutChoice,
+  type PlatformChoice,
+  type ServiceKey,
+  notRunning,
+} from './order-draft'
 import { OrderSteps, Totals } from './OrderParts'
 import { CONTENT_WORDS, INCLUDES, PLATFORM_SHORT, SERVICE_LEAD, SERVICE_SUB } from './order-words'
 import { useDraft } from './use-draft'
@@ -16,9 +21,8 @@ const SEARCH: ServiceKey[] = ['seo', 'aeo', 'geo']
 
 // Order a service (docs/mockups/shop.html): choose what to market, see the price move, then pay.
 export function Shop({ brandId }: { brandId: string }) {
-  const router = useRouter()
   const loaded = useLoad(() => api(shopReply, 'GET', `/brands/${brandId}/shop`), `shop-${brandId}`)
-  const { draft, ready, change } = useDraft(brandId)
+  const { draft: stored, ready, change } = useDraft(brandId)
 
   if (loaded.state === 'loading' || !ready) return <p className="page muted">Loading…</p>
   if (loaded.state === 'error') {
@@ -30,6 +34,7 @@ export function Shop({ brandId }: { brandId: string }) {
   }
   const shop = loaded.data
   const ads = shop.paidAds
+  const draft = notRunning(stored, shop.services)
   const price = (key: string) => shop.services.find((s) => s.key === key)
   const est = estimate(draft, shop.services, shop.gstPercent)
   const needPlatforms = platformsWithoutChoice(draft)
@@ -37,7 +42,7 @@ export function Shop({ brandId }: { brandId: string }) {
   const toggleService = (key: ServiceKey, on: boolean) =>
     change({ services: on ? [...draft.services, key] : draft.services.filter((k) => k !== key) })
   const toggleCampaigns = (on: boolean) => {
-    if (on && draft.platforms.length === 0) {
+    if (on && draft.platforms.length === 0 && !price('meta')?.bought) {
       const first: PlatformChoice = { key: 'meta', organic: true, paid: false, adCapInr: 0 }
       change({ campaigns: true, platforms: [first] })
     } else change({ campaigns: on })
@@ -219,7 +224,9 @@ export function Shop({ brandId }: { brandId: string }) {
             className="btn primary full"
             type="button"
             disabled={!canPay}
-            onClick={() => router.push(`/b/${brandId}/order/pay`)}
+            // A full page load, not a move inside the app: the security policy that lets Razorpay's form open
+            // comes with the pay screen's own page, and a move would keep this page's policy.
+            onClick={() => window.location.assign(`/b/${brandId}/order/pay`)}
           >
             Continue to payment
           </button>

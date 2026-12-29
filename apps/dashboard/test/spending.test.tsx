@@ -64,9 +64,18 @@ describe('the spending screen', () => {
     expect(text).not.toContain('₹1,328')
     expect(text).toContain('Where it went')
     expect(text).toContain('AI tools')
-    expect(text).toContain('Ads')
     expect(text).toContain('Not used yet')
-    expect(text).toContain('Ad spend is paid by you to the ad platform')
+    // paid ads are not on sale: a business with none is not told about them
+    expect(text).not.toMatch(/\bads?\b|ad platform/i)
+    // months are written as words, newest first
+    expect([...dom.host.querySelectorAll('#spending-month option')].map((o) => o.textContent)).toEqual([
+      'December 2026',
+      'November 2026',
+      'October 2026',
+      'September 2026',
+      'August 2026',
+      'July 2026',
+    ])
     // Nothing is bought, so no limits, and the screen says so rather than showing zeros.
     expect(text).toContain('No limits yet.')
   })

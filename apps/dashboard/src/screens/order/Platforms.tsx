@@ -5,7 +5,7 @@ import { shopReply } from '../../api/schemas'
 import { useLoad } from '../../api/use-load'
 import { LoadError } from '../../frame/LoadError'
 import { formatRupees } from '../customer-words'
-import { estimate, GOALS, onSale, type PlatformChoice, type PlatformKey } from './order-draft'
+import { estimate, GOALS, onSale, type PlatformChoice, type PlatformKey, notRunning } from './order-draft'
 import { Crumbs, OrderSteps } from './OrderParts'
 import { PLATFORMS, POSTS_ONLY } from './order-words'
 import { useDraft } from './use-draft'
@@ -26,7 +26,7 @@ export function Platforms({ brandId }: { brandId: string }) {
   }
   const shop = loaded.data
   const ads = shop.paidAds
-  const draft = onSale(stored, ads)
+  const draft = notRunning(onSale(stored, ads), shop.services)
   const chosen = (key: PlatformKey) => draft.platforms.find((p) => p.key === key)
   const priceOf = (key: string) => shop.services.find((s) => s.key === key)
   const set = (key: PlatformKey, next: Partial<PlatformChoice> | null) => {
@@ -86,7 +86,7 @@ export function Platforms({ brandId }: { brandId: string }) {
                   <label>
                     <input
                       type="checkbox"
-                      checked={Boolean(c)}
+                      checked={Boolean(c) || Boolean(s?.bought)}
                       disabled={unpriced || s?.bought}
                       onChange={(e) => set(p.key, e.target.checked ? {} : null)}
                     />
