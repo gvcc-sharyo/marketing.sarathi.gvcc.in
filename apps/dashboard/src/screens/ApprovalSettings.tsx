@@ -310,7 +310,7 @@ export function ApprovalSettingsScreen({ brandId }: { brandId: string }) {
   }
 
   return (
-    <main id="content" className="page narrow">
+    <main id="content" className="page">
       <div className="page-head">
         <div>
           <h1>Approval settings</h1>

@@ -23,7 +23,7 @@ const STARTED_BY: Record<RunDetail['run']['startedByKind'], string> = {
 const JOB_STATE: Record<Job['state'], { tone: string; label: string }> = {
   waiting: { tone: 'plain', label: 'Waiting' },
   running: { tone: 'info', label: 'Running' },
-  held: { tone: 'warn', label: 'Held by the kill switch' },
+  held: { tone: 'warn', label: 'Held while stopped' },
   dead: { tone: 'danger', label: 'In dead letters' },
   finished: { tone: 'ok', label: 'Finished' },
 }
