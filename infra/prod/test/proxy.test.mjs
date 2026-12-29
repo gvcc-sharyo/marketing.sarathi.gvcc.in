@@ -356,6 +356,19 @@ test('only the document upload path takes more than 1 MiB (up to 101 MiB)', asyn
   assert.ok(!core.seen.slice(before).some((r) => r.bodyLength > 101 * MiB))
 })
 
+test('only the pay screen keeps a link to the pop-ups it opens, which Razorpay’s bank page is', async () => {
+  const coop = async (path) =>
+    (await fetch(`${proxies.direct.url}${path}`, { signal: AbortSignal.timeout(10_000) })).headers.get(
+      'cross-origin-opener-policy',
+    )
+  const brand = '/b/11111111-2222-4333-8444-555555555555'
+  assert.equal(await coop(`${brand}/order/pay`), 'same-origin-allow-popups')
+  assert.equal(await coop(`${brand}/order/pay/`), 'same-origin-allow-popups')
+  for (const path of [`${brand}/order`, `${brand}/order/pay/more`, '/b/x/order/pay', '/order/pay']) {
+    assert.equal(await coop(path), 'same-origin', path)
+  }
+})
+
 test('every response carries HSTS and COOP once, and no Server header', async () => {
   for (const path of ['/', '/api/health/ready']) {
     const response = await fetch(`${proxies.direct.url}${path}`, { signal: AbortSignal.timeout(10_000) })
