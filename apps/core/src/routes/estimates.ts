@@ -141,7 +141,7 @@ export function registerEstimateRoutes(table: RouteTable, deps: Deps): void {
         const brandId = brandContextOf(res).brandId
         res.json(
           (await methodOf(deps.pool, brandId, params.estimateId)) === 'photo'
-            ? await retryAiPhoto(deps.pool, brandId, params.estimateId)
+            ? await retryAiPhoto(deps.pool, deps, brandId, params.estimateId)
             : await makePicture(deps.pool, deps, brandId, actorOf(res), params.estimateId),
         )
       },
@@ -171,7 +171,7 @@ const rawPhoto: RequestHandler = (req, res, next) => {
   )
 }
 
-// The worker's side of a photo made with AI. With AI_PHOTOS off nothing is handed out.
+// The worker's side of a photo made with AI. With AI_PHOTOS off nothing is handed out, and what waits is ended.
 export function registerAiPhotoWorkerRoutes(table: RouteTable, deps: Deps): void {
   table.add({
     method: 'post',
@@ -181,7 +181,7 @@ export function registerAiPhotoWorkerRoutes(table: RouteTable, deps: Deps): void
     handlers: [
       validate({ body: z.strictObject({}) }),
       async (_req, res) => {
-        res.json({ picture: deps.aiPhotos === true ? await claimAiPhoto(deps.pool, deps) : null })
+        res.json({ picture: await claimAiPhoto(deps.pool, deps, deps.aiPhotos === true) })
       },
     ],
   })

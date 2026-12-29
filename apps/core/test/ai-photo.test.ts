@@ -209,7 +209,10 @@ describe('a photo made with AI', () => {
         body: { brandId, why: 'no_picture' },
       })
       expect(failed.status).toBe(200)
-      expect((await estimate(estimateId)).make_error).toContain('No photo could be made')
+      // After the last try the words stop offering another.
+      expect((await estimate(estimateId)).make_error).toContain(
+        attempt < 3 ? 'No photo could be made' : 'tried three times',
+      )
       if (attempt < 3) {
         const again = await admin.request('POST', url(brandId, `/estimates/${estimateId}/make`))
         expect(again.json).toMatchObject({ state: 'approved', makeError: null })
@@ -219,6 +222,57 @@ describe('a photo made with AI', () => {
     expect(refused.status).toBe(409)
     expect(refused.json.error.code).toBe('too_many_tries')
     expect(await charges(brandId)).toEqual([])
+  })
+
+  it('does not make, or charge for, a photo that has waited over an hour; Try again puts it back', async () => {
+    const { brandId, estimateId } = await approved()
+    await q(`update app.estimate set decided_at = now() - interval '2 hours' where id = $1`, [estimateId])
+    expect((await claim()).picture).toBeNull()
+    expect(await estimate(estimateId)).toMatchObject({ photo_tries: 0 })
+    expect((await estimate(estimateId)).make_error).toBeTruthy()
+    await admin.request('POST', url(brandId, `/estimates/${estimateId}/make`))
+    expect((await claim()).picture?.id).toBe(estimateId)
+    expect(await charges(brandId)).toEqual([])
+  })
+
+  it('loses the AI mark when the owner puts their own picture on it and then takes the platform one', async () => {
+    const { brandId, estimateId } = await approved()
+    await claim()
+    await worker(`/ai-pictures/${estimateId}/image`, { raw: jpeg, brand: brandId })
+    const current = async () =>
+      (
+        await q(
+          `select i.id as item, v.id, v.hash, v.provenance from app.content_item i
+             join app.content_version v on v.brand_id = i.brand_id and v.id = i.current_version_id
+            where i.brand_id = $1`,
+          [brandId],
+        )
+      )[0]
+    const own = await sharp({ create: { width: 1080, height: 1350, channels: 3, background: '#553311' } })
+      .png()
+      .toBuffer()
+    const uploaded = await admin.request('POST', url(brandId, '/photos'), {
+      raw: own,
+      headers: {
+        'content-type': 'image/png',
+        'x-file-name': 'own.png',
+        'x-photo-kind': 'finished',
+        'x-photo-alt': encodeURIComponent('Our own offer card'),
+      },
+    })
+    expect(uploaded.status, JSON.stringify(uploaded.json)).toBe(201)
+    let version = await current()
+    const used = await admin.request('POST', url(brandId, `/content/${version.item}/post-finished-picture`), {
+      body: { versionId: version.id, hash: version.hash, photoId: uploaded.json.photo.id },
+    })
+    expect(used.status, JSON.stringify(used.json)).toBe(201)
+    version = await current()
+    expect(version.provenance.visual.aiPhoto).toBeUndefined()
+    const back = await admin.request('POST', url(brandId, `/content/${version.item}/post-platform-picture`), {
+      body: { versionId: version.id, hash: version.hash },
+    })
+    expect(back.status, JSON.stringify(back.json)).toBe(201)
+    expect((await current()).provenance.visual.aiPhoto).toBeUndefined()
   })
 
   it('gives up on a request whose worker went away three times', async () => {

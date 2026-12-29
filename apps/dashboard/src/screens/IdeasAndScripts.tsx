@@ -423,7 +423,7 @@ function HowToMake({
                 <button
                   className="btn"
                   type="button"
-                  disabled={busy !== null || waiting || beingMade}
+                  disabled={busy !== null || waiting || (beingMade && option.method === 'photo')}
                   onClick={() => void make(option.method as 'ai_video' | 'canva' | 'photo')}
                 >
                   {busy === option.method ? 'Sending…' : MAKE_BUTTON}

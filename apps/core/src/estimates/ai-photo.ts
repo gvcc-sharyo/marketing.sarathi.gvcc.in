@@ -15,6 +15,9 @@ type Deps = Pick<JobsDeps, 'audit' | 'now'>
 
 export const PHOTO_TRIES = 3
 const STALE_MS = 3 * 60_000
+// A yes is for a picture now: one still unmade after this long (the worker was away) is not made and charged later.
+const WAIT_LIMIT_MS = 60 * 60_000
+const WAITED = 'The photo could not be made in time. Try again, or choose the designed picture.'
 
 export const PHOTO_FAILURES = {
   not_set_up: 'Photos made with AI are not switched on yet. Choose the designed picture instead.',
@@ -68,11 +71,30 @@ async function fail(
   )
 }
 
+// Photos switched off: what is still waiting is ended with the reason, so no screen waits for it and nothing is made
+// and charged when they are switched on again.
+async function endWaiting(pool: Pool, deps: Deps, brandId: string): Promise<void> {
+  await withBrand(pool, brandId, async (client) => {
+    const waiting = await client.query<{ id: string }>(
+      `select id from app.estimate
+        where brand_id = $1 and method = 'photo' and state = 'approved' and make_error is null
+          for update skip locked`,
+      [brandId],
+    )
+    for (const { id } of waiting.rows)
+      await fail(client, deps, brandId, id, PHOTO_FAILURES.not_set_up, 'not_set_up')
+  })
+}
+
 // The oldest waiting request (or one whose worker went away). What would stop the post being made is checked before
 // the provider is asked, so no money is spent on a photo that could not be used.
-export async function claimAiPhoto(pool: Pool, deps: Deps): Promise<ClaimedPhoto | null> {
+export async function claimAiPhoto(pool: Pool, deps: Deps, on: boolean): Promise<ClaimedPhoto | null> {
   const brands = await pool.query<{ id: string }>('select app.brands_with_ai_photos() as id')
   for (const { id: brandId } of brands.rows) {
+    if (!on) {
+      await endWaiting(pool, deps, brandId)
+      continue
+    }
     const claimed = await withBrand(pool, brandId, async (client): Promise<ClaimedPhoto | null> => {
       const now = deps.now()
       const next = await client.query<{
@@ -82,8 +104,10 @@ export async function claimAiPhoto(pool: Pool, deps: Deps): Promise<ClaimedPhoto
         tries: number
         result: unknown
         place: string | null
+        since: Date
       }>(
-        `select e.id, e.tool, e.amount_inr_micros::text as amount, e.photo_tries as tries, i.result, i.place
+        `select e.id, e.tool, e.amount_inr_micros::text as amount, e.photo_tries as tries, i.result, i.place,
+                greatest(e.decided_at, e.photo_queued_at) as since
            from app.estimate e join app.idea i on i.brand_id = e.brand_id and i.id = e.idea_id
           where e.brand_id = $1 and e.method = 'photo' and e.state = 'approved' and e.make_error is null
             and (e.photo_claimed_at is null or e.photo_claimed_at < $2)
@@ -95,6 +119,10 @@ export async function claimAiPhoto(pool: Pool, deps: Deps): Promise<ClaimedPhoto
       const result = parseTrendResult(row.result)
       if (row.tries >= PHOTO_TRIES || result?.kind !== 'picture_post') {
         await fail(client, deps, brandId, row.id, USED_UP, 'tries')
+        return null
+      }
+      if (now.getTime() - row.since.getTime() > WAIT_LIMIT_MS) {
+        await fail(client, deps, brandId, row.id, WAITED, 'waited')
         return null
       }
       try {
@@ -179,13 +207,25 @@ export async function failAiPhoto(
   deps: Deps,
   input: { brandId: string; estimateId: string; why: PhotoFailure },
 ): Promise<void> {
-  await withBrand(pool, input.brandId, (client) =>
-    fail(client, deps, input.brandId, input.estimateId, PHOTO_FAILURES[input.why], input.why),
-  )
+  await withBrand(pool, input.brandId, async (client) => {
+    const found = await client.query<{ photo_tries: number }>(
+      'select photo_tries from app.estimate where brand_id = $1 and id = $2',
+      [input.brandId, input.estimateId],
+    )
+    // After the last try the words must not offer another.
+    const usedUp = input.why !== 'not_set_up' && (found.rows[0]?.photo_tries ?? 0) >= PHOTO_TRIES
+    const reason = usedUp ? USED_UP : PHOTO_FAILURES[input.why]
+    await fail(client, deps, input.brandId, input.estimateId, reason, input.why)
+  })
 }
 
 // "Try again" on a photo puts the request back in line for the worker.
-export async function retryAiPhoto(pool: Pool, brandId: string, estimateId: string): Promise<EstimateRow> {
+export async function retryAiPhoto(
+  pool: Pool,
+  deps: Deps,
+  brandId: string,
+  estimateId: string,
+): Promise<EstimateRow> {
   return withBrand(pool, brandId, async (client) => {
     const found = await client.query<Row & { photo_tries: number }>(
       `select ${COLUMNS}, photo_tries from app.estimate where brand_id = $1 and id = $2 for update`,
@@ -196,9 +236,9 @@ export async function retryAiPhoto(pool: Pool, brandId: string, estimateId: stri
     if (row.state !== 'approved' || row.make_error === null) return estimateRowOf(row)
     if (row.photo_tries >= PHOTO_TRIES) throw new AppError(409, 'too_many_tries', USED_UP)
     const updated = await client.query<Row>(
-      `update app.estimate set make_error = null, photo_claimed_at = null
+      `update app.estimate set make_error = null, photo_claimed_at = null, photo_queued_at = $3
         where brand_id = $1 and id = $2 returning ${COLUMNS}`,
-      [brandId, estimateId],
+      [brandId, estimateId, deps.now()],
     )
     return estimateRowOf(updated.rows[0]!)
   })

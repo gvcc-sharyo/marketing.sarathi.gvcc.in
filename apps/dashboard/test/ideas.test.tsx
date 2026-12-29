@@ -396,6 +396,7 @@ describe('Ideas and scripts', () => {
       }
       const photo = [
         { method: 'photo', priceInr: 10, title: 'A photo made with AI', text: 'A realistic photo.' },
+        { method: 'canva', priceInr: 10, title: 'A designed picture', text: 'In your colours.' },
       ]
       const row = (over: Record<string, unknown>) => ({
         ...estimate({ method: 'photo', tool: 'platform', amountInrMicros: '10000000', ...over }),
@@ -418,6 +419,11 @@ describe('Ideas and scripts', () => {
       ]
       await mount(true, ID1)
       expect(dom.text()).toContain('Your photo is being made')
+      // The photo cannot be bought twice while it is being made; the designed picture stays open as a way out.
+      const offered = [...dom.host.querySelectorAll<HTMLButtonElement>('button')].filter(
+        (b) => b.textContent === 'Make it: see the price',
+      )
+      expect(offered.map((b) => b.disabled)).toEqual([true, false])
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5_000)
       })

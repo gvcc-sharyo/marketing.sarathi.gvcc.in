@@ -6,6 +6,7 @@ alter table app.estimate drop constraint estimate_method_check;
 alter table app.estimate add constraint estimate_method_check check (method in ('ai_video', 'canva', 'photo'));
 alter table app.estimate
   add column photo_claimed_at timestamptz,
+  add column photo_queued_at timestamptz,
   add column photo_tries smallint not null default 0 check (photo_tries between 0 and 10);
 
 -- The worker's poller has no brand context: a definer function returns only the ids of brands with a photo waiting
@@ -29,6 +30,6 @@ revoke create on schema app from mkt_definer;
 drop function app.brands_with_ai_photos();
 drop policy definer_read_estimate on app.estimate;
 revoke select on app.estimate from mkt_definer;
-alter table app.estimate drop column photo_tries, drop column photo_claimed_at;
+alter table app.estimate drop column photo_tries, drop column photo_claimed_at, drop column photo_queued_at;
 alter table app.estimate drop constraint estimate_method_check;
 alter table app.estimate add constraint estimate_method_check check (method in ('ai_video', 'canva'));
