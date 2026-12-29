@@ -203,3 +203,34 @@ describe('spending of a business', () => {
     expect((await c.stranger.request('GET', api(c.brandId, '/spending'))).status).toBe(404)
   })
 })
+
+// Last in the file: it buys for the first business and spends, which the figures above do not expect.
+describe('the limit used, on a business card', () => {
+  it('says what is used of the monthly limit, to a person who may see money', async () => {
+    await stack.db.admin.query(
+      `insert into app.checkout_order (brand_id, state, selection, subtotal_inr_micros, gst_percent, gst_inr_micros,
+         total_inr_micros, provider, provider_order_id, created_by, paid_at)
+       values ($1, 'paid', $2::jsonb, 1000000, 18, 180000, 1180000, 'stand_in', 'order_limit_used', $3, now())`,
+      [
+        c.brandId,
+        JSON.stringify({ services: ['seo'], platforms: [], content: 'ai', aiCapInr: 6000, aiTools: [] }),
+        c.adminId,
+      ],
+    )
+    await stack.db.admin.query(
+      `insert into app.spend_entry (brand_id, kind, source, amount_inr_micros, at)
+       values ($1, 'ai', 'canva', 150000000, $2)`,
+      [c.brandId, NOW],
+    )
+    const items = (await c.admin.request('GET', '/api/v1/account/businesses')).json.items as Array<{
+      id: string
+      limitUsed: unknown
+    }>
+    expect(items.find((i) => i.id === c.brandId)!.limitUsed).toEqual({
+      usedInrMicros: '150000000',
+      limitInr: 6000,
+    })
+    // Nothing bought, or a person who does not see money: nothing to say.
+    expect(items.find((i) => i.id === d.brandId)!.limitUsed).toBeNull()
+  })
+})

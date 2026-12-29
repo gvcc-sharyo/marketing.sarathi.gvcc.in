@@ -120,6 +120,10 @@ describe('the account screen', () => {
     expect(dom.text()).toContain('three days before')
     const links = [...dom.host.querySelectorAll('a')].map((a) => a.getAttribute('href'))
     expect(links).toContain(`/b/${brandId}/order`)
+    // The next date to pay again, and a way to choose services for it.
+    expect(dom.text()).toContain('Your next renewal is on 15 Jan 2099.')
+    const change = [...dom.host.querySelectorAll('a')].find((a) => a.textContent === 'Change services')
+    expect(change?.getAttribute('href')).toBe(`/b/${brandId}/order`)
   })
 
   it('says there are no services yet instead of an empty table', async () => {

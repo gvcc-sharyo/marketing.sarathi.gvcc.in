@@ -1283,3 +1283,4 @@ Changes from the review before the pull request (2026-12-28): the invoice date, 
 - Ruling: R266 (29 Dec) The Starting screen lists Done, Now and Next from what is recorded (questionnaire, website check, weekly plan, posts). A step that cannot be read is left out; a service without posts has no post steps.
 - Ruling: R267 (29 Dec) Reached from Connect accounts during setup (?setup=1), Content shows Continue to the Starting screen; opened from the menu it does not.
 - Ruling: R268 (29 Dec) Agents (customer): today's work by India time with older work under Earlier, a pointer to Approvals, and the fuller 'without asking / only after your yes' words. No Unschedule: posting is by hand. Service filter chips are not built (most agents serve every service); owner to decide.
+- Ruling: R269 (29 Dec) Account names the next renewal date with Change services; each business card shows what this month used of its overall limit, only to a person who may see money.

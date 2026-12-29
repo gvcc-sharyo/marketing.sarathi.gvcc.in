@@ -1278,6 +1278,8 @@ export const accountBusinessesReply = z.strictObject({
       costThisMonth: money.nullable(),
       // The next day a paid month runs out, or the day the last one did; null when nothing was paid.
       paidUntil: z.string().nullable(),
+      // What this month has used of the overall limit; null with nothing bought or for a person without money.
+      limitUsed: z.strictObject({ usedInrMicros: z.string(), limitInr: z.number() }).nullable().default(null),
     }),
   ),
 })
