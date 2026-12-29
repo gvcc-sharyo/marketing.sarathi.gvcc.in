@@ -12,9 +12,9 @@ import { failureWords } from '../onboarding-words'
 import { EACH_MONTH_PAID } from '../stopping-words'
 import { BillingFields } from './BillingFields'
 import { billingBody, billingProblem, emptyBilling, splitTax } from './gst'
-import { clearDraft, estimate, platformsWithoutChoice, selectionOf } from './order-draft'
+import { clearDraft, estimate, onSale, platformsWithoutChoice, selectionOf } from './order-draft'
 import { Crumbs, OrderSteps } from './OrderParts'
-import { CHECKOUT_INCLUDES, renewalDay } from './order-words'
+import { CHECKOUT_INCLUDES, POSTS_ONLY, renewalDay } from './order-words'
 import { payWithRazorpay } from './razorpay'
 import { useDraft } from './use-draft'
 
@@ -25,7 +25,7 @@ export function Checkout({ brandId }: { brandId: string }) {
   const router = useRouter()
   const { session } = useShell()
   const loaded = useLoad(() => api(shopReply, 'GET', `/brands/${brandId}/shop`), `shop-${brandId}`)
-  const { draft, ready } = useDraft(brandId)
+  const { draft: stored, ready } = useDraft(brandId)
   const [accepted, setAccepted] = useState(false)
   const [billing, setBilling] = useState(emptyBilling)
   const [busy, setBusy] = useState(false)
@@ -43,6 +43,7 @@ export function Checkout({ brandId }: { brandId: string }) {
     )
   }
   const shop = loaded.data
+  const draft = onSale(stored, shop.paidAds)
   const est = estimate(draft, shop.services, shop.gstPercent)
   const empty = est.lines.length === 0 || platformsWithoutChoice(draft)
   const stand = shop.payments === 'stand_in'
@@ -164,7 +165,9 @@ export function Checkout({ brandId }: { brandId: string }) {
                           <b>{l.label}</b>
                         </td>
                         <td>
-                          {CHECKOUT_INCLUDES[l.key] ?? ''}
+                          {(shop.paidAds ? undefined : POSTS_ONLY[l.key]?.includes) ??
+                            CHECKOUT_INCLUDES[l.key] ??
+                            ''}
                           {draft.platforms.find((p) => p.key === l.key && p.paid && p.adCapInr > 0) ? (
                             <>
                               <br />
@@ -285,7 +288,8 @@ export function Checkout({ brandId }: { brandId: string }) {
           </div>
           <p className="small sub gap-text">
             Next payment due on {renewalDay()}: {renewal} including GST, if you want another month.{' '}
-            {EACH_MONTH_PAID} AI credit is topped up only when you choose. Ad spend is not included.
+            {EACH_MONTH_PAID} AI credit is topped up only when you choose.
+            {shop.paidAds ? ' Ad spend is not included.' : null}
           </p>
           {error ? (
             <p className="errtext" role="alert">

@@ -32,7 +32,7 @@ export const SERVICES: readonly { key: ServiceName; title: string; price: number
 
 export const PLATFORMS: readonly { key: Platform; label: string }[] = [
   { key: 'Meta', label: 'Meta: Instagram and Facebook' },
-  { key: 'Google', label: 'Google: Search and YouTube' },
+  { key: 'Google', label: 'Google: YouTube' },
   { key: 'LinkedIn', label: 'LinkedIn' },
   { key: 'X', label: 'X' },
 ]
@@ -140,11 +140,11 @@ export const FAQ: readonly (readonly [string, string])[] = [
   ],
   [
     'Who approves what gets posted?',
-    'You do. Every post, ad and budget waits for your approval, and a hold is placed on anything that promises a result or is not in your confirmed facts.',
+    'You do. Every post waits for your approval, and a hold is placed on anything that promises a result or is not in your confirmed facts.',
   ],
   [
-    'Do you spend my advertising money?',
-    'No. You connect your own ad accounts, set a monthly cap, and pay Meta, Google and the others directly. The cap and the spend show on your Spending screen.',
+    'Can you run paid ads for me?',
+    'Not yet. Today we plan and write your posts, and you approve and publish them. Paid ads will be sold once the platform can run them.',
   ],
   [
     'What are AEO and GEO?',
@@ -152,11 +152,11 @@ export const FAQ: readonly (readonly [string, string])[] = [
   ],
   [
     'Which platforms can you run campaigns on?',
-    'Meta (Instagram and Facebook), Google (Search and YouTube), LinkedIn and X. TikTok and Pinterest come later.',
+    'Meta (Instagram and Facebook), YouTube, LinkedIn and X. TikTok and Pinterest come later.',
   ],
   [
     'Is the price final?',
-    'Services are a fixed monthly price. AI content comes from a credit you top up, with an estimate before each batch. Ad spend is separate and capped by you. Tax is shown before you pay.',
+    'Services are a fixed monthly price. AI content comes from a credit you top up, with an estimate before each batch. Tax is shown before you pay.',
   ],
   ['What languages do you work in?', 'English for now.'],
 ]

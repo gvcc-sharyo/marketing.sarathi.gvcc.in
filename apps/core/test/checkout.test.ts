@@ -34,7 +34,7 @@ describe('shop and checkout with Razorpay', () => {
   let stack: Stack
   let c: Cast
   beforeAll(async () => {
-    stack = await createStack({ realAudit: true, payments: razor, clock: { now: () => NOW } })
+    stack = await createStack({ realAudit: true, payments: razor, paidAds: true, clock: { now: () => NOW } })
     c = await cast(stack, 'co')
     await stack.db.admin.query('update app.brand set self_serve = true where id = $1', [c.brandId])
   })
@@ -45,6 +45,7 @@ describe('shop and checkout with Razorpay', () => {
     expect(res.status).toBe(200)
     expect(res.json.gstPercent).toBe(18)
     expect(res.json.payments).toBe('razorpay')
+    expect(res.json.paidAds).toBe(true)
     const seo = res.json.services.find((s: { key: string }) => s.key === 'seo')
     expect(seo).toMatchObject({ name: 'SEO', priceInrMicros: '6000000000', bought: false })
     expect((await c.viewer.request('GET', api(c.brandId, '/shop'))).status).toBe(403)
@@ -263,7 +264,12 @@ describe('checkout on a test site without Razorpay keys', () => {
   let stack: Stack
   let c: Cast
   beforeAll(async () => {
-    stack = await createStack({ realAudit: true, payments: new StandInProvider(), clock: { now: () => NOW } })
+    stack = await createStack({
+      realAudit: true,
+      payments: new StandInProvider(),
+      paidAds: true,
+      clock: { now: () => NOW },
+    })
     c = await cast(stack, 'si')
     await stack.db.admin.query('update app.brand set self_serve = true where id = $1', [c.brandId])
   })
@@ -304,5 +310,33 @@ describe('checkout with payments off', () => {
     } finally {
       await stack.close()
     }
+  })
+})
+
+describe('paid ads are not on sale until the platform can run them', () => {
+  let stack: Stack
+  let c: Cast
+  beforeAll(async () => {
+    stack = await createStack({ payments: new StandInProvider(), clock: { now: () => NOW } })
+    c = await cast(stack, 'na')
+    await stack.db.admin.query('update app.brand set self_serve = true where id = $1', [c.brandId])
+  })
+  afterAll(async () => stack?.close())
+
+  it('says so in the shop, refuses an order that asks for them and opens none, and still sells posts', async () => {
+    const shop = await c.admin.request('GET', api(c.brandId, '/shop'))
+    expect(shop.json.paidAds).toBe(false)
+    const refused = await place(c.admin, c.brandId)
+    expect(refused.status).toBe(422)
+    expect(refused.json.error.code).toBe('paid_ads_not_sold')
+    const none = await stack.db.admin.query('select 1 from app.checkout_order where brand_id = $1', [
+      c.brandId,
+    ])
+    expect(none.rowCount).toBe(0)
+    const posts = {
+      ...selection,
+      platforms: selection.platforms.map((p) => ({ key: p.key, organic: true, paid: false })),
+    }
+    expect((await place(c.admin, c.brandId, { selection: posts })).status).toBe(201)
   })
 })

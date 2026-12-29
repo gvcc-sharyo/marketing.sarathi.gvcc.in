@@ -35,6 +35,8 @@ export interface CheckoutRouteDeps {
   logger?: { warn(obj: object, msg?: string): void }
   // Set where a sign-up has to confirm its email address before paying.
   confirmEmail?: boolean
+  // Off until the platform can run ads (owner, 29 Dec 2026). Orders already paid keep what they bought.
+  paidAds?: boolean
 }
 
 const brandParams = z.strictObject({ brandId: z.uuid() })
@@ -129,6 +131,7 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
           sellerStateCode: sellerStateOf(out.cat.sellerGstin),
           states: GST_STATES,
           payments: deps.provider ? deps.provider.mode : 'off',
+          paidAds: deps.paidAds === true,
           services: out.cat.services.map((s) => ({
             key: s.key,
             name: s.name,
@@ -152,6 +155,12 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
         if (!orderDeps) throw new AppError(503, 'payments_off', 'Payments are not set up yet.')
         const { brandId } = brandContextOf(res)
         const { body } = inputOf<{ body: z.infer<typeof orderBody> }>(res)
+        if (deps.paidAds !== true && body.selection.platforms.some((p) => p.paid))
+          throw new AppError(
+            422,
+            'paid_ads_not_sold',
+            'Paid ads are not on sale yet. Choose posts for each platform.',
+          )
         if (deps.confirmEmail && !(await emailConfirmed(deps.pool, principalOf(res).userId)))
           throw new AppError(
             409,

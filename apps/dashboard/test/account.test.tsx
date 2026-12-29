@@ -24,6 +24,7 @@ const shop = {
     siteUrl: 'https://greenleaf.example',
     running: [],
     selfServe: true,
+    paidAds: false,
     gstPercent: 18,
     sellerStateCode: null,
     states: [],

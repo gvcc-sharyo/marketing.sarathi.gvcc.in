@@ -83,6 +83,8 @@ export async function createStack(
     extraRoutes?: CoreDeps['extraRoutes']
     // Open self-serve sign-up (default: closed, as in production).
     signUp?: boolean
+    // Sell paid ads (default: not on sale, as in production).
+    paidAds?: boolean
     // Hold payment until the email address is confirmed (default: off).
     confirmEmail?: boolean
     // The support contact the deployment publishes (default: none).
@@ -168,6 +170,7 @@ export async function createStack(
     changeHandlers,
     alertChannel: options.alertChannel,
     clock: options.clock,
+    paidAds: options.paidAds,
     daily:
       options.daily && ownerViewPool && auditPool
         ? {

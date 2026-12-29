@@ -76,6 +76,26 @@ export const PLATFORMS = [
   },
 ] as const
 
+// The same platforms while paid ads are not on sale: posts only.
+export const POSTS_ONLY: Record<string, { name: string; sub: string; includes: string }> = {
+  meta: {
+    name: 'Meta: Instagram and Facebook',
+    sub: 'Posts, reels and stories from one connection.',
+    includes: 'Posts on Instagram and Facebook',
+  },
+  google: {
+    name: 'Google: YouTube',
+    sub: 'Posts on YouTube. Video making is not open yet, so you upload your own videos.',
+    includes: 'Posts on YouTube',
+  },
+  linkedin: {
+    name: 'LinkedIn',
+    sub: 'Company page posts for business buyers.',
+    includes: 'Company page posts',
+  },
+  x: { name: 'X (Twitter)', sub: 'Posts and replies.', includes: 'Posts and replies' },
+}
+
 export const PLATFORM_SHORT: Record<string, string> = {
   meta: 'Meta',
   google: 'Google',

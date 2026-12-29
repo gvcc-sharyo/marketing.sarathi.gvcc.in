@@ -1404,6 +1404,8 @@ export const shopReply = z.strictObject({
     z.strictObject({ key: z.string(), organic: z.boolean(), paid: z.boolean(), adCapInr: z.number().int() }),
   ),
   selfServe: z.boolean(),
+  // False while paid ads are not on sale: the shop then offers posts only.
+  paidAds: z.boolean(),
   gstPercent: z.number().int(),
   // The seller's state, from its GSTIN (null when unset): the customer's state the same means CGST and SGST.
   sellerStateCode: z.string().nullable(),

@@ -76,6 +76,13 @@ export function clearDraft(brandId: string): void {
 
 export type Selection = z.infer<typeof orderSelection>
 
+// While paid ads are not on sale every platform chosen is for posts, whatever an older draft in this tab says.
+export function onSale(draft: Draft, paidAds: boolean): Draft {
+  if (paidAds) return draft
+  const platforms = draft.platforms.map((p) => ({ key: p.key, organic: true, paid: false, adCapInr: 0 }))
+  return { ...draft, platforms }
+}
+
 // The words the server takes: platforms only when campaigns are on; the AI settings only when AI makes content.
 export function selectionOf(draft: Draft): Selection {
   const ai = draft.content !== 'own'
