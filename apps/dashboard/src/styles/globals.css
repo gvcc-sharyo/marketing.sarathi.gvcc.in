@@ -1476,9 +1476,20 @@ svg.spark {
     white-space: nowrap;
   }
   .topbar .where span,
-  .userchip span:last-child,
   .sample-tag {
     display: none;
+  }
+  /* The person's name gives way to the initial: unseen, but still read out as the button's name. */
+  .userchip span:not(.avatar):not(.chev) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .topbar .stopbtn {
+    white-space: nowrap;
   }
 }
 
@@ -4287,4 +4298,44 @@ table.t tfoot td {
 .list > li.sp-group {
   border-bottom: 0;
   padding-bottom: 6px;
+}
+
+/* ---------- phones: nothing widens the page ---------- */
+/* A grid column is as wide as the screen; a wide table inside scrolls in its own box. */
+.stack > *,
+.stack-l > * {
+  min-width: 0;
+}
+.kv dd {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .kv {
+    grid-template-columns: 100px minmax(0, 1fr);
+  }
+  /* An account's words take the line; its buttons go under them. */
+  .list > li.acct {
+    flex-wrap: wrap;
+  }
+  .list > li.acct > .acct-main {
+    flex: 1 1 100%;
+  }
+  .page ol.steps {
+    flex-wrap: wrap;
+    row-gap: 14px;
+  }
+  .page ol.steps > li {
+    flex: 1 1 30%;
+  }
+  /* A choice's price goes under its words, so the words have the whole card. */
+  .opt label {
+    flex-wrap: wrap;
+  }
+  .opt label > input + span {
+    flex: 1 1 calc(100% - 40px);
+  }
+  .page .opt label > .price {
+    margin-left: 28px;
+    white-space: normal;
+  }
 }
