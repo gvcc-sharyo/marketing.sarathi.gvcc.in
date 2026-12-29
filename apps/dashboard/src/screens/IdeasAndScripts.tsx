@@ -561,7 +561,7 @@ function Earlier({
   return (
     <div className="panel">
       <div className="scroll-x">
-        <table className="t">
+        <table className="t stack-sm">
           <thead>
             <tr>
               <th>What</th>
@@ -575,9 +575,9 @@ function Earlier({
             {items.map((item) => (
               <tr key={item.id}>
                 <td>{item.request}</td>
-                <td>{KIND_WORD[item.kind]}</td>
-                <td>{when(item.createdAt)}</td>
-                <td>
+                <td data-label="Kind">{KIND_WORD[item.kind]}</td>
+                <td data-label="When">{when(item.createdAt)}</td>
+                <td data-label="State">
                   <span
                     className={`tag ${item.state === 'failed' ? 'danger' : item.state === 'working' ? 'warn' : 'ok'}`}
                   >

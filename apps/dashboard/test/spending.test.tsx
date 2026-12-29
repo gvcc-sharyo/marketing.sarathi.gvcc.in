@@ -190,7 +190,14 @@ describe('the limits on the spending screen', () => {
     expect(text).toContain('₹0 of ₹26,000')
     expect(text).toContain('Resets on 1 January')
     expect(text).toContain('Nothing has been spent against your limits yet.')
+    expect(text).toContain('The ad limit is what you allow to be paid to the ad platform')
     expect(dom.host.querySelectorAll('[role="progressbar"]')).toHaveLength(3)
+  })
+
+  it('speaks of an ad limit only to a business that has one', async () => {
+    await open({ limits: { ...limits, ads: [] } })
+    expect(dom.text()).toContain('A limit is a cap you set.')
+    expect(dom.text()).not.toContain('The ad limit')
   })
 
   it('shows no AI bar for a business that bought no AI content', async () => {

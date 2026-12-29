@@ -16,6 +16,7 @@ import {
   ALERT_ROWS,
   ALERTS_HELP,
   AD_FOOTNOTE,
+  AD_LIMIT_NOTE,
   LIMIT_NAMES,
   LIMIT_NOTE,
   LIMIT_SUB,
@@ -388,7 +389,10 @@ function Limits({
               </label>
             ))}
           </fieldset>
-          <p className="muted small">{LIMIT_NOTE}</p>
+          <p className="muted small">
+            {LIMIT_NOTE}
+            {(data.limits?.ads.length ?? 0) > 0 ? ` ${AD_LIMIT_NOTE}` : null}
+          </p>
         </div>
         {problem ? (
           <div className="callout warn" role="alert">
@@ -482,7 +486,10 @@ function RaiseLimits({
       }}
     >
       <h3 className="head-17">Raise a limit</h3>
-      <p className="muted small">{LIMIT_NOTE}</p>
+      <p className="muted small">
+        {LIMIT_NOTE}
+        {rows.some((row) => row.key.startsWith('ads-')) ? ` ${AD_LIMIT_NOTE}` : null}
+      </p>
       {rows.map((row) => (
         <div key={row.key} className="field">
           <label htmlFor={`limit-${row.key}`}>{row.name} (₹ a month)</label>
