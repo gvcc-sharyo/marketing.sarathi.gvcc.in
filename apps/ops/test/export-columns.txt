@@ -20,7 +20,7 @@ content_plan: id brand_id week_start created_by_kind created_by_id created_at
 content_plan_slot: id brand_id plan_id channel day theme topic state reason attempt drafts content_item_id job_id
 content_version: id brand_id content_item_id number payload_canonical hash hash_scheme provenance created_by_kind created_by_user created_by_run created_at
 content_version_state: content_version_id brand_id state updated_at
-estimate: id brand_id idea_id method tool title detail amount_inr_micros state asked_by decided_by decided_at created_at content_item_id content_version_id made_at make_error
+estimate: id brand_id idea_id method tool title detail amount_inr_micros state asked_by decided_by decided_at created_at content_item_id content_version_id made_at make_error photo_claimed_at photo_tries
 idea: id brand_id kind request place seconds source state run_id result failure saved created_at finished_at seen_at
 manual_post: id brand_id content_item_id content_version_id posted_at post_link recorded_by recorded_at undone_at undone_by
 onboarding: id brand_id step started_at completed_at intake research_run_id

@@ -105,6 +105,7 @@ describe('the two pages say only what the product does', () => {
       'Sentry',
       'backups for up to 12 months',
       'ask us for a copy',
+      'a short description of the scene',
       'never ask for the password of your social accounts',
     ])
       expect(text, words).toContain(words)

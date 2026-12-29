@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { Resvg } from '@resvg/resvg-js'
 import sharp from 'sharp'
+import { crc32 } from 'node:zlib'
+import { AI_MARK } from '../content/ai-label.ts'
 
 // The picture of a post, made ready for a platform (plan task 5, R165): the SVG the template wrote becomes a PNG.
 // The rasterizer is the free resvg (no browser). It does not read WebP and it ignores the turn a phone writes into a
@@ -53,10 +55,26 @@ export async function prepareEmbedded(svg: string): Promise<string> {
   return out
 }
 
+// The mark inside the file that other software reads: the IPTC "digital source type" of a picture made by AI, as XMP
+// in a PNG text chunk, placed right after the header chunk.
+const XMP = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia"/></rdf:RDF></x:xmpmeta>`
+
+function sayAiInside(png: Buffer): Buffer {
+  const afterHeader = 8 + 25 // the signature, then IHDR (length, type, 13 bytes, checksum)
+  const data = Buffer.concat([Buffer.from('XML:com.adobe.xmp\0\0\0\0\0', 'latin1'), Buffer.from(XMP, 'utf8')])
+  const body = Buffer.concat([Buffer.from('iTXt', 'latin1'), data])
+  const length = Buffer.alloc(4)
+  length.writeUInt32BE(data.length)
+  const check = Buffer.alloc(4)
+  check.writeUInt32BE(crc32(body))
+  return Buffer.concat([png.subarray(0, afterHeader), length, body, check, png.subarray(afterHeader)])
+}
+
 export async function renderPostMedia(svg: string): Promise<PostMedia> {
   const ready = await prepareEmbedded(svg)
   const rendered = new Resvg(ready, { font: FONT_OPTIONS, fitTo: { mode: 'original' } }).render()
-  const bytes = Buffer.from(rendered.asPng())
+  const png = Buffer.from(rendered.asPng())
+  const bytes = ready.includes(AI_MARK) ? sayAiInside(png) : png
   return {
     mime: 'image/png',
     bytes,

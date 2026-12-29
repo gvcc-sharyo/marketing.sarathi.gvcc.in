@@ -328,6 +328,9 @@ function titleOf(result: IdeaResult | null, item: IdeaItem): string {
 
 type IdeaFull = z.infer<typeof ideaReply>
 
+const isBeingMade = (e: IdeaFull['estimate']): boolean =>
+  e?.state === 'approved' && e.method === 'photo' && e.makeError === null
+
 // "How to make it": each way a ready script can be made, with its price. "Make it" puts the price in Approvals; the
 // money is charged only when something is made.
 function HowToMake({
@@ -346,7 +349,8 @@ function HowToMake({
   const waiting = item.estimate?.state === 'waiting'
   // A picture already made for this idea with this tool: asking again is a new, separate purchase, said so.
   const alreadyMade = (method: string) => item.estimate?.state === 'made' && item.estimate.method === method
-  const make = async (method: 'ai_video' | 'canva') => {
+  const beingMade = isBeingMade(item.estimate)
+  const make = async (method: 'ai_video' | 'canva' | 'photo') => {
     setBusy(method)
     setProblem(null)
     try {
@@ -378,6 +382,7 @@ function HowToMake({
             Number(BigInt(item.estimate.amountInrMicros) / 1_000_000n),
             item.estimate.makeError,
             item.estimate.postState,
+            item.estimate.method,
           )}{' '}
           {item.estimate.state === 'waiting' ? (
             <Link href={`/b/${brandId}/inbox`}>Open Approvals</Link>
@@ -408,7 +413,7 @@ function HowToMake({
                       className="btn sm"
                       type="button"
                       disabled={busy !== null}
-                      onClick={() => void make(option.method as 'ai_video' | 'canva')}
+                      onClick={() => void make(option.method as 'ai_video' | 'canva' | 'photo')}
                     >
                       {busy === option.method ? 'Sending…' : makeAnotherButton(option.priceInr)}
                     </button>
@@ -418,8 +423,8 @@ function HowToMake({
                 <button
                   className="btn"
                   type="button"
-                  disabled={busy !== null || waiting}
-                  onClick={() => void make(option.method as 'ai_video' | 'canva')}
+                  disabled={busy !== null || waiting || beingMade}
+                  onClick={() => void make(option.method as 'ai_video' | 'canva' | 'photo')}
                 >
                   {busy === option.method ? 'Sending…' : MAKE_BUTTON}
                 </button>
@@ -450,6 +455,12 @@ function Result({
   const loaded = useLoad(() => api(ideaReply, 'GET', `/brands/${brandId}/ideas/${ideaId}`), `idea-${ideaId}`)
   const working = loaded.state === 'ready' && loaded.data.state === 'working'
   const { refresh } = loaded
+  const photoComing = loaded.state === 'ready' && isBeingMade(loaded.data.estimate)
+  useEffect(() => {
+    if (!photoComing) return
+    const timer = setInterval(() => void refresh().catch(() => undefined), POLL_MS)
+    return () => clearInterval(timer)
+  }, [photoComing, refresh])
   useEffect(() => {
     if (!working) return
     const timer = setInterval(() => void refresh().then(onChanged, () => undefined), POLL_MS)

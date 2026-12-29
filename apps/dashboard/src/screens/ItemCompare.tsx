@@ -48,7 +48,11 @@ export function ItemCompare(props: {
           alt={alt}
           writtenBy={v.createdBy.kind === 'user' ? 'Edited by you' : 'Written by an AI writer'}
           colours={origin?.visual?.colours === 'brand' ? 'brand' : 'default'}
-          photo={origin?.visual?.photo ? { subject: origin.visual.photoSubject ?? null } : null}
+          photo={
+            origin?.visual?.photo
+              ? { subject: origin.visual.photoSubject ?? null, ai: origin.visual.aiPhoto === true }
+              : null
+          }
           photoWarning={origin?.visual?.photoWarning ?? null}
           finished={origin?.visual?.finished === true}
         />

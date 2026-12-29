@@ -98,12 +98,13 @@ export async function replacePhoto(
         finishedId: _finishedId,
         video: _video,
         videoSha256: _videoSha,
+        aiPhoto: _aiPhoto,
         ...kept
       } = before as { photoWarning?: unknown; finished?: unknown; finishedId?: unknown } & Record<
         string,
         unknown
       >
-      void [_warning, _finished, _finishedId, _video, _videoSha]
+      void [_warning, _finished, _finishedId, _video, _videoSha, _aiPhoto]
       const provenance: Record<string, unknown> = {
         ...(await compactProvenance(client, brandId, current.provenance)),
         source: 'copywriter',

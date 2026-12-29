@@ -29,6 +29,17 @@ export async function latestForIdea(
   return found.rows[0] ? estimateRowOf(found.rows[0]) : null
 }
 
+// Which way an estimate is made; null when there is none at this address.
+export async function methodOf(pool: Pool, brandId: string, estimateId: string): Promise<MakeMethod | null> {
+  return withBrand(pool, brandId, async (client) => {
+    const found = await client.query<{ method: MakeMethod }>(
+      'select method from app.estimate where brand_id = $1 and id = $2',
+      [brandId, estimateId],
+    )
+    return found.rows[0]?.method ?? null
+  })
+}
+
 // "Make it": the price of one way of making a ready script, waiting for a yes in Approvals.
 export async function requestEstimate(
   pool: Pool,
@@ -37,6 +48,7 @@ export async function requestEstimate(
   actor: { userId: string },
   ideaId: string,
   method: MakeMethod,
+  aiPhotos = false,
 ): Promise<{ estimateId: string }> {
   return withBrand(pool, brandId, async (client) => {
     await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`estimate:${brandId}`])
@@ -47,7 +59,7 @@ export async function requestEstimate(
     const found = idea.rows[0]
     if (!found) throw NOT_FOUND()
     const result = found.state === 'ready' ? parseTrendResult(found.result) : null
-    const option = makeOptionsOf(result).find((o) => o.method === method)
+    const option = makeOptionsOf(result, aiPhotos).find((o) => o.method === method)
     if (!result || !option || option.priceInr === null || !('title' in result)) {
       throw new AppError(
         409,

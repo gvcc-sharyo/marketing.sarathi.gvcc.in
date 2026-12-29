@@ -155,20 +155,26 @@ export const madePostWords = (postState: string | null): string =>
             : postState === 'superseded' || postState === 'withdrawn' || postState === 'invalidated'
               ? 'The post has changed since. Open it to see where it stands.'
               : 'The post is waiting for your yes in Approvals.'
+// A photo made with AI is made after the yes, by the platform's worker; the screen looks again until it is there.
+export const PHOTO_BEING_MADE =
+  'Your photo is being made. This usually takes a minute, and it is charged to your AI credit only when it arrives.'
 export const estimateLine = (
   state: 'waiting' | 'approved' | 'declined' | 'made',
   amountInr: number,
   makeError: string | null = null,
   postState: string | null = null,
+  method: string | null = null,
 ): string =>
-  state === 'waiting'
-    ? `The price, ${rupees(amountInr)}, is waiting for a yes in Approvals.`
-    : state === 'made'
-      ? `Made for ${rupees(amountInr)}. ${madePostWords(postState)}`
-      : state === 'approved'
-        ? makeError === null
-          ? `Approved at ${rupees(amountInr)}. It is charged to your AI credit when it is made, not before.`
-          : `Approved at ${rupees(amountInr)}, but it was not made: ${makeError} Nothing is charged until it is made.`
-        : `You said not now to ${rupees(amountInr)}. Ask again to put a new price in Approvals.`
+  method === 'photo' && state === 'approved' && makeError === null
+    ? PHOTO_BEING_MADE
+    : state === 'waiting'
+      ? `The price, ${rupees(amountInr)}, is waiting for a yes in Approvals.`
+      : state === 'made'
+        ? `Made for ${rupees(amountInr)}. ${madePostWords(postState)}`
+        : state === 'approved'
+          ? makeError === null
+            ? `Approved at ${rupees(amountInr)}. It is charged to your AI credit when it is made, not before.`
+            : `Approved at ${rupees(amountInr)}, but it was not made: ${makeError} Nothing is charged until it is made.`
+          : `You said not now to ${rupees(amountInr)}. Ask again to put a new price in Approvals.`
 export const makeProblem = (error: unknown): string =>
   error instanceof ApiError ? error.message : 'The price could not be put in Approvals. Try again.'

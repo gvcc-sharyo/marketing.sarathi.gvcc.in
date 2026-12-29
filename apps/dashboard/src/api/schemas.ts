@@ -954,6 +954,8 @@ export const postProvenance = z.looseObject({
       photoHow: z.enum(['model', 'subject', 'owner']).optional(),
       photoSubject: z.string().optional(),
       photoWarning: z.string().optional(),
+      // The photo was made with AI for this post (marked so on the picture).
+      aiPhoto: z.boolean().optional(),
       // A finished picture of the owner's (made elsewhere, its words in it), used exactly as it is.
       finished: z.boolean().optional(),
       finishedId: z.string().optional(),
@@ -1615,7 +1617,7 @@ export const ideaResult = z.discriminatedUnion('kind', [
   }),
 ])
 export const makeOption = z.strictObject({
-  method: z.enum(['ai_video', 'canva', 'film']),
+  method: z.enum(['ai_video', 'canva', 'photo', 'film']),
   priceInr: z.number().int().nullable(),
   title: z.string(),
   text: z.string(),
@@ -1623,7 +1625,7 @@ export const makeOption = z.strictObject({
 export const estimateRow = z.strictObject({
   id: z.uuid(),
   ideaId: z.uuid().nullable(),
-  method: z.enum(['ai_video', 'canva']),
+  method: z.enum(['ai_video', 'canva', 'photo']),
   tool: z.enum(['runway', 'canva', 'higgsfield', 'platform']),
   title: z.string(),
   detail: z.string(),

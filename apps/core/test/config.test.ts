@@ -162,6 +162,11 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, CONFIRM_EMAIL: 'true' })).toThrow('CONFIRM_EMAIL')
   })
 
+  it('offers photos made with AI only when told to', () => {
+    expect(loadConfig(base).aiPhotos).toBe(false)
+    expect(loadConfig({ ...base, AI_PHOTOS: 'true' }).aiPhotos).toBe(true)
+  })
+
   it("reads the report's Gemini ceiling and model, 1.25 USD and gemini-3.5-flash-lite by default", () => {
     expect(loadConfig(base)).toMatchObject({
       reportCostCeilingUsd: 2,

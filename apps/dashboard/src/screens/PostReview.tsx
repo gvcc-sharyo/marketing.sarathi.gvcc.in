@@ -126,7 +126,11 @@ export function PostBody({
         badge={edited ? undefined : 'Chosen'}
         writtenBy={edited ? EDITED : AI_WRITER}
         colours={colours}
-        photo={origin?.visual?.photo ? { subject: origin.visual.photoSubject ?? null } : null}
+        photo={
+          origin?.visual?.photo
+            ? { subject: origin.visual.photoSubject ?? null, ai: origin.visual.aiPhoto === true }
+            : null
+        }
         photoWarning={origin?.visual?.photoWarning ?? null}
         finished={origin?.visual?.finished === true}
         video={

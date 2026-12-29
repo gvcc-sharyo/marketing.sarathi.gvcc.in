@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import {
   capSuggestion,
@@ -13,6 +13,7 @@ import {
 import { useLoad } from '../api/use-load'
 import { LoadError } from '../frame/LoadError'
 import { MONEY_EMPTY, MONEY_SUB, MONEY_TITLE } from './approvals-words'
+import { PHOTO_BEING_MADE } from './ideas-words'
 import {
   APPROVE_CHANGE,
   MADE_LINE,
@@ -34,13 +35,19 @@ import {
 
 // "Decisions about money" on Approvals: each price put to the customer for making something, and each suggestion to
 // move ad cap. Each needs its own yes; a yes on a price charges nothing until it is made. A picture post is made at
-// once on a yes; one whose making failed stays here with the reason and a Try again.
+// once on a yes; one whose making failed stays here with the reason and a Try again. A photo made with AI is made by
+// the worker a little later, so the screen looks again until it is there.
+const POLL_MS = 4000
+const isComing = (e: EstimateRow): boolean =>
+  e.method === 'photo' && e.state === 'approved' && e.makeError === null
 const estimateSaid = (done: EstimateRow): string =>
-  done.state === 'made'
-    ? MADE_LINE
-    : done.state === 'approved' && done.makeError !== null
-      ? NOT_MADE_LINE
-      : decidedLine(done.state === 'approved' ? 'approved' : 'declined', 'price')
+  isComing(done)
+    ? PHOTO_BEING_MADE
+    : done.state === 'made'
+      ? MADE_LINE
+      : done.state === 'approved' && done.makeError !== null
+        ? NOT_MADE_LINE
+        : decidedLine(done.state === 'approved' ? 'approved' : 'declined', 'price')
 // `onChanged` runs after every decision and every Try again, so the page around it can read what was made.
 export function MoneyDecisions({
   brandId,
@@ -65,6 +72,35 @@ export function MoneyDecisions({
   // The post a yes just made, by estimate, for its link.
   const [madePost, setMadePost] = useState<Record<string, string>>({})
 
+  const items = loaded.state === 'ready' && loaded.data ? loaded.data.estimates.items : null
+  const coming = items?.some(isComing) ?? false
+  // The photos waited for, so their arrival (or failure) is noticed.
+  const watched = useRef<string[]>([])
+  const changed = useRef(onChanged)
+  changed.current = onChanged
+  const { refresh } = loaded
+  useEffect(() => {
+    if (!coming) return
+    const timer = setInterval(() => void refresh(), POLL_MS)
+    return () => clearInterval(timer)
+  }, [coming, refresh])
+  useEffect(() => {
+    if (!items) return
+    const settled = items.filter((e) => watched.current.includes(e.id) && !isComing(e))
+    watched.current = items.filter(isComing).map((e) => e.id)
+    for (const e of settled) {
+      // A failed one moves to the "not made" list, which gives the reason.
+      setSaid((s) => {
+        const next = { ...s }
+        if (e.state === 'made') next[e.id] = MADE_LINE
+        else delete next[e.id]
+        return next
+      })
+      if (e.contentItemId !== null) setMadePost((m) => ({ ...m, [e.id]: e.contentItemId! }))
+    }
+    if (settled.some((e) => e.state === 'made')) void changed.current?.()
+  }, [items])
+
   const decide = async (kind: 'estimate' | 'cap', id: string, decision: 'approve' | 'decline') => {
     setBusy(id)
     setProblems((p) => ({ ...p, [id]: '' }))
@@ -73,6 +109,7 @@ export function MoneyDecisions({
       const url = `/brands/${brandId}/${path}/${decision}`
       if (kind === 'estimate') {
         const done = await api(estimateRow, 'POST', url)
+        if (isComing(done)) watched.current.push(id)
         setSaid((s) => ({ ...s, [id]: estimateSaid(done) }))
         if (done.contentItemId !== null) setMadePost((m) => ({ ...m, [id]: done.contentItemId! }))
       } else {
@@ -101,6 +138,10 @@ export function MoneyDecisions({
         setSaid((s) => ({ ...s, [id]: MADE_LINE }))
         if (done.contentItemId !== null) setMadePost((m) => ({ ...m, [id]: done.contentItemId! }))
       } else if (done.makeError !== null) setProblems((p) => ({ ...p, [id]: done.makeError! }))
+      else if (isComing(done)) {
+        watched.current.push(id)
+        setSaid((s) => ({ ...s, [id]: PHOTO_BEING_MADE }))
+      }
       await loaded.refresh()
       await onChanged?.()
     } catch (error) {
@@ -121,6 +162,8 @@ export function MoneyDecisions({
   const waitingMoves =
     loaded.state === 'ready' && loaded.data ? loaded.data.moves.filter((m) => m.state === 'waiting') : []
   const justDecided = Object.keys(said)
+  // Photos still being made that were said yes to earlier (before this screen was opened).
+  const stillComing = (items ?? []).filter((e) => isComing(e) && !(e.id in said))
   return (
     <section className="stack" aria-labelledby="h-ap-money">
       <div>
@@ -138,6 +181,7 @@ export function MoneyDecisions({
           {waitingEstimates.length === 0 &&
           waitingMoves.length === 0 &&
           notMade.length === 0 &&
+          stillComing.length === 0 &&
           justDecided.length === 0 ? (
             <p className="sub">{MONEY_EMPTY}</p>
           ) : null}
@@ -148,6 +192,12 @@ export function MoneyDecisions({
             </div>
           ))}
           <ul className="stack">
+            {stillComing.map((e: EstimateRow) => (
+              <li key={e.id} className="panel pad">
+                <b>{e.title}</b>
+                <div className="small sub">{PHOTO_BEING_MADE}</div>
+              </li>
+            ))}
             {notMade.map((e: EstimateRow) => (
               <li key={e.id} className="panel pad stack">
                 <div>

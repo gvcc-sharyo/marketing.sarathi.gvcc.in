@@ -142,6 +142,19 @@ describe('the ways a script can be made, with their prices', () => {
   })
 })
 
+describe('the photo made with AI, where it is switched off', () => {
+  it('is neither offered nor accepted', async () => {
+    const pic = await readyIdea(brandA, PICTURE)
+    const read = await admin.request('GET', url(brandA, `/ideas/${pic}`))
+    expect(JSON.stringify(read.json.make)).not.toContain('"photo"')
+    const refused = await admin.request('POST', url(brandA, `/ideas/${pic}/make`), {
+      body: { method: 'photo' },
+    })
+    expect(refused.status).toBe(409)
+    expect(refused.json.error.code).toBe('cannot_make')
+  })
+})
+
 describe('making a price, and deciding it', () => {
   let ideaId: string
   let estimateId: string

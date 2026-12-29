@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { act } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApprovalsScreen } from '../src/screens/Inbox'
 import { Dom, brandId, sessionAs } from './dom-support'
 
@@ -307,6 +308,40 @@ describe('Approvals', () => {
     expect(dom.text()).toContain('Made. The post is waiting for your yes in Approvals.')
     expect(dom.host.querySelector(`a[href$="/inbox/${POST_ID}"]`)?.textContent).toBe('Open the post')
     expect(dom.buttons('Try again')).toHaveLength(0)
+  })
+
+  it('says an AI photo is being made after a yes, and shows the post when it arrives', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const POST_ID = 'c0000000-0000-4000-8000-0000000000d1'
+      const being = { ...estimateOf('approved'), method: 'photo', tool: 'platform' }
+      const made = {
+        ...being,
+        state: 'made',
+        madeAt: T,
+        contentItemId: POST_ID,
+        contentVersionId: 'c0000000-0000-4000-8000-0000000000d2',
+      }
+      await mountAdmin(today([]), [{ ...being, state: 'waiting' }], [])
+      dom.replies.push({ status: 200, body: being })
+      dom.replies.push({ status: 200, body: { credit: null, items: [being] } })
+      dom.replies.push({ status: 200, body: { items: [] } })
+      await dom.click('Approve ₹450')
+      expect(dom.text()).toContain('Your photo is being made')
+      // The next look finds it made; the page reads the posts again.
+      dom.replies.push({ status: 200, body: { credit: null, items: [made] } })
+      dom.replies.push({ status: 200, body: { items: [] } })
+      dom.replies.push({ status: 200, body: today([card(1, { itemId: POST_ID })]) })
+      dom.replies.push({ status: 200, body: { items: [] } })
+      dom.replies.push({ status: 200, body: { items: [] } })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000)
+      })
+      expect(dom.text()).toContain('Made. The post is waiting for your yes in Approvals.')
+      expect(dom.text()).toContain('Instagram: Topic 1')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows the post a yes made in the list above at once, without a reload', async () => {

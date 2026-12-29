@@ -25,6 +25,15 @@ describe('the post preview', () => {
     expect(html).not.toContain('<text')
   })
 
+  it('says when the photo was made with AI, and never calls it the brand own photo', () => {
+    const html = renderToStaticMarkup(
+      <PostPreview post={post} src={ADDRESS} photo={{ subject: null, ai: true }} />,
+    )
+    expect(html).toContain('A photo made with AI, marked AI-generated. The words are added by code.')
+    expect(html).not.toContain('no AI image')
+    expect(html).not.toContain('Your own photo')
+  })
+
   it('renders no script element, however the words read', () => {
     const html = renderToStaticMarkup(
       <PostPreview

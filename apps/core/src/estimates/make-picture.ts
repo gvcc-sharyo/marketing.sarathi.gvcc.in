@@ -7,6 +7,7 @@ import type { JobsDeps } from '../jobs/service.ts'
 import { activePhotos, photoForPicture } from '../photos/library.ts'
 import { storePicture } from '../photos/pictures.ts'
 import { refuseIfStopped } from '../content/plan.ts'
+import { markAiGenerated } from '../content/ai-label.ts'
 import { coloursOfBrand } from '../content/plan-results.ts'
 import { aspectOf, assetIdOf, assetRefOf, NO_PHOTO_WARNING, renderPicture } from '../content/picture.ts'
 import { recheck } from '../content/post-edit.ts'
@@ -32,6 +33,13 @@ const CHANNEL_OF: Record<string, string> = {
 
 const FAILED = 'The picture could not be made. Try again in a moment.'
 
+// A photo the worker got from the provider, ready to sit inside a picture.
+export interface AiPhoto {
+  base64: string
+  width: number
+  height: number
+}
+
 // The refusals whose words are written for the customer, kept as the reason it was not made.
 const TOLD = new Set(['brand_stopped', 'over_limit', 'ai_not_bought'])
 
@@ -44,9 +52,10 @@ export async function makePicture(
   brandId: string,
   actor: { userId: string },
   estimateId: string,
+  aiPhoto?: AiPhoto,
 ): Promise<EstimateRow> {
   try {
-    return await withBrand(pool, brandId, (client) => make(client, deps, brandId, actor, estimateId))
+    return await withBrand(pool, brandId, (client) => make(client, deps, brandId, actor, estimateId, aiPhoto))
   } catch (error) {
     if (error instanceof NotMakeable) throw error
     // The customer reads a short plain reason: the words of a refusal written for them, else a sentence of ours (an
@@ -95,6 +104,7 @@ async function make(
   brandId: string,
   actor: { userId: string },
   estimateId: string,
+  aiPhoto: AiPhoto | undefined,
 ): Promise<EstimateRow> {
   // Lock order step 1, as every brand writer takes it; then the estimate, so two at once make it once.
   await shareBrandRow(client, brandId)
@@ -123,7 +133,9 @@ async function make(
           )
         ).rows[0]
   const result = idea?.state === 'ready' ? parseTrendResult(idea.result) : null
-  if (row.method !== 'canva' || !idea || result?.kind !== 'picture_post')
+  // A photo estimate is made only with the photo in hand (estimates/ai-photo.ts).
+  const madeHere = row.method === 'canva' || (row.method === 'photo' && aiPhoto !== undefined)
+  if (!madeHere || !idea || result?.kind !== 'picture_post')
     throw new NotMakeable(
       409,
       'not_made_here',
@@ -153,14 +165,27 @@ async function make(
   const channel = CHANNEL_OF[idea.place ?? ''] ?? 'Instagram'
   const brand = await client.query<{ name: string }>('select name from app.brand where id = $1', [brandId])
   const colours = await coloursOfBrand(client, brandId)
-  const chosen = choosePhoto(
-    await activePhotos(client, brandId),
-    `${result.headline} ${result.caption} ${idea.request}`,
-    null,
-    result.headline,
-  )
-  const photo = chosen ? await photoForPicture(client, brandId, chosen.id) : null
-  const svg = renderPicture({
+  // An AI photo is this post's own; otherwise the library photo of the product, when one is named.
+  const chosen = aiPhoto
+    ? null
+    : choosePhoto(
+        await activePhotos(client, brandId),
+        `${result.headline} ${result.caption} ${idea.request}`,
+        null,
+        result.headline,
+      )
+  const library = chosen ? await photoForPicture(client, brandId, chosen.id) : null
+  const photo = aiPhoto
+    ? {
+        id: '',
+        subject: '',
+        alt: result.picture,
+        mediaType: 'image/jpeg' as const,
+        orientation: 1,
+        ...aiPhoto,
+      }
+    : library
+  const drawn = renderPicture({
     headline: result.headline,
     subline: null,
     brandName: brand.rows[0]?.name ?? '',
@@ -170,6 +195,7 @@ async function make(
     // A post with no photo gets the designed poster, with the fixed call to action drawn on it.
     design: { cta: MADE_POST_CTA, caption: result.caption },
   })
+  const svg = aiPhoto ? markAiGenerated(drawn) : drawn
   const ref = assetRefOf(svg)
   const pictureSha256 = await storePicture(client, brandId, svg)
 
@@ -213,12 +239,14 @@ async function make(
       photo: photo !== null,
       ...(photo === null
         ? { photoWarning: NO_PHOTO_WARNING }
-        : {
-            photoId: photo.id,
-            photoHow: chosen?.how ?? 'subject',
-            photoSubject: photo.subject,
-            aspect: aspectOf(channel),
-          }),
+        : aiPhoto
+          ? { aiPhoto: true, aspect: aspectOf(channel) }
+          : {
+              photoId: photo.id,
+              photoHow: chosen?.how ?? 'subject',
+              photoSubject: photo.subject,
+              aspect: aspectOf(channel),
+            }),
     },
     made: { estimateId, ideaId: row.idea_id, by: 'picture_maker' },
   }
