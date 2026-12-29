@@ -134,6 +134,29 @@ function NamedInstead({ probe }: { probe: Report['probes'][number] }) {
 }
 
 // One engine's answers, question by question: how many named and cited the business, and who was named instead.
+// Each competitor the answers named, and in how many of the questions that were answered: most first.
+export function Rivals({ probes }: { probes: Report['probes'] }) {
+  const answered = probes.filter((p) => !p.notMeasured)
+  const counts = new Map<string, number>()
+  for (const probe of answered)
+    for (const name of new Set(probe.competitorsNamed)) counts.set(name, (counts.get(name) ?? 0) + 1)
+  if (counts.size === 0) return null
+  return (
+    <div>
+      <h3 className="subhead">Competitors named in the answers</h3>
+      <ul className="rep-rivals">
+        {[...counts]
+          .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+          .map(([name, n]) => (
+            <li key={name}>
+              <b>{name}</b>: named in the answers to {n} of {answered.length} questions
+            </li>
+          ))}
+      </ul>
+    </div>
+  )
+}
+
 export function ProbeTable({ probes }: { probes: Report['probes'] }) {
   const [shown, setShown] = useState<Set<number>>(new Set())
   return (

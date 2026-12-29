@@ -4339,3 +4339,24 @@ table.t tfoot td {
     white-space: normal;
   }
 }
+
+/* ---------- reports: the score over time ---------- */
+.rep-trend {
+  display: grid;
+  gap: 8px;
+}
+.rep-trend li {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.rep-trend progress {
+  width: 100%;
+  height: 10px;
+}
+.rep-rivals {
+  display: grid;
+  gap: 4px;
+}

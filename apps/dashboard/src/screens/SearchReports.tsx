@@ -19,12 +19,50 @@ import {
   PARTIAL_EXPLAINED,
   SCORE_ARROW,
   changeWords,
+  dayMonth,
   formatIst,
   healthWord,
 } from './report-words'
 
 // The address as a person reads it: no https, no www, no trailing slash.
 const siteName = (url: string): string => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
+
+interface Listed {
+  id: string
+  createdAt: string
+  siteUrl: string
+  score: number | null
+  state: string
+}
+
+// The scores of the newest scored report's site, oldest first: a line needs two.
+function ScoreOverTime({ reports }: { reports: Listed[] }) {
+  const scored = reports.flatMap((r) =>
+    r.state === 'ready' && r.score !== null ? [{ ...r, score: r.score, site: siteName(r.siteUrl) }] : [],
+  )
+  const site = scored[0]?.site
+  const points = scored
+    .filter((r) => r.site === site)
+    .slice(0, 6)
+    .reverse()
+  if (points.length < 2) return null
+  return (
+    <section className="panel pad stack" aria-labelledby="h-trend">
+      <h2 id="h-trend" className="head-18">
+        Score over time: {site}
+      </h2>
+      <ul className="rep-trend">
+        {points.map((r) => (
+          <li key={r.id}>
+            <span>{dayMonth(r.createdAt)}</span>
+            <progress max={100} value={r.score} aria-hidden="true" />
+            <b>{r.score} out of 100</b>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
 // A brand's website reports, newest first. The platform owner runs a new one; everyone who can read the brand
 // reads the list.
@@ -41,7 +79,11 @@ export function SearchReportsScreen({ brandId }: { brandId: string }) {
       <div className="page-head">
         <div>
           <h1>{customer ? 'Reports' : 'Search'}</h1>
-          <p>How findable the site is: its pages, and what an AI assistant says when buyers ask about it.</p>
+          <p>
+            {customer
+              ? 'Everything your agents measured, as a page you can read here or a PDF you can send.'
+              : 'How findable the site is: its pages, and what an AI assistant says when buyers ask about it.'}
+          </p>
         </div>
         {session.platformOwner ? (
           <button className="btn primary" type="button" onClick={() => setForm((v) => !v)}>
@@ -67,57 +109,70 @@ export function SearchReportsScreen({ brandId }: { brandId: string }) {
           {customer ? 'Your website report appears here once your first check has run.' : NO_REPORTS}
         </Empty>
       ) : (
-        <div className="panel">
-          {customer ? <p className="muted pad">{CHECKED_MONTHLY}</p> : null}
-          <ul className="list">
-            {loaded.data.reports.map((r) => {
-              const change = changeWords(r.scoreChange)
-              const scored = r.state === 'ready' && r.score !== null ? r.score : null
-              return (
-                <li key={r.id} className="wrap-row rep-row">
-                  <div className="grow">
-                    <b>
-                      <Link href={`/b/${brandId}/search/${r.id}`}>{formatIst(r.createdAt)}</Link>
-                    </b>
-                    <div className="small onb-wrap">{siteName(r.siteUrl)}</div>
-                    <div className="muted small rep-row-score">
-                      {scored === null ? (
-                        'No score'
-                      ) : (
-                        <>
-                          Score {scored} out of 100{' '}
-                          <span className={`tag plain rep-word ${HEALTH_TAG[healthWord(scored)]}`}>
-                            {healthWord(scored)}
+        <>
+          <ScoreOverTime reports={loaded.data.reports} />
+          <div className="panel">
+            {customer ? <p className="muted pad">{CHECKED_MONTHLY}</p> : null}
+            <ul className="list">
+              {loaded.data.reports.map((r) => {
+                const change = changeWords(r.scoreChange)
+                const scored = r.state === 'ready' && r.score !== null ? r.score : null
+                return (
+                  <li key={r.id} className="wrap-row rep-row">
+                    <div className="grow">
+                      <b>
+                        <Link href={`/b/${brandId}/search/${r.id}`}>{formatIst(r.createdAt)}</Link>
+                      </b>
+                      <div className="small onb-wrap">{siteName(r.siteUrl)}</div>
+                      <div className="muted small rep-row-score">
+                        {scored === null ? (
+                          'No score'
+                        ) : (
+                          <>
+                            Score {scored} out of 100{' '}
+                            <span className={`tag plain rep-word ${HEALTH_TAG[healthWord(scored)]}`}>
+                              {healthWord(scored)}
+                            </span>
+                          </>
+                        )}
+                        {change && r.scoreChange !== null ? (
+                          <span className={`rep-move ${r.scoreChange > 0 ? 'up' : 'down'}`}>
+                            {' · '}
+                            <span aria-hidden="true">
+                              {r.scoreChange > 0 ? SCORE_ARROW.up : SCORE_ARROW.down}{' '}
+                            </span>
+                            {change}
                           </span>
-                        </>
-                      )}
-                      {change && r.scoreChange !== null ? (
-                        <span className={`rep-move ${r.scoreChange > 0 ? 'up' : 'down'}`}>
-                          {' · '}
-                          <span aria-hidden="true">
-                            {r.scoreChange > 0 ? SCORE_ARROW.up : SCORE_ARROW.down}{' '}
-                          </span>
-                          {change}
-                        </span>
-                      ) : null}
+                        ) : null}
+                      </div>
+                      {r.partial ? <div className="muted small">{PARTIAL_EXPLAINED}</div> : null}
                     </div>
-                    {r.partial ? <div className="muted small">{PARTIAL_EXPLAINED}</div> : null}
-                  </div>
-                  {r.partial ? (
-                    <span className="tag warn" title={PARTIAL_EXPLAINED}>
-                      Partial
+                    {r.partial ? (
+                      <span className="tag warn" title={PARTIAL_EXPLAINED}>
+                        Partial
+                      </span>
+                    ) : null}
+                    <span
+                      className={`tag ${r.state === 'ready' ? 'ok' : r.state === 'failed' ? 'danger' : 'info'}`}
+                    >
+                      {words(r.state)}
                     </span>
-                  ) : null}
-                  <span
-                    className={`tag ${r.state === 'ready' ? 'ok' : r.state === 'failed' ? 'danger' : 'info'}`}
-                  >
-                    {words(r.state)}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
+                    {r.state === 'ready' ? (
+                      <a
+                        className="btn sm"
+                        href={`/api/v1/brands/${brandId}/reports/${r.id}/pdf`}
+                        aria-label={`Download PDF of the report of ${formatIst(r.createdAt)}`}
+                        download
+                      >
+                        PDF
+                      </a>
+                    ) : null}
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        </>
       )}
       {loaded.state === 'ready' ? <AnswersForAiSearch brandId={brandId} /> : null}
     </main>
