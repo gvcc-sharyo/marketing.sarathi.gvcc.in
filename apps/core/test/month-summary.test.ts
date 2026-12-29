@@ -186,6 +186,18 @@ describe('the month as a PDF', () => {
       expect(text).toContain(line)
   })
 
+  it('leaves out a name it cannot print, rather than printing question marks', async () => {
+    const was = (await q('select name from app.brand where id = $1', [c.brandId]))[0].name as string
+    await q('update app.brand set name = $2 where id = $1', [c.brandId, 'शर्मा स्वीट्स'])
+    try {
+      const text = await words((await pdf(c.viewer, '2026-10')).bytes)
+      expect(text).toContain('Monthly report: October 2026')
+      expect(text).not.toContain('??')
+    } finally {
+      await q('update app.brand set name = $2 where id = $1', [c.brandId, was])
+    }
+  })
+
   it('leaves out what a month did not have', async () => {
     const text = await words((await pdf(c.viewer, '2026-08')).bytes)
     expect(text).toContain('No posts were planned this month.')

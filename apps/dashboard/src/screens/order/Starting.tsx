@@ -81,6 +81,8 @@ function WhereThingsStand({
       })
     } else if (list.some((r) => r.state === 'queued' || r.state === 'running')) {
       steps.push({ title, mark: 'now', text: 'Running now.' })
+    } else if (list.some((r) => r.state === 'failed')) {
+      steps.push({ title, mark: 'next', text: 'The last check could not finish.' })
     } else steps.push({ title, mark: 'next', text: 'Not run yet.' })
   }
 

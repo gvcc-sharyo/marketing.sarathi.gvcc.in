@@ -63,6 +63,15 @@ describe('the monthly report', () => {
     expect(pdf?.getAttribute('href')).toBe(`/api/v1/brands/${brandId}/month-summary/pdf?month=2026-12`)
   })
 
+  it('opens on the month it is in India, not the month it still is in London', async () => {
+    dom.replies.push({ status: 200, body: reply({ month: '2027-01' }) })
+    // 02:00 on 1 January 2027 in India.
+    const early = Date.parse('2026-12-31T20:30:00Z')
+    await dom.mount(<MonthlyReport brandId={brandId} now={early} />, sessionAs('viewer'))
+    expect(dom.text()).toContain('Monthly report: January 2027')
+    expect(dom.calls[0]!.url).toContain('month=2027-01')
+  })
+
   it('invents nothing for a month with no check and no posts, and reads another month when chosen', async () => {
     const empty = {
       posts: { planned: 0, posted: 0, waiting: 0 },

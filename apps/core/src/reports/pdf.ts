@@ -1,4 +1,5 @@
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib'
+import { printable } from '../payments/gst.ts'
 import type { MonthSummary } from './month-summary.ts'
 import { answerCounts, SPEED_HEADING, speedWords, type ReportView } from '@mkt/shared'
 
@@ -397,7 +398,8 @@ export async function renderMonthPdf(input: MonthPdfInput, now: Date): Promise<U
     await doc.embedFont(StandardFonts.HelveticaBold),
   )
   w.text(title, { size: 22, bold: true, lead: 28 })
-  w.text(businessName, { size: 13, colour: MUTED })
+  // A name in a script this font lacks is left out: a line of question marks helps nobody.
+  if (printable(businessName)) w.text(businessName, { size: 13, colour: MUTED })
 
   w.heading('The month in short')
   w.text(

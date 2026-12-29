@@ -300,7 +300,7 @@ describe('GET /content/plan: a held or cancelled writer', () => {
     await w.owner.request('POST', path(brandId, '/plan'), { body: { weekStart: WEEK } })
     const held = (await w.owner.request('GET', path(brandId, '/plan'))).json.plans[0].slots
     expect(held.map((s: { state: string }) => s.state)).toEqual(['held', 'held', 'held'])
-    expect(held[0].reason).toBe('Stopped by the kill switch.')
+    expect(held[0].reason).toBe('Held while work is stopped.')
     await w.q('update app.job_control set held = false where brand_id = $1', [brandId])
     const freed = (await w.owner.request('GET', path(brandId, '/plan'))).json.plans[0].slots
     expect(freed[0]).toMatchObject({ state: 'in_production', reason: null })
