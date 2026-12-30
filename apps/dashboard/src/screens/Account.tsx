@@ -33,6 +33,9 @@ export function Account({ brandId }: { brandId: string }) {
     )
   }
   const items = loaded.state === 'ready' && loaded.data ? loaded.data.items : []
+  const credit = loaded.state === 'ready' && loaded.data ? loaded.data.aiCreditInrMicros : null
+  // AI credit is not a month of a service: it has its own line, with what is left and no paid-until date.
+  const listed = credit === null ? items : items.filter((s) => s.key !== 'content')
   const total = items.reduce((sum, s) => sum + BigInt(s.monthlyFeeInrMicros ?? '0'), 0n)
   // Today in India, as the paid months are counted.
   const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)
@@ -83,7 +86,7 @@ export function Account({ brandId }: { brandId: string }) {
         {items.length > 0 ? (
           <div className="panel">
             <ul className="list">
-              {items.map((s) => (
+              {listed.map((s) => (
                 <li key={s.key} className="wrap-row">
                   <div className="grow">
                     <b>{s.name}</b>
@@ -101,6 +104,12 @@ export function Account({ brandId }: { brandId: string }) {
             </ul>
             {total > 0n ? <p className="small pad">Monthly total {formatRupees(total.toString())}</p> : null}
           </div>
+        ) : null}
+        {credit !== null ? (
+          <p className="top-gap">
+            {formatRupees(credit)} of AI credit left.{' '}
+            <Link href={`/b/${brandId}/spending/top-up`}>Top up AI credit</Link>
+          </p>
         ) : null}
         {items.length > 0 ? (
           <p className="top-gap">
