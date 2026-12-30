@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import type { z } from 'zod'
 import { api } from '../api/client'
@@ -17,6 +18,10 @@ import {
   ALERTS_HELP,
   AD_FOOTNOTE,
   AD_LIMIT_NOTE,
+  CREDIT_GONE,
+  CREDIT_HELP,
+  CREDIT_LOW,
+  TOP_UP,
   LIMIT_NAMES,
   LIMIT_NOTE,
   LIMIT_SUB,
@@ -136,6 +141,8 @@ export function Spending({ brandId, now = Date.now() }: { brandId: string; now?:
             )}
           </section>
 
+          {loaded.data.credit ? <CreditBlock brandId={brandId} credit={loaded.data.credit} /> : null}
+
           <Limits
             brandId={brandId}
             data={loaded.data}
@@ -178,6 +185,48 @@ export function Spending({ brandId, now = Date.now() }: { brandId: string; now?:
 }
 
 type Reply = z.infer<typeof spendingReply>
+
+const FULL_DAY = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
+// The prepaid AI credit: what is left of what was added, and the way to add more.
+function CreditBlock({ brandId, credit }: { brandId: string; credit: NonNullable<Reply['credit']> }) {
+  const balance = BigInt(credit.balanceInrMicros)
+  const low = balance < BigInt(credit.lowBelowInr) * 1_000_000n
+  return (
+    <section className="sec" aria-labelledby="h-credit">
+      <div className="sec-head">
+        <h2 id="h-credit">AI credit</h2>
+        <p>{CREDIT_HELP}</p>
+      </div>
+      <div className="panel pad">
+        <p>
+          <b>{formatRupees(credit.balanceInrMicros)} left</b> of {formatRupees(credit.addedInrMicros)} added.
+        </p>
+        {credit.expires ? (
+          <p className="muted small">
+            {formatRupees(credit.expires.amountInrMicros)} of it is valid until{' '}
+            {FULL_DAY.format(new Date(`${credit.expires.on}T00:00:00Z`))}.
+          </p>
+        ) : null}
+        {low ? (
+          <div className="callout warn top-gap" role="status">
+            {balance === 0n ? CREDIT_GONE : CREDIT_LOW}
+          </div>
+        ) : null}
+        <p className="top-gap">
+          <Link className="btn primary" href={`/b/${brandId}/spending/top-up`}>
+            {TOP_UP}
+          </Link>
+        </p>
+      </div>
+    </section>
+  )
+}
 
 interface LimitBar {
   key: string

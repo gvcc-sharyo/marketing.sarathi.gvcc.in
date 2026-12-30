@@ -65,6 +65,14 @@ async function paidBrand(content: 'ai' | 'own' = 'ai'): Promise<string> {
      values ($1, 'paid', $2::jsonb, 1000000, 18, 180000, 1180000, 'stand_in', $3, $4, now())`,
     [id, JSON.stringify(selection), `seed_${id}`, adminId],
   )
+  // Plenty of credit, so only the monthly limits under test can refuse.
+  if (content === 'ai') {
+    await q(
+      `insert into app.checkout_order_line (brand_id, order_id, service_key, label, amount_inr_micros)
+       select brand_id, id, 'content', 'AI content credit', 100000000000 from app.checkout_order where provider_order_id = $1`,
+      [`seed_${id}`],
+    )
+  }
   return id
 }
 
@@ -215,7 +223,11 @@ describe('making a price, and deciding it', () => {
     }
     const list = await admin.request('GET', url(brandA, '/estimates'))
     expect(list.status).toBe(200)
-    expect(list.json.credit).toEqual({ limitInr: 10000, leftInrMicros: '10000000000' })
+    expect(list.json.credit).toEqual({
+      limitInr: 10000,
+      leftInrMicros: '10000000000',
+      balanceInrMicros: '100000000000',
+    })
     expect(list.json.items[0]).toMatchObject({ id: estimateId, state: 'waiting' })
   })
 

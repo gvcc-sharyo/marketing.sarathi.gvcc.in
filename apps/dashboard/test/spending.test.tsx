@@ -403,3 +403,60 @@ describe('the limits in a sentence', () => {
     expect(limitsSentence(null, name, rupees)).toBeNull()
   })
 })
+
+describe('the AI credit on the spending screen', () => {
+  const credit = {
+    balanceInrMicros: '1080000000',
+    addedInrMicros: '4000000000',
+    expires: { on: '2027-10-20', amountInrMicros: '80000000' },
+    lowBelowInr: 200,
+  }
+  const open = async (over: Record<string, unknown>) => {
+    dom.replies.push({ status: 200, body: reply(over) })
+    await dom.mount(
+      <Spending brandId={brandId} now={Date.parse('2026-12-20T10:00:00Z')} />,
+      sessionAs('brand_admin'),
+    )
+  }
+
+  it('shows what is left of what was added, when some of it runs out, and the way to top up', async () => {
+    await open({ credit })
+    const text = dom.text()
+    expect(text).toContain('₹1,080 left')
+    expect(text).toContain('of ₹4,000 added')
+    expect(text).toContain('₹80 of it is valid until 20 October 2027')
+    expect(dom.host.querySelector(`a[href="/b/${brandId}/spending/top-up"]`)?.textContent).toBe(
+      'Top up AI credit',
+    )
+    expect(text).not.toContain('running low')
+  })
+
+  it('says when the credit is running low, and when it is used up', async () => {
+    await open({ credit: { ...credit, balanceInrMicros: '150000000' } })
+    expect(dom.text()).toContain('Your AI credit is running low.')
+    dom.stop()
+    dom.start()
+    await open({ credit: { ...credit, balanceInrMicros: '0', expires: null } })
+    expect(dom.text()).toContain('Nothing new is made with AI until you top up.')
+  })
+
+  it('says nothing about credit to a business that has no AI content', async () => {
+    await open({ credit: null })
+    expect(dom.text()).not.toContain('AI credit added')
+    expect(dom.host.querySelector(`a[href="/b/${brandId}/spending/top-up"]`)).toBeNull()
+  })
+
+  it('names the low credit alert already told this month', async () => {
+    const limits = {
+      ai: { limitInr: 1000, usedInrMicros: '0', expectedInrMicros: '0' },
+      ads: [],
+      overall: { limitInr: 1000, usedInrMicros: '0', expectedInrMicros: '0', chosen: false },
+    }
+    await open({
+      credit,
+      limits,
+      alerts: [{ kind: 'lowCredit', limit: 'ai', at: '2026-12-19T10:00:00.000Z' }],
+    })
+    expect(dom.text()).toContain('Your AI credit fell below ₹200.')
+  })
+})

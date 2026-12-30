@@ -380,6 +380,26 @@ describe('checkout', () => {
     expect(pushed).toEqual([`/b/${brandId}/order/welcome?order=o1`])
   })
 
+  it('does not say nothing was charged when the money was taken and only the confirming failed', async () => {
+    chosen()
+    dom.replies.push(
+      { status: 200, body: shopReply({ payments: 'razorpay' }) },
+      created({ provider: 'razorpay', keyId: 'rzp_test_abcdefgh12', providerOrderId: 'order_R1' }),
+      { status: 503, body: { error: { code: 'unavailable', message: 'Try again.' } } },
+    )
+    razorpay.mockResolvedValue({
+      razorpay_payment_id: 'pay_1',
+      razorpay_order_id: 'order_R1',
+      razorpay_signature: 'sig',
+    })
+    await mountCheckout()
+    await tick(box(/I accept/))
+    await dom.click('Pay ₹12,980')
+    expect(dom.text()).toContain('Do not pay again')
+    expect(dom.text()).not.toContain('Nothing was charged')
+    expect(dom.button('Pay ₹12,980').disabled).toBe(true)
+  })
+
   it('says nothing was charged when the person closes the form', async () => {
     chosen()
     dom.replies.push(

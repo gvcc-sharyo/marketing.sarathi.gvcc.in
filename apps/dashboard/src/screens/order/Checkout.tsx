@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { api, ApiError } from '../../api/client'
-import { noContent, orderCreatedReply, orderStatusReply, shopReply } from '../../api/schemas'
+import { noContent, orderCreatedReply, shopReply } from '../../api/schemas'
 import { useLoad } from '../../api/use-load'
 import { LoadError } from '../../frame/LoadError'
 import { useShell } from '../../frame/shell-context'
@@ -15,7 +15,7 @@ import { billingBody, billingProblem, emptyBilling, splitTax } from './gst'
 import { clearDraft, estimate, onSale, platformsWithoutChoice, selectionOf, notRunning } from './order-draft'
 import { Crumbs, OrderSteps } from './OrderParts'
 import { CHECKOUT_INCLUDES, POSTS_ONLY, renewalDay } from './order-words'
-import { payWithRazorpay } from './razorpay'
+import { PaidNotConfirmed, takePayment } from './take-payment'
 import { useDraft } from './use-draft'
 
 // Check your order and pay (docs/mockups/checkout.html). The server prices the order again from the choices and
@@ -29,6 +29,8 @@ export function Checkout({ brandId }: { brandId: string }) {
   const [accepted, setAccepted] = useState(false)
   const [billing, setBilling] = useState(emptyBilling)
   const [busy, setBusy] = useState(false)
+  // Money taken but not yet confirmed: the button stays off, so it cannot be paid twice.
+  const [taken, setTaken] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // The address must be confirmed first: offer the link again (only where the deployment asks for it).
   const [unconfirmed, setUnconfirmed] = useState(false)
@@ -77,33 +79,20 @@ export function Checkout({ brandId }: { brandId: string }) {
         setError(`The price changed to ${formatRupees(made.totalInrMicros)}. Check your order and try again.`)
         return
       }
-      if (made.provider === 'stand_in') {
-        await api(orderStatusReply, 'POST', `/brands/${brandId}/orders/${made.orderId}/stand-in-pay`)
-      } else {
-        if (!made.keyId) throw new Error('The payment form has no key.')
-        const done = await payWithRazorpay({
-          keyId: made.keyId,
-          amountPaise: made.amountPaise,
-          providerOrderId: made.providerOrderId,
-          businessName: shop.brandName,
-          payerName: session.user.name,
-          payerEmail: session.user.email,
-        })
-        if (done === null) {
-          setError('The payment was not completed. Nothing was charged.')
-          return
-        }
-        await api(orderStatusReply, 'POST', `/brands/${brandId}/orders/${made.orderId}/confirm`, {
-          paymentId: done.razorpay_payment_id,
-          signature: done.razorpay_signature,
-        })
+      const payer = { businessName: shop.brandName, name: session.user.name, email: session.user.email }
+      if (!(await takePayment(brandId, made, payer))) {
+        setError('The payment was not completed. Nothing was charged.')
+        return
       }
       clearDraft(brandId)
       router.push(`/b/${brandId}/order/welcome?order=${made.orderId}`)
     } catch (e) {
       setUnconfirmed(e instanceof ApiError && e.code === 'email_unconfirmed')
       setSent(false)
-      setError(failureWords(e, 'The payment could not be completed. Nothing was charged. Try again.'))
+      if (e instanceof PaidNotConfirmed) {
+        setTaken(true)
+        setError(e.message)
+      } else setError(failureWords(e, 'The payment could not be completed. Nothing was charged. Try again.'))
     } finally {
       setBusy(false)
     }
@@ -310,7 +299,7 @@ export function Checkout({ brandId }: { brandId: string }) {
           <button
             className="btn primary full"
             type="button"
-            disabled={busy || empty || !accepted || billingWrong !== null || shop.payments === 'off'}
+            disabled={busy || taken || empty || !accepted || billingWrong !== null || shop.payments === 'off'}
             onClick={() => void pay()}
           >
             {busy ? 'Working…' : stand ? `Pay ${total} (test payment)` : `Pay ${total}`}

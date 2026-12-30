@@ -20,7 +20,7 @@ export const ALERT_ROWS = [
     label: 'Early warning',
     help: 'When I am on pace to reach a limit before the month ends',
   },
-  { key: 'alertLowCredit', label: 'Low AI credit', help: 'When AI credit runs low' },
+  { key: 'alertLowCredit', label: 'Low AI credit', help: 'When your AI credit falls below ₹200' },
   {
     key: 'alertWaiting',
     label: 'Waiting decisions',
@@ -150,6 +150,7 @@ const LIMIT_WORDS = (limit: string, platformName: (key: string) => string): stri
 // One alert already told this month, in a sentence.
 export function alertLine(kind: string, limit: string, platformName: (key: string) => string): string {
   const what = LIMIT_WORDS(limit, platformName)
+  if (kind === 'lowCredit') return 'Your AI credit fell below ₹200.'
   if (kind === 'early') return `On pace to reach the limit for ${what} before the month ends.`
   const percent = kind === 'at50' ? 50 : kind === 'at80' ? 80 : 100
   return `${what === 'your overall limit' ? 'Your overall limit' : what} reached ${percent}%.`
@@ -157,3 +158,9 @@ export function alertLine(kind: string, limit: string, platformName: (key: strin
 
 export const LIMITS_PACE_HELP =
   'The bar is what is used. The dashed line is where you will be at the end of the month at today’s pace.'
+
+export const CREDIT_HELP =
+  'Money you have added for pictures made by AI. It is used up only when something is made.'
+export const CREDIT_LOW = 'Your AI credit is running low.'
+export const CREDIT_GONE = 'Your AI credit is used up. Nothing new is made with AI until you top up.'
+export const TOP_UP = 'Top up AI credit'

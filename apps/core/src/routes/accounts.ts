@@ -42,13 +42,14 @@ interface LinkRow {
   updated_at: Date
 }
 
-// What the customer chose on their latest paid order, or null when they have not paid for one.
+// What the customer chose on their latest paid order for services, or null when they have not paid for one. A credit
+// top up is an order too and chooses nothing.
 export async function boughtSelection(
   client: PoolClient,
   brandId: string,
 ): Promise<z.infer<typeof selectionSchema> | null> {
   const order = await client.query<{ selection: unknown }>(
-    `select selection from app.checkout_order where brand_id = $1 and state = 'paid'
+    `select selection from app.checkout_order where brand_id = $1 and state = 'paid' and kind = 'services'
       order by paid_at desc, id desc limit 1`,
     [brandId],
   )

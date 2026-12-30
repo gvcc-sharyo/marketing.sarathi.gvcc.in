@@ -1333,7 +1333,15 @@ export const monthSummaryReply = z.strictObject({
   renewsOn: z.string().nullable(),
 })
 
+// What is left of the prepaid AI credit.
+export const creditShape = z.strictObject({
+  balanceInrMicros: z.string(),
+  addedInrMicros: z.string(),
+  expires: z.strictObject({ on: z.string(), amountInrMicros: z.string() }).nullable(),
+  lowBelowInr: z.number().int(),
+})
 export const spendingReply = z.strictObject({
+  credit: creditShape.nullable().default(null),
   month: z.string(),
   from: z.string(),
   to: z.string(),
@@ -1507,6 +1515,32 @@ export const orderStatusReply = z.strictObject({
   status: z.enum(['paid', 'already_paid', 'unknown_order', 'amount_mismatch']),
 })
 
+// The top up screen: the credit, what can be added and the invoice details last used.
+export const creditReply = z.strictObject({
+  monthLimit: z
+    .strictObject({ limitInr: z.number().int(), leftInrMicros: z.string() })
+    .nullable()
+    .default(null),
+  brandName: z.string(),
+  credit: creditShape.nullable(),
+  waiting: z.strictObject({ count: z.number().int(), inrMicros: z.string() }),
+  amountsInr: z.array(z.number().int()),
+  canTopUp: z.boolean(),
+  payments: z.enum(['razorpay', 'stand_in', 'off']),
+  gstPercent: z.number().int(),
+  sellerStateCode: z.string().nullable(),
+  states: z.array(z.strictObject({ code: z.string(), name: z.string() })),
+  billing: z
+    .strictObject({
+      stateCode: z.string(),
+      gstin: z.string().nullable(),
+      legalName: z.string().nullable(),
+      address: z.string().nullable(),
+      sez: z.boolean(),
+    })
+    .nullable(),
+})
+
 // Self-serve sign-up: the business made for the new customer.
 export const signUpReply = z.strictObject({ brandId: z.string() })
 
@@ -1662,7 +1696,9 @@ export const ideaReply = ideaItem.extend({
   estimate: estimateRow.extend({ postState: z.string().nullable().default(null) }).nullable(),
 })
 export const estimatesReply = z.strictObject({
-  credit: z.strictObject({ limitInr: z.number().int(), leftInrMicros: z.string() }).nullable(),
+  credit: z
+    .strictObject({ limitInr: z.number().int(), leftInrMicros: z.string(), balanceInrMicros: z.string() })
+    .nullable(),
   items: z.array(estimateRow),
 })
 export const estimateMadeReply = z.strictObject({ estimateId: z.uuid() })

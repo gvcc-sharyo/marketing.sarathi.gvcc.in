@@ -224,9 +224,7 @@ export function MoneyDecisions({
                 <div>
                   <b>{e.title}</b>
                   <div className="small sub">{e.detail}</div>
-                  <div className="small sub">
-                    {creditLine(loaded.data!.estimates.credit?.leftInrMicros ?? null)}
-                  </div>
+                  <div className="small sub">{creditLine(loaded.data!.estimates.credit)}</div>
                 </div>
                 {problems[e.id] ? (
                   <div className="callout warn" role="alert">

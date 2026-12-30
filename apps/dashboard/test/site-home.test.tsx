@@ -37,11 +37,11 @@ describe('the order on the public site', () => {
       ['SEO', 6000],
       ['GEO', 5000],
       ['Campaigns, 2 platforms', 7000],
-      ['AI content credit', 6000],
+      ['AI content credit', 1000],
     ])
-    expect(o.subtotal).toBe(24000)
-    expect(o.gst).toBe(4320)
-    expect(o.total).toBe(28320)
+    expect(o.subtotal).toBe(19000)
+    expect(o.gst).toBe(3420)
+    expect(o.total).toBe(22420)
   })
   it('leaves out the credit when the owner uploads everything, and campaigns with no platform', () => {
     const o = orderLines({ picked, campaigns: true, platformCount: 0, source: 'own' })
@@ -82,13 +82,13 @@ describe('the public homepage', () => {
 
   it('moves the total as services are chosen', async () => {
     await dom.mount(<SiteHome />, sessionAs('brand_admin'))
-    // SEO, GEO, 2 platforms, AI credit: 24,000 plus 4,320 tax
-    expect(dom.text()).toContain('₹28,320')
+    // SEO, GEO, 2 platforms, AI credit: 19,000 plus 3,420 tax
+    expect(dom.text()).toContain('₹22,420')
     const aeo = dom.host.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[1]
     expect(aeo).toBeDefined()
     aeo?.click()
     await dom.settle()
-    expect(dom.text()).toContain('₹33,040')
+    expect(dom.text()).toContain('₹27,140')
   })
 
   it('stops every agent with Stop everything, and starts them again', async () => {

@@ -11,6 +11,7 @@ import { principalOf } from '../auth/session.ts'
 import { AppError } from '../errors.ts'
 import type { AuditSink } from '../ports.ts'
 import { inputOf, validate } from '../validate.ts'
+import { creditView, readCredit, type CreditView } from '../spending/credit.ts'
 import { alertsOfMonth, limitRows, monthBounds, monthKey } from '../spending/ledger.ts'
 import {
   adsTotal,
@@ -144,6 +145,7 @@ export interface SpendingView {
     overall: { limitInr: number; usedInrMicros: string; expectedInrMicros: string; chosen: boolean } | null
   } | null
   // What was spent in the month, by tool or platform, and the limit alerts already told this month.
+  credit: CreditView | null
   spent: Array<{ kind: 'ai' | 'ads'; source: string; usedInrMicros: string }>
   alerts: Array<{ kind: string; limit: string; at: string }>
   settings: SpendSettings
@@ -193,6 +195,10 @@ export async function spendingFor(
       periodEnd: fee.rows[0]?.pe ?? null,
     },
     limits: await limitsView(client, brandId, used, from, to, now),
+    // What is left of the prepaid AI credit, today, whichever month is shown; null when no AI content was bought.
+    credit: (await limitsFor(client, brandId))?.ai
+      ? creditView(await readCredit(client, brandId, now))
+      : null,
     spent: used.bySource.map((r) => ({
       kind: r.kind,
       source: r.source,

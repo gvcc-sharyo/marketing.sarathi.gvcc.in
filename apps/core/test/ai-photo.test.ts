@@ -66,6 +66,11 @@ async function approved(): Promise<{ brandId: string; ideaId: string; estimateId
      values ($1, 'paid', $2::jsonb, 1000000, 18, 180000, 1180000, 'stand_in', $3, $4, now())`,
     [brandId, JSON.stringify(selection), `seed_${brandId}`, adminId],
   )
+  await q(
+    `insert into app.checkout_order_line (brand_id, order_id, service_key, label, amount_inr_micros)
+       select brand_id, id, 'content', 'AI content credit', 100000000000 from app.checkout_order where provider_order_id = $1`,
+    [`seed_${brandId}`],
+  )
   await q(`insert into app.membership (brand_id, user_id, role) values ($1, $2, 'brand_admin')`, [
     brandId,
     adminId,
@@ -203,6 +208,15 @@ describe('a photo made with AI', () => {
       now.provenance.pictureSha256,
     ])
     expect(picture.svg).not.toContain('AI-generated')
+  })
+
+  it('says to top up when the credit ran out between the yes and the photo arriving', async () => {
+    const { brandId, estimateId } = await approved()
+    await claim()
+    await q(`delete from app.checkout_order_line where brand_id = $1 and service_key = 'content'`, [brandId])
+    await worker(`/ai-pictures/${estimateId}/image`, { raw: jpeg, brand: brandId })
+    expect((await estimate(estimateId)).make_error).toContain('Top up on Spending')
+    expect(await charges(brandId)).toEqual([])
   })
 
   it('keeps the yes and says why when no photo came, and Try again puts it back in line, three times at most', async () => {

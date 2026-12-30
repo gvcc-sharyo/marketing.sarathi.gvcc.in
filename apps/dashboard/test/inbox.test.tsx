@@ -108,7 +108,10 @@ const mountAdmin = async (body: unknown, estimates: unknown[], moves: unknown[])
   dom.replies.push({ status: 200, body: { items: [] } })
   dom.replies.push({
     status: 200,
-    body: { credit: { limitInr: 10000, leftInrMicros: '9000000000' }, items: estimates },
+    body: {
+      credit: { limitInr: 10000, leftInrMicros: '9000000000', balanceInrMicros: '9500000000' },
+      items: estimates,
+    },
   })
   dom.replies.push({ status: 200, body: { items: moves } })
   await dom.mount(<ApprovalsScreen brandId={brandId} canApprove mayDecideMoney />, sessionAs('brand_admin'))
@@ -265,7 +268,7 @@ describe('Approvals', () => {
     const text = dom.text()
     expect(text).toContain('AI video with Runway: Gift box reel')
     expect(text).toContain(
-      'From your AI credit (₹9,000 left this month). It is charged when it is made, not before.',
+      'From your AI credit (₹9,500 left, and ₹9,000 more this month within your limit). It is charged when it is made, not before.',
     )
     expect(text).toContain('Move ₹1,000 of ad cap from Meta to LinkedIn')
     expect(dom.buttons('Approve ₹450')).toHaveLength(1)

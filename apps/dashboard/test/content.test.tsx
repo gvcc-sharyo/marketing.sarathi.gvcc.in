@@ -284,7 +284,7 @@ describe('the Content library, driven', () => {
     dom.replies.push({
       status: 200,
       body: {
-        credit: { limitInr: 10000, leftInrMicros: '9000000000' },
+        credit: { limitInr: 10000, leftInrMicros: '9000000000', balanceInrMicros: '9000000000' },
         items: [
           row('00000000-0000-4000-8000-0000000000a1', 'waiting', 'Waiting reel'),
           row('00000000-0000-4000-8000-0000000000a2', 'approved', 'Approved reel'),

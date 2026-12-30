@@ -158,7 +158,7 @@ export async function renderInvoicePdf(inv: InvoiceData): Promise<Uint8Array> {
   if (inv.sez) s.text(SEZ_ENDORSEMENT, { bold: true })
   s.gap(10)
 
-  // The lines: every one is the monthly service, at the SAC the owner chose (R243).
+  // The lines, at the SAC the owner chose (R243): a month of service, except AI content credit (R277).
   const cols = {
     n: { x: MARGIN, width: 20 },
     what: { x: MARGIN + 24, width: 270 },
@@ -179,7 +179,10 @@ export async function renderInvoicePdf(inv: InvoiceData): Promise<Uint8Array> {
   inv.lines.forEach((l, i) => {
     s.row([
       { text: String(i + 1), ...cols.n },
-      { text: `${l.label}: monthly service${period}`, ...cols.what },
+      {
+        text: l.credit ? `${l.label}: one-time, valid for 12 months` : `${l.label}: monthly service${period}`,
+        ...cols.what,
+      },
       { text: inv.sac, ...cols.sac },
       { text: '1', ...cols.qty, right: true },
       { text: rupeesWithPaise(l.amountInrMicros), ...cols.value, right: true },

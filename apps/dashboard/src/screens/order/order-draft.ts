@@ -41,7 +41,7 @@ export const emptyDraft = (): Draft => ({
   content: 'own',
   aiTools: ['canva', 'runway', 'higgsfield'],
   goal: 'More enquiries and leads',
-  aiCapInr: 6000,
+  aiCapInr: 1000,
   askAboveInr: 500,
 })
 

@@ -68,14 +68,14 @@ describe('shop and checkout with Razorpay', () => {
     expect(noState.status).toBe(400)
     const made = await place(c.admin, c.brandId)
     expect(made.status).toBe(201)
-    expect(made.json.totalInrMicros).toBe('28320000000')
+    expect(made.json.totalInrMicros).toBe('22420000000')
     // the record of the order says which wording of the terms was ticked
     const accepted = await stack.db.admin.query(
       `select to_jsonb(e)::text as entry from audit.log e where chain_key = $1 and action = 'order.created'`,
       [c.brandId],
     )
     expect(accepted.rows.at(-1).entry).toContain(TERMS_VERSION)
-    expect(made.json.amountPaise).toBe(2_832_000)
+    expect(made.json.amountPaise).toBe(2_242_000)
     expect(made.json.keyId).toBe(keys.keyId)
     expect(made.json.providerOrderId).toMatch(/^order_test/)
     // nothing is bought until it is paid
@@ -126,7 +126,7 @@ describe('shop and checkout with Razorpay', () => {
       invoiceNo: 'INV/2627/000001',
       periodStart: '2026-10-20',
       periodEnd: '2026-11-19',
-      totalInrMicros: '28320000000',
+      totalInrMicros: '22420000000',
     })
     expect(order.lines.map((l: { serviceKey: string }) => l.serviceKey)).toEqual([
       'seo',
@@ -181,7 +181,7 @@ describe('shop and checkout with Razorpay', () => {
       event: 'payment.captured',
       payload: {
         payment: {
-          entity: { id: 'pay_ok1', order_id: order.providerOrderId, amount: 2_832_000, method: 'upi' },
+          entity: { id: 'pay_ok1', order_id: order.providerOrderId, amount: 2_242_000, method: 'upi' },
         },
       },
     })
@@ -208,7 +208,7 @@ describe('shop and checkout with Razorpay', () => {
       event: 'payment.captured',
       payload: {
         payment: {
-          entity: { id: 'pay_wh1', order_id: made.providerOrderId, amount: 2_832_000, method: 'card' },
+          entity: { id: 'pay_wh1', order_id: made.providerOrderId, amount: 2_242_000, method: 'card' },
         },
       },
     })
