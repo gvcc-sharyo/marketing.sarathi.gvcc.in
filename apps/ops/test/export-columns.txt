@@ -12,7 +12,7 @@ brand_photo: id brand_id status bytes size_bytes mime width height sha256 title 
 brand_service: id brand_id service_key state period_start period_end monthly_fee_inr_micros created_at
 cap_suggestion: id brand_id from_platform to_platform amount_inr reason state decided_by decided_at created_at
 check_result: id brand_id content_version_id check_name kind passed score not_applicable not_applicable_reason confidence detail definition_version_id created_at
-checkout_order: id brand_id state selection subtotal_inr_micros gst_percent gst_inr_micros total_inr_micros provider provider_order_id created_by created_at paid_at invoice_no period_start period_end customer_state_code customer_gstin customer_legal_name customer_address seller_gstin sac cgst_inr_micros sgst_inr_micros igst_inr_micros seller_name seller_address invoice_name customer_sez
+checkout_order: id brand_id state selection subtotal_inr_micros gst_percent gst_inr_micros total_inr_micros provider provider_order_id created_by created_at paid_at invoice_no period_start period_end customer_state_code customer_gstin customer_legal_name customer_address seller_gstin sac cgst_inr_micros sgst_inr_micros igst_inr_micros seller_name seller_address invoice_name customer_sez kind
 checkout_order_line: id brand_id order_id service_key label amount_inr_micros
 content_file: id brand_id kind photo_id video_sha256 title rights_confirmed_by rights_confirmed_at created_at removed_at
 content_item: id brand_id kind current_version_id created_at
