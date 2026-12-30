@@ -35,6 +35,8 @@ beforeAll(async () => {
   stack = await createStack({})
   await business('ending', [
     ['seo', 3],
+    // AI credit lasts 12 months: it does not end with the month it was ordered in.
+    ['content', 3],
     ['meta', 20],
   ])
   await business('later', [['seo', 4]])
@@ -71,6 +73,7 @@ describe('the reminder before a paid month ends', () => {
     expect(mail?.subject).toBe(`Your paid month ends on ${day.rows[0]!.d}`)
     expect(mail?.text).toContain('SEO')
     expect(mail?.text).not.toContain('Meta')
+    expect(mail?.text).not.toContain('AI content')
     expect(mail?.text).toContain('Nothing is charged automatically.')
     expect(mail?.text).toContain(`https://app.example.test/b/${brands['ending']}/order`)
   })

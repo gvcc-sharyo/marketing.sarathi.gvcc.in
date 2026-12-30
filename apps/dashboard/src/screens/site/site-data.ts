@@ -7,7 +7,7 @@ export type ContentSource = 'own' | 'ai' | 'both'
 
 export const GST_RATE = 0.18
 export const CAMPAIGN_PRICE = 3500
-export const CREDIT_PRICE = 6000
+export const CREDIT_PRICE = 1000
 
 export const SERVICES: readonly { key: ServiceName; title: string; price: number; text: string }[] = [
   {

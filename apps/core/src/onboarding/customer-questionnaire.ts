@@ -206,7 +206,7 @@ export async function readCustomerQuestionnaire(
       })
     }
     const order = await client.query<{ id: string; total_inr_micros: string }>(
-      `select id, total_inr_micros::text from app.checkout_order where brand_id = $1 and state = 'paid'
+      `select id, total_inr_micros::text from app.checkout_order where brand_id = $1 and state = 'paid' and kind = 'services'
         order by paid_at desc, id desc limit 1`,
       [brandId],
     )

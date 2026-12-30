@@ -7,10 +7,15 @@ export const NOT_NOW = 'Not now'
 export const approvePrice = (amountInrMicros: string): string => `Approve ${formatRupees(amountInrMicros)}`
 export const APPROVE_CHANGE = 'Approve the change'
 export const SCRIPT_LINK = 'Script'
-export const creditLine = (leftInrMicros: string | null): string =>
-  leftInrMicros === null
-    ? 'Your order has no AI credit.'
-    : `From your AI credit (${formatRupees(leftInrMicros)} left this month). It is charged when it is made, not before.`
+export const creditLine = (credit: { leftInrMicros: string; balanceInrMicros: string } | null): string => {
+  if (credit === null) return 'Your order has no AI credit.'
+  // The month's limit is mentioned only where it is the tighter of the two.
+  const left =
+    BigInt(credit.leftInrMicros) < BigInt(credit.balanceInrMicros)
+      ? `${formatRupees(credit.balanceInrMicros)} left, and ${formatRupees(credit.leftInrMicros)} more this month within your limit`
+      : `${formatRupees(credit.balanceInrMicros)} left`
+  return `From your AI credit (${left}). It is charged when it is made, not before.`
+}
 
 const PLATFORM: Record<string, string> = { meta: 'Meta', google: 'Google', linkedin: 'LinkedIn', x: 'X' }
 export const platformWord = (key: string): string => PLATFORM[key] ?? key

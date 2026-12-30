@@ -29,7 +29,8 @@ export interface InvoiceData {
   sac: string
   sez: boolean
   gstPercent: number
-  lines: Array<{ label: string; amountInrMicros: bigint }>
+  // `credit`: prepaid AI content, bought once and used over 12 months, not a month of service.
+  lines: Array<{ label: string; amountInrMicros: bigint; credit?: boolean }>
   subtotalInrMicros: bigint
   gstInrMicros: bigint
   totalInrMicros: bigint
@@ -153,8 +154,8 @@ export async function readInvoice(
   ) {
     return { status, data: null }
   }
-  const lines = await client.query<{ label: string; amount: string }>(
-    `select l.label, l.amount_inr_micros::text as amount
+  const lines = await client.query<{ service_key: string; label: string; amount: string }>(
+    `select l.service_key, l.label, l.amount_inr_micros::text as amount
        from app.checkout_order_line l join app.service s on s.key = l.service_key
       where l.brand_id = $1 and l.order_id = $2 order by s.sort`,
     [brandId, orderId],
@@ -188,7 +189,11 @@ export async function readInvoice(
       sac: row.sac,
       sez: row.sez,
       gstPercent: row.gst_percent,
-      lines: lines.rows.map((l) => ({ label: l.label, amountInrMicros: BigInt(l.amount) })),
+      lines: lines.rows.map((l) => ({
+        label: l.label,
+        amountInrMicros: BigInt(l.amount),
+        ...(l.service_key === 'content' ? { credit: true } : {}),
+      })),
       subtotalInrMicros: BigInt(row.subtotal),
       gstInrMicros: BigInt(row.gst),
       totalInrMicros: BigInt(row.total),

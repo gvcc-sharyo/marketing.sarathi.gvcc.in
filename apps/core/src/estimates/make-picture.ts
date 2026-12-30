@@ -14,7 +14,7 @@ import { recheck } from '../content/post-edit.ts'
 import { createVersion } from '../content/versions.ts'
 import { recordSpend, spendGate } from '../spending/ledger.ts'
 import { MADE_POST_CTA } from './prices.ts'
-import { COLUMNS, NOT_FOUND, estimateRowOf, rupees, type EstimateRow, type Row } from './rows.ts'
+import { COLUMNS, NOT_FOUND, estimateRowOf, rupees, type EstimateRow, type Row, creditWords } from './rows.ts'
 
 // The picture maker: an approved price for a ready picture post is made by the platform's own code, in one
 // transaction. The picture is drawn from the headline in the brand's colours (on the library photo of the product when
@@ -41,7 +41,7 @@ export interface AiPhoto {
 }
 
 // The refusals whose words are written for the customer, kept as the reason it was not made.
-const TOLD = new Set(['brand_stopped', 'over_limit', 'ai_not_bought'])
+const TOLD = new Set(['brand_stopped', 'over_limit', 'ai_not_bought', 'no_credit'])
 
 // Refused before anything is made: nothing is recorded on the estimate for these.
 class NotMakeable extends AppError {}
@@ -152,6 +152,8 @@ async function make(
     { kind: 'ai', source: row.tool, amountInrMicros: amount },
     now,
   )
+  if (!gate.ok && gate.reason === 'no_credit')
+    throw new AppError(409, 'no_credit', creditWords(amount, gate.balanceInrMicros))
   if (!gate.ok)
     throw new AppError(
       409,

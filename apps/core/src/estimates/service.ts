@@ -3,10 +3,20 @@ import { parseTrendResult } from '@mkt/shared'
 import { AppError } from '../errors.ts'
 import type { JobsDeps } from '../jobs/service.ts'
 import { monthBounds, spendGate } from '../spending/ledger.ts'
+import { readCredit } from '../spending/credit.ts'
 import { limitsFor, usedIn } from '../spending/limits.ts'
 import { makePicture } from './make-picture.ts'
 import { TOOL_OF, makeOptionsOf, type MakeMethod } from './prices.ts'
-import { COLUMNS, NOT_FOUND, estimateRowOf, gateWords, inr, type EstimateRow, type Row } from './rows.ts'
+import {
+  COLUMNS,
+  NOT_FOUND,
+  creditWords,
+  estimateRowOf,
+  gateWords,
+  inr,
+  type EstimateRow,
+  type Row,
+} from './rows.ts'
 
 export type { EstimateRow } from './rows.ts'
 
@@ -117,8 +127,9 @@ export async function requestEstimate(
 }
 
 export interface EstimatesReply {
-  // The AI limit in force and what is left of it this month, in rupee micros; null when no AI content was bought.
-  credit: { limitInr: number; leftInrMicros: string } | null
+  // The AI limit in force, what is left of it this month and the credit balance, in rupee micros; null when no AI
+  // content was bought.
+  credit: { limitInr: number; leftInrMicros: string; balanceInrMicros: string } | null
   items: EstimateRow[]
 }
 
@@ -133,9 +144,14 @@ export async function listEstimates(pool: Pool, brandId: string, now: Date): Pro
     const { from, to } = monthBounds(now)
     const used = await usedIn(client, brandId, from, to)
     const left = limits?.ai ? inr(limits.ai.limitInr) - used.aiInrMicros : null
+    const balance = limits?.ai ? (await readCredit(client, brandId, now)).balanceInrMicros : 0n
     return {
       credit: limits?.ai
-        ? { limitInr: limits.ai.limitInr, leftInrMicros: String(left! < 0n ? 0n : left) }
+        ? {
+            limitInr: limits.ai.limitInr,
+            leftInrMicros: String(left! < 0n ? 0n : left),
+            balanceInrMicros: String(balance),
+          }
         : null,
       items: rows.rows.map(estimateRowOf),
     }
@@ -169,6 +185,9 @@ export async function decideEstimate(
         { kind: 'ai', source: row.tool, amountInrMicros: amount },
         now,
       )
+      if (!gate.ok && gate.reason === 'no_credit') {
+        throw new AppError(409, 'no_credit', creditWords(amount, gate.balanceInrMicros))
+      }
       if (!gate.ok) {
         const limits = await limitsFor(client, brandId)
         throw new AppError(

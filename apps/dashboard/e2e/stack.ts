@@ -43,6 +43,7 @@ import type { ChangeHandlers } from '../../core/src/content/change-handlers.ts'
 import { createVersion, moveState } from '../../core/src/content/versions.ts'
 import { buildCore } from '../../core/src/core.ts'
 import { createLogger } from '../../core/src/logger.ts'
+import { StandInProvider } from '../../core/src/payments/provider.ts'
 import type { Clock } from '../../core/src/notify/ports.ts'
 import type { Mailer, MailMessage, SendReceipt } from '../../core/src/ports.ts'
 import type { JobsDeps } from '../../core/src/jobs/service.ts'
@@ -256,6 +257,8 @@ export async function startStack(env: Record<string, string | undefined> = proce
     jobs,
     changeHandlers,
     clock,
+    // Payments as on a test site: nothing is charged.
+    payments: new StandInProvider(),
     daily: {
       ownerViewPool,
       auditWriterPool: auditPool,
@@ -525,6 +528,12 @@ export async function startStack(env: Record<string, string | undefined> = proce
          select $1, 'paid', $2::jsonb, 1000000, 18, 180000, 1180000, 'stand_in', $3, id, now()
            from auth."user" where email = $4`,
         [brandId, JSON.stringify(selection), `seed_${brandId}`, String(body.adminEmail).toLowerCase()],
+      )
+      await db.admin.query(
+        `insert into app.checkout_order_line (brand_id, order_id, service_key, label, amount_inr_micros)
+         select brand_id, id, 'content', 'AI content credit', 1000000000 from app.checkout_order
+          where provider_order_id = $1`,
+        [`seed_${brandId}`],
       )
       const result = {
         kind: 'picture_post',

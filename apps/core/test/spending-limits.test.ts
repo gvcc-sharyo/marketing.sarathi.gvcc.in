@@ -44,6 +44,12 @@ describe('spending limits', () => {
        values ($1, 'paid', $2::jsonb, 1000000, 18, 180000, 1180000, 'stand_in', $3, $4, now())`,
       [c.brandId, JSON.stringify(selection), `order_sl_${c.brandId}`, c.adminId],
     )
+    // Plenty of credit, so only the limits under test can refuse.
+    await q(
+      `insert into app.checkout_order_line (brand_id, order_id, service_key, label, amount_inr_micros)
+       select brand_id, id, 'content', 'AI content credit', 100000000000 from app.checkout_order where provider_order_id = $1`,
+      [`order_sl_${c.brandId}`],
+    )
     const view = await spending()
     expect(view.limits).toEqual({
       ai: { limitInr: 6000, usedInrMicros: '0', expectedInrMicros: '0' },
@@ -118,6 +124,10 @@ describe('spending limits', () => {
   })
 
   it('does not offer an AI limit to a business that bought no AI content', async () => {
+    // no AI content on the order, and no credit ever paid for
+    await q(`delete from app.checkout_order_line where brand_id = $1 and service_key = 'content'`, [
+      c.brandId,
+    ])
     await q(`update app.checkout_order set selection = $2::jsonb where brand_id = $1`, [
       c.brandId,
       JSON.stringify({ ...selection, content: 'own', aiTools: [], aiCapInr: undefined }),
@@ -210,8 +220,13 @@ describe('the spending ledger', () => {
     await lq(
       `insert into app.checkout_order (brand_id, state, selection, subtotal_inr_micros, gst_percent, gst_inr_micros,
          total_inr_micros, provider, provider_order_id, created_by, paid_at)
-       values ($1, 'paid', $2::jsonb, 1000000, 18, 180000, 1180000, 'stand_in', $3, $4, now())`,
+       values ($1, 'paid', $2::jsonb, 1000000, 18, 180000, 1180000, 'stand_in', $3, $4, '2026-09-01T00:00:00Z')`,
       [k.brandId, JSON.stringify(sel), `order_sg_${k.brandId}`, k.adminId],
+    )
+    await lq(
+      `insert into app.checkout_order_line (brand_id, order_id, service_key, label, amount_inr_micros)
+       select brand_id, id, 'content', 'AI content credit', 100000000000 from app.checkout_order where provider_order_id = $1`,
+      [`order_sg_${k.brandId}`],
     )
     // The early warning has its own test; the others count thresholds only.
     await k.admin.request('PUT', api(k.brandId, '/spending/settings'), { body: { alertEarly: false } })

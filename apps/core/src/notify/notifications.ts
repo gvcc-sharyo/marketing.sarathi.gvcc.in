@@ -86,6 +86,8 @@ async function periodEnding(
             to_char(b.period_end + 1, 'FMDD FMMonth YYYY') as next
        from app.brand_service b join app.service s on s.key = b.service_key
       where b.state <> 'ended' and b.period_end >= $1::date
+        -- AI content credit lasts 12 months: it does not end with the month it was ordered in.
+        and b.service_key <> 'content'
       group by b.brand_id, b.period_end
       order by b.period_end
       limit 1`,
@@ -130,10 +132,23 @@ async function messageFor(
   }
   // A receipt says what happened, the invoice number and the tax charged; the invoice itself is in the application.
   if (row.kind === 'order_paid') {
-    const facts = await receiptFacts(client, row.subject_kind === 'order' ? row.subject_id : null)
+    const orderId = row.subject_kind === 'order' ? row.subject_id : null
+    const facts = await receiptFacts(client, orderId)
+    const topUp = await client.query(`select 1 from app.checkout_order where id = $1 and kind = 'credit'`, [
+      orderId,
+    ])
+    const [done, next] = topUp.rows.length
+      ? [
+          'your AI credit is added',
+          'see your balance on Spending, and download your tax invoice from Account',
+        ]
+      : [
+          'your services are being set up',
+          'see your receipt, download your tax invoice from Account, and start the questionnaire',
+        ]
     return {
       subject: 'Marketing Sarathi: payment received, here is your receipt',
-      text: `Thank you. Your payment was received and your services are being set up.${facts ? ` ${facts}` : ''} Open Marketing Sarathi to see your receipt, download your tax invoice from Account, and start the questionnaire.`,
+      text: `Thank you. Your payment was received and ${done}.${facts ? ` ${facts}` : ''} Open Marketing Sarathi to ${next}.`,
     }
   }
   const what = row.subject_kind ? ` (${row.subject_kind})` : ''

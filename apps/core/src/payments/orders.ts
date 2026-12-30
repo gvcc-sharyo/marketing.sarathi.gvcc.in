@@ -6,8 +6,10 @@ import type { SellerDetails } from '../config.ts'
 import { printable, sellerStateOf, splitTax, stateName, type Billing } from './gst.ts'
 import type { PaymentProvider } from './provider.ts'
 import { floorPriceInr, MONTHLY_COST_INR } from './margin.ts'
+import { boughtSelection } from '../routes/accounts.ts'
 import {
   financialYear,
+  gstOf,
   indiaDate,
   PricingError,
   invoiceNumber,
@@ -115,6 +117,18 @@ async function checkInvoiceName(client: PoolClient, brandId: string, billing: Bi
   }
 }
 
+type OrderKind = 'services' | 'credit'
+
+async function requireSelfServe(client: PoolClient, brandId: string): Promise<void> {
+  const brand = await client.query<{ self_serve: boolean }>(
+    `select self_serve from app.brand where id = $1`,
+    [brandId],
+  )
+  if (!brand.rows[0]?.self_serve) {
+    throw new OrderError(409, 'not_self_serve', 'This business is not set up to order services itself.')
+  }
+}
+
 export async function createOrder(
   deps: OrderDeps,
   brandId: string,
@@ -124,13 +138,7 @@ export async function createOrder(
 ): Promise<CreatedOrder> {
   const today = indiaDate(deps.now())
   const priced = await withBrand(deps.pool, brandId, async (client) => {
-    const brand = await client.query<{ self_serve: boolean }>(
-      `select self_serve from app.brand where id = $1`,
-      [brandId],
-    )
-    if (!brand.rows[0]?.self_serve) {
-      throw new OrderError(409, 'not_self_serve', 'This business is not set up to order services itself.')
-    }
+    await requireSelfServe(client, brandId)
     await checkInvoiceName(client, brandId, billing)
     const cat = await readCatalogue(client)
     const q = quote(selection, cat.services, cat.gstPercent)
@@ -149,6 +157,47 @@ export async function createOrder(
     }
     return q
   })
+  return openOrder(deps, brandId, userId, 'services', selection, billing, priced)
+}
+
+// A top up of AI credit, by a business that has already ordered: one line, the amount chosen from the offered ones.
+export async function createCreditOrder(
+  deps: OrderDeps,
+  brandId: string,
+  userId: string,
+  amountInr: number,
+  billing: Billing,
+): Promise<CreatedOrder> {
+  const priced = await withBrand(deps.pool, brandId, async (client) => {
+    await requireSelfServe(client, brandId)
+    if (!(await boughtSelection(client, brandId))) {
+      throw new OrderError(409, 'order_first', 'Order a service first. You can top up after that.')
+    }
+    await checkInvoiceName(client, brandId, billing)
+    const { gstPercent } = await readCatalogue(client)
+    const amount = BigInt(amountInr) * 1_000_000n
+    const gst = gstOf(amount, gstPercent)
+    return {
+      lines: [{ serviceKey: 'content', label: 'AI content credit', amountInrMicros: amount }],
+      subtotalInrMicros: amount,
+      gstPercent,
+      gstInrMicros: gst,
+      totalInrMicros: amount + gst,
+    }
+  })
+  const chosen: Selection = { services: [], platforms: [], content: 'ai', aiTools: [] }
+  return openOrder(deps, brandId, userId, 'credit', chosen, billing, priced)
+}
+
+async function openOrder(
+  deps: OrderDeps,
+  brandId: string,
+  userId: string,
+  kind: OrderKind,
+  selection: Selection,
+  billing: Billing,
+  priced: Quote,
+): Promise<CreatedOrder> {
   const receipt = `mkt-${Date.now().toString(36)}`
   const remote = await deps.provider.createOrder({ amountPaise: paise(priced.totalInrMicros), receipt })
   const orderId = await withBrand(deps.pool, brandId, async (client) => {
@@ -156,8 +205,8 @@ export async function createOrder(
       `insert into app.checkout_order
          (brand_id, selection, subtotal_inr_micros, gst_percent, gst_inr_micros, total_inr_micros,
           provider, provider_order_id, created_by,
-          customer_state_code, customer_gstin, customer_legal_name, customer_address, customer_sez)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id`,
+          customer_state_code, customer_gstin, customer_legal_name, customer_address, customer_sez, kind)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning id`,
       [
         brandId,
         JSON.stringify(selection),
@@ -173,6 +222,7 @@ export async function createOrder(
         billing.legalName,
         billing.address,
         billing.sez,
+        kind,
       ],
     )
     const id = inserted.rows[0]!.id
@@ -193,6 +243,7 @@ export async function createOrder(
         // The order is refused unless the terms were ticked (routes/checkout.ts).
         detail: {
           total: priced.totalInrMicros.toString(),
+          kind,
           provider: deps.provider.mode,
           termsVersion: TERMS_VERSION,
         },
@@ -242,8 +293,9 @@ export async function settleOrder(
       total: string
       invoice_no: string | null
       created_by: string
+      kind: OrderKind
     }>(
-      `select id, state, total_inr_micros::text as total, invoice_no, created_by
+      `select id, state, total_inr_micros::text as total, invoice_no, created_by, kind
          from app.checkout_order where provider_order_id = $1 for update`,
       [input.providerOrderId],
     )
@@ -285,24 +337,27 @@ export async function settleOrder(
       [brandId, order.id, input.providerPaymentId, total.toString(), input.method],
     )
     const today = indiaDate(at)
+    // A credit top up buys no month of service: it has no period, and no service changes with it.
+    const month = order.kind === 'services'
     await client.query(
       `update app.checkout_order set state = 'paid', paid_at = $2, invoice_no = $3,
               period_start = $4::date, period_end = ($4::date + interval '1 month' - interval '1 day')::date
         where id = $1`,
-      [order.id, at, invoiceNo, today],
+      [order.id, at, invoiceNo, month ? today : null],
     )
     await fixInvoiceTax(client, brandId, deps.seller ?? null, order.id)
     // What was bought now exists for the business: the services start "setting up" until the questionnaire is done.
-    await client.query(
-      `insert into app.brand_service (brand_id, service_key, state, period_start, period_end, monthly_fee_inr_micros)
+    if (month)
+      await client.query(
+        `insert into app.brand_service (brand_id, service_key, state, period_start, period_end, monthly_fee_inr_micros)
        select l.brand_id, l.service_key, 'setting_up', $2::date, ($2::date + interval '1 month' - interval '1 day')::date,
               case when l.service_key = 'content' then null else l.amount_inr_micros end
          from app.checkout_order_line l where l.order_id = $1
        on conflict (brand_id, service_key) do update set
          state = 'setting_up', period_start = excluded.period_start, period_end = excluded.period_end,
          monthly_fee_inr_micros = excluded.monthly_fee_inr_micros`,
-      [order.id, today],
-    )
+        [order.id, today],
+      )
     await deps.audit.record(
       {
         action: 'order.paid',

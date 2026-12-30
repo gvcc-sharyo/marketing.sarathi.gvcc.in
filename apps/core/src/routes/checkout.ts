@@ -13,6 +13,7 @@ import { invoiceStatusOf, listInvoices, readInvoice } from '../payments/invoice.
 import { renderInvoicePdf } from '../payments/invoice-pdf.ts'
 import {
   addBilling,
+  createCreditOrder,
   createOrder,
   OrderError,
   readCatalogue,
@@ -20,7 +21,10 @@ import {
   settleOrder,
 } from '../payments/orders.ts'
 import { indiaDate, PricingError, selectionSchema } from '../payments/pricing.ts'
-import { boughtPlatforms } from './accounts.ts'
+import { creditView, readCredit, STARTING_CREDIT_INR, TOP_UP_AMOUNTS_INR } from '../spending/credit.ts'
+import { monthBounds } from '../spending/ledger.ts'
+import { limitsFor, usedIn } from '../spending/limits.ts'
+import { boughtPlatforms, boughtSelection } from './accounts.ts'
 import type { PaymentProvider } from '../payments/provider.ts'
 import { inputOf, validate } from '../validate.ts'
 
@@ -53,6 +57,11 @@ const billingBody = z.strictObject({
 })
 const orderBody = z.strictObject({
   selection: selectionSchema,
+  acceptedTerms: z.literal(true),
+  billing: billingBody,
+})
+const creditOrderBody = z.strictObject({
+  amountInr: z.union(TOP_UP_AMOUNTS_INR.map((n) => z.literal(n))),
   acceptedTerms: z.literal(true),
   billing: billingBody,
 })
@@ -161,12 +170,7 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
             'paid_ads_not_sold',
             'Paid ads are not on sale yet. Choose posts for each platform.',
           )
-        if (deps.confirmEmail && !(await emailConfirmed(deps.pool, principalOf(res).userId)))
-          throw new AppError(
-            409,
-            'email_unconfirmed',
-            'Confirm your email address before you pay. Open the link we sent to it.',
-          )
+        await mayPay(principalOf(res).userId)
         try {
           const made = await createOrder(
             orderDeps,
@@ -175,22 +179,131 @@ export function registerCheckoutRoutes(table: RouteTable, deps: CheckoutRouteDep
             body.selection,
             checkBilling(body.billing),
           )
-          res.status(201).json({
-            orderId: made.orderId,
-            provider: made.provider,
-            providerOrderId: made.providerOrderId,
-            keyId: made.keyId,
-            amountPaise: made.amountPaise,
-            lines: made.quote.lines.map((l) => ({
-              serviceKey: l.serviceKey,
-              label: l.label,
-              amountInrMicros: l.amountInrMicros.toString(),
-            })),
-            subtotalInrMicros: made.quote.subtotalInrMicros.toString(),
-            gstPercent: made.quote.gstPercent,
-            gstInrMicros: made.quote.gstInrMicros.toString(),
-            totalInrMicros: made.quote.totalInrMicros.toString(),
-          })
+          res.status(201).json(reply(made))
+        } catch (error) {
+          refuse(error)
+        }
+      },
+    ],
+  })
+
+  // An order waiting to be paid reads the same, whichever kind it is.
+  const reply = (made: Awaited<ReturnType<typeof createOrder>>) => ({
+    orderId: made.orderId,
+    provider: made.provider,
+    providerOrderId: made.providerOrderId,
+    keyId: made.keyId,
+    amountPaise: made.amountPaise,
+    lines: made.quote.lines.map((l) => ({
+      serviceKey: l.serviceKey,
+      label: l.label,
+      amountInrMicros: l.amountInrMicros.toString(),
+    })),
+    subtotalInrMicros: made.quote.subtotalInrMicros.toString(),
+    gstPercent: made.quote.gstPercent,
+    gstInrMicros: made.quote.gstInrMicros.toString(),
+    totalInrMicros: made.quote.totalInrMicros.toString(),
+  })
+  const mayPay = async (userId: string) => {
+    if (deps.confirmEmail && !(await emailConfirmed(deps.pool, userId)))
+      throw new AppError(
+        409,
+        'email_unconfirmed',
+        'Confirm your email address before you pay. Open the link we sent to it.',
+      )
+  }
+
+  table.add({
+    method: 'get',
+    path: '/brands/:brandId/credit',
+    access: { kind: 'permission', permission: 'edit_profile' },
+    summary: 'The AI credit balance, what can be added to it and the invoice details last used',
+    handlers: [
+      validate({ params: brandParams }),
+      async (_req, res) => {
+        const { brandId } = brandContextOf(res)
+        res.json(
+          await withBrand(deps.pool, brandId, async (client) => {
+            const cat = await readCatalogue(client)
+            const brand = await client.query<{ name: string; self_serve: boolean }>(
+              `select name, self_serve from app.brand where id = $1`,
+              [brandId],
+            )
+            const limits = await limitsFor(client, brandId)
+            const waiting = await client.query<{ n: number; micros: string }>(
+              `select count(*)::int as n, coalesce(sum(amount_inr_micros), 0)::text as micros
+                 from app.estimate where brand_id = $1 and state = 'waiting'`,
+              [brandId],
+            )
+            const last = await client.query<{
+              state_code: string | null
+              gstin: string | null
+              legal_name: string | null
+              address: string | null
+              sez: boolean
+            }>(
+              `select customer_state_code as state_code, customer_gstin as gstin,
+                      customer_legal_name as legal_name, customer_address as address, customer_sez as sez
+                 from app.checkout_order where brand_id = $1 and state = 'paid'
+                order by paid_at desc, id desc limit 1`,
+              [brandId],
+            )
+            const billed = last.rows[0]
+            // The month's AI limit still applies to credit just added: what it is, and what it leaves. With no AI
+            // content yet, the first top up brings the starting limit.
+            const now = deps.now()
+            const { from, to } = monthBounds(now)
+            const limitInr = limits?.ai?.limitInr ?? STARTING_CREDIT_INR
+            const left = BigInt(limitInr) * 1_000_000n - (await usedIn(client, brandId, from, to)).aiInrMicros
+            return {
+              monthLimit: limits ? { limitInr, leftInrMicros: String(left < 0n ? 0n : left) } : null,
+              brandName: brand.rows[0]?.name ?? '',
+              credit: limits?.ai ? creditView(await readCredit(client, brandId, now)) : null,
+              waiting: { count: waiting.rows[0]!.n, inrMicros: waiting.rows[0]!.micros },
+              amountsInr: [...TOP_UP_AMOUNTS_INR],
+              canTopUp:
+                brand.rows[0]?.self_serve === true && (await boughtSelection(client, brandId)) !== null,
+              payments: deps.provider ? deps.provider.mode : 'off',
+              gstPercent: cat.gstPercent,
+              sellerStateCode: sellerStateOf(cat.sellerGstin),
+              states: GST_STATES,
+              billing: billed?.state_code
+                ? {
+                    stateCode: billed.state_code,
+                    gstin: billed.gstin,
+                    legalName: billed.legal_name,
+                    address: billed.address,
+                    sez: billed.sez,
+                  }
+                : null,
+            }
+          }),
+        )
+      },
+    ],
+  })
+
+  table.add({
+    method: 'post',
+    path: '/brands/:brandId/credit-orders',
+    access: { kind: 'permission', permission: 'edit_profile' },
+    summary: 'Open an order with the payment provider to top up AI credit by one of the offered amounts',
+    handlers: [
+      validate({ params: brandParams, body: creditOrderBody }),
+      async (_req, res) => {
+        if (!orderDeps) throw new AppError(503, 'payments_off', 'Payments are not set up yet.')
+        const { brandId } = brandContextOf(res)
+        const { body } = inputOf<{ body: z.infer<typeof creditOrderBody> }>(res)
+        await mayPay(principalOf(res).userId)
+        try {
+          const made = await createCreditOrder(
+            orderDeps,
+            brandId,
+            principalOf(res).userId,
+            body.amountInr,
+            checkBilling(body.billing),
+          )
+          res.status(201).json(reply(made))
         } catch (error) {
           refuse(error)
         }

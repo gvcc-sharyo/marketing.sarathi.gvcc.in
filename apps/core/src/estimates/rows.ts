@@ -70,3 +70,6 @@ export const gateWords = (limit: string, amount: bigint, limitInr: number | null
     : `This ${rupees(amount)} is above what is left of your AI limit${
         limitInr === null ? '' : ` of ${rupees(inr(limitInr))}`
       }. Raise it on Spending, or say not now.`
+
+export const creditWords = (amount: bigint, balanceInrMicros: bigint) =>
+  `This needs ${rupees(amount)} of AI credit and ${rupees(balanceInrMicros)} is left. Top up on Spending, then try again.`

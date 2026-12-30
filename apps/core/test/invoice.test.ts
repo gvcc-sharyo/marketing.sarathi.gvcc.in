@@ -108,6 +108,24 @@ describe('the invoice document', () => {
     expect(text).not.toMatch(/IRN|e-invoice/i)
   })
 
+  it('calls AI content credit what it is, a one-time purchase, not a month of service', async () => {
+    const text = (
+      await textOf(
+        await renderInvoicePdf(
+          data({
+            lines: [
+              { label: 'SEO', amountInrMicros: 6_000_000_000n },
+              { label: 'AI content credit', amountInrMicros: 1_000_000_000n, credit: true },
+            ],
+          }),
+        ),
+      )
+    ).replace(/\s+/g, ' ')
+    expect(text).toContain('SEO: monthly service')
+    expect(text).toContain('AI content credit: one-time, valid for 12 months')
+    expect(text).not.toContain('AI content credit: monthly')
+  })
+
   it('shows CGST and SGST at half the rate each in the seller’s state, and no GSTIN line when none was given', async () => {
     const text = await textOf(
       await renderInvoicePdf(

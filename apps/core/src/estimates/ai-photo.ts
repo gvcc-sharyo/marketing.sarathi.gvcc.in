@@ -139,8 +139,11 @@ export async function claimAiPhoto(pool: Pool, deps: Deps, on: boolean): Promise
         now,
       )
       if (!gate.ok) {
-        const why = 'This is now above what is left of your AI limit. Raise it on Spending, then try again.'
-        await fail(client, deps, brandId, row.id, why, 'over_limit')
+        const short = gate.reason === 'no_credit'
+        const why = short
+          ? 'There is not enough AI credit left for this. Top up on Spending, then try again.'
+          : 'This is now above what is left of your AI limit. Raise it on Spending, then try again.'
+        await fail(client, deps, brandId, row.id, why, short ? 'no_credit' : 'over_limit')
         return null
       }
       await client.query(

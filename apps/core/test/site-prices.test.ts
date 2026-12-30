@@ -6,6 +6,8 @@ import {
   GST_RATE,
   SERVICES,
 } from '../../dashboard/src/screens/site/site-data.ts'
+import * as topUp from '../../dashboard/src/screens/top-up-words.ts'
+import { PHOTO_PRICE_INR } from '../src/estimates/prices.ts'
 
 // The public home page states prices as fact, so they are held equal to what checkout charges.
 let db: TestDatabase
@@ -15,6 +17,10 @@ beforeAll(async () => {
 afterAll(async () => db?.drop())
 
 describe('the prices on the public home page', () => {
+  it('counts pictures on the top up screen at the price one is sold for', () => {
+    expect(topUp.PHOTO_PRICE_INR).toBe(PHOTO_PRICE_INR)
+  })
+
   it('are the ones checkout charges', async () => {
     const { rows } = await db.admin.query<{ key: string; price: string }>(
       'select key, price_inr_micros::text as price from app.service',

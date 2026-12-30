@@ -1,11 +1,11 @@
 import type { PoolClient } from '@mkt/db'
 import { boughtSelection } from '../routes/accounts.ts'
+import { hasBoughtCredit, STARTING_CREDIT_INR } from './credit.ts'
 
 // The customer's spending limits (docs/mockups/spending.html): what AI content and ads may cost in a month, and
 // both together. The AI limit and the ad limits start as the amounts chosen when ordering; the customer may change
-// them (the ad limits in app.ad_cap, the AI and overall limits in app.spend_setting). Nothing on the platform spends
-// against a limit yet (no AI tool or ad is run), so what has been used is always nothing, and the settings below are
-// kept for when something does.
+// them (the ad limits in app.ad_cap, the AI and overall limits in app.spend_setting). AI making is also paid from the
+// prepaid credit (credit.ts): a limit caps a month, the credit is what there is to spend at all. No ad is run yet.
 
 export const ON_LIMIT = ['pause_and_ask', 'keep_posting'] as const
 export type OnLimit = (typeof ON_LIMIT)[number]
@@ -65,7 +65,7 @@ export const settingsOf = (row: SettingRow | null): SpendSettings =>
       }
 
 export interface Limits {
-  // Null when no AI content was bought (the customer uses their own pictures and videos).
+  // Null when no AI content was bought (the customer uses their own pictures and videos, and never topped up).
   ai: { limitInr: number } | null
   ads: Array<{ platform: string; limitInr: number }>
   // Null when nothing that costs extra was bought.
@@ -82,7 +82,11 @@ export async function limitsFor(client: PoolClient, brandId: string): Promise<Li
   )
   const capOf = new Map(caps.rows.map((c) => [c.platform, c.monthly_cap_inr]))
   const row = await settingRow(client, brandId)
-  const ai = selection.content === 'own' ? null : { limitInr: row?.ai_cap_inr ?? selection.aiCapInr ?? 0 }
+  const own = selection.content === 'own'
+  const ai =
+    own && !(await hasBoughtCredit(client, brandId))
+      ? null
+      : { limitInr: row?.ai_cap_inr ?? selection.aiCapInr ?? (own ? STARTING_CREDIT_INR : 0) }
   const ads = selection.platforms
     .filter((p) => p.paid)
     .map((p) => ({ platform: p.key, limitInr: capOf.get(p.key) ?? p.adCapInr ?? 0 }))
