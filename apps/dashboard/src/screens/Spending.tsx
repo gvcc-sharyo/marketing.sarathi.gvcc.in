@@ -1,5 +1,4 @@
 'use client'
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import type { z } from 'zod'
 import { api } from '../api/client'
@@ -219,9 +218,10 @@ function CreditBlock({ brandId, credit }: { brandId: string; credit: NonNullable
           </div>
         ) : null}
         <p className="top-gap">
-          <Link className="btn primary" href={`/b/${brandId}/spending/top-up`}>
+          {/* A full page load, so that the payment form is allowed there (proxy.ts). */}
+          <a className="btn primary" href={`/b/${brandId}/spending/top-up`}>
             {TOP_UP}
-          </Link>
+          </a>
         </p>
       </div>
     </section>

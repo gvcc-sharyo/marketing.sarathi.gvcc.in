@@ -356,7 +356,7 @@ test('only the document upload path takes more than 1 MiB (up to 101 MiB)', asyn
   assert.ok(!core.seen.slice(before).some((r) => r.bodyLength > 101 * MiB))
 })
 
-test('only the pay screen keeps a link to the pop-ups it opens, which Razorpay’s bank page is', async () => {
+test('only the two pay screens keep a link to the pop-ups they open, which Razorpay’s bank page is', async () => {
   const coop = async (path) =>
     (await fetch(`${proxies.direct.url}${path}`, { signal: AbortSignal.timeout(10_000) })).headers.get(
       'cross-origin-opener-policy',
@@ -364,6 +364,7 @@ test('only the pay screen keeps a link to the pop-ups it opens, which Razorpay�
   const brand = '/b/11111111-2222-4333-8444-555555555555'
   assert.equal(await coop(`${brand}/order/pay`), 'same-origin-allow-popups')
   assert.equal(await coop(`${brand}/order/pay/`), 'same-origin-allow-popups')
+  assert.equal(await coop(`${brand}/spending/top-up`), 'same-origin-allow-popups')
   for (const path of [`${brand}/order`, `${brand}/order/pay/more`, '/b/x/order/pay', '/order/pay']) {
     assert.equal(await coop(path), 'same-origin', path)
   }

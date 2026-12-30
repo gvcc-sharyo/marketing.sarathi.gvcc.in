@@ -108,7 +108,8 @@ export function Account({ brandId }: { brandId: string }) {
         {credit !== null ? (
           <p className="top-gap">
             {formatRupees(credit)} of AI credit left.{' '}
-            <Link href={`/b/${brandId}/spending/top-up`}>Top up AI credit</Link>
+            {/* A full page load, so that the payment form is allowed there (proxy.ts). */}
+            <a href={`/b/${brandId}/spending/top-up`}>Top up AI credit</a>
           </p>
         ) : null}
         {items.length > 0 ? (
