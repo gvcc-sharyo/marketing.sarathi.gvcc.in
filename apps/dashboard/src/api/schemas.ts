@@ -1310,6 +1310,7 @@ export const servicesReply = z.strictObject({
   ),
   // The questionnaire was finished: no service is waiting on the customer any more.
   questionnaireFinished: z.boolean().default(false),
+  aiCreditInrMicros: z.string().nullable().default(null),
 })
 
 export const monthSummaryReply = z.strictObject({

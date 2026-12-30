@@ -11,7 +11,7 @@ import { principalOf } from '../auth/session.ts'
 import { AppError } from '../errors.ts'
 import type { AuditSink } from '../ports.ts'
 import { inputOf, validate } from '../validate.ts'
-import { creditView, readCredit, type CreditView } from '../spending/credit.ts'
+import { creditView, hasBoughtCredit, readCredit, type CreditView } from '../spending/credit.ts'
 import { alertsOfMonth, limitRows, monthBounds, monthKey } from '../spending/ledger.ts'
 import {
   adsTotal,
@@ -262,6 +262,11 @@ export function registerCustomerRoutes(table: RouteTable, deps: CustomerRouteDep
         res.json(
           await withBrand(deps.pool, brandId, async (client) => ({
             items: await listServices(client, brandId, seesMoney),
+            // What is left of the prepaid AI credit; null when none was ever paid for, or to those who see no money.
+            aiCreditInrMicros:
+              seesMoney && (await hasBoughtCredit(client, brandId))
+                ? String((await readCredit(client, brandId, deps.now())).balanceInrMicros)
+                : null,
             // True once the questionnaire was finished: the services are then no longer waiting on the customer.
             questionnaireFinished: (
               await client.query<{ done: boolean }>(

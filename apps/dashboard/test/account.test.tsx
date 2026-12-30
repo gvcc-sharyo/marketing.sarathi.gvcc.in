@@ -160,4 +160,23 @@ describe('the account screen', () => {
     await dom.mount(<Account brandId={brandId} />, sessionAs('brand_admin'))
     expect(dom.text()).toContain('Ask your account contact.')
   })
+
+  it('shows the AI credit left with a top up, not a paid-until date that credit does not have', async () => {
+    dom.replies.push(noInvoices)
+    dom.replies.push(shop)
+    dom.replies.push({
+      status: 200,
+      body: {
+        items: [svc('seo', 'SEO', '6000000000'), svc('content', 'AI content', null)],
+        aiCreditInrMicros: '920000000',
+      },
+    })
+    await dom.mount(<Account brandId={brandId} />, sessionAs('brand_admin'))
+    const text = dom.text()
+    expect(text).toContain('₹920 of AI credit left')
+    expect(text).not.toContain('AI content plain.')
+    expect(text.match(/Paid until/g)).toHaveLength(1)
+    const links = [...dom.host.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+    expect(links).toContain(`/b/${brandId}/spending/top-up`)
+  })
 })

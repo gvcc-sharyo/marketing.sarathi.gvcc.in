@@ -254,4 +254,14 @@ describe('AI credit', () => {
       { label: 'AI content credit', amountInrMicros: inr(3000), credit: true },
     ])
   })
+
+  it('gives the account page the credit left, to those who see money', async () => {
+    const acc = await selfServe('cr-acc')
+    await buy(acc)
+    await spend(acc, 80)
+    const read = async (who: 'admin' | 'viewer') =>
+      (await acc[who].request('GET', api(acc.brandId, '/services'))).json.aiCreditInrMicros
+    expect(await read('admin')).toBe('920000000')
+    expect(await read('viewer')).toBeNull()
+  })
 })

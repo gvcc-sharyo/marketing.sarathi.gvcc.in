@@ -14,10 +14,24 @@ test('a customer tops up AI credit and the balance grows', async ({ page }) => {
   await makePictureIdea(brandId, email)
   await signIn(page, customer)
 
+  // Razorpay loads only on a page fetched with the pay policy, so each link to Top up must load it afresh.
+  const followTopUp = async () => {
+    const loaded = page.waitForResponse(
+      (r) => r.request().resourceType() === 'document' && r.url().endsWith('/spending/top-up'),
+      { timeout: 10_000 },
+    )
+    await page.getByRole('link', { name: 'Top up AI credit' }).click()
+    expect((await loaded).headers()['content-security-policy']).toContain(
+      'frame-src https://api.razorpay.com',
+    )
+    await expect(page.getByRole('heading', { name: 'Top up AI credit' })).toBeVisible()
+  }
+
+  await page.goto(`/b/${brandId}/account`)
+  await followTopUp()
   await page.goto(`/b/${brandId}/spending`)
   await expect(page.getByText('₹1,000 left')).toBeVisible()
-  await page.getByRole('link', { name: 'Top up AI credit' }).click()
-  await expect(page.getByRole('heading', { name: 'Top up AI credit' })).toBeVisible()
+  await followTopUp()
 
   await page.getByLabel('₹3,000').check()
   await page.getByLabel('Your state').selectOption({ label: 'Karnataka' })

@@ -6,8 +6,9 @@ import { contentSecurityPolicy } from './csp'
 // request so Next.js puts the nonce on its scripts. Pages are therefore rendered per request (see layout.tsx).
 export function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID())
-  // Only the pay screen of a business may load Razorpay's payment form.
-  const payment = /^\/b\/[0-9a-f-]{36}\/order\/pay\/?$/i.test(request.nextUrl.pathname)
+  // Only the two pay screens of a business, an order and a credit top up, may load Razorpay's payment form. A link
+  // to either loads the page afresh (a plain <a>), since the policy is fixed by the page that was fetched.
+  const payment = /^\/b\/[0-9a-f-]{36}\/(order\/pay|spending\/top-up)\/?$/i.test(request.nextUrl.pathname)
   const policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === 'development', payment)
   const headers = new Headers(request.headers)
   headers.set('x-nonce', nonce)
